@@ -15,7 +15,7 @@ public sealed class FieldSet : IFieldSource<Row>
     public ShapeMetadata Shape { get; }
 
     /// <summary>The path of each field, as dotted labels. Computed fields have none and are left out.</summary>
-    public IReadOnlyList<string> Paths => [.. Fields.Select(PathOf).OfType<PathTerm>().Select(p => TermEncoder.Path(p.Segments, null))];
+    public IReadOnlyList<string> Paths => [.. Fields.Select(PathOf).OfType<PathTerm>().Select(p => p.Labels)];
 
     ShapeMetadata IFieldSource.FieldShape => Shape;
 
@@ -181,7 +181,7 @@ public sealed class FieldSet : IFieldSource<Row>
 
     /// <summary>What makes two fields the same: their path, and whether it is counted. All computed fields are one.</summary>
     private static (string? Path, bool IsSize) Identity(Field field) =>
-        PathOf(field) is { } path ? (TermEncoder.Path(path.Segments, null), field.Value is CallTerm) : (null, false);
+        PathOf(field) is { } path ? (path.Labels, field.Value is CallTerm) : (null, false);
 
     private static bool EndsIn(Field field, string[] labels) => PathOf(field)?.Last is { } last && labels.Contains(last.Label);
 

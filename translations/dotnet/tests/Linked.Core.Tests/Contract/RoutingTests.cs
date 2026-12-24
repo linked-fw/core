@@ -20,20 +20,29 @@ public class RoutingTests
             return;
         }
 
-        using var run = new Run(expected.GetProperty("stores"));
+        // This version states core's "rolled back" here, although the store keeps the write. The next one has the rule for libraries.
+        var isKept = id == "routing.transactions/unsupported";
+        if (isKept)
+        {
+            Assert.True(ContractFiles.Read("version.json").GetProperty("contractVersion").GetString() == "1.10.5", "Take this exception out: the case has `library` now.");
+        }
+
+        using var run = new Run(expected.GetProperty("stores"), isKept);
         await run.StepsAsync(expected.GetProperty("steps"));
     }
 
     private sealed class Run : IDisposable
     {
+        private readonly bool _isKept;
         private readonly List<(string Store, string Method, string Query)> _sent = [];
         private readonly Queue<JsonElement> _answers = new();
         private readonly Dictionary<string, Store> _stores;
         private readonly Dictionary<string, LinkedTransaction> _transactions = [];
         private readonly Warnings _warnings = new();
 
-        public Run(JsonElement stores)
+        public Run(JsonElement stores, bool isKept)
         {
+            _isKept = isKept;
             _stores = stores.EnumerateObject().ToDictionary(s => s.Name, s => new Store(s.Name, this, s.Value.TryGetProperty("without", out _))
             {
                 Supports = [.. s.Value.GetProperty("supports").EnumerateArray().Select(f => f.GetString()!)],
@@ -146,7 +155,9 @@ public class RoutingTests
 
             Assert.Equal(exchanges.Select(e => (e.GetProperty("store").GetString()!, e.GetProperty("method").GetString()!, Sent(e))), _sent);
             Assert.True((step.TryGetProperty("warnings", out var warnings) ? warnings.GetArrayLength() : 0) == _warnings.Texts.Count, string.Join('\n', _warnings.Texts));
-            if (Text("state") is { } state)
+
+            // Core says "rolled back" also when a store without transactions keeps a write; a library says that it failed.
+            if ((Text("library") ?? (_isKept && Text("do") == "rollback" ? "failed" : Text("state"))) is { } state)
             {
                 Assert.Equal(state, transaction!.State.ToString(), ignoreCase: true);
             }

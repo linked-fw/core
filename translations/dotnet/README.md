@@ -204,9 +204,11 @@ await Person.Update(p => new Person { Knows = p.Knows.Add(jinx) }).For(customer)
 | an enum | one of its names, in camel case |
 | a shape class | a node of that shape |
 
-`Name` is `name` in the JSON. Where the type is not enough, `[Property]` has the options of SHACL: `Required`, `MinCount`, `MaxCount`, `MinLength`, `MaxLength`, `Pattern`, `MinInclusive`, `In`, `Datatype`, `NodeKind`, `Class`, `Contains`, `List` and more. One attribute serves literals and relations, as the C# type tells them apart. `Pattern` is a JavaScript regular expression, as every store reads it that way, with the flags `i`, `m`, `s` and `u`: `\d` is an ASCII digit, and `$` the very end. A property without `[Property]` is yours, and unknown to queries.
+`Name` is `name` in the JSON. Where the type is not enough, `[Property]` has the options of SHACL: `Required`, `MinCount`, `MaxCount`, `MinLength`, `MaxLength`, `Pattern`, `MinInclusive`, `In`, `Datatype`, `NodeKind`, `Class`, `Contains`, `List`, `LanguageIn`, `UniqueLang` and more. One attribute serves literals and relations, as the C# type tells them apart. `Pattern` is a JavaScript regular expression, as every store reads it that way, with JavaScript's flags but `v`: `\d` is an ASCII digit, and `$` the very end. A property without `[Property]` is yours, and unknown to queries.
 
 A subclass inherits properties and may narrow them, with `new`; the new declaration replaces the old one, so repeat a pattern, a range, a length or a list of allowed values you want to keep.
+
+`[Disallowed]` takes an inherited property away: a node of the subclass has no value for it.
 
 A path can use SPARQL's operators: `[Property("^<" + Schema.knows + ">/<" + Schema.name + ">")]`.
 
@@ -225,7 +227,7 @@ string same = Schema.Ns("jobTitle");
 var home = Person.Select(p => p.Name).Where(p => p.Homepage == Schema.Ns("Home"));
 ```
 
-A prefix that is not loaded is refused, never passed on. The id a query is about can have a prefix, in `For`, `ForAll`, `Exists` and `Delete`; an id in data or in a condition is taken as it is, so write `Prefix.ToFull` there. In a path of `[Property]` write IRIs in full: a prefix is stored as it is written, and a store that gets the shape from a sync finds no data for it.
+A prefix that is not loaded is refused, never passed on. The id a query is about can have a prefix, in `For`, `ForAll`, `Exists` and `Delete`; an id in data or in a condition is taken as it is, so write `Prefix.ToFull` there. A prefix in a path of `[Property]` is written out in the Turtle, the hash and a sync, so load it first.
 
 ## Queries
 
@@ -299,14 +301,14 @@ var byRef = Invoice.Select().Where(i => i.Customer == "https://my.app/node3");
 
 #### Missing values in a condition
 
-A comparison with a value the node does not have is false, `!=` too, and its negation is true. So `!(…)` keeps the nodes without the value, `All` fails for a member without it, and an `||` holds when one of its sides does.
+A comparison with a value the node does not have is false, `!=` too, and its negation is true. The store decides that, not this library. So `!(…)` keeps the nodes without the value, `All` fails for a member without it, and an `||` holds when one of its sides does.
 
 ```csharp
 var otherAddress = Person.Select(p => p.Name).Where(p => p.Email != "a@example.org");           // only people with an address
 var notThatOne = Person.Select(p => p.Name).Where(p => !(p.Email == "a@example.org"));          // also those without
 ```
 
-C# would find the people without an address in both. Between nodes, `p.Address != address` is the negation. A variable that is `null` asks for the absence of a value, as in C#; as the text to search for, or compared with `p` or `p.Id`, it is refused.
+C# would find the people without an address in both. A comparison over several values holds when one of them fits, and its negation when none does: `!(p.Knows.Each().Name == "Moa")` finds everybody without a Moa. Between nodes, `p.Address != address` is the negation. A variable that is `null` asks for the absence of a value, as in C#; as the text to search for, or compared with `p` or `p.Id`, it is refused.
 
 #### And, or
 
@@ -317,13 +319,14 @@ var or = Person.Select(p => p.Knows.Where(f => f.Name == "Jinx" || f.Email == nu
 
 #### Set filtering
 
-`Any` is core's `some`, `All` is `every`, and `!…Any` is `none`. `Each` is any member, core's implicit some.
+`Any` is core's `some`, `All` is `every`, and `!…Any` is `none`. `Each` is any member, core's implicit some. A `Where` before `Any`, `All` and `Contains` narrows the set first: every friend *with an address* below.
 
 ```csharp
 var implicitSome = Person.Select().Where(p => p.Knows.Each().Name == "Moa");
 var explicitSome = Person.Select().Where(p => p.Knows.Any(f => f.Name == "Moa"));
 var every = Person.Select().Where(p => p.Knows.All(f => f.Name == "Moa" || f.Name == "Jinx"));
 var none = Person.Select().Where(p => !p.Knows.Any(f => f.Name == "Moa"));
+var narrowed = Person.Select().Where(p => p.Knows.Where(f => f.Email != null).All(f => f.Name == "Moa"));
 ```
 
 #### Outer where chaining
@@ -484,7 +487,9 @@ using (QueryContext.Set("user", "https://my.app/user1"))
 }
 ```
 
-A `RemoteDataset` fills in the value when it sends the query, so send it within the scope. Without a value nothing is sent: `For` gives `null`, `Count` 0 and `Exists` `false`, as core does; a condition or a write is an `UnresolvedContextException`. `ToJson()` and other stores keep the name. `For` and `ForAll` read a value that is there when they are called, and `Remove(…)` one that is there when the JSON is written.
+A `RemoteDataset` fills in the value when it sends the query, so send it within the scope. Without a value nothing is sent: `For` gives `null`, `Count` 0 and `Exists` `false`, as core does; a condition or a write is an `UnresolvedContextException`. `ToJson()` and other stores keep the name. `For` and `ForAll` read a value that is there when they are called. `Remove(…)`, and a `ForAll` that had none, read it when the JSON is written.
+
+The properties of a context are values too, and the size of its sets: `p.Name == user.Name`, `p.Knows.Count > user.Knows.Count`, with `var user = QueryContext.Get<Person>("user")`. They need no value yet. Only its own properties: for what is behind them, give that node a context of its own.
 
 `Set` lasts until its result is disposed, and only from there on: set in a helper method that you await, it is gone when that method returns. Call it where the queries are.
 
@@ -527,6 +532,8 @@ var addRemove = Person
 var upsert = Person.Upsert(p => new Person { Name = "Quinn" }).For("https://my.app/node4");
 ```
 
+The answer has what was written. For a set that was added to or removed from it has the change: `row.Get<ChangedSet>("knows").Added`.
+
 `null` clears a property. An update has one target: `For`, `Where` or `ForAll`. It does not take an object, as that would write a `bool` or `int` nobody set over what is stored: name what changes, or use `NodeData`.
 
 #### Delete
@@ -535,7 +542,7 @@ var upsert = Person.Upsert(p => new Person { Name = "Quinn" }).For("https://my.a
 var deleted = Person.Delete("https://my.app/node1");
 var several = Person.Delete(["https://my.app/node1", "https://my.app/node2"]);
 var everyone = Person.DeleteAll();
-var drafts = Invoice.DeleteWhere(i => i.Status == InvoiceStatus.Draft);
+var drafts = Invoice.DeleteWhere(i => i.Status == InvoiceStatus.Draft);     // the same as DeleteAll().Where(…)
 var ofAnyShape = Shape.Delete(["https://my.app/node1", "https://my.app/node2"]);
 ```
 
@@ -553,7 +560,7 @@ await LinkedStorage.TransactionAsync(async tx =>
 
 Inside the function, give every query the `tx`. One that is awaited plainly runs outside the transaction, and lasts when it is rolled back; a warning says so.
 
-`await using var tx = LinkedStorage.Begin();` with `CommitAsync` and `RollbackAsync` is the same by hand. When the store gives no clear answer to the commit, `State` is `Unknown`: the writes last or they do not. Read them back.
+`await using var tx = LinkedStorage.Begin();` with `CommitAsync` and `RollbackAsync` is the same by hand. When the store gives no clear answer to the commit, `State` is `Unknown`: the writes last or they do not. Read them back. It is `Failed` when a part lasts: after a rollback, when a store without transactions has kept a write.
 
 ## Stores
 
@@ -628,7 +635,7 @@ var tasks = branch.Open("https://example.org/shape/Task").Select(["title"]);
 var alsoTasks = ShapeCatalog.With(branch, () => Shapes.Open("https://example.org/shape/Task").Select(["title"]));
 ```
 
-A query keeps the catalog it was made in, wherever it is sent. `With` is for code that does not know of catalogs: in the function, and in what it awaits, `Shapes.Open` knows the shapes of the catalog and those of the library, and no others. Requests that run beside it see nothing of it. A shape of a catalog has no class, so its queries go to the default store.
+A query keeps the catalog it was made in, wherever it is sent. `With` is for code that does not know of catalogs: in the function, and in what it awaits, `Shapes.Open` knows the shapes of the catalog and those of the library, and no others. Requests that run beside it see nothing of it. A shape of a catalog goes to the store of the class with its IRI, or with that of the nearest shape it extends, else to the default store.
 
 ## Whole graphs
 
@@ -716,18 +723,12 @@ Two shapes with the same IRI are refused, when they are registered.
 
 ## Common mistakes
 
-**The node outside a condition on members.** Within `Any`, `All` and the `Where` of a relation, the JSON has only paths of the member. `p.Name` is written as the *member's* name there:
+**The node outside a condition on members.** Within `Any`, `All`, `Where` and `Select` of a relation, the JSON has only paths of the member, so the outer node cannot be named there: `p.Knows.Any(f => f.Name == p.Name)` is refused. Use a value of the program, and select `p.Name` beside a sub-select:
 
 ```csharp
-// Not "a friend with my name": every friend has its own name, so this finds everyone with a friend that has a name.
-var wrong = Person.Select().Where(p => p.Knows.Any(f => f.Name == p.Name));
-
-// Your name is a value of the program.
 var myName = "Moa";
 var right = Person.Select().Where(p => p.Knows.Any(f => f.Name == myName));
 ```
-
-The TypeScript library writes the same, so a select is not refused. The condition of an update or a delete is, and so is the outer node itself: `p.Knows.Contains(p)`, `f => f == p`. The fields of a sub-select follow the same rule: select `p.Name` beside it.
 
 **An empty list of ids.** `ForAll(ids)` with no ids reads *every* node, as in TypeScript. If the list can be empty, check it first:
 
@@ -739,7 +740,7 @@ if (ids.Count > 0)
 }
 ```
 
-**A property of a context.** Avoid `p.Name == QueryContext.Get<Person>("user").Name`. The server looks `name` up on the shape you query, not on the shape of the context. When the two differ, it may refuse the query or read another property. Compare nodes instead where you can, `i.Customer == QueryContext.Get("user")`, or read the value first.
+**A property of a context, over a `RemoteDataset`.** `p.Name == QueryContext.Get<Person>("user").Name` is refused there, as a data server has contexts of its own. Compare nodes where you can, `i.Customer == QueryContext.Get("user")`, or read the value first.
 
 **`Take` twice.** A page only gets smaller, as in LINQ: `Take(3).Take(9)` is 3, and `One()` gives one node whatever `Take` follows. In TypeScript the last one wins.
 
@@ -764,13 +765,12 @@ if (ids.Count > 0)
 ## Good to know
 
 - `!` in `p.Address!.Street` is for the compiler: in a query, reading through a missing node gives nothing, and never throws.
-- A boolean property as a condition is a comparison: `p.Active == true`. Alone it is refused in most places, as the wire has no form for it there.
-- The size of a set comes first in a comparison or calculation, `p.Knows.Count > 2`, and two sizes cannot be combined.
+- Compare a boolean property, `p.Active == true`. Alone, and as the last part of `&&` or `||`, it is refused, as the wire has no form for it there.
+- The size of a set, `p.Knows.Count`, stands wherever a number does, but not in a list to look in.
 - Two calls of `Where` must both hold. `OrderBy` starts a new sort; `ThenBy` adds to it.
 - Integer division would cut off the fraction in C# but not in a store, so `l.Quantity / 2` is refused: write `l.Quantity / 2m`.
 - `DateTime.UtcNow` is the time at which the query is built, `Expr.Now()` the time at which it runs.
 - Numbers travel as doubles. A `long` that a double cannot hold is refused, not rounded; a `decimal` keeps the 15 to 17 digits of a double.
-- A property that a subclass hides with `[Disallowed]` keeps its other options in the metadata, with a `MaxCount` of 0.
 - A query of thousands of nested conditions is refused, as the stack has an end. Give a list instead: `names.Contains(p.Name)`.
 - `Pattern` and `Regex` in a query are JavaScript's syntax, as every store reads them; what only .NET knows is refused.
 - Shapes and expressions are read by reflection. The library is not annotated for trimming or native AOT; do not trim it.

@@ -339,7 +339,7 @@ public sealed class RemoteWriteTests : IDisposable
         using (QueryContext.Set("nobody", "urn:u"))
         {
             var byName = Person.Select().Where(p => p.Name == user.Name);
-            Assert.Contains("read the value first", (await Assert.ThrowsAsync<QueryException>(() => byName.ExecAsync(dataset))).Message, StringComparison.Ordinal);
+            Assert.Contains("Read the value first", (await Assert.ThrowsAsync<DatasetException>(() => byName.ExecAsync(dataset))).Message, StringComparison.Ordinal);
         }
 
         Assert.Empty(server.Received);
@@ -423,7 +423,7 @@ public sealed class RemoteWriteTests : IDisposable
         const string a = "https://example.org/a";
         await using var server = new TestServer(
             Node, "true", "[1]", "null", """{"deleted":[{"id":"https://example.org/b"}],"count":1}""", """{"deleted":[],"count":-3}""",
-            """{"deleted":[{"id":"https://example.org/a"}],"count":1}""");
+            """{"deleted":[{"id":"https://example.org/a"}],"count":1}""", Node, Node);
         var dataset = new RemoteDataset(server.Url);
         Assert.Equal("id", (await Assert.ThrowsAsync<AnswerException>(() => Person.Update(p => new Person { Name = "Moa" }).For(a).ExecAsync(dataset))).Field);
         await Assert.ThrowsAsync<AnswerException>(() => Person.DeleteAll().ExecAsync(dataset));
@@ -432,6 +432,9 @@ public sealed class RemoteWriteTests : IDisposable
         Assert.Equal("deleted", (await Assert.ThrowsAsync<AnswerException>(() => Person.Delete(a).ExecAsync(dataset))).Field);
         Assert.Equal("count", (await Assert.ThrowsAsync<AnswerException>(() => Person.Delete(a).ExecAsync(dataset))).Field);
         Assert.Equal(1, (await Person.Delete(a).ExecAsync(dataset)).Count);
+        var create = Person.Create(() => new Person { Name = "Moa" });
+        Assert.Equal("id", (await Assert.ThrowsAsync<AnswerException>(() => create.WithId(a).ExecAsync(dataset))).Field);
+        Assert.Equal("urn:a", (await create.WithId("urn:a").ExecAsync(dataset)).Id);
     }
 
     private static string MethodOf(Received request) => request.Line.Split(' ')[1].Split('/')[^1];

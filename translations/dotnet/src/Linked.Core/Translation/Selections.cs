@@ -43,11 +43,6 @@ internal static class Selections
             throw new QueryException("PreloadFor needs a relation: a property that holds nodes.");
         }
 
-        if (path.Filter is not null)
-        {
-            throw new QueryException("PreloadFor loads the whole relation. Filter in the query of the component instead.");
-        }
-
         return new SubSelectTerm(path, source.FieldShape, source.Selected.Fields, [], null, null) { IsPreload = true, Plan = source.Selected.Plan };
     }
 }

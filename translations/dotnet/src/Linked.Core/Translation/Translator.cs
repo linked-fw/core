@@ -34,13 +34,6 @@ internal sealed partial class Translator
         return Within(lambda, argument).ReadCondition(lambda);
     }
 
-    /// <summary>The condition of an update or a delete, where a path that means another node would change or remove far too much.</summary>
-    public static Term? WriteCondition(LambdaExpression lambda, ShapeMetadata shape)
-    {
-        var condition = Condition(lambda, shape);
-        return Terms.Contains(condition, Terms.IsOuter) ? throw Unsupported(lambda.Body, Terms.OuterNode) : condition;
-    }
-
     public static Selection Fields(LambdaExpression lambda, ShapeMetadata shape)
     {
         var selection = Fields(lambda, new PathTerm(shape));
@@ -108,7 +101,7 @@ internal sealed partial class Translator
 
     /// <summary>For a lambda whose paths start at a member: the nodes around it are outside now.</summary>
     private Translator AtMember(LambdaExpression lambda, Term member) => new(_scope
-        .ToImmutableDictionary(known => known.Key, known => known.Value is PathTerm path ? path with { IsOuter = true } : known.Value)
+        .ToImmutableDictionary(known => known.Key, known => known.Value is PathTerm ? new OuterTerm() : known.Value)
         .SetItem(lambda.Parameters[0], member));
 
     private Term? ReadCondition(LambdaExpression lambda)
@@ -121,7 +114,7 @@ internal sealed partial class Translator
                 : throw Unsupported(lambda.Body, "as a condition it is the same for every node. Leave it out, or compare a property.");
         }
 
-        if (!Terms.ReadsShape(term) && !Terms.Contains(term, Terms.IsAggregate))
+        if (!Terms.ReadsShape(term) && !Terms.Contains(term, t => t is ContextPathTerm || Terms.IsAggregate(t)))
         {
             throw Unsupported(lambda.Body, "the condition reads no property of the node.");
         }
@@ -216,15 +209,15 @@ internal sealed partial class Translator
         {
             case NothingTerm:
                 return (null, new NullPlan());
-            case PathTerm { IsOuter: true, Segments.IsEmpty: true }:
-                throw Unsupported(expression, "in a sub-select it would be written as the member. Select it beside the sub-select.");
             case PathTerm { Segments.IsEmpty: true, IsKey: false } when value is MemberExpression { Member.Name: nameof(Shape.Id) }:
                 return (null, new IdPlan());
             case SubSelectTerm { Fields: null }:
                 throw Unsupported(expression, "sorting and paging apply to a sub-select: end with .Select(…) or .SelectAll().");
             case CallTerm { IsSize: true } or PathTerm or SubSelectTerm:
                 break;
-            case CallTerm or ComputedPathTerm:
+            case ContextPathTerm { Property.IsMany: true }:
+                throw Unsupported(expression, "of a context, a row can hold single values. Read a set in a query of its own: Person.Select(p => p.NickNames).For(QueryContext.Get(\"user\")).");
+            case CallTerm or ComputedPathTerm or ContextPathTerm:
                 RejectFilters(term, expression);
                 break;
             case QuantifierTerm:
@@ -244,7 +237,7 @@ internal sealed partial class Translator
     {
         if (Terms.Contains(term, t => t is PathTerm { Filter: not null }))
         {
-            throw Unsupported(expression, "it reads a filtered set. In a condition, put the filter in Any(…) or All(…).");
+            throw Unsupported(expression, "it reads a filtered set. In a condition, put the filter in Any(…) or All(…): p.Friends.Any(f => a && b).");
         }
     }
 
@@ -269,6 +262,11 @@ internal sealed partial class Translator
 
     private Term Read(Expression expression)
     {
+        if (Start(expression) is { } start && _scope.GetValueOrDefault(start) is OuterTerm)
+        {
+            throw Unsupported(expression, Terms.OuterNode);
+        }
+
         if (expression is ParameterExpression parameter && _scope.TryGetValue(parameter, out var argument))
         {
             return argument;
@@ -296,6 +294,22 @@ internal sealed partial class Translator
                 new ListTerm([.. list.Initializers.Select(i => Translate(i.Arguments[0]))]),
             _ => throw Unsupported(expression, "it has no counterpart in a query."),
         };
+    }
+
+    /// <summary>What a chain of properties starts at, when that is the parameter of a lambda.</summary>
+    private static ParameterExpression? Start(Expression expression)
+    {
+        while (expression is MemberExpression or UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.TypeAs })
+        {
+            if ((expression is MemberExpression member ? member.Expression : ((UnaryExpression)expression).Operand) is not { } inner)
+            {
+                return null;
+            }
+
+            expression = inner;
+        }
+
+        return expression as ParameterExpression;
     }
 
     private Term Member(MemberExpression member)
@@ -372,12 +386,6 @@ internal sealed partial class Translator
 
     private static Term ReadProperty(Term receiver, string label, Expression expression, Type? declaring = null)
     {
-        if (receiver is ContextTerm or ContextPathTerm && QueryContext.Find(((receiver as ContextTerm)?.Name ?? (receiver as ContextPathTerm)?.Name)!) is null)
-        {
-            // Without one, core does not know the shape and refuses it, and cannot read the JSON.
-            throw Unsupported(expression, "a property of a context can be read once the context has a value: QueryContext.Set.");
-        }
-
         switch (receiver)
         {
             case PathTerm { Shape: { } shape } path:
@@ -388,9 +396,8 @@ internal sealed partial class Translator
                 throw Unsupported(expression, $"{catalog} does not hold the shape <{missing}> of these nodes.");
             case ContextTerm context when declaring is not null:
                 return ContextPath(context.Name, declaring);
-            case ContextPathTerm context when declaring is not null:
-                // Only the last label reaches the wire (SPEC section 15).
-                return ContextPath(context.Name, declaring);
+            case ContextPathTerm:
+                throw Unsupported(expression, "of a context, a query reads the own properties only. Give the node in between a context of its own.");
             default:
                 throw Unsupported(expression, "its properties cannot be read here.");
         }
@@ -465,7 +472,7 @@ internal sealed partial class Translator
         var test = Translate(conditional.Test);
         return test is LiteralTerm { Value: bool known }
             ? Translate(known ? conditional.IfTrue : conditional.IfFalse)
-            : Called("IF", conditional, test, Choice(conditional.IfTrue), Choice(conditional.IfFalse));
+            : new CallTerm("IF", test, Choice(conditional.IfTrue), Choice(conditional.IfFalse));
     }
 
     private Term Binary(BinaryExpression binary)
@@ -477,7 +484,7 @@ internal sealed partial class Translator
             case ExpressionType.OrElse or ExpressionType.Or when IsCondition(binary):
                 return Terms.Or(Translate(binary.Left), Translate(binary.Right));
             case ExpressionType.Coalesce:
-                return Called("COALESCE", binary, [Choice(binary.Left), .. Alternatives(binary.Right)]);
+                return CallTerm.Of("COALESCE", [Choice(binary.Left), .. Alternatives(binary.Right)]);
             case ExpressionType.Equal:
                 return Compare("=", binary);
             case ExpressionType.NotEqual:
@@ -523,18 +530,9 @@ internal sealed partial class Translator
 
         var type = Nullable.GetUnderlyingType(binary.Type) ?? binary.Type;
         return Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal
-            ? Called(name, binary, Translate(binary.Left), Translate(binary.Right))
+            ? new CallTerm(name, Translate(binary.Left), Translate(binary.Right))
             : throw Unsupported(binary, "a query calculates with numbers only.");
     }
-
-    /// <summary>
-    /// Only the first operand can be a size: core writes a later one without the count, as if the relation itself were meant
-    /// (SPEC section 19).
-    /// </summary>
-    private static CallTerm Called(string name, Expression expression, params Term[] arguments) =>
-        arguments.Skip(1).Any(a => a is CallTerm { IsSize: true })
-            ? throw Unsupported(expression, "the size of a set can only come first: write p.Friends.Count > p.Age, not p.Age < p.Friends.Count. Two sizes cannot be combined.")
-            : new CallTerm(name, arguments);
 
     /// <summary>A value to choose from. Core writes a relation in this place as an empty object (SPEC section 19).</summary>
     private Term Choice(Expression expression) => Translate(expression) switch
@@ -631,7 +629,7 @@ internal sealed partial class Translator
         new($"`{Local.Show(expression)}` cannot be used in a query: {reason}");
 
     private static QueryException ListIsWhole(Term list, Expression expression) =>
-        Unsupported(expression, $"the list '{((PathTerm)list).Last!.Label}' is read whole, its members in order. Select it, and work with the result.");
+        Unsupported(expression, $"the list '{(list is ContextPathTerm of ? of.Property : ((PathTerm)list).Last!).Label}' is read whole, its members in order. Select it, and work with the result.");
 }
 
 /// <summary>The object a composite group key is: each member with the path it stands for.</summary>

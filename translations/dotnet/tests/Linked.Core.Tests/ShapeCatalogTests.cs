@@ -148,9 +148,4 @@ public class ShapeCatalogTests
         var many = Enumerable.Range(0, 5000).Select(i => new { id = $"urn:{i}", extends = new { id = $"urn:{i + 1}" } });
         Assert.Throws<ShapeException>(() => ShapeCatalog.FromJson(JsonSerializer.Serialize(many)));
     }
-
-    /// <summary>The case shape-hash.shapes/Sparse of the next contract: move it to the other cases once the pinned one has it.</summary>
-    [Fact]
-    public void A_shape_given_as_data_that_says_little() =>
-        Assert.Equal("67cf6e1d89358795a98911b07033f2dac8da1b85bebbb5f14cc4be4e5ce1b708", ShapeHash.Of(GivenAsData.Sparse));
 }

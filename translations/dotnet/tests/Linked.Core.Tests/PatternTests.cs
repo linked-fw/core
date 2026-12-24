@@ -80,7 +80,7 @@ public class PatternTests
     [InlineData(@"\_", "u")]
     [InlineData("a}", "u")]
     [InlineData(@"\p{Script=Greek}", "u")]
-    [InlineData("a", "g")]
+    [InlineData("a", "v")]
     public void Is_refused_when_it_is_none(string pattern, string? flags) =>
         Assert.Throws<ShapeException>(() =>
         {
@@ -97,8 +97,10 @@ public class PatternTests
     [Fact]
     public void Flags_are_kept_in_the_order_of_JavaScript()
     {
-        Assert.Equal("imsu", JavaScriptPattern.Flags("usmi"));
-        Assert.Throws<ShapeException>(() => JavaScriptPattern.Flags("g"));
+        Assert.Equal("dgimsuy", JavaScriptPattern.Flags("yusmigd"));
+        Assert.Equal("ims", JavaScriptPattern.ShaclFlags("gimsu"));
+        Assert.Null(JavaScriptPattern.ShaclFlags("gu"));
+        Assert.Throws<ShapeException>(() => JavaScriptPattern.Flags("v"));
         Assert.Throws<ShapeException>(() => JavaScriptPattern.Flags("ii"));
     }
 }

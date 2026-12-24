@@ -117,6 +117,9 @@ internal static class WhereCases
         ["boolean-property"] = () => Person.Select(p => p.Name).Where(p => p.IsRealPerson!.Value && p.Name == "Moa"),
         ["boolean-property-not"] = () => Person.Select(p => p.Name).Where(p => !p.IsRealPerson!.Value),
         ["boolean-property-or"] = () => Person.Select(p => p.Name).Where(p => p.IsRealPerson!.Value || p.Name == "Moa"),
+        ["boolean-property-nested"] = () => Person.Select(p => p.Name)
+            .Where(p => p.IsRealPerson!.Value && p.Name == "Semmy" || p.Hobby == "Chess" && p.Name == "Jinx"),
+        ["boolean-property-not-and"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && !p.IsRealPerson!.Value),
     };
 
     public static readonly Feature WhereQuantifiersCases = new("where.quantifiers")
@@ -147,6 +150,20 @@ internal static class WhereCases
         ["none-of-not"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Any(f => !(f.Hobby == "Chess"))),
         ["every-of-not"] = () => Person.Select(p => p.Name).Where(p => p.Friends.All(f => !(f.Hobby == "Chess"))),
         ["in-expression"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name!.Length > 3)),
+        ["boolean-property"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.IsRealPerson!.Value && f.Name == "Moa")),
+        ["boolean-property-every"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Any(f => !f.IsRealPerson!.Value)),
+        ["filtered-some"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Any(f => f.Name == "Moa")),
+        ["filtered-none"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Where(f => f.Hobby == "Chess").Any(f => f.Name == "Moa")),
+        ["filtered-every"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").All(f => f.Name == "Moa")),
+        ["filtered-every-not"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Where(f => f.Hobby == "Chess").All(f => f.Name == "Moa")),
+        ["filtered-equals"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Contains(Entity<Person>("p2"))),
+        ["filtered-nested"] = () => Person.Select(p => p.Name)
+            .Where(p => p.Friends.Where(f => f.Hobby == "Chess").All(f => f.Friends.Any(g => g.Name == "Moa"))),
+        ["filtered-cast"] = () => Person.Select(p => p.Name).Where(p => p.Pets.OfType<Dog>().Where(d => d.GuardDogLevel > 1).Any(d => d.BestFriend != null)),
+        ["filtered-path"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Each().Name == "Moa"),
+        ["filtered-earlier"] = () => Person.Select(p => p.Name)
+            .Where(p => p.Friends.Where(f => f.Hobby == "Chess").Each().Friends.Any(f => f.Name == "Moa")),
+        ["outer-alone"] = () => Person.Select(p => p.Name).Where(p => p.Friends.All(_ => p.Name == "Moa")),
     };
 
     public static readonly Feature WhereQuantifierNestingCases = new("where.quantifier-nesting")
@@ -262,6 +279,16 @@ internal static class WhereCases
         ["nested"] = () => Person.Select(p => p.Name).Where(p => p.BestFriend!.Friends.Count > 1),
         ["in-quantifier"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Friends.Count > 1)),
         ["and"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Count > 1 && p.Name == "Moa"),
+        ["second"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Semmy" && p.Friends.Count > 1),
+        ["not"] = () => Person.Select(p => p.Name).Where(p => !(p.Friends.Count > 1)),
+        ["one-of"] = () => Person.Select(p => p.Name).Where(p => new[] { 1, 2 }.Contains(p.Friends.Count)),
+        ["not-one-of"] = () => Person.Select(p => p.Name).Where(p => Expr.NotOneOf(p.Friends.Count, 1, 2)),
+        ["two-sizes"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Count > p.NickNames.Count),
+        ["against-property"] = () => Metric.Select(m => m.Count).Where(m => m.Scores.Count > m.Count),
+        ["argument"] = () => Metric.Select(m => m.Count).Where(m => m.Count > m.Scores.Count),
+        ["argument-equals"] = () => Metric.Select(m => m.Count).Where(m => m.Count == m.Scores.Count),
+        ["in-filter"] = () => Person.Select(p => p.Friends.Where(f => f.Friends.Count > 1).Each().Name),
+        ["filtered"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Name == "Moa").Count() > 1),
     };
 
     public static readonly Feature WhereSpecialLabelsCases = new("where.special-labels")

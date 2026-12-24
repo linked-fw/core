@@ -12,6 +12,9 @@ public static class Owl
     /// <summary><c>owl:DataProperty</c></summary>
     public const string DataProperty = Namespace + "DataProperty";
 
+    /// <summary><c>owl:DatatypeProperty</c></summary>
+    public const string DatatypeProperty = Namespace + "DatatypeProperty";
+
     /// <summary><c>owl:equivalentClass</c></summary>
     public const string equivalentClass = Namespace + "equivalentClass";
 

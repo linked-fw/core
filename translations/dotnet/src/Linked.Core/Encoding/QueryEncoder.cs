@@ -120,9 +120,18 @@ internal static class QueryEncoder
 
         if (!model.Subjects.IsEmpty)
         {
-            json.Key("subjects").Array(model.Subjects, (w, id) => w.String(id));
+            json.Key("subjects").Array(model.Subjects, (w, node) => w.String(Id(node)));
         }
     }
+
+    /// <summary>The IRI of a node, where the JSON has no place for a context: it is the node that the context has now.</summary>
+    public static string Id(Term node) => node switch
+    {
+        ReferenceTerm reference => reference.Id,
+        ContextTerm context => QueryContext.Find(context.Name)
+            ?? throw new UnresolvedContextException(context.Name),
+        _ => throw new QueryException("Only existing nodes can be named here: use Node.Ref."),
+    };
 
     /// <summary>A node an envelope is about: its IRI as a plain string, or a context.</summary>
     public static void Target(JsonWriter json, Term target)
@@ -133,7 +142,7 @@ internal static class QueryEncoder
         }
         else
         {
-            TermEncoder.Value(json, target, null);
+            TermEncoder.Value(json, target, Shapes.Root);
         }
     }
 
@@ -205,7 +214,7 @@ internal static class QueryEncoder
         if (key.Value is not PathTerm path)
         {
             w.Key("value");
-            TermEncoder.Value(w, key.Value, null);
+            TermEncoder.Value(w, key.Value, shape);
             w.Key("direction").String(Direction(key.Descending));
             return;
         }
@@ -239,18 +248,16 @@ internal static class QueryEncoder
         };
         if (path is null)
         {
-            // Computed values are written without the casts of their paths (SPEC section 19).
             json.Object(w =>
             {
                 w.Key("value");
-                TermEncoder.Value(w, field.Value, null);
+                TermEncoder.Value(w, field.Value, shape);
                 CustomKey(w, field.Name);
             });
             return;
         }
 
-        // The size of a filtered relation is written without the filter (SPEC section 19).
-        var filter = isSize ? null : path.Filter;
+        var filter = path.Filter;
         var fields = subSelect?.Fields ?? [];
         var shapeId = subSelect is null || fields.IsEmpty || subSelect.Shape.Id == path.Last?.ValueShape ? null : subSelect.Shape.Id;
         var hasPaging = subSelect is not null && (subSelect.Limit is not null || subSelect.Offset is not null || !subSelect.Sort.IsEmpty);

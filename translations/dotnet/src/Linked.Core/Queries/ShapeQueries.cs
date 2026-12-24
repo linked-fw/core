@@ -77,9 +77,9 @@ public static class ShapeQueries
         public static DeleteQuery Delete(IEnumerable<NodeId> nodes) => Linked<T>.Delete(nodes);
 
         /// <summary>Deletes every instance.</summary>
-        public static DeleteManyQuery DeleteAll() => Linked<T>.DeleteAll();
+        public static DeleteManyQuery<T> DeleteAll() => Linked<T>.DeleteAll();
 
         /// <summary>Deletes the instances that meet a condition.</summary>
-        public static DeleteManyQuery DeleteWhere(Expression<Func<T, bool>> condition) => Linked<T>.DeleteWhere(condition);
+        public static DeleteManyQuery<T> DeleteWhere(Expression<Func<T, bool>> condition) => Linked<T>.DeleteWhere(condition);
     }
 }

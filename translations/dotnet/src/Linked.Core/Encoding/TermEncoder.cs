@@ -8,10 +8,9 @@ namespace Linked;
 internal static class TermEncoder
 {
     /// <summary>
-    /// The labels of a path. With <paramref name="start"/>, <c>as(Shape)</c> marks where the path takes a property that the
-    /// shape it has reached does not have; without, it is the labels alone.
+    /// The labels of a path. <c>as(Shape)</c> marks where it takes a property that the shape it has reached does not have.
     /// </summary>
-    public static string Path(ImmutableArray<PropertyMetadata> segments, ShapeMetadata? start)
+    public static string Path(IReadOnlyList<PropertyMetadata> segments, ShapeMetadata start)
     {
         var text = new StringBuilder();
         var current = start;
@@ -22,7 +21,7 @@ internal static class TermEncoder
                 text.Append('.');
             }
 
-            if (current is not null && current.Find(segment.Label)?.Id != segment.Id)
+            if (current.Find(segment.Label)?.Id != segment.Id)
             {
                 var declaring = segment.DeclaringShape;
                 text.Append("as(").Append(declaring, declaring.LastIndexOf('/') + 1, declaring.Length - declaring.LastIndexOf('/') - 1).Append(").");
@@ -30,17 +29,14 @@ internal static class TermEncoder
             }
 
             text.Append(segment.Label);
-            if (current is not null && segment.ValueShapeMetadata is { } next)
-            {
-                current = next;
-            }
+            current = segment.ValueShapeMetadata ?? current;
         }
 
         return text.ToString();
     }
 
-    /// <summary>Writes a value. Without <paramref name="start"/> its paths are written without casts.</summary>
-    public static void Value(JsonWriter json, Term term, ShapeMetadata? start)
+    /// <summary>Writes a value. Its paths start at <paramref name="start"/>, and so does a property of a context (SPEC section 15).</summary>
+    public static void Value(JsonWriter json, Term term, ShapeMetadata start)
     {
         Depth.Check();
         switch (term)
@@ -64,7 +60,7 @@ internal static class TermEncoder
                 json.Object(w => w.Key("@ctx").String(context.Name));
                 break;
             case ContextPathTerm path:
-                json.Object(w => w.Key("@ctx").String(path.Name).Key("@path").String(path.Property.Label));
+                json.Object(w => w.Key("@ctx").String(path.Name).Key("@path").String(Path([path.Property], start)));
                 break;
             case PathTerm path:
                 json.Object(w => w.Key("@path").String(Path(path.Segments, start)));
@@ -73,7 +69,7 @@ internal static class TermEncoder
                 Value(json, computed.Path, start);
                 break;
             case CallTerm call:
-                CheckOperands(call, start);
+                CheckOperands(call);
                 call = Days(call);
                 json.Array(w =>
                 {
@@ -104,12 +100,14 @@ internal static class TermEncoder
             case QuantifierTerm quantifier:
                 Quantifier(json, quantifier, shape);
                 break;
+            case CallTerm { Name: "and" or "or" or "not", Arguments: var parts } when parts.Any(p => p is PathTerm):
+                // A boolean property has no object form, so what holds it takes the form of a value (SPEC section 6).
+                Value(json, term, shape);
+                break;
             case CallTerm { Name: "and" } and:
-                CheckOperands(and, shape);
                 And(json, and, shape);
                 break;
             case CallTerm { Name: "or" } or:
-                CheckOperands(or, shape);
                 json.Object(w => w.Key("or").Array(or.Arguments, (x, part) => Part(x, part, shape)));
                 break;
             case CallTerm { Name: "not" } not:
@@ -173,14 +171,7 @@ internal static class TermEncoder
                 foreach (var part in JavaScriptKeys.InOrder(and.Arguments, part => SingleKey(part, shape)!))
                 {
                     w.Key(SingleKey(part, shape)!);
-                    if (part is CallTerm comparison)
-                    {
-                        Comparison(w, Days(comparison), shape);
-                    }
-                    else
-                    {
-                        w.String(Path(((PathTerm)part).Segments, shape));
-                    }
+                    Comparison(w, Days((CallTerm)part), shape);
                 }
             });
             return;
@@ -191,8 +182,6 @@ internal static class TermEncoder
 
     private static string? SingleKey(Term condition, ShapeMetadata shape) => condition switch
     {
-        // A boolean property on its own is {"@path": …}, and merges under that key (SPEC section 19).
-        PathTerm => "@path",
         CallTerm { Arguments: [PathTerm path, ..] } comparison when IsComparison(comparison.Name) => Path(path.Segments, shape),
         _ => null,
     };
@@ -225,32 +214,28 @@ internal static class TermEncoder
         json.Object(w =>
         {
             w.Key(key + (every ? ".every" : quantifier.Negated ? ".none" : ".some"));
-            Part(w, Terms.NoFlag(predicate), members);
+            if (every && predicate is PathTerm)
+            {
+                // "None is not active". On its own a boolean property is an "and" of one.
+                Value(w, new CallTerm("and", predicate), members);
+            }
+            else
+            {
+                Part(w, Terms.NoFlag(predicate), members);
+            }
         });
     }
 
-    private static void CheckOperands(CallTerm call, ShapeMetadata? start)
+    private static void CheckOperands(CallTerm call)
     {
-        if (call.Name is "and" or "or")
+        if (call is { Name: "and" or "or", Arguments: [not PathTerm, var second] })
         {
-            Terms.NoFlag(call.Arguments[1]);
+            // After another bare property it is written, as core does.
+            Terms.NoFlag(second);
         }
         else if (call.Name == "IF")
         {
             Terms.NoFlag(call.Arguments[0]);
         }
-
-        // Outside a condition a path is written without its casts. Of sets, core does that for these calls only.
-        if (start is null && call.Arguments.Any(a => a switch
-        {
-            PathTerm path => IsCastSet(path) && call.Name is not ("=" or "!=" or "count" or "min" or "max"),
-            CallTerm { IsSize: true, Arguments: [PathTerm path] } => IsCastSet(path) && !IsComparison(call.Name),
-            _ => false,
-        }))
-        {
-            throw new QueryException("A set read as another shape cannot be part of a computed value. Compute it in a sub-select: p.Pets.OfType<Dog>().Select(d => …).");
-        }
     }
-
-    private static bool IsCastSet(PathTerm path) => path.IsMany && Path(path.Segments, Shapes.Get(path.Segments[0].DeclaringShape)).Contains("as(", StringComparison.Ordinal);
 }

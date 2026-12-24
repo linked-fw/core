@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Text.Json;
 
 namespace Linked;
@@ -22,6 +23,7 @@ public sealed class Row
 
     /// <summary>
     /// A field, in the type its property has in the shape class: a node, and each of several, is a <see cref="Row"/>.
+    /// For a set that an update added to or removed from, it is a <see cref="ChangedSet"/>.
     /// </summary>
     /// <exception cref="AnswerException">The answer has no such field, or its value does not fit the property.</exception>
     public object? this[string name]
@@ -29,12 +31,7 @@ public sealed class Row
         get
         {
             var (value, place) = (Find(name), _place.Field(name));
-            return _shape?.Find(name) switch
-            {
-                { List: false, IsRelation: true, IsMany: var isMany } => Nodes(value, place, isMany),
-                { Member.PropertyType: var type } => AnswerReader.Read(value, type, place),
-                _ => AnswerReader.Natural(value, place),
-            };
+            return IsChange(name, value) ? Change(value, place) : Read(value, place);
         }
     }
 
@@ -47,6 +44,12 @@ public sealed class Row
     {
         ArgumentNullException.ThrowIfNull(name);
         var (value, place) = (Find(name), _place.Field(name));
+        if (typeof(T) == typeof(ChangedSet))
+        {
+            return IsChange(name, value) ? (T)(object)Change(value, place)
+                : throw place.Wrong("has no added and removed values: an update answers so for a set it added to or removed from.");
+        }
+
         var element = ValueType.SetElement(typeof(T));
         if (typeof(T) == typeof(string) && _shape?.Find(name) is { IsRelation: true })
         {
@@ -67,6 +70,24 @@ public sealed class Row
     public override string ToString() => _json.GetRawText();
 
     private JsonElement Find(string name) => AnswerReader.Field(_json, name, _place);
+
+    private object? Read(JsonElement value, Place place) => _shape?.Find(place.Name) switch
+    {
+        { List: false, IsRelation: true, IsMany: var isMany } => Nodes(value, place, isMany),
+        { Member.PropertyType: var type } => AnswerReader.Read(value, type, place),
+        _ => AnswerReader.Natural(value, place),
+    };
+
+    private bool IsChange(string name, JsonElement value) => value.ValueKind == JsonValueKind.Object && (_shape?.Find(name) is null or { IsMany: true })
+        && new[] { "added", "removed" }.All(key => value.TryGetProperty(key, out var members) && members.ValueKind == JsonValueKind.Array);
+
+    private ChangedSet Change(JsonElement value, Place place)
+    {
+        return new(Members("added"), Members("removed"));
+
+        // Both are lists of the property, so they read as it does.
+        List<object?> Members(string key) => [.. ((IEnumerable)Read(value.GetProperty(key), place)!).Cast<object?>()];
+    }
 
     /// <summary>The nodes under a relation, each read by the shape the relation leads to.</summary>
     private object? Nodes(JsonElement value, Place place, bool isMany)

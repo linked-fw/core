@@ -169,6 +169,17 @@ public class Restated : Unsealed
     public new IReadOnlyList<string> Unlimited { get; set; } = [];
 }
 
+[Shape(Ns.Field + "Translated", Package = Packages.FieldNotes)]
+public class Translated : Shape
+{
+    [Property(Ns.Field + "title", LanguageIn = ["nl", "en-GB"], UniqueLang = true)]
+    public IReadOnlyList<string> Title { get; set; } = [];
+
+    /// <summary><c>sh:flags</c> holds <c>i</c>, <c>m</c> and <c>s</c> only, in this order.</summary>
+    [Property(Ns.Field + "code", Pattern = "^a.b$", PatternFlags = "sgmi")]
+    public IReadOnlyList<string> Code { get; set; } = [];
+}
+
 [Shape(Ns.Field + "Resealed", Package = Packages.FieldNotes)]
 public class Resealed : Restated
 {

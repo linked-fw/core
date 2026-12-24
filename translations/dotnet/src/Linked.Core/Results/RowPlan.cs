@@ -194,8 +194,6 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
 
     public override string? Problem => selected.Value switch
     {
-        var value when Terms.Contains(value, Terms.IsOuter) =>
-            $"`{source}` reads the node outside the sub-select, and the answer has it of the member. Select it beside the sub-select.",
         SubSelectTerm { Plan: { } inner } when inner.Problem is { } problem => problem,
         PathTerm { IsMany: true, IsKey: false } when !IsList && !isGrouped && type != typeof(object) =>
             $"`{source}` can have several values in one row, and a {type.Name} holds one. Write a list: p.Friends.Each(f => f.Name).",

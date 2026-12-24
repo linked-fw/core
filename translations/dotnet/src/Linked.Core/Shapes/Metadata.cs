@@ -80,6 +80,9 @@ public sealed class ShapeMetadata
     /// <summary>The shape of the base class; <see cref="Shape"/> itself has none.</summary>
     public ShapeMetadata? Parent { get; }
 
+    /// <summary>The IRI a shape of a catalog says it extends. The catalog may not hold that one, and then <see cref="Parent"/> is not it.</summary>
+    internal string? Extends { get; init; }
+
     /// <summary>The shapes this one extends, the nearest first; the last is <see cref="Shape"/>.</summary>
     public IReadOnlyList<ShapeMetadata> SuperShapes => Parent is null ? [] : [Parent, .. Parent.SuperShapes];
 
@@ -231,6 +234,12 @@ public sealed record PropertyMetadata
     /// <summary>The flags of the pattern.</summary>
     public string? PatternFlags { get; internal init; }
 
+    /// <summary>The languages a text may be in; null when the property does not say.</summary>
+    public IReadOnlyList<string>? LanguageIn { get; internal init; }
+
+    /// <summary>Whether a node has at most one text in each language; null when the property does not say.</summary>
+    public bool? UniqueLang { get; internal init; }
+
     /// <summary>The fewest characters.</summary>
     public int? MinLength { get; internal init; }
 
@@ -269,9 +278,6 @@ public sealed record PropertyMetadata
 
     /// <summary>The C# property; the two every node has are none.</summary>
     internal System.Reflection.PropertyInfo? Member { get; init; }
-
-    /// <summary>Whether the declaration itself says how many values there may be, as a single-valued C# type does.</summary>
-    internal bool StatesMaxCount { get; init; }
 
     /// <summary>Whether the C# type promises a value, as <c>string</c> does and <c>string?</c> does not.</summary>
     internal bool MustHaveValue { get; init; }

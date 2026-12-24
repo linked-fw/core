@@ -163,6 +163,7 @@ internal static class MutationCases
         ["where"] = () => Metric.Update(m => new Metric { Count = m.Count + 1 }).Where(m => m.Count < 10),
         ["dates"] = () => Metric.Update(m => new Metric { Count = m.JoinedOn!.Value.Year }).For(Entity("m1")),
         ["aggregate"] = () => Metric.Update(p => new Metric { Count = Expr.Count() }).For(Entity("m1")),
+        ["size"] = () => Metric.Update(m => new Metric { Count = m.Count + m.Scores.Count }).For(Entity("m1")),
     };
 
     public static readonly Feature UpdateBulkCases = new("update.bulk")
@@ -175,7 +176,11 @@ internal static class MutationCases
         ["where-computed"] = () => Person.Update(p => new Person { Hobby = "Archived" }).Where(p => p.Name!.Length > 3),
         // Two targets in core, of which the last counts. Here an update takes one, so these are the queries that result.
         ["all-after-one"] = () => Person.Update(p => new Person { Hobby = "Chess" }).ForAll(),
-        ["one-after-where"] = () => Person.Update(p => new Person { Hobby = "Chess" }).For(Entity("p1")),
+        ["one-after-where"] = () => Person.Update(p => new Person { Hobby = "Chess" }).Where(p => p.Name == "Moa").For(Entity("p1")),
+        ["all-after-where"] = () => Person.Update(p => new Person { Hobby = "Chess" }).Where(p => p.Name == "Moa").ForAll(),
+        ["where-after-all"] = () => Person.Update(p => new Person { Hobby = "Chess" }).ForAll().Where(p => p.Name == "Moa"),
+        ["where-twice"] = () => Person.Update(p => new Person { Hobby = "Chess" }).Where(p => p.Name == "Moa").Where(p => p.Hobby == "Go"),
+        ["where-node"] = () => Person.Update(p => new Person { Hobby = "Chess" }).Where(p => p == Entity("p1") && p.Name == "Moa"),
         ["one-after-one"] = () => Person.Update(p => new Person { Hobby = "Chess" }).For(Entity("p2")),
     };
 
@@ -206,6 +211,8 @@ internal static class MutationCases
         ["builder-ids"] = () => Person.Delete(Entity("p1")),
         ["none"] = () => Person.Delete([]),
         ["no-mode"] = () => Person.Delete([]),
+        ["where-twice"] = () => Person.DeleteWhere(p => p.Name == "Moa").Where(p => p.Hobby == "Go"),
+        ["where-after-all"] = () => Person.DeleteAll().Where(p => p.Name == "Moa"),
     };
 
     public static readonly Feature DeleteShapelessCases = new("delete.shapeless")
@@ -255,6 +262,17 @@ internal static class MutationCases
         ["mixed-kind"] = () => Article.Update(p => new Article { Sources = new object[] { "x", Entity("p1") } }).For(Entity("a1")),
         ["equals-not-checked"] = () => Article.Update(p => new Article { PublishedOn = new DateOnly(2024, 1, 2), UpdatedAt = new DateTime(2024, 1, 1) })
             .For(Entity("a1")),
+        ["deep"] = () =>
+        {
+            // The mistake is at the twelfth level.
+            var person = new NodeData { { "isRealPerson", "true" } };
+            for (var level = 0; level < 11; level++)
+            {
+                person = new NodeData { { "bestFriend", person } };
+            }
+
+            return Person.Create(person);
+        },
     };
 
     public static readonly Feature ValidationPatternCases = new("validation.patterns")

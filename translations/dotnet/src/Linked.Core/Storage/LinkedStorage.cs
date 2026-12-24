@@ -166,9 +166,9 @@ public static class LinkedStorage
 
     internal static IDataset? DefaultDataset => _routes.Default;
 
-    /// <summary>The dataset of a shape, or the default one without a shape, or for one of a catalog, which has no class to route.</summary>
+    /// <summary>The dataset of a shape, or the default one without a shape.</summary>
     internal static IDataset RequireDataset(ShapeMetadata? shape) =>
-        (shape is null or { Catalog: not null } ? _routes.Default : GetDatasetForShapeClass(shape.Type)) ?? throw NoDataset(shape);
+        (shape switch { null => _routes.Default, { Catalog: null } => GetDatasetForShapeClass(shape.Type), _ => ByIri(shape) }) ?? throw NoDataset(shape);
 
     /// <summary>Every dataset, for a read that no shape sends to one of them.</summary>
     internal static IReadOnlyList<IDataset> RequireDatasets() => GetDatasets() is { Count: > 0 } known ? known : throw NoDataset(null);
@@ -177,6 +177,24 @@ public static class LinkedStorage
     internal static IDataset RequireOnlyDataset(string what) => RequireDatasets() is [var only]
         ? only
         : throw new DatasetException($"{what} names no shape, so nothing says which of the {GetDatasets().Count} datasets is meant. Name it: query.ExecAsync(dataset).");
+
+    /// <summary>The dataset of a shape of a catalog. It has no class, so its IRI says it, or that of the nearest shape it extends.</summary>
+    private static IDataset? ByIri(ShapeMetadata shape)
+    {
+        var (otherwise, pins) = _routes;
+        for (var at = shape; at is not null; at = at.Parent)
+        {
+            foreach (var iri in new[] { at.Id, at.Extends })
+            {
+                if (iri is not null && pins.Find(p => Shapes.IriOf(p.Shape) == iri).Dataset is { } dataset)
+                {
+                    return dataset;
+                }
+            }
+        }
+
+        return otherwise;
+    }
 
     private static DatasetException NoDataset(ShapeMetadata? shape) => new(
         $"No dataset is set{(shape is null ? "" : " for " + shape.Name)}: call LinkedStorage.SetDefaultDataset(…) when the program starts, or name one: query.ExecAsync(dataset).");

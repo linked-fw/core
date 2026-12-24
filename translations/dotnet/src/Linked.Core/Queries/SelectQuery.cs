@@ -40,7 +40,7 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
     {
         ArgumentNullException.ThrowIfNull(condition);
         var term = Translator.Condition(condition, Model.Shape);
-        return With(Model.Open() with { Where = Model.Where is null ? term : term is null ? Model.Where : Terms.And(Model.Where, term) });
+        return With(Model with { Where = Model.Where is null ? term : term is null ? Model.Where : Terms.And(Model.Where, term) });
     }
 
     /// <summary>Leaves out the instances of another shape.</summary>
@@ -86,28 +86,25 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
         // The limit of One is not a page to stay within: the answer is one node anyway.
         var page = Model is { One: true, Subject: null, NullSubject: false } ? null : Model.Limit;
         var (offset, limit) = Paging.Take(Model.Offset, page, Paging.Check(count));
-        return With(Model.Open() with { Offset = offset, Limit = limit });
+        return With(Model with { Offset = offset, Limit = limit });
     }
 
     /// <summary>Skips this many.</summary>
     public TSelf Skip(int count)
     {
         var (offset, limit) = Paging.Skip(Model.Offset, Model.Limit, Paging.Check(count));
-        return With(Model.Open() with { Offset = offset, Limit = limit });
+        return With(Model with { Offset = offset, Limit = limit });
     }
 
     /// <summary>Reads the first instance: the answer is one row, or null when there is none.</summary>
-    public OneQuery<T, TRow> One() => new(Model.Open() with { Limit = 1, One = true }, Plan);
+    public OneQuery<T, TRow> One() => new(Model with { Limit = 1, One = true }, Plan);
 
     /// <summary>Reads one node: the answer is its row, or null when there is no such node. For <c>null</c> the answer is null.</summary>
     /// <param name="node">Its IRI, a prefixed name, a reference, or a context.</param>
     public OneQuery<T, TRow> For(NodeId? node)
     {
         var subject = node?.ToSubject(Iris.Resolve);
-
-        // Only a context without a value takes an earlier For(null) back (SPEC section 7).
-        var isNobody = subject is null || (Model.NullSubject && subject is not ContextTerm);
-        return new(Model.Open() with { Subject = subject, Subjects = [], One = true, NullSubject = isNobody }, Plan);
+        return new(Model with { Subject = subject, Subjects = [], One = true, NullSubject = subject is null }, Plan);
     }
 
     /// <summary>Reads these nodes; without any, all instances.</summary>
@@ -117,7 +114,7 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
     public SelectQuery<T, TRow> ForAll(IEnumerable<NodeId> nodes)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        return new(Model.Open() with { Subjects = [.. nodes.Select(n => n.ToIri(Iris.Resolve))], Subject = null, One = false }, Plan);
+        return new(Model with { Subjects = [.. nodes.Select(n => n.ToSubject(Iris.Resolve))], Subject = null, One = false, NullSubject = false }, Plan);
     }
 
     /// <summary>Reads these nodes; without any, all instances.</summary>
@@ -129,7 +126,7 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
 
     /// <summary>Reads from these named graphs only. <see cref="Graphs"/> has the names every store knows.</summary>
     /// <param name="graphs">Absolute IRIs.</param>
-    public TSelf From(params NodeId[] graphs) => With(Model.Open() with { Graphs = GraphNames.Read(graphs) });
+    public TSelf From(params NodeId[] graphs) => With(Model with { Graphs = GraphNames.Read(graphs) });
 
     /// <summary>
     /// Groups the instances by a value, or by several with <c>new { … }</c>. In a query expression: <c>group p by p.Hobby into g</c>.
@@ -142,14 +139,14 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
             throw new QueryException("GroupBy cannot come after Select: a grouped row holds keys and aggregates only. Group first, then select.");
         }
 
-        return GroupQuery<TKey, T>.Of(Model.Open(), key);
+        return GroupQuery<TKey, T>.Of(Model, key);
     }
 
     /// <summary>Counts the instances. The selection, sorting and paging have no part in it.</summary>
-    public CountQuery Count() => new(Model.Open());
+    public CountQuery Count() => new(Model);
 
     /// <summary>Whether there is any instance. The selection, sorting and paging have no part in it.</summary>
-    public AskQuery Exists() => new(Model.Shape, Model.Open());
+    public AskQuery Exists() => new(Model.Shape, Model);
 
     /// <inheritdoc/>
     public override string ToJson() => QueryEncoder.Select(Model);
@@ -176,7 +173,7 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
 
     private TSelf With(SelectModel model) => Self(model);
 
-    private TSelf Exclude(Exclusion exclusion) => With(Model.Open() with { Minus = Model.Minus.Add(exclusion) });
+    private TSelf Exclude(Exclusion exclusion) => With(Model with { Minus = Model.Minus.Add(exclusion) });
 
     private TSelf Sort<TKey>(Expression<Func<T, TKey>> key, bool descending, bool isFirst)
     {
@@ -187,12 +184,12 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
             throw new QueryException($"`{Local.Show(key.Body)}` cannot be sorted by: it is an aggregate. Group first, then sort the groups.");
         }
 
-        if (term is PathTerm { Last.List: true } or not (PathTerm or CallTerm))
+        if (term is PathTerm { Last.List: true } or CallTerm { Arguments: [ContextPathTerm] } or not (PathTerm or CallTerm))
         {
             throw new QueryException($"`{Local.Show(key.Body)}` cannot be sorted by: it is no single value of the node.");
         }
 
-        return With(Model.Open() with { Sort = isFirst ? [new SortKey(term, descending)] : Model.Sort.Add(new SortKey(term, descending)) });
+        return With(Model with { Sort = isFirst ? [new SortKey(term, descending)] : Model.Sort.Add(new SortKey(term, descending)) });
     }
 }
 
@@ -238,7 +235,7 @@ public sealed class SelectQuery<T, TRow> : ShapeQuery<T, TRow, IReadOnlyList<TRo
     /// <summary>Selects every property of the shape: a row is an instance of the class.</summary>
     public SelectQuery<T, T> SelectAll() => Selecting<T>(Selections.All(Model.Shape));
 
-    private SelectQuery<T, TNew> Selecting<TNew>(Selection selection) => new(Model.Open() with { Fields = selection.Fields }, selection.Plan);
+    private SelectQuery<T, TNew> Selecting<TNew>(Selection selection) => new(Model with { Fields = selection.Fields }, selection.Plan);
 
     private protected override SelectQuery<T, TRow> Self(SelectModel model) => new(model, Plan);
 
@@ -286,7 +283,7 @@ public sealed class OneQuery<T, TRow> : ShapeQuery<T, TRow, TRow?, OneQuery<T, T
     /// <summary>Selects every property of the shape: a row is an instance of the class.</summary>
     public OneQuery<T, T> SelectAll() => Selecting<T>(Selections.All(Model.Shape));
 
-    private OneQuery<T, TNew> Selecting<TNew>(Selection selection) => new(Model.Open() with { Fields = selection.Fields }, selection.Plan);
+    private OneQuery<T, TNew> Selecting<TNew>(Selection selection) => new(Model with { Fields = selection.Fields }, selection.Plan);
 
     private protected override OneQuery<T, TRow> Self(SelectModel model) => new(model, Plan);
 
@@ -322,7 +319,7 @@ public sealed class CountQuery : LinkedQuery<long>, ITransactional
     internal override bool IsAnswered => _model.IsAboutNobody;
 
     /// <summary>Counts in these named graphs only.</summary>
-    public CountQuery From(params NodeId[] graphs) => new(_model.Open() with { Graphs = GraphNames.Read(graphs) });
+    public CountQuery From(params NodeId[] graphs) => new(_model with { Graphs = GraphNames.Read(graphs) });
 
     /// <inheritdoc/>
     public override string ToJson() => QueryEncoder.Count(_model);
@@ -362,7 +359,7 @@ public sealed class AskQuery : LinkedQuery<bool>, ITransactional
     internal override bool IsAnswered => _model.IsAboutNobody;
 
     /// <summary>Asks in these named graphs only.</summary>
-    public AskQuery From(params NodeId[] graphs) => new(_shape, _model.Open() with { Graphs = GraphNames.Read(graphs) });
+    public AskQuery From(params NodeId[] graphs) => new(_shape, _model with { Graphs = GraphNames.Read(graphs) });
 
     /// <inheritdoc/>
     public override string ToJson() => QueryEncoder.Ask(_shape, _model);

@@ -230,7 +230,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
                 Keep(dataset);
                 return result;
             }
-            catch (Exception error) when (error is not (UnresolvedContextException or RemoteDatasetException { MayHaveRun: false }))
+            catch (Exception error) when (error is not (UnresolvedContextException or DatasetException { IsSent: false } or RemoteDatasetException { MayHaveRun: false }))
             {
                 // Refused or half done: only a data server says that nothing was.
                 Keep(dataset);

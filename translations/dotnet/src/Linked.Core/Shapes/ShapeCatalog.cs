@@ -163,7 +163,8 @@ internal sealed class CatalogReader(ShapeCatalog catalog, IReadOnlyDictionary<st
 
         var shape = given[id];
         var parent = Shapes.Root;
-        if (Reference(shape, "extends", id) is { } extends)
+        var extends = Reference(shape, "extends", id);
+        if (extends is not null)
         {
             if (read.ContainsKey(extends) || given.ContainsKey(extends))
             {
@@ -187,6 +188,7 @@ internal sealed class CatalogReader(ShapeCatalog catalog, IReadOnlyDictionary<st
             Name = Text(shape, "label", id) is { Length: > 0 } name ? name : id[(id.LastIndexOfAny(['/', '#', ':']) + 1)..],
             Description = ShapeReader.TextOrNull(Text(shape, "description", id)),
             TargetClass = Reference(shape, "targetClass", id),
+            Extends = extends,
             Closed = Flag(shape, "closed", id),
             IgnoredProperties = [.. Items(shape, "ignoredProperties", id).Select(p => Reference(p, id))],
             Dependent = Flag(shape, "dependent", id) == true,
@@ -247,6 +249,9 @@ internal sealed class CatalogReader(ShapeCatalog catalog, IReadOnlyDictionary<st
             LessThanOrEquals = Reference(property, "lessThanOrEquals", at),
             Pattern = pattern,
             PatternFlags = flags,
+            LanguageIn = Given(property, "languageIn") is null ? null
+                : [.. Items(property, "languageIn", at).Select(l => l.ValueKind == JsonValueKind.String ? l.GetString()! : throw Wrong(at, "languageIn"))],
+            UniqueLang = Flag(property, "uniqueLang", at),
             MinLength = Whole(property, "minLength", at),
             MaxLength = Whole(property, "maxLength", at),
             MinInclusive = Number(property, "minInclusive", at),

@@ -70,6 +70,9 @@ public class DatasetException : InvalidOperationException
         : base(message, inner)
     {
     }
+
+    /// <summary>False when the library itself refused the query, so that no store has seen it.</summary>
+    internal bool IsSent { get; init; } = true;
 }
 
 /// <summary>An answer that does not fit the query it is for.</summary>

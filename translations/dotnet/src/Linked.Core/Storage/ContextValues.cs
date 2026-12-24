@@ -20,7 +20,7 @@ internal static class ContextValues
     /// <summary>The query with a node for each context.</summary>
     /// <param name="query">DSL-JSON. All but the contexts stays as it is, byte for byte.</param>
     /// <param name="missing">The first context without a value, with whether the query is about that one; null when all have one.</param>
-    /// <exception cref="QueryException">The query reads a property of a context.</exception>
+    /// <exception cref="DatasetException">The query reads a property of a context.</exception>
     public static string Fill(string query, out (string Name, bool IsSubject)? missing)
     {
         missing = null;
@@ -99,8 +99,9 @@ internal static class ContextValues
         ahead.Read();
         if (ahead.TokenType != JsonTokenType.EndObject)
         {
-            throw new QueryException(
-                $"The query reads a property of the context \"{name}\", which a data server cannot: read the value first, and compare with that.");
+            throw new DatasetException(
+                $"The query reads a property of the context \"{name}\", which a data server cannot do: its contexts are its own. Read the value first and use it in the query.")
+            { IsSent = false };
         }
 
         reader = ahead;

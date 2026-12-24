@@ -33,6 +33,8 @@ public partial class StoreTests
             exchanges = new(step.GetProperty("exchanges").EnumerateArray());
             var sent = exchanges.Select(e => e.GetProperty("request")).ToList();
             JsonElement answer = default;
+            using var user = step.TryGetProperty("contexts", out var contexts) && contexts.TryGetProperty("user", out var node)
+                ? QueryContext.Set("user", node.GetString()!) : null;
             var error = await Record.ExceptionAsync(async () => answer = await CallAsync(dataset, step));
 
             // Where core is silent or says less, the contract has a rule for libraries.
@@ -159,9 +161,18 @@ public partial class StoreTests
             "RemoteDatasetUnauthorizedError" => typeof(RemoteDatasetUnauthorizedException),
             "RemoteDatasetUnreachableError" => typeof(RemoteDatasetUnreachableException),
             "GraphQueryError" => typeof(GraphQueryException),
+            "UnresolvedContextError" => typeof(UnresolvedContextException),
             _ => typeof(DatasetException),
         }, error.GetType());
-        if (Text("message") is { } message)
+        if (error is UnresolvedContextException unset)
+        {
+            Assert.Equal("user", unset.Name);
+        }
+        else if (error is DatasetException { InnerException: null } && Text("message") is { } path && path.Contains("query context", StringComparison.Ordinal))
+        {
+            Assert.Contains("Read the value first", error.Message, StringComparison.Ordinal);
+        }
+        else if (Text("message") is { } message)
         {
             Assert.StartsWith(message, error.Message, StringComparison.Ordinal);
             Assert.True(message == error.Message || error is RemoteDatasetException { MayHaveRun: true }, error.Message);

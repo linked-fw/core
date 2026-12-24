@@ -121,7 +121,7 @@ public static class TransactionExtensions
 {
     /// <summary>
     /// The same query, as part of the transaction a store knows by this id: for a program that talks to the store itself.
-    /// With <see cref="LinkedStorage.Begin"/> it is not needed. It comes last: the result cannot be built on.
+    /// With <see cref="LinkedStorage.Begin"/> it is not needed. What is built on the result stays in the transaction.
     /// </summary>
     public static TQuery InTransaction<TQuery>(this TQuery query, string transactionId)
         where TQuery : LinkedQuery, ITransactional
@@ -138,13 +138,4 @@ public static class TransactionExtensions
             : current is null || current == transactionId ? joining.WithTransaction(transactionId)
             : throw new QueryException($"This query already runs in transaction \"{current}\"; it cannot be sent in \"{transactionId}\" as well.");
     }
-
-    /// <summary>A model to make another query from. In core such a query leaves the transaction without a word.</summary>
-    internal static SelectModel Open(this SelectModel model) => Open(model, model.TransactionId);
-
-    internal static WriteModel Open(this WriteModel model) => Open(model, model.TransactionId);
-
-    private static TModel Open<TModel>(TModel model, string? transactionId) => transactionId is null
-        ? model
-        : throw new QueryException("InTransaction comes last: finish the query first.");
 }

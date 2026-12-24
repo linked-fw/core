@@ -19,7 +19,7 @@ public sealed class CreateQuery<T> : LinkedQuery<T>, ITransactional
     public CreateQuery<T> WithId(string id)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
-        return new(_model.Open() with { Data = _model.Data with { Id = id } });
+        return new(_model with { Data = _model.Data with { Id = id } });
     }
 
     /// <inheritdoc/>
@@ -42,8 +42,15 @@ public sealed class CreateQuery<T> : LinkedQuery<T>, ITransactional
 
     internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
     {
+        dataset ??= LinkedStorage.RequireDataset(Route);
         var node = await SendAsync(dataset, (d, json, token) => d.CreateQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
         var id = AnswerReader.Id(node, Place.Answer);
+        if (dataset is RemoteDataset && _model.Data.Id is { } asked)
+        {
+            // Another kind of store may give the node an id of its own.
+            AnswerReader.RequireNode(node, new ReferenceTerm(asked));
+        }
+
         return typeof(T) == typeof(Row)
             ? new Row(node, _model.Shape, Place.Answer)
             : NodePlan.Fill(node, id, Place.Answer, _model.Shape, mustHaveAll: false);
@@ -68,24 +75,23 @@ public sealed class UpdateQuery<T> : LinkedQuery, ITransactional
     {
         ArgumentNullException.ThrowIfNull(node);
         RequireNoTarget();
-        return new(_model.Open() with { Target = node.ToSubject(Iris.ResolveTarget) });
+        return new(_model with { Target = node.ToSubject(Iris.ResolveTarget) });
     }
 
     /// <summary>Changes every instance.</summary>
     public UpdateQuery<T> ForAll()
     {
         RequireNoTarget();
-        return new(_model.Open() with { All = true });
+        return new(_model with { All = true });
     }
 
-    /// <summary>Changes the instances that meet a condition, and those given before.</summary>
+    /// <summary>Changes only the instances that meet a condition, and those given before.</summary>
     public UpdateQuery<T> Where(Expression<Func<T, bool>> condition)
     {
         ArgumentNullException.ThrowIfNull(condition);
-        var term = Translator.WriteCondition(condition, _model.Shape)
+        var term = Translator.Condition(condition, _model.Shape)
             ?? throw new QueryException("This condition holds for every node. To change them all, say so with ForAll().");
-        RequireNoTarget(besides: _model.Where);
-        return new(_model.Open() with { Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
+        return new(_model with { All = false, Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
     }
 
     /// <inheritdoc/>
@@ -108,10 +114,10 @@ public sealed class UpdateQuery<T> : LinkedQuery, ITransactional
         return null;
     }
 
-    // In core the last target replaces the others, so a condition written first would vanish and more nodes would change.
-    private void RequireNoTarget(Term? besides = null)
+    // Only one of them fits in the JSON, and dropping the other would change more nodes than the program says.
+    private void RequireNoTarget()
     {
-        if (_model.Target is not null || _model.All || _model.Where != besides)
+        if (_model.All || _model.Where is not null)
         {
             throw new QueryException("An update has one target: For(node), Where(…) or ForAll(). To check a node first, use Where(p => p.Id == node && …).");
         }
@@ -231,7 +237,9 @@ public sealed class DeleteQuery : LinkedQuery<DeleteResult>, ITransactional
 }
 
 /// <summary>Deletes the instances of a shape: all, or those that meet a condition. A store does not answer which they were.</summary>
-public sealed class DeleteManyQuery : LinkedQuery, ITransactional
+/// <typeparam name="T">The shape.</typeparam>
+public sealed class DeleteManyQuery<T> : LinkedQuery, ITransactional
+    where T : Shape
 {
     private readonly DeleteModel _model;
 
@@ -241,22 +249,21 @@ public sealed class DeleteManyQuery : LinkedQuery, ITransactional
 
     internal override ShapeMetadata? Route => _model.Shape;
 
+    /// <summary>Deletes only the instances that meet this condition too.</summary>
+    public DeleteManyQuery<T> Where(Expression<Func<T, bool>> condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        var term = Translator.Condition(condition, _model.Shape!)
+            ?? throw new QueryException("This condition holds for every node. To delete them all, say so with DeleteAll().");
+        return new(_model with { All = false, Where = _model.Where is null ? term : Terms.And(_model.Where, term) });
+    }
+
     /// <inheritdoc/>
     public override string ToJson() => MutationEncoder.Write(_model);
 
-    internal static DeleteManyQuery OfAll(ShapeMetadata shape) => new(new DeleteModel(WriteData.Writable(shape)) { All = true });
+    internal static DeleteManyQuery<T> OfAll(ShapeMetadata shape) => new(new DeleteModel(WriteData.Writable(shape)) { All = true });
 
-    internal static DeleteManyQuery OfMatches(ShapeMetadata shape, LambdaExpression condition)
-    {
-        ArgumentNullException.ThrowIfNull(condition);
-        return new(new DeleteModel(WriteData.Writable(shape))
-        {
-            Where = Translator.WriteCondition(condition, shape)
-                ?? throw new QueryException("This condition holds for every node. To delete them all, say so with DeleteAll()."),
-        });
-    }
-
-    LinkedQuery ITransactional.WithTransaction(string id) => new DeleteManyQuery(_model with { TransactionId = id });
+    LinkedQuery ITransactional.WithTransaction(string id) => new DeleteManyQuery<T>(_model with { TransactionId = id });
 
     internal override async Task<object?> RunAsync(IDataset? dataset, CancellationToken cancellationToken)
     {

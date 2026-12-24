@@ -87,7 +87,7 @@ public sealed class GroupQuery<TKey, T>
         }
 
         var keys = Keys(_group.Key).Select(key => fields.FirstOrDefault(f => Rows.Same(f.Value, key))?.Name
-            ?? throw new QueryException($"The key '{TermEncoder.Path(((PathTerm)key).Segments, null)}' must be selected too: new {{ g.Key, … }}.")).ToImmutableArray();
+            ?? throw new QueryException($"The key '{((PathTerm)key).Labels}' must be selected too: new {{ g.Key, … }}.")).ToImmutableArray();
         foreach (var field in fields.Where(f => !keys.Contains(f.Name!)))
         {
             if (!Terms.Contains(field.Value, Terms.IsAggregate) || Rows.ReadsMember(field.Value))
@@ -153,14 +153,14 @@ public sealed class GroupedQuery<TRow> : LinkedQuery<IReadOnlyList<TRow>>, ITran
     public GroupedQuery<TRow> Take(int count)
     {
         var (offset, limit) = Paging.Take(_model.Offset, _model.Limit, Paging.Check(count));
-        return new(_model.Open() with { Offset = offset, Limit = limit }, _plan);
+        return new(_model with { Offset = offset, Limit = limit }, _plan);
     }
 
     /// <summary>Skips this many rows.</summary>
     public GroupedQuery<TRow> Skip(int count)
     {
         var (offset, limit) = Paging.Skip(_model.Offset, _model.Limit, Paging.Check(count));
-        return new(_model.Open() with { Offset = offset, Limit = limit }, _plan);
+        return new(_model with { Offset = offset, Limit = limit }, _plan);
     }
 
     /// <inheritdoc/>
@@ -170,11 +170,11 @@ public sealed class GroupedQuery<TRow> : LinkedQuery<IReadOnlyList<TRow>>, ITran
     {
         Rows.CheckCondition(condition, _model.Fields!.Value);
         var having = _model.Grouping!.Having is { } before ? Terms.And(before, condition) : condition;
-        return new(_model.Open() with { Grouping = _model.Grouping with { Having = having } }, _plan);
+        return new(_model with { Grouping = _model.Grouping with { Having = having } }, _plan);
     }
 
     internal GroupedQuery<TRow> Order(IEnumerable<SortKey> keys) =>
-        new(_model.Open() with { Grouping = _model.Grouping! with { Order = [.. keys.Select(Named)] } }, _plan);
+        new(_model with { Grouping = _model.Grouping! with { Order = [.. keys.Select(Named)] } }, _plan);
 
     LinkedQuery ITransactional.WithTransaction(string id) => new GroupedQuery<TRow>(_model with { TransactionId = id }, _plan);
 
@@ -191,7 +191,7 @@ public sealed class GroupedQuery<TRow> : LinkedQuery<IReadOnlyList<TRow>>, ITran
     }
 
     private GroupedQuery<TRow> ThenOrder(SortKey key) =>
-        new(_model.Open() with { Grouping = _model.Grouping! with { Order = _model.Grouping.Order.Add(Named(key)) } }, _plan);
+        new(_model with { Grouping = _model.Grouping! with { Order = _model.Grouping.Order.Add(Named(key)) } }, _plan);
 
     private (string Field, bool Descending) Named(SortKey key) =>
         (_model.Fields!.Value.FirstOrDefault(f => Rows.Same(f.Value, key.Value))?.Name
@@ -229,7 +229,7 @@ internal static class Rows
 
         switch (condition)
         {
-            case PathTerm or QuantifierTerm or SubSelectTerm:
+            case PathTerm or QuantifierTerm or SubSelectTerm or ContextPathTerm:
             case CallTerm when Terms.IsAggregate(condition):
                 throw new QueryException("A condition on groups can use the fields of their row only: select the value too.");
             case CallTerm call:
@@ -245,7 +245,7 @@ internal static class Rows
     private static string Text(Term term)
     {
         var json = new JsonWriter();
-        TermEncoder.Value(json, term, null);
+        TermEncoder.Value(json, term, Shapes.Root);
         return json.ToString();
     }
 }

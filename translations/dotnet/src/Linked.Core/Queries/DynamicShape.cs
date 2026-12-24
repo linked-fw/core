@@ -69,8 +69,8 @@ public sealed class DynamicShape
     public DeleteQuery Delete(IEnumerable<NodeId> nodes) => DeleteQuery.OfNodes(Metadata, nodes);
 
     /// <summary>Deletes every instance.</summary>
-    public DeleteManyQuery DeleteAll() => DeleteManyQuery.OfAll(Metadata);
+    public DeleteManyQuery<Shape> DeleteAll() => DeleteManyQuery<Shape>.OfAll(Metadata);
 
     /// <summary>Deletes the instances that meet a condition.</summary>
-    public DeleteManyQuery DeleteWhere(Expression<Func<Shape, bool>> condition) => DeleteManyQuery.OfMatches(Metadata, condition);
+    public DeleteManyQuery<Shape> DeleteWhere(Expression<Func<Shape, bool>> condition) => DeleteAll().Where(condition);
 }

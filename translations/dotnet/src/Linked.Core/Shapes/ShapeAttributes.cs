@@ -97,6 +97,7 @@ public sealed class PropertyAttribute(string path) : Attribute
     private bool? _required;
     private bool? _contains;
     private bool? _deactivated;
+    private bool? _uniqueLang;
     private bool? _displayHidden;
 
     /// <summary>The path of the property.</summary>
@@ -170,8 +171,20 @@ public sealed class PropertyAttribute(string path) : Attribute
     /// <summary>A regular expression, in JavaScript's syntax, that every string must match somewhere.</summary>
     public string? Pattern { get; set; }
 
-    /// <summary>The flags of <see cref="Pattern"/>: any of <c>i</c>, <c>m</c>, <c>s</c>.</summary>
+    /// <summary>
+    /// The flags of <see cref="Pattern"/>: any of <c>i</c> (upper and lower case are the same), <c>m</c> (<c>^</c> and <c>$</c> match at
+    /// each line), <c>s</c> (a dot matches the end of a line too) and <c>u</c> (whole Unicode characters). Stored shapes keep the first three.
+    /// </summary>
     public string? PatternFlags { get; set; }
+
+    /// <summary>
+    /// The languages a text may be in, such as <c>["nl", "en-GB"]</c>. Stored with the shape for the server; this library sends texts
+    /// without a language and does not check it.
+    /// </summary>
+    public string[]? LanguageIn { get; set; }
+
+    /// <summary>A node has at most one text in each language. Stored with the shape for the server, not checked here.</summary>
+    public bool UniqueLang { get => _uniqueLang ?? false; set => _uniqueLang = value; }
 
     /// <summary>The fewest characters of a string.</summary>
     public int MinLength { get => _minLength ?? 0; set => _minLength = value; }
@@ -236,14 +249,12 @@ public sealed class PropertyAttribute(string path) : Attribute
 
     internal bool? GivenDeactivated => _deactivated;
 
+    internal bool? GivenUniqueLang => _uniqueLang;
+
     internal bool? GivenDisplayHidden => _displayHidden;
 }
 
 /// <summary>On a property that hides an inherited one: instances of this shape may not have it.</summary>
-/// <remarks>
-/// It works by a maximum of 0, and only where the hidden declaration states a maximum itself: a single-valued type or
-/// <see cref="PropertyAttribute.MaxCount"/>. For a list of any length, or a declaration that takes its maximum from its own
-/// base, it changes nothing: such values are still accepted. All libraries for Linked shapes agree on this.
-/// </remarks>
+/// <remarks>It has a maximum of 0 values then: queries can still name it, and data that gives it a value is refused.</remarks>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class DisallowedAttribute : Attribute;

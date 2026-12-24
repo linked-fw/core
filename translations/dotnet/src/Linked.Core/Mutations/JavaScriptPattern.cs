@@ -53,8 +53,11 @@ internal static partial class JavaScriptPattern
     /// <exception cref="ShapeException">A flag is unknown or given twice.</exception>
     public static string? Flags(string? flags) =>
         string.IsNullOrEmpty(flags) ? null
-        : flags.Distinct().Count() == flags.Length && flags.All("imsu".Contains) ? string.Concat(flags.Order())
-        : throw new ShapeException($"The pattern flags \"{flags}\" are wrong: use any of i, m, s and u, each once.");
+        : flags.Distinct().Count() == flags.Length && flags.All("dgimsuy".Contains) ? string.Concat(flags.Order())
+        : throw new ShapeException($"The pattern flags \"{flags}\" are wrong: use any of i, m, s and u, each once. (d, g and y change nothing here, and v has another notation for sets, which .NET cannot read.)");
+
+    /// <summary>The flags SHACL has too. The others are about searching on, or about JavaScript's own notation.</summary>
+    public static string? ShaclFlags(string? flags) => flags is null ? null : ShapeReader.TextOrNull(string.Concat(flags.Where("ims".Contains)));
 
     /// <summary>Says early, when the shape is declared, that a pattern is no regular expression.</summary>
     /// <exception cref="ShapeException">It is none.</exception>

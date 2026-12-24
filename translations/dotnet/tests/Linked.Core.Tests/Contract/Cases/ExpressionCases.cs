@@ -155,6 +155,8 @@ internal static class ExpressionCases
         ["subselect-deep"] = () => Person.Select(p => p.Friends.Select(f => f.BestFriend!.Select(b => new { X = b.Name + "!" }))),
         ["cast"] = () => Person.Select(p => new { X = ((Dog)p.FirstPet!).GuardDogLevel + 1 }),
         ["sort-cast"] = () => Person.Select(p => p.Name).OrderBy(p => ((Dog)p.FirstPet!).GuardDogLevel + 1),
+        ["update-cast"] = () => Person.Update(p => new Person { Hobby = ((Dog)p.FirstPet!).GuardDogLevel!.ToString() }).For(Entity("p1")),
+        ["size-argument"] = () => Article.Select(a => new { Total = a.WordCount + a.Sections.Count }),
     };
 
     public static readonly Feature ExprWhereCases = new("expr.where")

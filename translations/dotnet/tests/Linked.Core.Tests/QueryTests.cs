@@ -159,8 +159,11 @@ public class QueryTests
     public void A_boolean_property_alone_is_a_condition_only_where_core_writes_one()
     {
         Expect(p => p.IsRealPerson == true, """{"isRealPerson":true}""");
-        Expect(p => p.Name == "Moa" && !p.IsRealPerson!.Value, """{"and":[{"name":"Moa"},{"not":{"@path":"isRealPerson"}}]}""");
-        Expect(p => p.Friends.Any(f => !f.IsRealPerson!.Value), """{"friends.some":{"not":{"@path":"isRealPerson"}}}""");
+        Expect(p => p.Name == "Moa" && !p.IsRealPerson!.Value, """{"and":[{"name":"Moa"},["not",{"@path":"isRealPerson"}]]}""");
+        Expect(p => p.Friends.Any(f => !f.IsRealPerson!.Value), """{"friends.some":["not",{"@path":"isRealPerson"}]}""");
+        Expect(p => p.Friends.Where(f => f.IsRealPerson!.Value && f.Name == "a").Any(f => f.Hobby == "x"),
+            """{"friends.some":{"and":[["and",{"@path":"isRealPerson"},["=",{"@path":"name"},"a"]],{"hobby":"x"}]}}""");
+        Expect(p => p.IsRealPerson!.Value && p.BestFriend!.IsRealPerson!.Value, """["and",{"@path":"isRealPerson"},{"@path":"bestFriend.isRealPerson"}]""");
         Refuses(() => Person.Select().Where(p => p.IsRealPerson!.Value), "== true");
         Refuses(() => Person.Select().Where(p => p.Name == "Moa" && p.IsRealPerson!.Value), "== true");
         Refuses(() => Person.Select().Where(p => p.IsRealPerson!.Value && p.Friends.Any(f => f.Name == "Moa")), "== true");
@@ -185,16 +188,25 @@ public class QueryTests
     }
 
     [Fact]
-    public void Nothing_follows_a_transaction()
+    public void What_is_built_on_a_query_in_a_transaction_stays_in_it()
     {
-        Assert.EndsWith(",\"txId\":\"t1\"}", Person.Select().InTransaction("t1").InTransaction("t1").ToJson(), StringComparison.Ordinal);
-        Refuses(() => Person.Select().InTransaction("t1").Where(p => p.Name == "Moa"), "comes last");
-        Refuses(() => Person.Select().InTransaction("t1").Take(1), "comes last");
-        Refuses(() => Person.Select().InTransaction("t1").Count(), "comes last");
-        Refuses(() => Person.Select().InTransaction("t1").Exists(), "comes last");
-        Refuses(() => Person.Update(_ => new Person { Name = "Moa" }).InTransaction("t1").ForAll(), "comes last");
-        Refuses(() => Person.Create(() => new Person { Name = "Moa" }).InTransaction("t1").WithId("urn:a"), "comes last");
-        Refuses(() => Person.Select().GroupBy(p => p.Hobby).Select(g => new { g.Key }).InTransaction("t1").Skip(1), "comes last");
+        Assert.All(
+            new LinkedQuery[]
+            {
+                Person.Select().InTransaction("t1").InTransaction("t1"),
+                Person.Select().InTransaction("t1").Where(p => p.Name == "Moa"),
+                Person.Select().InTransaction("t1").Select(p => p.Name).OrderBy(p => p.Name).Take(1),
+                Person.Select().InTransaction("t1").Count(),
+                Person.Select().InTransaction("t1").Exists(),
+                Person.Select().InTransaction("t1").For("urn:moa").Exists(),
+                Person.Update(_ => new Person { Name = "Moa" }).InTransaction("t1").ForAll(),
+                Person.Update(_ => new Person { Name = "Moa" }).InTransaction("t1").For("urn:moa"),
+                Person.Create(() => new Person { Name = "Moa" }).InTransaction("t1").WithId("urn:a"),
+                Person.DeleteAll().InTransaction("t1").Where(p => p.Name == "Moa"),
+                Person.Select().InTransaction("t1").GroupBy(p => p.Hobby).Select(g => new { g.Key }),
+                Person.Select().GroupBy(p => p.Hobby).Select(g => new { g.Key }).InTransaction("t1").Skip(1),
+            },
+            query => Assert.EndsWith(",\"txId\":\"t1\"}", query.ToJson(), StringComparison.Ordinal));
     }
 
     [Fact]
@@ -360,8 +372,8 @@ public class QueryTests
             Assert.Contains("""[{"@ctx":"reader"}]""", Person.Delete(user).ToJson(), StringComparison.Ordinal);
         }
 
-        Assert.Throws<QueryException>(() => Person.Select().ForAll(user));
-        Assert.Contains("QueryContext.Set", Assert.Throws<QueryException>(removal.ToJson).Message, StringComparison.Ordinal);
+        Assert.Throws<UnresolvedContextException>(() => Person.Select().ForAll(user).ToJson());
+        Assert.Contains("QueryContext.Set", Assert.Throws<UnresolvedContextException>(removal.ToJson).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -429,38 +441,28 @@ public class QueryTests
     [Fact]
     public void What_core_would_garble_is_refused()
     {
-        Refuses(() => Article.Select().Where(a => a.WordCount > a.Sections.Count), "can only come first");
-        Refuses(() => Article.Select(a => new { Sum = a.WordCount + a.Sections.Count }), "can only come first");
-        Refuses(() => Article.Update(a => new Article { WordCount = a.WordCount + a.Sections.Count }).ForAll(), "can only come first");
-        Refuses(() => Article.Select(a => new { Any = a.WordCount ?? a.Sections.Count }), "can only come first");
-        Refuses(() => Person.Select().Where(p => p.Friends.Count > p.Pets.Count), "can only come first");
-        Refuses(() => Person.Select(p => new { N = p.Hobby == null ? 0 : p.Friends.Count }), "can only come first");
-        Refuses(() => Person.Select(p => p.NickNames.Where(n => n.Contains("a")).Count()), "without the filter");
-        Refuses(() => Person.Select(p => p.Friends.Where(f => f.Name == "Moa").Each().Pets.Count), "without the filter");
-        Refuses(() => Person.Select(p => new { X = p.Pets.OfType<Dog>().Each().GuardDogLevel + 1 }), "sub-select");
-        Refuses(() => Person.Select().Where(p => new[] { 1, 2 }.Contains(p.Friends.Count)), "each value");
-        Refuses(() => Person.Select().Where(p => Expr.NotOneOf(p.Friends.Count, 1, 2)), "each value");
         Refuses(() => Person.Select(p => new { Friend = p.Name == "Moa" ? p.BestFriend : null }), "between nodes");
         Refuses(() => Person.Select(p => new { Any = p.FirstPet ?? (Shape?)p.BestFriend }), "between nodes");
         Refuses(() => Person.Select(p => new { Any = Expr.FirstDefined<Shape>(p.FirstPet, p.BestFriend) }), "between nodes");
     }
 
     [Fact]
-    public void A_size_after_another_value_is_refused_in_texts_too()
+    public void A_size_can_stand_wherever_a_number_can()
     {
-        Refuses(() => Person.Select(p => new { T = p.Name + p.Friends.Count }), "can only come first");
-        Refuses(() => Person.Select(p => new { T = $"{p.Name}: {p.Friends.Count}" }), "can only come first");
-        Refuses(() => Person.Select().Where(p => p.Name!.StartsWith(p.Friends.Count.ToString())), "can only come first");
-        Refuses(() => Person.Select().Where(p => p.Name!.Contains(p.Friends.Count.ToString())), "can only come first");
-        Refuses(() => Person.Select().Where(p => p.Name == p.Friends.Count.ToString()), "can only come first");
-        Refuses(() => Person.Select(p => new { T = Expr.Before(p.Name, p.Friends.Count.ToString()) }), "can only come first");
-        Refuses(() => Person.Update(p => new Person { Name = p.Hobby + p.Friends.Count }), "can only come first");
-        Refuses(() => Person.Select().OrderBy(p => p.Name + p.Friends.Count), "can only come first");
-
-        // First, or after a constant, core has no form of its own, and reads the JSON as it was meant.
+        // Core has no text for most of these, and reads the JSON as it was meant.
         ExpectFields(Person.Select(p => new { N = p.Friends.Count + 1 }), """[{"value":["+",["count",{"@path":"friends"}],1],"customKey":"n"}]""");
         ExpectFields(Person.Select(p => new { N = "n=" + p.Friends.Count }), """[{"value":["CONCAT","n=",["STR",["count",{"@path":"friends"}]]],"customKey":"n"}]""");
         ExpectFields(Person.Select(p => new { N = p.Friends.Count + " friends" }), """[{"value":["CONCAT",["STR",["count",{"@path":"friends"}]]," friends"],"customKey":"n"}]""");
+        ExpectFields(Person.Select(p => new { N = p.Name + p.Friends.Count }), """[{"value":["CONCAT",{"@path":"name"},["STR",["count",{"@path":"friends"}]]],"customKey":"n"}]""");
+        ExpectFields(Person.Select(p => new { N = p.Hobby == null ? 0 : p.Friends.Count }),
+            """[{"value":["IF",["not",["BOUND",{"@path":"hobby"}]],0,["count",{"@path":"friends"}]],"customKey":"n"}]""");
+        ExpectFields(Person.Select(p => p.NickNames.Where(n => n.Contains("a")).Count()),
+            """[{"nickNames":{"aggregation":"count","where":["CONTAINS",{"@path":""},"a"],"whereIndex":0}}]""");
+        Expect(p => p.Name!.Length > p.Friends.Count, """[">",["STRLEN",{"@path":"name"}],["count",{"@path":"friends"}]]""");
+        Expect(p => p.Name == p.Friends.Count.ToString(), """{"name":["STR",["count",{"@path":"friends"}]]}""");
+
+        // But a list to look in holds values of the program.
+        Refuses(() => Person.Select().Where(p => new[] { p.Friends.Count, 2 }.Contains(p.Name!.Length)), "Compare the two sizes");
     }
 
     [Fact]
@@ -478,15 +480,11 @@ public class QueryTests
         Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.Name!.ToLower() == p.Name)), Reason);
         Refuses(() => Person.Select().Where(p => p.Friends.Any(f => (p.Name == "a" ? f.Name : "b") == "x")), Reason);
         Refuses(() => Person.Select(p => p.Friends.Where(f => f == p)), Reason);
-        Refuses(() => Person.Select(p => p.Friends.Select(f => new { f.Name, Of = p })), "beside the sub-select");
-    }
-
-    [Fact]
-    public void Its_values_are_written_as_core_writes_them()
-    {
-        // Core reads them as the member's (contract, where.quantifiers/outer-path). The README warns.
-        Expect(p => p.Friends.Any(f => f.Name == p.Name), """{"friends.some":{"name":{"@path":"name"}}}""");
-        Expect(p => p.Friends.Any(f => p.Name == "Moa"), """{"friends.some":{"name":"Moa"}}""");
+        Refuses(() => Person.Select(p => p.Friends.Select(f => new { f.Name, Of = p })), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.Name == p.Name)), "`p.Name`", Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => p.Name == "Moa")), Reason);
+        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => p.Friends.Count > 1)), Reason);
+        Refuses(() => Person.Select(p => p.Friends.OrderBy(f => p.Name).Select(f => f.Name)), Reason);
     }
 
     [Fact]
@@ -592,41 +590,59 @@ public class QueryTests
     }
 
     [Fact]
-    public void A_property_of_a_context_needs_its_value()
+    public void A_property_of_a_context_needs_no_value_yet()
     {
-        Refuses(() => Person.Select().Where(p => p.Name == QueryContext.Get<Person>("nobody").Name), "QueryContext.Set");
+
+        // The class says which properties there are, so no value is needed yet.
+        Expect(p => p.Name == QueryContext.Get<Person>("nobody").Name, """{"name":{"@ctx":"nobody","@path":"name"}}""");
         using var scope = QueryContext.Set("somebody", Node.Ref<Person>("urn:moa"));
         Expect(p => p.Name == QueryContext.Get<Person>("somebody").Name, """{"name":{"@ctx":"somebody","@path":"name"}}""");
-        Refuses(() => Person.Select().Where(p => p.Friends.Count > QueryContext.Get<Person>("somebody").Friends.Count), "Friends.Count` cannot be used");
     }
 
     [Fact]
-    public void An_aggregate_of_a_context_is_refused_everywhere()
+    public void The_size_of_a_set_of_a_context_is_a_value()
     {
-        const string Reason = "lose the context";
-        using var user = QueryContext.Set("counted", Node.Ref<Person>("urn:moa"));
-        using var metric = QueryContext.Set("measured", Node.Ref<Metric>("urn:metric"));
-        Refuses(() => Person.Select().Where(p => QueryContext.Get<Person>("counted").Friends.Count > 1), Reason);
-        Refuses(() => Person.Select().Where(p => QueryContext.Get<Person>("counted").BestFriend!.Friends.Count > 1), Reason);
-        Refuses(() => Person.Select().Where(p => QueryContext.Get<Person>("counted").NickNames.Any()), Reason);
-        Refuses(() => Person.Select().Where(p => QueryContext.Get<Metric>("measured").Scores.Max() > 1), Reason);
-        Refuses(() => Person.Select().Where(p => QueryContext.Get<Metric>("measured").Scores.Min() > 1), Reason);
-        Refuses(() => Person.Select().Where(p => QueryContext.Get<Person>("counted").Friends.Max(f => f.BirthDate) > DateTime.UnixEpoch), Reason);
-        Refuses(() => Person.DeleteWhere(p => QueryContext.Get<Person>("counted").Friends.Count > 1), Reason);
-        Refuses(() => Person.Select(p => new { N = QueryContext.Get<Person>("counted").Friends.Count }), Reason);
-        Refuses(() => Person.Select(p => new { N = QueryContext.Get<Metric>("measured").Scores.Max() }), Reason);
-        Refuses(() => Person.Select().OrderBy(p => QueryContext.Get<Person>("counted").Friends.Count), Reason);
-        Refuses(() => Metric.Update(m => new Metric { Count = QueryContext.Get<Person>("counted").Friends.Count }), Reason);
-        Refuses(() => Metric.Update(m => new Metric { Score = QueryContext.Get<Metric>("measured").Scores.Min() }), Reason);
+        const string Size = """["count",{"@ctx":"counted","@path":"friends"}]""";
+        var user = QueryContext.Get<Person>("counted");
+        Expect(p => user.Friends.Count > 1, $"""[">",{Size},1]""");
+        Expect(p => p.Friends.Count > user.Friends.Count, $$"""[">",["count",{"@path":"friends"}],{{Size}}]""");
+        Expect(p => user.NickNames.Any(), """[">",["count",{"@ctx":"counted","@path":"nickNames"}],0]""");
+        Expect(p => user.Name == "Moa", """["=",{"@ctx":"counted","@path":"name"},"Moa"]""");
+        ExpectFields(Person.Select(p => new { N = user.Friends.Count }), $$"""[{"value":{{Size}},"customKey":"n"}]""");
+        Assert.Contains($"\"where\":[\">\",{Size},1]", Person.DeleteWhere(p => user.Friends.Count > 1).ToJson(), StringComparison.Ordinal);
+        Assert.Contains(
+            """{"count":["count",{"@ctx":"counted","@path":"as(Person).friends"}]}""",
+            Metric.Update(m => new Metric { Count = user.Friends.Count }).For("urn:m").ToJson(), StringComparison.Ordinal);
 
+        // A single value keeps its context as well.
+        ExpectFields(Person.Select(p => new { N = user.Name!.ToUpper() }), """[{"value":["UCASE",{"@ctx":"counted","@path":"name"}],"customKey":"n"}]""");
+        Refuses(() => Person.Select().Where(p => new[] { user.Friends.Count, 2 }.Contains(p.Name!.Length)), "Compare the two sizes");
+        Refuses(() => Person.Select().OrderBy(p => user.Friends.Count), "cannot be sorted by");
+        Refuses(() => Person.Select().OrderBy(p => user.Name), "cannot be sorted by");
+        Refuses(() => Person.Select().Where(p => user.BestFriend!.Friends.Count > 1), "own properties only");
+    }
+
+    [Fact]
+    public void The_highest_of_a_context_is_refused_everywhere()
+    {
+        const string Reason = "reads values and sizes";
+        var metric = QueryContext.Get<Metric>("measured");
+        var user = QueryContext.Get<Person>("counted");
+        Refuses(() => Person.Select().Where(p => metric.Scores.Max() > 1), Reason);
+        Refuses(() => Person.Select().Where(p => Expr.Min(metric.Scores) != null), Reason);
+        Refuses(() => Person.Select().Where(p => user.Friends.Max(f => f.BirthDate) > DateTime.UnixEpoch), "of a context");
+        Refuses(() => Person.Select(p => new { N = metric.Scores.Max() }), Reason);
+        Refuses(() => Metric.Update(m => new Metric { Score = metric.Scores.Min() }), Reason);
+    }
+
+    [Fact]
+    public void A_group_reads_nothing_of_a_context()
+    {
+        var user = QueryContext.Get<Person>("counted");
         var groups = Person.Select().GroupBy(p => p.Hobby);
-        Refuses(() => groups.Where(g => g.Count() > QueryContext.Get<Person>("counted").Friends.Count).Select(g => new { g.Key }), Reason);
-        Refuses(() => groups.Where(g => QueryContext.Get<Metric>("measured").Scores.Max() > 1).Select(g => new { g.Key }), Reason);
-        Refuses(() => groups.Select(g => new { g.Key, N = QueryContext.Get<Person>("counted").Friends.Count }), Reason);
-        Refuses(() => groups.Select(g => new { g.Key }).OrderBy(r => QueryContext.Get<Person>("counted").Friends.Count), Reason);
-
-        // A single value keeps its context.
-        ExpectFields(Person.Select(p => new { N = QueryContext.Get<Person>("counted").Name!.ToUpper() }), """[{"value":["UCASE",{"@ctx":"counted","@path":"name"}],"customKey":"n"}]""");
+        Refuses(() => groups.Select(g => new { g.Key, N = user.Friends.Count }), "neither a key nor an aggregate");
+        Refuses(() => groups.Select(g => new { g.Key }).OrderBy(r => user.Friends.Count), "sorted by a field");
+        Refuses(() => groups.Where(g => g.Count() > user.Friends.Count).Select(g => new { g.Key, N = g.Count() }), "fields of their row only");
     }
 
     [Fact]
@@ -713,7 +729,6 @@ public class QueryTests
         Refuses(() => Metric.Select().Where(m => m.Count / 2 == 1), "m.Count / ", "(decimal)");
         Refuses(() => Person.Select().Where(p => p.FirstPet is Dog), "p.Types()");
         Refuses(() => Person.Select().Where(p => string.IsNullOrEmpty(p.Name)), "p.Name == null");
-        Refuses(() => Person.Select().Where(p => p.Friends.Where(f => f.Name == "a").Any(f => f.Hobby == "b")), "p.Friends.Any(f => a && b)");
         Refuses(() => Person.Select().Where(p => p.Name!.Contains("moa", StringComparison.OrdinalIgnoreCase)), "ToLower()");
         Refuses(() => Person.Select().Where(p => Regex.IsMatch(p.Name!, "a", RegexOptions.ECMAScript)), "IgnoreCase");
         Refuses(() => Metric.Select().Where(m => m.Views == long.MaxValue), "9223372036854775807");

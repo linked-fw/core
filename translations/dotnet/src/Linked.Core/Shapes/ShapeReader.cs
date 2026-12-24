@@ -89,7 +89,7 @@ internal static class ShapeReader
     [
         new PropertyMetadata
         {
-            Id = identity.Id + ".label", Label = "label", Path = PropertyPath.Parse(RdfsLabel), MaxCount = 1, StatesMaxCount = true, NodeKind = NodeKind.Literal,
+            Id = identity.Id + ".label", Label = "label", Path = PropertyPath.Parse(RdfsLabel), MaxCount = 1, NodeKind = NodeKind.Literal,
         },
         new PropertyMetadata
         {
@@ -113,9 +113,7 @@ internal static class ShapeReader
     private static PropertyMetadata Disallow(ShapeIdentity identity, string label, PropertyMetadata? inherited) =>
         inherited is null
             ? throw new ShapeException($"{identity.Type.Name}.{label} is [Disallowed], but no base shape declares it.")
-            // Core sets the maximum to 0 and then lets the copy inherit it back wherever the copied declaration did not state one
-            // (SPEC section 2). The hash of a shape depends on it.
-            : inherited with { MaxCount = inherited.StatesMaxCount ? 0 : inherited.MaxCount };
+            : inherited with { MaxCount = 0 };
 }
 
 /// <summary>Reads one property: what its C# type says, what its attribute says, and what it inherits.</summary>
@@ -166,6 +164,8 @@ internal sealed class PropertyReader(
             LessThanOrEquals = option.LessThanOrEquals,
             Pattern = pattern,
             PatternFlags = pattern is null ? null : JavaScriptPattern.Flags(option.PatternFlags),
+            LanguageIn = option.LanguageIn,
+            UniqueLang = option.GivenUniqueLang,
             MinLength = option.GivenMinLength,
             MaxLength = option.GivenMaxLength,
             MinInclusive = option.GivenMinInclusive,
@@ -189,7 +189,6 @@ internal sealed class PropertyReader(
             : property with
             {
                 MaxCount = option.GivenMaxCount ?? (type.IsMany ? null : 1),
-                StatesMaxCount = option.GivenMaxCount is not null || !type.IsMany,
                 NodeKind = kind,
                 Datatype = option.Datatype ?? type.Datatype,
                 ValueShapeType = valueShape,
@@ -259,7 +258,9 @@ internal sealed class PropertyReader(
         var narrowed = own with
         {
             MinCount = own.MinCount ?? from.MinCount,
-            MaxCount = own.MaxCount ?? from.MaxCount,
+
+            // A property a base shape disallows stays so.
+            MaxCount = from.MaxCount == 0 && option.GivenMaxCount is null ? 0 : own.MaxCount ?? from.MaxCount,
             NodeKind = option.NodeKind != NodeKind.Any ? option.NodeKind : from.NodeKind,
             Datatype = statesDatatype || statesOther ? own.Datatype : from.Datatype ?? own.Datatype,
             Class = own.Class ?? (statesDatatype ? null : from.Class),

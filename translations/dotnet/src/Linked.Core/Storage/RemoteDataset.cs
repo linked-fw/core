@@ -149,16 +149,14 @@ public sealed class RemoteDataset : IDataset
             // Core's answers: a select is not ready, and a count or an ask of nobody is known.
             return JsonSerializer.SerializeToElement<object?>(QueryText.Read(query, "op") switch
             {
-                null => null,
+                null or "select" => null,
                 "count" when context.IsSubject => 0,
                 "ask" when context.IsSubject => false,
                 _ => throw new UnresolvedContextException(context.Name),
             });
         }
 
-        var answer = await PostAsync("readQuery", filled, cancellationToken).ConfigureAwait(false);
-        return answer.ValueKind != JsonValueKind.Undefined ? answer
-            : throw new RemoteDatasetException($"RemoteDataset: the data server at {Url} answered readQuery with nothing at all, which does not mean that nothing was found", Url, 200);
+        return await PostAsync("readQuery", filled, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -364,9 +362,9 @@ public sealed class RemoteDataset : IDataset
 
         if (response.IsSuccessStatusCode)
         {
-            return isJson || (text.IsEmpty && method != "ping") ? json
+            return isJson ? json
                 : method == "ping" ? throw new RemoteDatasetUnreachableException($"RemoteDataset: the data server at {Url} answered ping with a body that is not JSON", Url, status)
-                : throw Failed($"answered {method} with {(AnswerReader.IsTooDeep(text.Span) ? "JSON that is nested too deep" : "a body that is not JSON")}", isAnswer: false);
+                : throw Failed($"answered {method} with {(AnswerReader.IsTooDeep(text.Span) ? "JSON that is nested too deep" : text.IsEmpty ? "an empty body" : "a body that is not JSON")}", isAnswer: false);
         }
 
         code = Text(json, "code") is { } given ? Hide(given, user) : null;
@@ -449,7 +447,7 @@ public sealed class RemoteDataset : IDataset
         }
 
         return CanBeSent(user.Token) && CanBeSent(user.Proof) ? user
-            : throw new DatasetException($"{this}: {nameof(UserToken)} gave a token or a proof with a character that no header can hold. Nothing was sent.");
+            : throw new DatasetException($"{this}: {nameof(UserToken)} gave a token or a proof with a character that no header can hold. Nothing was sent.") { IsSent = false };
     }
 
     /// <summary>A server may repeat what it was sent, as it was or encoded, and may send what does harm in a log.</summary>

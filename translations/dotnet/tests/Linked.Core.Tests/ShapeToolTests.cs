@@ -115,7 +115,7 @@ public class ShapeToolTests
         };
 
         // The hash is the one core gives the first.
-        Assert.Equal("3c979c1152c5ab45f49bbf48b6c123fd60f27fb9de21cfc0849f12dce466f608", ShapeHash.Of(blank));
+        Assert.Equal("191af0ac47127f208a1082a52df94802f9f9955fbec96f998eb4687c10adfc11", ShapeHash.Of(blank));
         Assert.Equal(ShapeHash.Of(stated), ShapeHash.Of(blank));
         Assert.Equal(ShapeTurtle.Write([stated]), ShapeTurtle.Write([blank]));
 

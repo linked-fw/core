@@ -73,7 +73,7 @@ internal sealed partial class Translator
         if (Nullable.GetUnderlyingType(declaring) is not null && call.Arguments.Count == 1)
         {
             // GetValueOrDefault(other)
-            return Called("COALESCE", call, Translate(call.Object!), Translate(call.Arguments[0]));
+            return new CallTerm("COALESCE", Translate(call.Object!), Translate(call.Arguments[0]));
         }
 
         throw Unsupported(call, name == nameof(string.CompareTo)
@@ -150,7 +150,7 @@ internal sealed partial class Translator
             case nameof(Expr.Concat):
                 return CallTerm.Of("CONCAT", [.. AtLeastTwo(Items(arguments[0]).Select(TextOf))]);
             case nameof(Expr.FirstDefined):
-                return Called("COALESCE", call, [.. AtLeastTwo(Items(arguments[0]).Select(Choice))]);
+                return CallTerm.Of("COALESCE", [.. AtLeastTwo(Items(arguments[0]).Select(Choice))]);
             case nameof(Expr.NotOneOf):
                 return OneOf("not-in", Translate(arguments[0]), Members(arguments[1]), call);
             case nameof(Expr.Where):
@@ -201,6 +201,11 @@ internal sealed partial class Translator
         if (name != "count" && term is PathTerm { IsNode: true })
         {
             throw Unsupported(call, "nodes have no lowest or highest. Use one of their properties: p.Friends.Max(f => f.Age).");
+        }
+
+        if (name != "count" && term is ContextPathTerm)
+        {
+            throw Unsupported(call, NoExtremeOfContext);
         }
 
         return Terms.Contains(term, Terms.IsAggregate)
@@ -293,7 +298,7 @@ internal sealed partial class Translator
             case nameof(Enumerable.Min) or nameof(Enumerable.Max):
                 RejectEnums(lambda?.Body, call);
                 var values = lambda is null ? receiver : Inner(lambda, receiver).Translate(lambda.Body);
-                return values is ContextPathTerm ? throw Unsupported(call, AggregateOfContext)
+                return values is ContextPathTerm ? throw Unsupported(call, NoExtremeOfContext)
                     : values is PathTerm { IsNode: false }
                     ? new CallTerm(name == nameof(Enumerable.Min) ? "min" : "max", values)
                     : throw Unsupported(call, "it needs a property with literals, such as p.Friends.Max(f => f.Age).");
@@ -322,13 +327,13 @@ internal sealed partial class Translator
     {
         switch (receiver)
         {
-            case PathTerm { Filter: not null }:
-                throw Unsupported(call, "put the filter in the condition: p.Friends.Any(f => a && b).");
             case PathTerm { Shape: { } shape } relation:
                 var predicate = AtMember(lambda, new PathTerm(shape)).ReadCondition(lambda)
                     ?? throw Unsupported(call, "the condition is always true.");
                 // "Every one is active" cannot be told from "none is not active" later on, where core has another form.
-                return new QuantifierTerm(relation, every ? Terms.Not(Terms.NoFlag(predicate)) : predicate, negated: every);
+                return OfMembers(relation, every ? Terms.Not(Terms.NoFlag(predicate)) : predicate, negated: every, call);
+            case ContextPathTerm:
+                throw Unsupported(call, "of a context, a query reads values and no conditions. Ask in a query of its own: Person.Select().For(QueryContext.Get(\"user\")).");
             case PathTerm literals when !every
                 && Inner(lambda, literals).Translate(lambda.Body) is CallTerm { Name: "=", Arguments: [PathTerm same, _] } equal && same == literals:
                 return equal;
@@ -336,6 +341,16 @@ internal sealed partial class Translator
                 throw Unsupported(call, "of a set of literals, a query can only ask whether it holds a value: p.NickNames.Contains(\"Moa\").");
         }
     }
+
+    /// <summary>
+    /// A condition on the members. A filter of the relation is a part of it: "every filtered one is" is "none passes the filter and is not".
+    /// </summary>
+    private static QuantifierTerm OfMembers(PathTerm relation, Term predicate, bool negated, Expression call) => relation.Filter switch
+    {
+        null => new(relation, predicate, negated),
+        { } filter when filter.Segment == relation.Segments.Length - 1 => new(relation with { Filter = null }, Terms.And(filter.Condition, predicate), negated),
+        _ => throw Unsupported(call, "the filter is on an earlier relation. Ask about that one first: p.Friends.Any(f => a && f.Friends.Any(g => b))."),
+    };
 
     private Term Filter(Term receiver, LambdaExpression lambda, Expression call)
     {
@@ -359,16 +374,14 @@ internal sealed partial class Translator
         };
     }
 
-    /// <summary>Core writes <c>["count",{"@path":"friends"}]</c> there, without the context.</summary>
-    private const string AggregateOfContext =
-        "the JSON would lose the context, and read the set of each node instead. Ask for it in a query of its own: Person.Select(p => p.Friends.Count).For(QueryContext.Get(\"user\")).";
+    private const string NoExtremeOfContext =
+        "of a context, a query reads values and sizes. Read the set in a query of its own: Person.Select(p => p.BirthDate).For(QueryContext.Get(\"user\")).";
 
     private static CallTerm Size(Term receiver, Expression expression) => receiver switch
     {
-        ContextPathTerm => throw Unsupported(expression, AggregateOfContext),
+        ContextPathTerm { Property.List: true } => throw ListIsWhole(receiver, expression),
+        ContextPathTerm counted => new CallTerm("count", counted), // Not a size of the node, so it stands in a row as a computed value does.
         PathTerm { Last.List: true } => throw ListIsWhole(receiver, expression),
-        PathTerm { Filter: { } filter } path when path.Shape is null || filter.Segment < path.Segments.Length - 1 =>
-            throw Unsupported(expression, "the size would be written without the filter. Select the filtered values, and count the result."),
         PathTerm { Segments.Length: > 0 } path => new CallTerm("count", path) { IsSize = true },
         _ => throw Unsupported(expression, "count a set of the node itself, before sorting, paging or selecting from it."),
     };
@@ -403,7 +416,7 @@ internal sealed partial class Translator
 
         RejectEnums(lambda.Body, call);
         var key = AtMember(lambda, new PathTerm(relation.Shape)).Translate(lambda.Body);
-        if (key is not PathTerm { Segments.Length: 1, Filter: null, Last.List: false, IsOuter: false })
+        if (key is not PathTerm { Segments.Length: 1, Filter: null, Last.List: false })
         {
             // The wire keeps only the last label of a nested sort key (SPEC section 8), so a longer path would sort by
             // something else than what is written here.

@@ -64,7 +64,7 @@ public class MutationTests
         var update = Person.Update(p => new Person { Hobby = "Go" });
         Func<UpdateQuery<Person>>[] mistakes =
         [
-            () => update.ForAll().Where(p => p.Name == "Moa"), () => update.Where(p => p.Name == "Moa").ForAll(), () => update.ForAll().ForAll(),
+            () => update.Where(p => p.Name == "Moa").ForAll(), () => update.ForAll().ForAll(),
         ];
         Assert.Contains("one target", Assert.Throws<QueryException>(() => update.Where(p => p.Name == "Moa").For("urn:moa")).Message, StringComparison.Ordinal);
         Assert.Contains("one target", Assert.Throws<QueryException>(() => update.ForAll().For("urn:moa")).Message, StringComparison.Ordinal);
@@ -75,6 +75,6 @@ public class MutationTests
     }
 
     [Fact]
-    public void Removing_a_context_needs_its_value() => Assert.Throws<QueryException>(
+    public void Removing_a_context_needs_its_value() => Assert.Throws<UnresolvedContextException>(
         () => Person.Update(p => new Person { Friends = p.Friends.Remove(QueryContext.Get<Person>("user")) }).For("urn:moa").ToJson());
 }

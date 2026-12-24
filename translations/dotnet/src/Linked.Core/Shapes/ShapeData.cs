@@ -92,6 +92,9 @@ internal static class ShapeData
         Give(data, "minLength", property.MinLength);
         Give(data, "maxLength", property.MaxLength);
         Give(data, "pattern", property.Pattern);
+        Give(data, "flags", JavaScriptPattern.ShaclFlags(property.PatternFlags));
+        Give(data, "languageIn", property.LanguageIn is { } languages ? Languages(property.Id + ".languageIn", languages) : null);
+        Give(data, "uniqueLang", property.UniqueLang);
         Give(data, "hasValue", property.HasValue);
         Give(data, "defaultValue", property.DefaultValue);
         Give(data, "valueShape", Node(property.ValueShape));
@@ -100,13 +103,19 @@ internal static class ShapeData
         return data;
     }
 
+    // An rdf:List whose cells have names, as those of a property that is a list.
+    private static object Languages(string id, IReadOnlyList<string> languages) => languages
+        .Select((language, index) => (language, index)).Reverse()
+        .Aggregate(Node(Rdf.nil)!, (rest, cell) => new NodeData($"{id}.{cell.index}", typeof(List)) { { "first", cell.language }, { "rest", rest } });
+
     private static object Path(PropertyPath path, PropertyMetadata property)
     {
         return Step(path);
 
         object Step(PropertyPath step) => step.Kind switch
         {
-            PathKind.Predicate => Node(step.Iri)!,
+            // Stored shapes hold no prefixes, and every program must read the same predicate in them.
+            PathKind.Predicate => Node(Expanded(step.Iri!))!,
             PathKind.Sequence => Cells(step.Items),
             PathKind.Alternative => Operator("alternativePath", Cells(step.Items)),
             PathKind.Inverse => Operator("inversePath", Step(step.Items[0])),
@@ -116,6 +125,20 @@ internal static class ShapeData
             _ => throw new ShapeException(
                 $"{property.Id} has the path {path}. SHACL cannot say \"any property but these\", so the shape can be queried, but not be stored or written as Turtle."),
         };
+
+        string Expanded(string iri)
+        {
+            try
+            {
+                return Prefix.ToFull(iri);
+            }
+            catch (UnknownPrefixException error)
+            {
+                throw new ShapeException(
+                    $"{property.Id} has the path {path}, and the prefix '{error.Name}' is not in use. Say what it stands for, " +
+                    $"Prefix.Add(\"{error.Name}\", \"https://…\"), before the shapes are stored or written.", error);
+            }
+        }
 
         object Cells(IReadOnlyList<PropertyPath> steps) => steps.Reverse().Aggregate(
             Node(Rdf.nil)!, (rest, step) => new NodeData(typeof(PathList)) { { "first", Step(step) }, { "rest", rest } });

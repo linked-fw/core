@@ -14,7 +14,7 @@ internal static class MutationEncoder
         }
 
         w.Key("data");
-        Node(w, model.Data, model.Shape);
+        Node(w, model.Data, model.Shape, model.Shape);
         if (model.Target is { } target)
         {
             w.Key("targetId");
@@ -57,7 +57,11 @@ internal static class MutationEncoder
         }
     }
 
-    private static void Node(JsonWriter json, DescriptionTerm node, ShapeMetadata? expectedShape)
+    /// <param name="json">Where to.</param>
+    /// <param name="node">What to write.</param>
+    /// <param name="expectedShape">The shape of the property it is a value of.</param>
+    /// <param name="root">The shape of the node that is written, where the paths of computed values start.</param>
+    private static void Node(JsonWriter json, DescriptionTerm node, ShapeMetadata? expectedShape, ShapeMetadata root)
     {
         // Validation has seen to it that there is a shape.
         var shape = node.Shape ?? expectedShape!;
@@ -76,12 +80,12 @@ internal static class MutationEncoder
             foreach (var (label, value) in JavaScriptKeys.InOrder(node.Properties, p => p.Key))
             {
                 w.Key(label);
-                Value(w, value, shape.Find(label)!);
+                Value(w, value, shape.Find(label)!, root);
             }
         });
     }
 
-    private static void Value(JsonWriter json, Term value, PropertyMetadata property)
+    private static void Value(JsonWriter json, Term value, PropertyMetadata property, ShapeMetadata root)
     {
         switch (value)
         {
@@ -89,14 +93,14 @@ internal static class MutationEncoder
                 json.Object(w => w.Key("@unset").Boolean(true));
                 break;
             case ListTerm list:
-                json.Object(w => w.Key("@list").Array(list.Items, (x, item) => Member(x, item, property)));
+                json.Object(w => w.Key("@list").Array(list.Items, (x, item) => Member(x, item, property, root)));
                 break;
             case SetChangeTerm change:
                 json.Object(w =>
                 {
                     if (change.Added is { } added)
                     {
-                        w.Key("@add").Array(added, (x, item) => Member(x, item, property));
+                        w.Key("@add").Array(added, (x, item) => Member(x, item, property, root));
                     }
 
                     if (change.Removed is { } removed)
@@ -106,33 +110,29 @@ internal static class MutationEncoder
                 });
                 break;
             default:
-                Member(json, value, property);
+                Member(json, value, property, root);
                 break;
         }
     }
 
-    private static void Member(JsonWriter json, Term value, PropertyMetadata property)
+    private static void Member(JsonWriter json, Term value, PropertyMetadata property, ShapeMetadata root)
     {
         switch (value)
         {
             case DescriptionTerm node:
-                Node(json, node, property.ValueShapeMetadata);
+                Node(json, node, property.ValueShapeMetadata, root);
                 break;
             case ListTerm or SetChangeTerm or NothingTerm:
                 throw new QueryException($"A value of '{property.Label}' cannot itself be a list or null.");
             case var _ when Terms.Contains(value, t => t is PathTerm { Filter: not null }):
                 throw new QueryException($"The value of '{property.Label}' cannot read a filtered set.");
             default:
-                TermEncoder.Value(json, DateTerm.Of(value, property), null);
+                TermEncoder.Value(json, DateTerm.Of(value, property), root);
                 break;
         }
     }
 
-    private static string RemovedId(Term value, PropertyMetadata property) => value switch
-    {
-        ReferenceTerm node => node.Id,
-        // The wire has no context here, so it becomes its node when the query is written (SPEC section 15).
-        ContextTerm context => QueryContext.Find(context.Name) ?? throw new QueryException($"The context \"{context.Name}\" has no value yet, which Remove needs: set it with QueryContext.Set."),
-        _ => throw new QueryException($"Only existing nodes can be removed from '{property.Label}': name them with Node.Ref."),
-    };
+    private static string RemovedId(Term value, PropertyMetadata property) => value is ReferenceTerm or ContextTerm
+        ? QueryEncoder.Id(value)
+        : throw new QueryException($"Only existing nodes can be removed from '{property.Label}': name them with Node.Ref.");
 }

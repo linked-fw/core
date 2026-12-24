@@ -183,7 +183,7 @@ internal static class Values
         }
 
         var json = new JsonWriter();
-        TermEncoder.Value(json, item, null);
+        TermEncoder.Value(json, item, Shapes.Root);
         return json.ToString();
     }
 

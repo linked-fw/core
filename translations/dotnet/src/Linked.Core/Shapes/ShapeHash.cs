@@ -10,7 +10,7 @@ namespace Linked;
 public static class ShapeHash
 {
     /// <summary>The version of the algorithm (SPEC section 23), part of what is hashed.</summary>
-    private const int Version = 5;
+    private const int Version = 6;
 
     /// <summary>The hash of a shape class.</summary>
     /// <exception cref="ShapeException">The path of a property has no form in SHACL.</exception>

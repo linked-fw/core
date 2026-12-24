@@ -22,6 +22,11 @@ internal static class NotExpressible
         ["upsert/for-all"] = new(NoUpsertOfMany, "Person.Upsert(p => new Person { Name = \"Moa\" }).ForAll()", "CS7036"),
         ["upsert/where"] = new(NoUpsertOfMany, "Person.Upsert(p => new Person { Name = \"Moa\" }).Where(p => p.Name == \"Moa\")", "CS1061"),
         ["delete/into"] = new(NoInto, "Person.Delete(\"ex:p1\").Into(\"urn:graph:a\")", "CS1061"),
+        ["delete/where-after-ids"] = new("A delete by ids is finished.", "Person.Delete(\"ex:p1\").Where(p => p.Name == \"Moa\")", "CS1061"),
+        ["delete/all-after-where"] = new("A delete with a condition has no way back to all.", "Person.DeleteWhere(p => p.Name == \"Moa\").DeleteAll()", "CS0176"),
+        ["update.bulk/where-after-one"] = new(
+            "An update of one node takes no condition.", "Person.Update(p => new Person { Hobby = \"Chess\" }).For(\"ex:p1\").Where(p => p.Name == \"Moa\")", "CS1061"),
+        ["select.paging/limit-fraction"] = new("Take takes a whole number.", "Person.Select(p => p.Name).Take(1.5)", "CS1503"),
         ["delete.shapeless/where"] = new(DeletesByIdOnly, "Shape.Delete(\"ex:p1\").Where(p => true)", "CS1061"),
         ["delete.shapeless/all"] = new(DeletesByIdOnly, "Shape.Delete(\"ex:p1\").All()", "CS1501"),
         ["delete.shapeless/into"] = new(NoInto, "Shape.Delete(\"ex:p1\").Into(\"urn:graph:a\")", "CS1061"),

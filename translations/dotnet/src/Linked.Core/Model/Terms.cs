@@ -60,15 +60,12 @@ internal sealed record PathTerm(ImmutableArray<PropertyMetadata> Segments, Shape
     /// <summary>The key of a group: one value, also when the property has many.</summary>
     public bool IsKey { get; init; }
 
-    /// <summary>
-    /// Read from the node around a condition on members, or around a sub-select. The wire has no such thing: it writes the path
-    /// as one of the member (SPEC section 6).
-    /// </summary>
-    public bool IsOuter { get; init; }
-
     public bool IsNode => Shape is not null;
 
     public bool IsMany => !IsKey && Segments.Any(s => s.IsMany);
+
+    /// <summary>The labels alone, as a developer names a path.</summary>
+    public string Labels => string.Join('.', Segments.Select(s => s.Label));
 
     public PropertyMetadata? Last => Segments.IsEmpty ? null : Segments[^1];
 
@@ -147,6 +144,9 @@ internal sealed record SetChangeTerm(ImmutableArray<Term>? Added, ImmutableArray
 /// <summary>One selected field: a path, a sub-select, a size or a computed value.</summary>
 internal sealed record Field(Term Value, string? Name = null);
 
+/// <summary>The node outside a lambda whose paths start at a member. Nothing can be read from it there.</summary>
+internal sealed record OuterTerm : Term;
+
 /// <summary>What a query selects, and how its rows are read.</summary>
 internal sealed record Selection(ImmutableArray<Field> Fields, RowPlan Plan);
 
@@ -174,8 +174,8 @@ internal static class Terms
     }
 
     /// <summary>
-    /// Core takes a boolean property as a condition only under <c>not</c> and as the first part of an <c>and</c> or <c>or</c>,
-    /// where it becomes <c>{"@path": …}</c> (SPEC section 19). Everywhere else it wants a comparison.
+    /// Core takes a boolean property as a condition only under <c>not</c> and as the first part of an <c>and</c> or <c>or</c>, or right after it
+    /// (SPEC section 6). Everywhere else it wants a comparison.
     /// </summary>
     public static Term NoFlag(Term condition) => condition is PathTerm { Last: { } flag }
         ? throw new QueryException($"The property '{flag.Label}' cannot be a condition on its own here. Compare it: == true.")
@@ -189,43 +189,17 @@ internal static class Terms
             throw new QueryException("one of its values is null, and a query cannot compute with that. Leave the condition or the field out when you have no value.");
         }
 
-        var first = call.Arguments.IsEmpty ? null : call.Arguments[0];
-        foreach (var argument in call.Arguments.Skip(1))
+        if (call.Name is "in" or "not-in" && call.Arguments.Skip(1).Any(a => a is CallTerm { Name: "count" }))
         {
-            // Core writes the path of the set, without the count. It has no text that begins with a constant or a size.
-            if (IsCount(argument) && !(call.Name == "CONCAT" && (first is LiteralTerm || IsCount(first))))
-            {
-                throw new QueryException(
-                    "the size of a set can only come first: write p.Friends.Count > p.Age, not p.Age < p.Friends.Count. Two sizes cannot be combined. " +
-                    "In a text, begin with it or with a constant, or select it as a field of its own.");
-            }
-
-            var isOuterValue = argument is PathTerm { IsOuter: true };
-            if (isOuterValue && !(argument is PathTerm { IsNode: true }
-                ? call.Name is "in" or "not-in"
-                : first is PathTerm { IsNode: false, IsMany: false } && call.Name is not ("in" or "not-in" or "IF")))
-            {
-                throw new QueryException(OuterNode);
-            }
-        }
-
-        // A choice between bare properties is an addition of this library, which must not start with a wrong node.
-        if (call.Arguments.Any(a => a is PathTerm { IsOuter: true, Segments.IsEmpty: true })
-            || (call.Name == "IF" && call.Arguments.Any(a => a is PathTerm) && Contains(call, IsOuter)))
-        {
-            throw new QueryException(OuterNode);
+            throw new QueryException("a list to look in holds values of your own, not the size of a set. Compare the two sizes: p.Age == p.Friends.Count.");
         }
     }
 
     /// <summary>Why a value of the node outside cannot be used.</summary>
     public const string OuterNode =
-        "it reads the node outside this condition, and the JSON cannot say so: there, every path starts at the member. Load both values, and compare them in your program.";
+        "it reads the node outside this lambda, and the JSON cannot say so: there, every path starts at the member. Load both values, and compare them in your program.";
 
-    private static bool IsCount(Term? term) => term is CallTerm { IsSize: true } or CallTerm { Name: "STR", Arguments: [CallTerm { IsSize: true }] };
-
-    public static bool IsOuter(Term term) => term is PathTerm { IsOuter: true };
-
-    public static bool IsAggregate(Term term) => term is CallTerm { Name: "count" or "min" or "max" };
+    public static bool IsAggregate(Term term) => term is CallTerm { Name: "count" or "min" or "max", Arguments: not [ContextPathTerm] };
 
     public static bool ReadsShape(Term term) =>
         Contains(term, t => t is PathTerm or ComputedPathTerm or QuantifierTerm or SubSelectTerm);

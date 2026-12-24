@@ -91,6 +91,8 @@ public class MetadataTests
         ("lessThanOrEquals", property.LessThanOrEquals),
         ("pattern", property.Pattern),
         ("patternFlags", property.PatternFlags),
+        ("languageIn", property.LanguageIn is { } languages ? List(languages) : null),
+        ("uniqueLang", property.UniqueLang),
         ("minLength", property.MinLength),
         ("maxLength", property.MaxLength),
         ("minInclusive", property.MinInclusive),

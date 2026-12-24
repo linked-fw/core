@@ -65,6 +65,8 @@ internal static class SelectCases
         ["member-itself"] = () => Person.Select(p => p.Friends.Select(f => new { Friend = f, f.Name })),
         ["across-packages"] = () => Article.Select(a => a.Author!.Select(p => new object?[] { p.Name, p.BestFriend!.Name })),
         ["subclass"] = () => Employee.Select(e => e.BestFriend!.Select(b => new { b.Name, Dept = b.Department })),
+        ["outer-path"] = () => Person.Select(p => p.Friends.Select(f => new object?[] { f.Name, p.Name })),
+        ["outer-computed"] = () => Person.Select(p => p.Friends.Select(f => new { Both = f.Name + p.Name })),
     };
 
     public static readonly Feature SelectClassRelationCases = new("select.class-relation")
@@ -115,6 +117,13 @@ internal static class SelectCases
         ["member-one-of"] = () => Person.Select(p => p.Friends.Where(f => new Person[] { Entity<Person>("p2"), Entity<Person>("p3") }.Contains(f)).Each().Name),
         ["count"] = () => Person.Select(p => p.Friends.Where(f => f.Hobby == "Chess").Count()),
         ["twice"] = () => Person.Select(p => p.Friends.Where(f => f.Name == "Moa").Each().Friends.Where(f => f.Name == "Jinx")),
+        ["count-named"] = () => Person.Select(p => new { All = p.Friends.Count, Moas = p.Friends.Where(f => f.Name == "Moa").Count() }),
+        ["count-second-segment"] = () => Person.Select(p => p.BestFriend!.Friends.Where(f => f.Name == "Moa").Count()),
+        ["count-first-segment"] = () => Person.Select(p => p.Friends.Where(f => f.Name == "Moa").Each().Friends.Count),
+        ["count-subselect"] = () => Person.Select(p => p.Friends.Select(f => new { f.Name, Moas = f.Friends.Where(g => g.Name == "Moa").Count() })),
+        ["boolean-property"] = () => Person.Select(p => p.Friends.Where(f => f.IsRealPerson!.Value && f.Name == "Moa").Each().Name),
+        ["outer-path"] = () => Person.Select(p => p.Friends.Where(f => f.Name == p.Name).Each().Name),
+        ["computed"] = () => Person.Select(p => new { Len = Expr.Where(p.Hobby, h => h == "Go")!.Length }),
     };
 
     public static readonly Feature SelectSizeCases = new("select.size")
@@ -150,6 +159,9 @@ internal static class SelectCases
             .Take(4)
             .Select(f => new object?[] { f.Name, f.Friends.OrderBy(g => g.Name).Take(2).Select(g => g.Name) })),
         ["zero"] = () => Person.Select(p => p.Friends.Select(f => f.Name).Take(0)),
+        ["order-path"] = () => Person.Select(p => p.Friends.OrderBy(f => f.BestFriend!.Name).Select(f => f.Name)),
+        ["order-outer"] = () => Person.Select(p => p.Friends.OrderBy(f => p.Name).Select(f => f.Name)),
+        ["limit-negative"] = () => Person.Select(p => p.Friends.Select(f => f.Name).Take(-1)),
     };
 
     public static readonly Feature SelectCastCases = new("select.cast")
@@ -201,6 +213,7 @@ internal static class SelectCases
         ["builder-two"] = () => Person.Select(p => new object?[] { p.Name, p.Friends.PreloadFor(PersonCard), p.BestFriend.PreloadFor(PersonCard) }),
         ["builder-alone"] = () => Person.Select(p => p.BestFriend.PreloadFor(PersonCard)),
         ["field-min"] = () => Person.Select(p => p.BestFriend.PreloadFor(Person.Select(f => new { First = f.NickNames.Min() }))),
+        ["filtered"] = () => Person.Select(p => p.Friends.Where(f => f.Hobby == "Chess").PreloadFor(PersonCard)),
     };
 
     public static readonly Feature SelectTargetCases = new("select.target")
@@ -246,6 +259,8 @@ internal static class SelectCases
         ["both"] = () => Person.Select(p => p.Name).Skip(20).Take(10),
         ["zero"] = () => Person.Select(p => p.Name).Skip(0).Take(0),
         ["last-wins"] = () => Person.Select(p => p.Name).Take(10).Take(3),
+        ["limit-negative"] = () => Person.Select(p => p.Name).Take(-1),
+        ["offset-negative"] = () => Person.Select(p => p.Name).Skip(-1),
     };
 
     public static readonly Feature SelectSortCases = new("select.sort")
@@ -294,6 +309,8 @@ internal static class SelectCases
             .Minus<Employee>()
             .Minus(p => p.Hobby == "Chess")
             .MinusHaving(p => p.Friends),
+        ["filtered-path"] = () => Person.Select(p => p.Name).MinusHaving(p => p.Friends.Where(f => f.Hobby == "Go")),
+        ["size"] = () => Person.Select(p => p.Name).Minus(p => p.Friends.Count > 1),
     };
 
     public static readonly Feature SelectGraphsCases = new("select.graphs")
@@ -324,7 +341,10 @@ internal static class SelectCases
             .Where(p => p.Get<string>("name") == "Moa"),
         ["fieldset"] = () => Person.Select(FieldSet.For<Person>("name", "friends.name")),
         ["replaced"] = () => Person.Select(p => p.Name).Select(p => p.Hobby),
-        ["where-replaced"] = () => Person.Select(p => p.Name).Where(p => p.Hobby == "Chess"),
+        ["where-replaced"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa").Where(p => p.Hobby == "Chess"),
+        ["where-three"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa").Where(p => p.Hobby == "Chess").Where(p => p.BirthDate != null),
+        ["where-or"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa").Where(p => p.Hobby == "Chess" || p.Hobby == "Go"),
+        ["where-quantifier"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Semmy").Where(p => p.Friends.Any(f => f.Name == "Jinx")),
         ["everything"] = () => Person.Select(p => p.Name)
             .From("urn:graph:a")
             .Minus<Employee>()
@@ -404,6 +424,8 @@ internal static class SelectCases
         ["same-again"] = () => Person.Select(p => p.Name).InTransaction("t-1").InTransaction("t-1"),
         ["other-id"] = () => Person.Select(p => p.Name).InTransaction("t-1").InTransaction("t-2"),
         ["empty-id"] = () => Person.Select(p => p.Name).InTransaction(""),
+        ["step-after"] = () => Person.Select(p => p.Name).InTransaction("t-1").Take(3),
+        ["target-after"] = () => Person.Update(p => new Person { Name = "Moa" }).InTransaction("t-1").For(Entity("p1")),
     };
 
     public static readonly Feature ContextCases = new("context")
@@ -445,6 +467,13 @@ internal static class SelectCases
         ["remove-then-changed"] = () => WrittenAsP4(WithUser(() => Person.Update(p => new Person { Friends = p.Friends.Remove(QueryContext.Get<Person>("user")) }).For(Entity("p1")))),
         ["remove-then-set"] = () => WrittenAsP4(Person.Update(p => new Person { Friends = p.Friends.Remove(QueryContext.Get<Person>("user")) }).For(Entity("p1"))),
         ["add-set"] = () => WithUser(() => Person.Update(p => new Person { Friends = p.Friends.Add(QueryContext.Get<Person>("user")) }).For(Entity("p1"))),
+        ["path-override"] = () => WithUser(() => Person.Select(p => p.Name).Where(p => p.Name == QueryContext.Get<Employee>("user").Name)),
+        ["path-argument"] = () => WithUser(() => Article.Select(a => a.Title).Where(a => a.Title.Contains(QueryContext.Get<Person>("user").Name!))),
+        ["path-field"] = () => WithUser(() => Person.Select(p => new { Mine = p.Name, Theirs = QueryContext.Get<Person>("user").Name })),
+        ["path-field-other-shape"] = () => WithUser(() => Article.Select(a => new { a.Title, Theirs = QueryContext.Get<Person>("user").Name })),
+        ["quantifier"] = () => WithUser(() => Person.Select(p => p.Name).Where(p => QueryContext.Get<Person>("user").Friends.Any(f => f.Name == "Moa"))),
+        ["subjects-unset"] = () => Person.Select(p => p.Name).ForAll(QueryContext.Get("user"), Entity("p1")),
+        ["remove-unset"] = () => Person.Update(p => new Person { Friends = p.Friends.Remove(QueryContext.Get<Person>("user")) }).For(Entity("p1")),
     };
 
     private static string WrittenAsP4(LinkedQuery query) => WithUser(query.ToJson, "p4");
@@ -475,6 +504,7 @@ internal static class SelectCases
             .Count(),
         ["aggregate-where"] = () => Metric.Select().Where(m => m.Scores.Max() > 10).Count(),
         ["root-shape"] = () => Shape.Count(),
+        ["context-where"] = () => Person.Select().Where(p => p.BestFriend == QueryContext.Get("user")).Count(),
     };
 
     public static readonly Feature AskCases = new("ask")
@@ -496,5 +526,6 @@ internal static class SelectCases
         ["shapeless-builder"] = () => Shape.Exists(Entity("p1")),
         ["shapeless-graphs"] = () => Shape.Exists(Entity("p1")).From("urn:graph:a", "urn:graph:b"),
         ["no-graphs"] = () => Shape.Exists(Entity("p1")).From(),
+        ["context-where"] = () => Person.Select().Where(p => p.BestFriend == QueryContext.Get("user")).Exists(),
     };
 }

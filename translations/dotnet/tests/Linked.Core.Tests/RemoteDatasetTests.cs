@@ -138,16 +138,16 @@ public sealed class RemoteDatasetTests : IDisposable
         var one = Person.Select(p => p.Name).For("https://example.org/a");
         for (var i = 0; i < 2; i++)
         {
-            Assert.Contains("nothing at all", (await Assert.ThrowsAsync<RemoteDatasetException>(() => one.ExecAsync(dataset))).Message, StringComparison.Ordinal);
+            Assert.Contains("an empty body", (await Assert.ThrowsAsync<RemoteDatasetException>(() => one.ExecAsync(dataset))).Message, StringComparison.Ordinal);
         }
 
         Assert.Equal("id", (await Assert.ThrowsAsync<AnswerException>(() => one.ExecAsync(dataset))).Field);
         var update = Person.Update(p => new Person { Name = "Moa" }).For("https://example.org/a");
         Assert.Contains("about <https://example.org/a>", (await Assert.ThrowsAsync<AnswerException>(() => update.ExecAsync(dataset))).Message, StringComparison.Ordinal);
-        for (var i = 0; i < 3; i++)
-        {
-            await Assert.ThrowsAsync<AnswerException>(() => Person.Delete("https://example.org/a").ExecAsync(dataset));
-        }
+        var delete = Person.Delete("https://example.org/a");
+        await Assert.ThrowsAsync<AnswerException>(() => delete.ExecAsync(dataset));
+        Assert.True((await Assert.ThrowsAsync<RemoteDatasetException>(() => delete.ExecAsync(dataset))).MayHaveRun);
+        await Assert.ThrowsAsync<AnswerException>(() => delete.ExecAsync(dataset));
 
         var groups = await Assert.ThrowsAsync<AnswerException>(
             () => Person.Select().GroupBy(p => p.Hobby).Select(g => new { Hobby = g.Key, Total = g.Count() }).ExecAsync(dataset));

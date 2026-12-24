@@ -67,10 +67,10 @@ public static class Linked<T>
     public static DeleteQuery Delete(IEnumerable<NodeId> nodes) => DeleteQuery.OfNodes(Metadata, nodes);
 
     /// <inheritdoc cref="ShapeQueries.DeleteAll{T}()"/>
-    public static DeleteManyQuery DeleteAll() => DeleteManyQuery.OfAll(Metadata);
+    public static DeleteManyQuery<T> DeleteAll() => DeleteManyQuery<T>.OfAll(Metadata);
 
     /// <inheritdoc cref="ShapeQueries.DeleteWhere{T}(Expression{Func{T, bool}})"/>
-    public static DeleteManyQuery DeleteWhere(Expression<Func<T, bool>> condition) => DeleteManyQuery.OfMatches(Metadata, condition);
+    public static DeleteManyQuery<T> DeleteWhere(Expression<Func<T, bool>> condition) => DeleteAll().Where(condition);
 
     private static TValue NotNull<TValue>(TValue value)
         where TValue : class

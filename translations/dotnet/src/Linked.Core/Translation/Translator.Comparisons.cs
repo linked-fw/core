@@ -80,7 +80,7 @@ internal sealed partial class Translator
         left = IsNode(right) ? AsNodes(left) : left;
         if (left is not PathTerm { Shape: { } shape } node)
         {
-            return Called(name, expression, left, right);
+            return new CallTerm(name, left, right);
         }
 
         if (name is not ("=" or "!="))
@@ -103,17 +103,12 @@ internal sealed partial class Translator
 
         var equal = new CallTerm("=", isSet ? new PathTerm(shape) : node, AsNode(right));
         var condition = name == "=" ? equal : Terms.Not(equal);
-        return isSet ? new QuantifierTerm(node, condition, negated: false) : condition;
+        return isSet ? OfMembers(node, condition, negated: false, expression) : condition;
     }
 
     private static Term OneOf(string name, Term value, IEnumerable<Term> members, Expression expression)
     {
         RejectLists(expression, value);
-        if (value is CallTerm { IsSize: true })
-        {
-            throw Unsupported(expression, "the size of a set cannot be looked up in a list. Compare it with each value: p.Friends.Count == 1 || p.Friends.Count == 2.");
-        }
-
         members = [.. members];
         if (members.Any(m => m is NothingTerm))
         {

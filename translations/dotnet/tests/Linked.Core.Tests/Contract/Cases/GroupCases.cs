@@ -105,6 +105,8 @@ internal static class GroupCases
         ["having-literal-or-node"] = () => Notice.Select().GroupBy(n => n.About)
             .Select(g => new { About = g.Key, N = g.Count() })
             .Where(r => Equals(r.About, "x")),
+        ["context"] = () => Person.Select().Where(p => p.BestFriend == QueryContext.Get("user"))
+            .GroupBy(p => p.Hobby).Select(g => new { Hobby = g.Key, N = g.Count() }),
     };
 
     public static readonly Feature GroupByRefusalsCases = new("group-by.refusals")

@@ -15,7 +15,8 @@ internal sealed record SelectModel(ShapeMetadata Shape)
     /// <summary>The one node to read: a reference or a context.</summary>
     public Term? Subject { get; init; }
 
-    public ImmutableArray<string> Subjects { get; init; } = [];
+    /// <summary>The nodes to read: references, and contexts that had no value when they were named.</summary>
+    public ImmutableArray<Term> Subjects { get; init; } = [];
 
     public bool One { get; init; }
 
