@@ -32,7 +32,7 @@ import {
 import {getPropertyShape} from '../shapes/nodeShapeData.js';
 import {ExpressionNode, isExpressionNode} from '../expressions/ExpressionNode.js';
 import type {WherePathJSON} from './QueryBuilderSerialization.js';
-import type {ContextRefJSON} from './ContextRef.js';
+import {resolvedId, type ContextRefJSON} from './ContextRef.js';
 import {PendingQueryContext} from './QueryContext.js';
 import {resolveShapeConstructor, getQueryShapeClass} from '../utils/ShapeClass.js';
 import type {ShapeConstructor} from '../shapes/Shape.js';
@@ -202,15 +202,19 @@ export function valueShapeOf(prop?: PropertyShapeData): NodeShapeData | undefine
   return id ? getQueryShapeClass(id)?.shape : undefined;
 }
 
-/** Encode a single (non-array, non-setMod) property value. `prop` gives the nested-node shape. */
+/**
+ * Encode a single (non-array, non-setMod) property value. `prop` gives the nested-node shape;
+ * `nodeShape` is the shape of the node the value belongs to, where a computed value's paths start.
+ */
 function encodeSingleValue(
   value: SinglePropertyUpdateValue,
   prop?: PropertyShapeData,
+  nodeShape?: NodeShapeData,
 ): MutationValueJSON {
   if (value === undefined) return {'@unset': true};
   if (isExpressionNode(value)) {
     // A computed value is an S-expr (or {@path}) via the shared codec — no IR.
-    return encodeValueExpr(value.ir, value._refs) as MutationValueJSON;
+    return encodeValueExpr(value.ir, value._refs, requireShapeForExpr(nodeShape)) as MutationValueJSON;
   }
   if (value instanceof Date) return {'@date': value.toISOString()};
   if (
@@ -239,19 +243,20 @@ function encodeSingleValue(
 export function encodeValue(
   value: PropUpdateValue,
   prop?: PropertyShapeData,
+  nodeShape?: NodeShapeData,
 ): MutationValueJSON {
   if (value === undefined) return {'@unset': true};
   if (Array.isArray(value)) {
-    return {'@list': value.map((v) => encodeSingleValue(v, prop))};
+    return {'@list': value.map((v) => encodeSingleValue(v, prop, nodeShape))};
   }
   if (isSetModificationValue(value)) {
     const mod = value as SetModificationValue;
     const json: {'@add'?: MutationValueJSON[]; '@remove'?: string[]} = {};
-    if (mod.$add) json['@add'] = mod.$add.map((v) => encodeValue(v as PropUpdateValue, prop));
-    if (mod.$remove) json['@remove'] = mod.$remove.map((r) => r.id);
+    if (mod.$add) json['@add'] = mod.$add.map((v) => encodeValue(v as PropUpdateValue, prop, nodeShape));
+    if (mod.$remove) json['@remove'] = mod.$remove.map(resolvedId);
     return json;
   }
-  return encodeSingleValue(value as SinglePropertyUpdateValue, prop);
+  return encodeSingleValue(value as SinglePropertyUpdateValue, prop, nodeShape);
 }
 
 /**
@@ -269,7 +274,7 @@ export function encodeNodeData(
     json[NODE_SHAPE_KEY] = desc.shape.id;
   }
   for (const f of desc.fields) {
-    json[f.prop.label] = encodeValue(f.val, f.prop);
+    json[f.prop.label] = encodeValue(f.val, f.prop, desc.shape);
   }
   return json;
 }
@@ -376,7 +381,7 @@ function decodeNestedNodeDataToRaw(
 
 function requireShapeForExpr(shape: NodeShapeData | undefined): NodeShapeData {
   if (!shape) {
-    throw new Error('A shape is required to decode a computed mutation value');
+    throw new Error('A shape is required to encode or decode a computed mutation value');
   }
   return shape;
 }

@@ -14,6 +14,7 @@ import type {WherePath} from './SelectQuery.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {isExpressionNode, ExpressionNode} from '../expressions/ExpressionNode.js';
 import {encodeValueExpr, decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
+import {checkPageCount} from './pageCount.js';
 import {
   serializeWherePath,
   deserializeWherePath,
@@ -465,12 +466,12 @@ export class FieldSet<R = any, Source = any> {
    * pipeline throws (per-group pagination across multiple parents is unsupported).
    */
   limit(lim: number): this {
-    return this.cloneWith({innerLimit: lim});
+    return this.cloneWith({innerLimit: checkPageCount('limit', lim)});
   }
 
   /** Skip the first `off` items of a nested select's related collection (single-subject only). */
   offset(off: number): this {
-    return this.cloneWith({innerOffset: off});
+    return this.cloneWith({innerOffset: checkPageCount('offset', off)});
   }
 
   /**
@@ -607,7 +608,7 @@ export class FieldSet<R = any, Source = any> {
     // Computed projection — no path; carry the DSL-JSON value.
     if (entry.expressionNode) {
       const out: FieldSetComputedJSON = {
-        value: encodeValueExpr(entry.expressionNode.ir, entry.expressionNode._refs),
+        value: encodeValueExpr(entry.expressionNode.ir, entry.expressionNode._refs, this.shape),
       };
       if (entry.alias) out.as = entry.alias;
       if (entry.customKey) out.customKey = entry.customKey;
@@ -714,8 +715,8 @@ export class FieldSet<R = any, Source = any> {
       entry.scopedFilterIndex = idx;
     }
     // Nested-select pagination (G10).
-    if (typeof opts.limit === 'number') entry.innerLimit = opts.limit;
-    if (typeof opts.offset === 'number') entry.innerOffset = opts.offset;
+    if (opts.limit !== undefined) entry.innerLimit = checkPageCount('limit', opts.limit);
+    if (opts.offset !== undefined) entry.innerOffset = checkPageCount('offset', opts.offset);
     if (opts.orderBy && opts.orderBy.length > 0) {
       const nested = FieldSet.nestedShapeOf(path) ?? shape;
       entry.innerOrderBy = opts.orderBy.map((e) => {

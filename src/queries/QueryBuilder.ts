@@ -36,7 +36,8 @@ import type {NodeReferenceValue} from './QueryFactory.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {FieldSet, type FieldSetFieldJSON, type FieldSetEntry} from './FieldSet.js';
 import {PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON, type ContextRefJSON} from './ContextRef.js';
+import {encodeContextRef, isContextRefJSON, resolvedId, type ContextRefJSON} from './ContextRef.js';
+import {checkPageCount} from './pageCount.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {
   serializeWherePath,
@@ -343,12 +344,12 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
    * "Sorting, limiting, one".
    */
   limit(n: number): SelectBuilder<S, R, Result> {
-    return this.clone({limit: n});
+    return this.clone({limit: checkPageCount('limit', n)});
   }
 
   /** Skip the first `n` instances (root subjects), in the select's order; see `limit`. */
   offset(n: number): SelectBuilder<S, R, Result> {
-    return this.clone({offset: n});
+    return this.clone({offset: checkPageCount('offset', n)});
   }
 
   /** Target a single entity by ID. Implies singleResult; unwraps array Result type. */
@@ -364,7 +365,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
       return this.clone({subject: undefined, subjects: undefined, singleResult: true, _nullSubject: true, _pendingContextName: undefined}) as any;
     }
     const subject: NodeReferenceValue = typeof id === 'string' ? {id: resolveUriOrThrow(id)} : id;
-    return this.clone({subject, subjects: undefined, singleResult: true, _pendingContextName: undefined}) as any;
+    return this.clone({subject, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: undefined}) as any;
   }
 
   /**
@@ -378,10 +379,10 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
   /** Target multiple entities by ID, or all if no ids given. */
   forAll(ids?: (string | NodeReferenceValue)[]): SelectBuilder<S, R, Result> {
     if (!ids) {
-      return this.clone({subject: undefined, subjects: undefined, singleResult: false, _pendingContextName: undefined});
+      return this.clone({subject: undefined, subjects: undefined, singleResult: false, _nullSubject: false, _pendingContextName: undefined});
     }
     const subjects = ids.map((id) => typeof id === 'string' ? {id: resolveUriOrThrow(id)} : id);
-    return this.clone({subject: undefined, subjects, singleResult: false, _pendingContextName: undefined});
+    return this.clone({subject: undefined, subjects, singleResult: false, _nullSubject: false, _pendingContextName: undefined});
   }
 
   /**
@@ -859,7 +860,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
       json.subject = (this._subject as NodeReferenceValue).id;
     }
     if (this._subjects && this._subjects.length > 0) {
-      json.subjects = this._subjects.map((s) => s.id);
+      json.subjects = this._subjects.map(resolvedId);
     }
     if (this._singleResult) {
       json.one = true;
@@ -873,9 +874,10 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (this._sortByFn) {
       json.sortBy = serializeSortByPath(
         evaluateSortCallback(this._shape, this._sortByFn as unknown as (p: any) => any, this._sortDirection || 'ASC'),
+        this._shape.shape,
       );
     } else if (this._sortBy) {
-      json.sortBy = serializeSortByPath(this._sortBy);
+      json.sortBy = serializeSortByPath(this._sortBy, this._shape.shape);
     }
 
     if (this._minusEntries && this._minusEntries.length > 0) {
@@ -1056,7 +1058,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
       input.where = where;
     }
     if (this._subjects && this._subjects.length > 0) {
-      input.subjects = this._subjects;
+      input.subjects = this._subjects.map((s) => ({id: resolvedId(s)}));
     }
     if (this._graphs) {
       input.graphs = this._graphs;

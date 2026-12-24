@@ -44,34 +44,35 @@ describe('DslJsonExpression — path helpers', () => {
 
 describe('DslJsonExpression — value tier', () => {
   test('literal → bare scalar', () => {
-    expect(encodeValueExpr(lit('Alice'), new Map())).toBe('Alice');
-    expect(encodeValueExpr(lit(42), new Map())).toBe(42);
+    expect(encodeValueExpr(lit('Alice'), new Map(), shape)).toBe('Alice');
+    expect(encodeValueExpr(lit(42), new Map(), shape)).toBe(42);
   });
 
   test('property → {path}', () => {
     const p = prop(nameSegs);
-    expect(encodeValueExpr(p.ir, p._refs)).toEqual({'@path': 'name'});
+    expect(encodeValueExpr(p.ir, p._refs, shape)).toEqual({'@path': 'name'});
   });
 
   test('node reference → {id}', () => {
-    expect(encodeValueExpr({kind: 'reference_expr', value: 'x:1'}, new Map())).toEqual({'@id': 'x:1'});
+    expect(encodeValueExpr({kind: 'reference_expr', value: 'x:1'}, new Map(), shape)).toEqual({'@id': 'x:1'});
   });
 
   test('context ref → {@ctx} and {@ctx,@path}', () => {
-    expect(encodeValueExpr({kind: 'reference_expr', contextName: 'user'}, new Map())).toEqual({
+    expect(encodeValueExpr({kind: 'reference_expr', contextName: 'user'}, new Map(), shape)).toEqual({
       '@ctx': 'user',
     });
     expect(
       encodeValueExpr(
         {kind: 'context_property_expr', contextName: 'user', property: nameSegs[0]},
         new Map(),
+        shape,
       ),
     ).toEqual({'@ctx': 'user', '@path': 'name'});
   });
 
   test('arithmetic → S-expr', () => {
     const p = prop(ageSegs);
-    expect(encodeValueExpr(cmp('+', p.ir, lit(1)), p._refs)).toEqual(['+', {'@path': 'birthDate'}, 1]);
+    expect(encodeValueExpr(cmp('+', p.ir, lit(1)), p._refs, shape)).toEqual(['+', {'@path': 'birthDate'}, 1]);
   });
 
   test('decode {path} → property_expr with refs', () => {

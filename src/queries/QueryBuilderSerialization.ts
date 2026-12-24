@@ -65,11 +65,11 @@ export function serializeWherePath(
   return encodeCondition(node, shape);
 }
 
-export function serializeSortByPath(sort: SortByPath): SortByPathJSON {
+export function serializeSortByPath(sort: SortByPath, shape: NodeShapeData): SortByPathJSON {
   return sort.keys.map((key, i) => {
     const direction = sort.directions[i];
     if ('expression' in key) {
-      return {value: encodeValueExpr(key.expression.ir, key.expression._refs), direction};
+      return {value: encodeValueExpr(key.expression.ir, key.expression._refs, shape), direction};
     }
     const path = pathToStringWithCasts(key.path.rootShape, key.path.segments);
     if (!key.where) return {[path]: direction};

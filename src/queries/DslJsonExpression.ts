@@ -103,9 +103,9 @@ export function pathToSegmentIds(shape: NodeShapeData, path: string): string[] {
   return walkPathWithCasts(shape, path).segments.map((s) => s.id);
 }
 
-/** Property-shape IRIs → a dotted path, with `as(X)` casts when `shape` (the path's root) is known. */
-function pathOfSegments(segmentIds: readonly string[], shape: NodeShapeData | undefined): string {
-  return shape ? segmentIdsToStringWithCasts(shape, segmentIds) : segmentsToPath(segmentIds);
+/** Property-shape IRIs → a dotted path from `shape`, with the `as(X)` casts it goes through. */
+function pathOfSegments(segmentIds: readonly string[], shape: NodeShapeData): string {
+  return segmentIdsToStringWithCasts(shape, segmentIds);
 }
 
 // ---------------------------------------------------------------------------
@@ -124,8 +124,8 @@ function mergeRefs(into: Map<string, readonly string[]>, from: PropertyRefMap): 
 export function encodeValueExpr(
   ir: IRExpression,
   refs: PropertyRefMap,
-  /** The root of the expression's paths; given, a path through a cast writes it (`as(Dog)`). */
-  shape?: NodeShapeData,
+  /** The root of the expression's paths, which a path through a cast is written against (`as(Dog)`). */
+  shape: NodeShapeData,
 ): DslJsonValue {
   const value = (e: IRExpression) => encodeValueExpr(e, refs, shape);
   switch (ir.kind) {
@@ -338,6 +338,7 @@ function encodeBoolExpr(
   shape: NodeShapeData,
 ): DslJsonCondition {
   if (ir.kind === 'logical_expr') {
+    if (ir.expressions.some(isBareValue)) return encodeValueExpr(ir, refs, shape) as DslJsonCondition;
     const parts = ir.expressions.map((e) => encodeBoolExpr(e, refs, shape));
     if (ir.operator === 'and') {
       const merged = tryMergeAnd(parts);
@@ -346,6 +347,7 @@ function encodeBoolExpr(
     return {[ir.operator]: parts} as DslJsonCondition;
   }
   if (ir.kind === 'not_expr') {
+    if (isBareValue(ir.expression)) return encodeValueExpr(ir, refs, shape) as DslJsonCondition;
     return {not: encodeBoolExpr(ir.expression, refs, shape)};
   }
   if (ir.kind === 'in_expr') {
@@ -363,9 +365,20 @@ function encodeBoolExpr(
       return {[key]: {[ir.operator]: value}};
     }
   }
+  // A bare value as the whole condition: an `and` of one, the S-expr that says it.
+  if (isBareValue(ir)) return ['and', encodeValueExpr(ir, refs, shape)];
   // Fallback: S-expr (boolean expression that isn't a simple path-keyed shape).
   return encodeValueExpr(ir, refs, shape) as DslJsonCondition;
 }
+
+/**
+ * A value that is a condition by itself, such as a boolean property (`p.isActive.and(…)`). It has
+ * no keyed form (`{"@path": …}` reads as a property named `@path`), so the and/or/not that holds
+ * it is written as an S-expr, whose operands are values.
+ */
+const isBareValue = (ir: IRExpression): boolean =>
+  ir.kind === 'property_expr' || ir.kind === 'alias_expr' || ir.kind === 'context_property_expr' ||
+  ir.kind === 'literal_expr' || ir.kind === 'reference_expr';
 
 /**
  * A path key for a left operand that is a single property/alias/context property. A path that
