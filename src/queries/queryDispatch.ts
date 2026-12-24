@@ -16,7 +16,7 @@ import {
 import {unsupportedGraphQuery} from './graphQuery.js';
 import {readKindOf, type ReadQuery, type ReadResult} from './readQuery.js';
 import {catalogOf, withShapeCatalog} from '../utils/ShapeClass.js';
-import type {QueryFeature} from './queryFeatures.js';
+import {ALL_QUERY_FEATURES, type QueryFeature} from './queryFeatures.js';
 import {inTransaction, txIdOf} from './transactionQuery.js';
 
 /**
@@ -89,6 +89,14 @@ function assertFeaturesSupported(target: FeatureTarget, required: readonly Query
   const missing = required.filter((feature) => !supported.has(feature));
   if (missing.length === 0) return;
   const name = (target as {constructor?: {name?: string}} | null)?.constructor?.name;
+  const extension = missing.find((feature) => !ALL_QUERY_FEATURES.includes(feature));
+  if (extension) {
+    throw new Error(
+      `This query uses the extension '${extension}', which the dataset it was sent ` +
+      `to${name && name !== 'Object' ? ` (${name})` : ''} does not declare in \`supports\`. If its store has the ` +
+      `functions of '${extension}', add the name to the dataset: \`supports = [...ALL_QUERY_FEATURES, '${extension}']\`.`,
+    );
+  }
   throw new Error(
     `This query uses ${missing.map((f) => `'${f}'`).join(', ')}, which the dataset it was sent ` +
     `to${name && name !== 'Object' ? ` (${name})` : ''} does not declare in \`supports\`. ` +
@@ -452,7 +460,9 @@ function instrumentDispatch(d: QueryDispatch, target?: IDataset): QueryDispatch 
       return result;
     },
     // The wrapped dispatch answers what it forwards to, no more and no less.
-    ...(d.supports ? {supports: d.supports} : {}),
+    get supports() {
+      return d.supports;
+    },
   };
   Object.defineProperty(wrapped, INSTRUMENTED, {value: true, enumerable: false});
   return wrapped;

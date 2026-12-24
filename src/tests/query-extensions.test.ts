@@ -16,6 +16,7 @@ import {mapSparqlSelectResult} from '../sparql/resultMapping';
 import {ALL_QUERY_FEATURES} from '../queries/queryFeatures';
 import {assertQuerySupported} from '../queries/queryDispatch';
 import {assertSafeCallName} from '../sparql/sparqlUtils';
+import {LinkedStorage} from '../utils/LinkedStorage';
 import type {IDataset} from '../interfaces/IDataset';
 
 /** A toy extension: `1..5` interval literals, as `geo` is of geometries. */
@@ -263,6 +264,35 @@ describe('query extensions: what a dataset declares', () => {
     }
     expect(() => assertQuerySupported(target([]), Booking.select((b) => b.span) as any)).not.toThrow();
     expect(deleteWhereToSparql(lower(queries[queries.length - 1] as any) as any)).toContain(`<${NS}overlaps>(`);
+  });
+});
+
+describe('query extensions: through LinkedStorage', () => {
+  test('a query reaches a default dataset that declares the extension, and no other', async () => {
+    const seen: unknown[] = [];
+    const dataset = (supports: readonly string[]) =>
+      ({
+        supports,
+        readQuery: async (q: unknown) => (seen.push(q), []),
+        updateQuery: async (q: unknown) => (seen.push(q), {count: 0}),
+        createQuery: async () => ({}),
+        deleteQuery: async () => ({deleted: [], count: 0}),
+      }) as unknown as IDataset;
+    const before = LinkedStorage.getDefaultDataset();
+    const read = () => Booking.select((b) => b.name).where((b) => b.span.overlaps(span));
+    const update = () => Booking.update({name: 'x'}).where((b) => b.span.overlaps(span));
+    try {
+      LinkedStorage.setDefaultDataset(dataset([...ALL_QUERY_FEATURES, 'demo']));
+      expect(await read()).toEqual([]);
+      await update();
+      expect(seen).toHaveLength(2);
+      LinkedStorage.setDefaultDataset(dataset(ALL_QUERY_FEATURES));
+      await expect(read().exec()).rejects.toThrow(/extension 'demo'.*supports = \[/);
+      await expect(update().exec()).rejects.toThrow(/extension 'demo'/);
+      expect(seen).toHaveLength(2);
+    } finally {
+      if (before) LinkedStorage.setDefaultDataset(before);
+    }
   });
 });
 
