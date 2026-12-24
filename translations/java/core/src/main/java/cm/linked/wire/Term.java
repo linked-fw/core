@@ -1,7 +1,9 @@
 package cm.linked.wire;
 
+import cm.linked.Ref;
 import cm.linked.shape.ShapeDefinition;
 import java.util.List;
+import java.util.function.Supplier;
 
 /** An expression: something with a value, or a condition. */
 public sealed interface Term {
@@ -25,8 +27,9 @@ public sealed interface Term {
      *
      * @param name the name of the context
      * @param property the label of the property, or {@code null} for the node
+     * @param value looks up the node it stands for here, which may be {@code null}
      */
-    record Context(String name, String property) implements Term {}
+    record Context(String name, String property, Supplier<Ref> value) implements Term {}
 
     /**
      * The values at the end of a path.

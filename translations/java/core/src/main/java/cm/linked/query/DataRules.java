@@ -298,8 +298,12 @@ final class DataRules {
                         label + "must have at most " + property.maxLength() + " character(s); got " + text.length()
                                 + ".");
             }
-            if (!property.matchesPattern(text)) {
-                report(at, label + "must match " + property.pattern() + "; got \"" + text + "\".");
+            try {
+                if (!property.matchesPattern(text)) {
+                    report(at, label + "must match " + property.pattern() + "; got \"" + text + "\".");
+                }
+            } catch (IllegalArgumentException e) {
+                report(at, label + e.getMessage() + ".");
             }
         }
     }

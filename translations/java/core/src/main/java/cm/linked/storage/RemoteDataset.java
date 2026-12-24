@@ -1,7 +1,12 @@
 package cm.linked.storage;
 
+import cm.linked.query.Ask;
+import cm.linked.query.Count;
 import cm.linked.query.GraphQueryException;
 import cm.linked.query.Query;
+import cm.linked.query.UnresolvedContextException;
+import cm.linked.wire.ContextValues;
+import cm.linked.wire.Encoder;
 import cm.linked.wire.Json;
 import cm.linked.wire.JsonReader;
 import java.io.IOException;
@@ -157,29 +162,58 @@ public final class RemoteDataset implements Dataset {
         }
     }
 
-    /** Answers a select, a count or an ask. A data server answers no read of triples, so that is not sent. */
+    /**
+     * Answers a select, a count or an ask. A data server answers no read of triples, so that is not sent.
+     *
+     * <p>A server does not know the contexts of the one who asks, so each is sent as the node it stands for now. When one
+     * has no value nothing is sent: the answer to a select is then {@code null}, and a count or an ask of that node
+     * itself gives 0 or false.
+     *
+     * @throws UnresolvedContextException for a count or an ask with a context without a value in its condition
+     */
     @Override
     public Object readQuery(Query<?> query) {
         if (query.requires().contains(QueryFeature.TRIPLES) || query.requires().contains(QueryFeature.TRIPLES_TERMS)) {
             throw new UnsupportedOperationException(
                     "A data server does not answer a read of triples, so it was not sent to " + url + ".");
         }
-        return notEmpty("readQuery", query.toJson());
+        Encoder.Filled filled = Encoder.filled(query::toJson);
+        boolean number = query instanceof Count;
+        if (number || query instanceof Ask) {
+            if (filled.unresolved() != null) {
+                throw new UnresolvedContextException(filled.unresolved());
+            } else if (filled.noSubject() != null) {
+                return number ? 0L : Boolean.FALSE;
+            }
+        } else if (filled.noSubject() != null || filled.unresolved() != null) {
+            ContextValues.sayNotReady();
+            return null;
+        }
+        return notEmpty("readQuery", filled.json());
+    }
+
+    /** The JSON of a write, which is sent only when every context has a value. */
+    private static String written(Query<?> query) {
+        Encoder.Filled filled = Encoder.filled(query::toJson);
+        if (filled.unresolved() != null) {
+            throw new UnresolvedContextException(filled.unresolved());
+        }
+        return filled.json();
     }
 
     @Override
     public Object createQuery(Query<?> query) {
-        return post("createQuery", query.toJson());
+        return post("createQuery", written(query));
     }
 
     @Override
     public Object updateQuery(Query<?> query) {
-        return post("updateQuery", query.toJson());
+        return post("updateQuery", written(query));
     }
 
     @Override
     public Object deleteQuery(Query<?> query) {
-        return post("deleteQuery", query.toJson());
+        return post("deleteQuery", written(query));
     }
 
     /** Creates, changes or drops a graph. What the server refuses with a code is a {@link GraphQueryException}. */
@@ -330,6 +364,10 @@ public final class RemoteDataset implements Dataset {
             request.header("Authorization", "Bearer " + token);
         }
         given.forEach((name, value) -> addHeader(request, name, value));
+        if (Thread.currentThread().isInterrupted()) {
+            throw unreachable(
+                    "RemoteDataset: the thread was interrupted, so " + method + " was not sent to " + url + ".");
+        }
         AtomicBoolean begun = new AtomicBoolean();
         CompletableFuture<HttpResponse<String>> answer = client.sendAsync(request.build(), response -> {
             begun.set(true);

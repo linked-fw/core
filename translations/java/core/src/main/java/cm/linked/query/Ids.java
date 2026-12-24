@@ -27,7 +27,7 @@ final class Ids {
     static NodeId target(NodeReference node) {
         NodeId id = id(node);
         return node instanceof Context context
-                ? context.value().map(value -> new NodeId(value.id(), false)).orElse(id)
+                ? context.value().map(value -> new NodeId(value.id())).orElse(id)
                 : id;
     }
 
@@ -46,9 +46,9 @@ final class Ids {
     static NodeId id(NodeReference given) {
         NodeReference node = reference(given);
         if (node instanceof Context context) {
-            return new NodeId(context.name(), true);
+            return context.nodeId();
         } else if (node instanceof Ref ref) {
-            return new NodeId(ref.id(), false);
+            return new NodeId(ref.id());
         }
         throw new IllegalArgumentException(
                 node == null ? "The id must not be null." : "Not a reference to a node: " + node);

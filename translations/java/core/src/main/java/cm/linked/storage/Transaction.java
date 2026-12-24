@@ -1,6 +1,7 @@
 package cm.linked.storage;
 
 import cm.linked.query.Query;
+import cm.linked.query.UnresolvedContextException;
 import java.lang.System.Logger.Level;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -64,6 +65,7 @@ public final class Transaction implements AutoCloseable {
      * Runs a query in the transaction, as {@code query.exec(tx)} does.
      *
      * @throws TransactionEndedException when the transaction has ended
+     * @throws UnresolvedContextException when a context of a write has no value; the transaction stays open
      * @throws IllegalStateException for a query that has the id of another transaction
      * @throws UnsupportedOperationException for a query on a graph and a read of triples, which run on their own
      */
@@ -81,12 +83,22 @@ public final class Transaction implements AutoCloseable {
             Dataset dataset = LinkedStorage.datasetInTransaction(query);
             String id = open(dataset);
             return id == null ? query.exec(dataset) : query.inTransaction(id).exec(dataset);
+        } catch (UnresolvedContextException e) {
+            // Nothing was sent, so nothing went wrong in a dataset.
+            throw e;
         } catch (RuntimeException e) {
-            failure = e;
-            state = State.ROLLED_BACK;
-            rollback(started());
+            end(e);
+            throw e;
+        } catch (Error e) {
+            end(new IllegalStateException(e));
             throw e;
         }
+    }
+
+    private void end(RuntimeException problem) {
+        failure = problem;
+        state = State.ROLLED_BACK;
+        rollback(started());
     }
 
     /** The id of the transaction in a dataset, which starts there when it is reached for the first time. */
@@ -133,6 +145,11 @@ public final class Transaction implements AutoCloseable {
         int done = 0;
         try {
             for (Dataset dataset : started) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new IllegalStateException(
+                            "The thread was interrupted, so the transaction was not committed in "
+                                    + LinkedStorage.name(dataset) + ".");
+                }
                 dataset.commit(opened.get(dataset));
                 done++;
             }
@@ -208,7 +225,9 @@ public final class Transaction implements AutoCloseable {
         return started;
     }
 
+    /** Also in a thread that was interrupted, which sends nothing as long as it is. */
     private void rollback(List<Dataset> datasets) {
+        boolean interrupted = Thread.interrupted();
         for (Dataset dataset : datasets) {
             try {
                 dataset.rollback(opened.get(dataset));
@@ -217,7 +236,13 @@ public final class Transaction implements AutoCloseable {
                         Level.WARNING,
                         "A transaction was not rolled back in " + LinkedStorage.name(dataset)
                                 + ", so it expires there: " + e.getMessage());
+                if (failure != null && failure != e) {
+                    failure.addSuppressed(e);
+                }
             }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 

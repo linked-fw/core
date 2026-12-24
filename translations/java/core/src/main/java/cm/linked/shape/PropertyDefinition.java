@@ -116,7 +116,11 @@ public final class PropertyDefinition {
         return data.pattern;
     }
 
-    /** Whether a string matches {@link #pattern()} somewhere, or there is none. */
+    /**
+     * Whether a string matches {@link #pattern()} somewhere, or there is none.
+     *
+     * @throws IllegalArgumentException when that takes too long to find out
+     */
     public boolean matchesPattern(String value) {
         return data.compiledPattern == null || data.compiledPattern.isFoundIn(value);
     }

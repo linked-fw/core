@@ -113,10 +113,16 @@ class ReadmeTest {
         Map<String, String> sources = new LinkedHashMap<>();
         SUPPORT.forEach((name, source) -> sources.put("com.acme.crm." + name, START + source));
         List<String> queries = new ArrayList<>();
+        Map<String, String> program = new LinkedHashMap<>();
+        Matcher file = Pattern.compile("^public (?:interface|class) (\\w+)", Pattern.MULTILINE)
+                .matcher("");
         int shown = 0;
         for (String block : blocks("README.md")) {
             Matcher name = NAME.matcher(block);
-            if (isInTheExample(block)) {
+            if (block.contains("package com.acme.notes;")) {
+                // A whole file.
+                program.put("com.acme.notes." + (file.reset(block).find() ? file.group(1) : "package-info"), block);
+            } else if (isInTheExample(block)) {
                 shown++;
             } else if (name.find()) {
                 sources.put("com.acme.crm." + name.group(1), START + block);
@@ -126,6 +132,8 @@ class ReadmeTest {
                 queries.add("static void example" + queries.size() + "() throws Exception {\n" + block + "}\n");
             }
         }
+        assertEquals(3, program.size());
+        assertEquals(List.of(), Compiler.compile(program).errors());
         assertEquals(7, shown);
         assertTrue(sources.containsKey("com.acme.crm.Person") && sources.containsKey("com.acme.crm.Employee"));
         assertTrue(queries.size() > 35);

@@ -3,8 +3,11 @@ package cm.linked.shape;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -125,6 +128,30 @@ class PatternTest {
         String message = assertThrows(IllegalArgumentException.class, () -> matches(pattern, "", "a"))
                 .getMessage();
         assertTrue(message.startsWith("Invalid pattern"), message);
+    }
+
+    /** A shape can come from data. */
+    @Test
+    void neverHangsOnAPattern() {
+        List<String> refused = List.of(
+                "a".repeat(6_000),
+                "(".repeat(2_000) + "a" + ")".repeat(2_000),
+                "(?:(?:(?:){9999}){9999}){9999}",
+                "(?:){2000000000}",
+                "\\p{L}[\\P{ASCII}]".repeat(300));
+        assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
+            for (String pattern : refused) {
+                assertThrows(IllegalArgumentException.class, () -> matches(pattern, "iu", "a"), pattern);
+            }
+            for (String pattern : List.of("^(a+)+$", "^(a|a)*$", "(x+x+)+y", "^(?:a|b)*$")) {
+                String text = pattern.contains("x") ? "x".repeat(5_000) : "a".repeat(100_000) + "!";
+                String message = assertThrows(IllegalArgumentException.class, () -> matches(pattern, "", text))
+                        .getMessage();
+                assertTrue(message.contains("takes too long"), message);
+            }
+            assertTrue(matches("^[^@\\s]+@[^@\\s]+$", "", "a".repeat(1_000_000) + "@b"));
+            assertTrue(matches("^(?:[a-z]{1,63}\\.){1,8}[a-z]{2,63}$", "", "data.acme.example"));
+        });
     }
 
     @Test

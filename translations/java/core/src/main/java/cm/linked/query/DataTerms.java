@@ -118,9 +118,6 @@ final class DataTerms {
             return ref::id;
         }
         Context context = (Context) node;
-        return () -> context.value()
-                .orElseThrow(() -> new IllegalStateException("Removing the context \"" + context.name()
-                        + "\" needs its value: the JSON holds the ids of the nodes to remove. Use withValue(ref)."))
-                .id();
+        return context::idToWrite;
     }
 }

@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 import cm.linked.Prefix;
+import cm.linked.Ref;
 import cm.linked.query.GraphQueryException;
 import cm.linked.query.Query;
+import cm.linked.query.UnresolvedContextException;
 import cm.linked.storage.QueryFeature;
 import cm.linked.storage.RemoteDataset;
 import cm.linked.storage.RemoteDatasetException;
@@ -145,6 +147,17 @@ class StoreTest {
 
     private static void run(JsonNode step, RemoteDataset dataset, String base, String closed) {
         Supplier<Object> call = call(step, dataset);
+        // The query is there already: its contexts are looked up when it is sent.
+        JsonNode user = step.path("contexts").path("user");
+        RawCases.CURRENT_USER.set(user.isMissingNode() ? null : Ref.of(user.textValue()));
+        try {
+            check(step, call, base, closed);
+        } finally {
+            RawCases.CURRENT_USER.set(null);
+        }
+    }
+
+    private static void check(JsonNode step, Supplier<Object> call, String base, String closed) {
         if (step.has("error")) {
             RuntimeException problem = assertThrows(RuntimeException.class, call::get);
             checkError(step.get("error"), problem, base, closed);
@@ -249,6 +262,7 @@ class StoreTest {
                     case "RemoteDatasetUnreachableError" -> RemoteDatasetUnreachableException.class;
                     case "RemoteDatasetUnauthorizedError" -> RemoteDatasetUnauthorizedException.class;
                     case "GraphQueryError" -> GraphQueryException.class;
+                    case "UnresolvedContextError" -> UnresolvedContextException.class;
                     default -> UnsupportedOperationException.class;
                 };
         assertEquals(type, problem.getClass(), problem::toString);

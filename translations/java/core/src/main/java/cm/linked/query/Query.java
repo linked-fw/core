@@ -6,7 +6,9 @@ import cm.linked.storage.Dataset;
 import cm.linked.storage.LinkedStorage;
 import cm.linked.storage.QueryFeature;
 import cm.linked.storage.Transaction;
+import cm.linked.wire.ContextValues;
 import cm.linked.wire.DebugText;
+import cm.linked.wire.Encoder;
 import cm.linked.wire.Internals;
 import java.lang.System.Logger.Level;
 import java.util.EnumSet;
@@ -108,8 +110,12 @@ public abstract class Query<R> {
     public R exec(Dataset dataset) {
         checkSupported(dataset);
         checkReadable();
-        // The dataset may look up shapes of its own, which have nothing to do with the catalog this runs in.
-        return read(ShapeCatalog.withShapeCatalog(null, () -> send(dataset)));
+        ContextValues contexts = ContextValues.of(this);
+        return contexts.run(() -> {
+            // The dataset may look up shapes of its own, which have nothing to do with the catalog this runs in.
+            Object answer = ShapeCatalog.withShapeCatalog(null, () -> send(dataset));
+            return contexts.notReady() ? notReady() : read(answer);
+        });
     }
 
     /** Sends the query as part of a transaction, and waits for the answer. */
@@ -117,13 +123,16 @@ public abstract class Query<R> {
         return Checks.given(transaction, "The transaction").exec(this);
     }
 
-    /** Sends the query to the dataset for its shape. The answer, or the failure, arrives later. */
+    /**
+     * Sends the query to the dataset for its shape. The answer, or the failure, arrives later. Contexts are looked up now,
+     * on this thread. A query that was sent runs to its end, also when the future is cancelled.
+     */
     public final CompletableFuture<R> execAsync() {
         warnOutsideTransaction();
         return async(this::exec);
     }
 
-    /** Sends the query to one dataset. The answer, or the failure, arrives later. */
+    /** As {@link #execAsync()}, for one dataset. */
     public final CompletableFuture<R> execAsync(Dataset dataset) {
         return async(() -> exec(dataset));
     }
@@ -161,7 +170,21 @@ public abstract class Query<R> {
         }
     }
 
-    private static <R> CompletableFuture<R> async(Supplier<R> call) {
-        return CompletableFuture.supplyAsync(call, Background.THREADS);
+    /** What a read gives that was not sent, as a context has no value. */
+    R notReady() {
+        return read(null);
+    }
+
+    private CompletableFuture<R> async(Supplier<R> call) {
+        ContextValues contexts = ContextValues.of(this);
+        try {
+            // The request or session that a lookup asks about is that of this thread.
+            contexts.run(() -> Encoder.filled(this::toJson));
+        } catch (UnresolvedContextException | UnsupportedOperationException e) {
+            // Not every dataset needs the values. One that does finds the same.
+        } catch (RuntimeException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+        return CompletableFuture.supplyAsync(() -> contexts.run(call), Background.THREADS);
     }
 }

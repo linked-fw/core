@@ -439,6 +439,55 @@ class RemoteDatasetTest {
         }
     }
 
+    /** Whatever interrupts the thread of a transaction, nothing is committed without what was left out. */
+    @Test
+    void rollsBackInAThreadThatIsInterrupted() {
+        AtomicInteger creates = new AtomicInteger();
+        Thread here = Thread.currentThread();
+        try (TestServer server = new TestServer(request -> {
+            if (request.path().endsWith("createQuery") && creates.incrementAndGet() == 2) {
+                here.interrupt();
+                sleep(300);
+            }
+            return new Answer(
+                    200,
+                    Map.of(),
+                    request.path().endsWith("ping")
+                            ? "{\"supports\":[\"transactions\"]}"
+                            : request.path().endsWith("beginTransaction") ? "\"t-1\"" : "{\"id\":\"urn:p1\"}");
+        })) {
+            LinkedStorage.setDefaultDataset(new RemoteDataset(server.url()));
+            Query<Person> create = Person_.create(p -> p.name("Moa"));
+            Transaction during = LinkedStorage.begin();
+            create.exec(during);
+            assertThrows(RemoteDatasetUnreachableException.class, () -> create.exec(during));
+            assertTrue(Thread.interrupted());
+            assertEquals(Transaction.State.ROLLED_BACK, during.state());
+            assertTrue(server.requests.get(server.requests.size() - 1).path().endsWith("/rollback"));
+            assertThrows(TransactionEndedException.class, during::commit);
+
+            Transaction before = LinkedStorage.begin();
+            create.exec(before);
+            here.interrupt();
+            String problem =
+                    assertThrows(IllegalStateException.class, before::commit).getMessage();
+            assertTrue(Thread.interrupted());
+            assertTrue(problem.contains("was not committed"), problem);
+            assertEquals(Transaction.State.ROLLED_BACK, before.state());
+            assertTrue(server.requests.get(server.requests.size() - 1).path().endsWith("/rollback"));
+
+            here.interrupt();
+            int sent = server.requests.size();
+            problem = assertThrows(RemoteDatasetUnreachableException.class, create::exec)
+                    .getMessage();
+            assertTrue(Thread.interrupted());
+            assertTrue(problem.contains("was not sent"), problem);
+            assertEquals(sent, server.requests.size());
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {

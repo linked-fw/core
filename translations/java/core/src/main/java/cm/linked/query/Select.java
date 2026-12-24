@@ -101,6 +101,12 @@ public final class Select<T, N extends NodePath<N>> extends SelectQuery<Select<T
         return new Select<>(changed, model, rowType);
     }
 
+    /** Not an empty list, which says that there are none. */
+    @Override
+    List<T> notReady() {
+        return null;
+    }
+
     @Override
     List<T> read(Object answer) {
         Columns columns = Columns.of(query);

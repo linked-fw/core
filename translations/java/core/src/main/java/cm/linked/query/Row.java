@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.storage.LinkedStorage;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +70,10 @@ public final class Row implements NodeReference {
         Object value = get(key);
         if (value == null && type.isPrimitive()) {
             throw new IllegalStateException("'" + key + "' of <" + id + "> has no value, which " + type
-                    + " cannot say. Declare the class of it, such as Integer, to get null.");
+                    + " cannot say. Declare the class of it, such as Integer, to get null."
+                    + (LinkedStorage.getDatasets().size() > 1
+                            ? " When that node is kept in another dataset, read it from there by its id."
+                            : ""));
         }
         return Values.convert(key, value, type);
     }

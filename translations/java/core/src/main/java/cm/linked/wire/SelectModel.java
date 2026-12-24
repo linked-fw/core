@@ -1,8 +1,10 @@
 package cm.linked.wire;
 
+import cm.linked.Ref;
 import cm.linked.shape.ShapeDefinition;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * A select, and what a count or an ask is made from.
@@ -56,9 +58,20 @@ public record SelectModel(
      * The id of a node, or the name of a context it is read from.
      *
      * @param value the id or the name
-     * @param context whether it is a name
+     * @param lookup looks up the node a context stands for here; {@code null} when it is an id
      */
-    public record NodeId(String value, boolean context) {}
+    public record NodeId(String value, Supplier<Ref> lookup) {
+
+        /** An id. */
+        public NodeId(String value) {
+            this(value, null);
+        }
+
+        /** Whether it is the name of a context. */
+        public boolean context() {
+            return lookup != null;
+        }
+    }
 
     /**
      * One selected item.

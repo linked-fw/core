@@ -174,29 +174,105 @@ Java 17 or later, no dependencies at run time.
 
 ## Install
 
-Not published yet: run `./mvnw install -DskipTests` here first. Then add the library, and its annotation processor to the
-compiler plugin (in Gradle: `implementation` and `annotationProcessor`):
+Not published yet: run `./mvnw install -DskipTests` here first. A whole program is then four files. **`pom.xml`** has the
+library, and its annotation processor for the compiler (in Gradle: `implementation` and `annotationProcessor`):
 
 ```xml
-<dependency>
-  <groupId>cm.linked</groupId>
-  <artifactId>linked-core</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
-</dependency>
-
-<plugin>
-  <artifactId>maven-compiler-plugin</artifactId>
-  <configuration>
-    <annotationProcessorPaths>
-      <path>
-        <groupId>cm.linked</groupId>
-        <artifactId>linked-processor</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
-      </path>
-    </annotationProcessorPaths>
-  </configuration>
-</plugin>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.acme</groupId>
+  <artifactId>notes</artifactId>
+  <version>1.0</version>
+  <properties>
+    <maven.compiler.release>17</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <dependencies>
+    <dependency>
+      <groupId>cm.linked</groupId>
+      <artifactId>linked-core</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>cm.linked</groupId>
+              <artifactId>linked-processor</artifactId>
+              <version>0.1.0-SNAPSHOT</version>
+            </path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
 ```
+
+**`src/main/java/com/acme/notes/package-info.java`** names your package, once. The name decides the IRIs of its shapes, so
+use the one that other programs on the same data use.
+
+```java
+@LinkedPackage(name = "@acme/notes")
+package com.acme.notes;
+
+import cm.linked.shape.LinkedPackage;
+```
+
+**`Note.java`** beside it is a shape:
+
+```java
+package com.acme.notes;
+
+import cm.linked.shape.LinkedShape;
+import cm.linked.shape.LiteralProperty;
+import cm.linked.shape.Shape;
+
+@LinkedShape(targetClass = "https://acme.example/notes/Note")
+public interface Note extends Shape {
+
+    @LiteralProperty(path = "https://acme.example/notes/text", required = true)
+    String text();
+
+    @LiteralProperty(path = "https://acme.example/notes/stars")
+    Integer stars();
+}
+```
+
+**`Main.java`** uses `Note_`, which the compiler makes from it:
+
+```java
+package com.acme.notes;
+
+import static cm.linked.query.Linked.fields;
+
+import cm.linked.storage.LinkedStorage;
+import cm.linked.storage.RemoteDataset;
+import java.util.List;
+
+public class Main {
+
+    public static void main(String[] args) {
+        LinkedStorage.setDefaultDataset(new RemoteDataset(System.getenv("DATA_URL"), System.getenv("DATA_TOKEN")));
+
+        Note_.create(n -> n.text("Call the bank").stars(3)).exec();
+        List<Note> notes = Note_.select(n -> fields(n.text, n.stars))
+                .where(n -> n.stars.gt(2))
+                .exec();
+        notes.forEach(note -> System.out.println(note.text() + ": " + note.stars()));
+    }
+}
+```
+
+`mvn compile` builds it. The server that `DATA_URL` names must know the shapes: [Shapes as data](#shapes-as-data). All
+other code on this page needs these imports, which an editor finds: `cm.linked.*`, `cm.linked.query.*`,
+`cm.linked.shape.*`, `cm.linked.storage.*`, `cm.linked.ontology.*`, and as `import static` `cm.linked.query.Linked.*`,
+`cm.linked.query.Expr.*` and `cm.linked.query.Order.*`.
 
 ## Ontologies
 
@@ -225,12 +301,7 @@ An id given as a text, `forId("acme:moa")`, may use a prefix. Ids inside data ma
 
 ## Shapes
 
-Name the package once, in `package-info.java`. The name decides the IRIs of its shapes.
-
-```text
-@LinkedPackage(name = "@acme/crm")
-package com.acme.crm;
-```
+Name the package once, in `package-info.java`, as under [Install](#install). The examples below are in `@acme/crm`.
 
 A shape is an interface, and a property is a method. The Java type gives the datatype and how many values there can be;
 `Set` and `List` say many, and a `List` keeps its order. As in `@_linked/core` there are two annotations,
@@ -323,6 +394,17 @@ List<Person> here = Person_.select(p -> p.name).exec(dataset);                  
 **Nothing is sent before `exec`.** A query is a value; printing it shows its JSON. Generated models and queries carry
 `@CheckReturnValue`, so Error Prone, SpotBugs and IntelliJ IDEA warn about one that is made and dropped.
 
+**A relation can lead into another dataset.** Each dataset knows its own nodes only, so there the other node has an id and
+nothing else: a property of it reads as `null`, also a required one. Read the ids, and ask the other dataset for the rest:
+
+```java
+List<Employee> staff = Employee_.select(e -> fields(e.name, e.knows())).exec();             // asks hr.acme.example
+List<Person> known = staff.stream().flatMap(one -> one.knows().stream()).toList();
+if (!known.isEmpty()) {                                                                     // no ids would mean: everybody
+    List<Person> people = Person_.select(p -> p.name).forIds(known).exec();                 // asks data.acme.example
+}
+```
+
 **From a file.** What changes per deployment can be in `linked.backend.datasets.json`, the file that the TypeScript
 library reads too:
 
@@ -405,6 +487,8 @@ with a transaction of its own.
   the first time. Whether a server has them is what its `ping` says.
 - When a commit gets no answer of the server itself, `state()` is `UNKNOWN`, and `commit()` says so: all of it was written, or nothing. Read it
   back before you do it again.
+- **A thread that is interrupted** rolls back: its query, or its commit, fails and the rollback is still sent. A query that
+  you run on another thread is part of the transaction only when you wait for it inside the block.
 
 ## Results
 
@@ -654,7 +738,8 @@ Person_.select(p -> p.favourites);
 
 #### Query context
 
-A context is filled in where the query runs, or here with `withValue`: a node, or a lookup such as `() -> session.user()`.
+A context stands for a node that is known when the query runs, such as the user who asks. Give it a node, or a lookup that is
+asked each time, such as `() -> session.user()`.
 
 ```java
 Context user = Context.named("user").withValue(ref("https://acme.example/moa"));
@@ -662,9 +747,13 @@ Person_.select(p -> p.name).where(p -> p.bestFriend().eq(user));
 Person_.select(p -> p.name).where(p -> p.name.eq(user.as(Person_.SHAPE).name));
 ```
 
-A property of a context can only be read when the context has a value here. **Compare ids where you can**: the server looks
-`name` up on the shape that is queried, not on that of the context. When the two differ, it may refuse the query or read
-another property.
+A `RemoteDataset` sends the node in place of the context, as a server does not know your user; the JSON of the query keeps the
+name. The lookup is done on the thread that calls `exec` or `execAsync`. **Without a value nothing is sent.** The query is
+not ready then: a select of a list gives `null`, not an empty list, one of a node gives an empty `Optional`, and a write fails with an
+`UnresolvedContextException`, as does a `count` or `exists` with the context in its condition.
+
+**A data server does not read a property of a context**, as in the last line above, so a `RemoteDataset` refuses that. Read the
+value first, and compare with it.
 
 #### Preload
 
@@ -719,7 +808,9 @@ Shape_.delete(ref("https://acme.example/moa"));                          // what
 | `forId("moa")` | `forId("https://acme.example/moa")` | An id is an IRI, or a prefixed name of a loaded prefix. |
 
 **Patterns** mean what they mean in JavaScript, with one difference to know: a reference to a group that took no part
-matches nothing here, and the empty text there. So data for `^(a)?b\1$` may not be `"b"`, which JavaScript accepts.
+matches nothing here, and the empty text there. So data for `^(a)?b\1$` may not be `"b"`, which JavaScript accepts. As a shape can come from
+data, a pattern has at most 5,000 characters, 100 groups in each other and a million repetitions, and a value that takes too long to
+compare is refused.
 
 Queries, field sets and descriptions of nodes never change: each method gives a new one, so they can be shared and built
 upon. [FEATURES.md](FEATURES.md) has every feature.

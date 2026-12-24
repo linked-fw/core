@@ -1,6 +1,7 @@
 package cm.linked.wire;
 
 import cm.linked.Contract;
+import cm.linked.Ref;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.MutationModel.Data;
@@ -36,7 +37,54 @@ public final class Encoder {
     /** The last date of JavaScript, in seconds from 1970; the first is as far away. */
     private static final long LAST_SECOND = 8_640_000_000_000L;
 
+    private static final ThreadLocal<Filling> FILLING = new ThreadLocal<>();
+
     private Encoder() {}
+
+    /** What was found out while contexts were filled in: the names of those without a value. */
+    private static final class Filling {
+        private String subject;
+        private String other;
+    }
+
+    /**
+     * The JSON of a query with the nodes that its contexts stand for, for a server that does not know them.
+     *
+     * @param json the JSON, which is not to be sent when a context has no value
+     * @param noSubject the context without a value that is the node to read, or {@code null}
+     * @param unresolved another context without a value, or {@code null}
+     */
+    public record Filled(String json, String noSubject, String unresolved) {}
+
+    /**
+     * Fills in the contexts of a query.
+     *
+     * @param toJson writes the query
+     * @throws UnsupportedOperationException when it reads a property of a context, which has no form without the context
+     */
+    public static Filled filled(Supplier<String> toJson) {
+        Filling filling = new Filling();
+        return with(filling, () -> new Filled(toJson.get(), filling.subject, filling.other));
+    }
+
+    /** Runs the lookup of a context, which may write a query of its own: that one keeps its contexts. */
+    static <T> T unfilled(Supplier<T> lookup) {
+        return FILLING.get() == null ? lookup.get() : with(null, lookup);
+    }
+
+    private static <T> T with(Filling filling, Supplier<T> code) {
+        Filling before = FILLING.get();
+        FILLING.set(filling);
+        try {
+            return code.get();
+        } finally {
+            if (before == null) {
+                FILLING.remove();
+            } else {
+                FILLING.set(before);
+            }
+        }
+    }
 
     /** The JSON of a select. */
     public static String encode(SelectModel query) {
@@ -100,10 +148,10 @@ public final class Encoder {
             json.put("data", description(mutation.data()));
         }
         if (mutation.targetId() != null) {
-            json.put("targetId", nodeId(mutation.targetId()));
+            json.put("targetId", nodeId(mutation.targetId(), false));
         }
         if (mutation.ids() != null) {
-            json.put("ids", mutation.ids().stream().map(Encoder::nodeId).toList());
+            json.put("ids", mutation.ids().stream().map(id -> nodeId(id, false)).toList());
         }
         if (mutation.where() != null) {
             json.put("where", condition(mutation.where(), mutation.shape()));
@@ -175,7 +223,7 @@ public final class Encoder {
 
     private static void putTarget(Map<String, Object> json, Target target) {
         if (target.subject() != null) {
-            json.put("subject", nodeId(target.subject()));
+            json.put("subject", nodeId(target.subject(), true));
         }
         putIfSet(json, "subjects", target.subjects());
     }
@@ -212,8 +260,26 @@ public final class Encoder {
         }
     }
 
-    private static Object nodeId(NodeId id) {
-        return id.context() ? object("@ctx", id.value()) : id.value();
+    private static Object nodeId(NodeId id, boolean subject) {
+        if (!id.context()) {
+            return id.value();
+        }
+        return FILLING.get() == null ? object("@ctx", id.value()) : filledIn(id.value(), id.lookup(), subject);
+    }
+
+    /** The IRI that a context stands for. Without one, what is written is not sent. */
+    private static String filledIn(String context, Supplier<Ref> value, boolean subject) {
+        Ref node = ContextValues.lookUp(value);
+        if (node != null) {
+            return node.id();
+        }
+        Filling filling = FILLING.get();
+        if (subject) {
+            filling.subject = context;
+        } else if (filling.other == null) {
+            filling.other = context;
+        }
+        return "";
     }
 
     private static Map<String, Object> minus(Minus entry, ShapeDefinition shape) {
@@ -312,6 +378,15 @@ public final class Encoder {
         } else if (term instanceof Term.Node node) {
             return object("@id", node.id());
         } else if (term instanceof Term.Context context) {
+            if (FILLING.get() != null) {
+                if (context.property() != null) {
+                    throw new UnsupportedOperationException("This query reads \"" + context.property()
+                            + "\" of the query context \"" + context.name()
+                            + "\", which a data server cannot do: its contexts are its own. Read the value first and "
+                            + "use it in the query.");
+                }
+                return object("@id", filledIn(context.name(), context.value(), false));
+            }
             Map<String, Object> json = object("@ctx", context.name());
             putIfSet(json, "@path", context.property());
             return json;

@@ -37,7 +37,10 @@ import java.util.function.Supplier;
 final class RawCases {
 
     /** Whoever is signed in, while nobody is. */
-    private static final Context USER = Context.named("user");
+    /** Who the user is now; nobody, unless a case says so. */
+    static final AtomicReference<Ref> CURRENT_USER = new AtomicReference<>();
+
+    private static final Context USER = Context.named("user").withValue(CURRENT_USER::get);
 
     /** Whoever is signed in, when that is p3. */
     private static final Context P3 = USER.withValue(entity("p3"));

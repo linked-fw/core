@@ -22,10 +22,25 @@ import java.util.regex.PatternSyntaxException;
  * does not know. Different: a reference to a group that took no part matches nothing instead of the empty text, a
  * lookbehind with the flag {@code u} does not see characters outside the basic plane, and case is ignored only for the
  * letters this version of Java knows.
+ *
+ * <p>A shape can come from data, so an expression has a greatest length, depth and number of repetitions, and a text is
+ * refused when it takes too long to compare.
  */
 final class JsPattern {
 
     private static final int HALVES = 0xF0000;
+    private static final int LONGEST = 5_000;
+    private static final int DEEPEST = 100;
+    private static final long MOST_REPETITIONS = 1_000_000;
+
+    /** How many characters the classes of an expression may have together, and how long it may be for Java. */
+    private static final int MOST_CHARACTERS = 20_000_000;
+
+    private static final int LONGEST_FOR_JAVA = 1_000_000;
+
+    /** How often a comparison may look at a character: well within a second. */
+    private static final long MOST_LOOKS = 50_000_000;
+
     private static final String LINE_ENDS = "\\n\\r\\x{2028}\\x{2029}";
 
     private final Pattern pattern;
@@ -50,11 +65,17 @@ final class JsPattern {
                         "Unsupported pattern flag '" + flag + "'; use any of i, m, s and u.");
             }
         }
+        if (source.length() > LONGEST) {
+            throw new IllegalArgumentException(
+                    "A pattern has at most " + LONGEST + " characters; this one has " + source.length() + ".");
+        }
         try {
             Reader reader = new Reader(source, flags);
             return new JsPattern(Pattern.compile(reader.read()), reader.unicode, reader.ignoreCase);
         } catch (PatternSyntaxException e) {
             throw new IllegalArgumentException("Invalid pattern \"" + source + "\": " + e.getDescription() + ".", e);
+        } catch (StackOverflowError e) {
+            throw new IllegalArgumentException("Invalid pattern \"" + source + "\": it is nested too deep.");
         }
     }
 
@@ -93,12 +114,56 @@ final class JsPattern {
         };
     }
 
-    /** Whether some part of the text matches. */
+    /**
+     * Whether some part of the text matches.
+     *
+     * @throws IllegalArgumentException when that cannot be found out in a reasonable time
+     */
     boolean isFoundIn(String text) {
         StringBuilder read = new StringBuilder(text.length());
         (unicode ? text.codePoints() : text.chars())
                 .forEach(c -> read.appendCodePoint(stored(ignoreCase ? oneCase(c, unicode) : c, unicode)));
-        return pattern.matcher(read).find();
+        try {
+            return pattern.matcher(new Counted(read, new long[] {MOST_LOOKS + 100L * read.length()}))
+                    .find();
+        } catch (TooLong | StackOverflowError e) {
+            throw new IllegalArgumentException("takes too long to compare with its pattern");
+        }
+    }
+
+    /** A text that can be looked at so many times: some expressions try every way to divide it. */
+    private record Counted(CharSequence text, long[] left) implements CharSequence {
+
+        @Override
+        public char charAt(int index) {
+            if (--left[0] < 0) {
+                throw new TooLong();
+            }
+            return text.charAt(index);
+        }
+
+        @Override
+        public int length() {
+            return text.length();
+        }
+
+        @Override
+        public CharSequence subSequence(int start, int end) {
+            return new Counted(text.subSequence(start, end), left);
+        }
+
+        @Override
+        public String toString() {
+            return text.toString();
+        }
+    }
+
+    private static final class TooLong extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        private TooLong() {
+            super(null, null, false, false);
+        }
     }
 
     /** The character that stands for this one in the text that Java reads. */
@@ -135,6 +200,14 @@ final class JsPattern {
         private final List<String> names = new ArrayList<>();
         private final Set<Integer> closed = new HashSet<>();
         private final List<Integer> open = new ArrayList<>();
+
+        /** How often the open groups repeat what is in them, from the outer one; the first is the whole expression. */
+        private final List<Long> repeated = new ArrayList<>(List.of(1L));
+
+        /** The same for what was read last. */
+        private long repeats = 1;
+
+        private int characters;
         private boolean repeatable;
         private int groups;
         private int at;
@@ -152,6 +225,12 @@ final class JsPattern {
             while (at < source.length()) {
                 int start = at;
                 int c = next();
+                if (c != '{' && c != '}') {
+                    repeats = 1;
+                }
+                if (out.length() > LONGEST_FOR_JAVA) {
+                    throw problem("its classes of characters are too large");
+                }
                 switch (c) {
                     case '\\' -> escape();
                     case '[' -> characterClass();
@@ -162,6 +241,8 @@ final class JsPattern {
                     case ')' -> {
                         if (!open.isEmpty()) {
                             closed.add(open.remove(open.size() - 1));
+                            repeats = repeated.remove(repeated.size() - 1);
+                            repeats(repeats);
                         }
                         out.append(')');
                     }
@@ -225,7 +306,19 @@ final class JsPattern {
                 return null;
             }
             at = end + 1;
+            String[] numbers = inside.split(",");
+            String most = numbers[numbers.length - 1];
+            repeats(repeats * (most.length() > 9 ? MOST_REPETITIONS + 1 : Math.max(1, Long.parseLong(most))));
             return "{" + inside + "}";
+        }
+
+        /** Groups that repeat groups can count without end, also where there is no text to look at. */
+        private void repeats(long times) {
+            if (times > MOST_REPETITIONS) {
+                throw problem("more than " + MOST_REPETITIONS + " repetitions");
+            }
+            int around = repeated.size() - 1;
+            repeated.set(around, Math.max(repeated.get(around), times));
         }
 
         private void quantifier(String text) {
@@ -261,6 +354,10 @@ final class JsPattern {
         }
 
         private void group() {
+            if (open.size() == DEEPEST) {
+                throw problem("more than " + DEEPEST + " groups in each other");
+            }
+            repeated.add(1L);
             for (String kind : List.of("?:", "?=", "?!", "?<=", "?<!")) {
                 if (accept(kind)) {
                     open.add(0);
@@ -456,6 +553,13 @@ final class JsPattern {
             return set;
         }
 
+        private void spend(int looked) {
+            characters += looked;
+            if (characters > MOST_CHARACTERS) {
+                throw problem("its classes of characters are too large");
+            }
+        }
+
         private int last() {
             return unicode ? Character.MAX_CODE_POINT : Character.MAX_VALUE;
         }
@@ -470,6 +574,7 @@ final class JsPattern {
             for (String known : List.of("\\p{" + name + "}", "\\p{Is" + name + "}")) {
                 try {
                     Pattern one = Pattern.compile(known);
+                    spend(Character.MAX_CODE_POINT);
                     BitSet set = new BitSet();
                     for (int c = 0; c <= Character.MAX_CODE_POINT; c++) {
                         if (one.matcher(Character.toString(c)).matches()) {
@@ -508,6 +613,7 @@ final class JsPattern {
             }
             BitSet matched = all;
             if (ignoreCase) {
+                spend(all.cardinality());
                 matched = new BitSet();
                 for (int c = all.nextSetBit(0); c >= 0; c = all.nextSetBit(c + 1)) {
                     matched.set(oneCase(c, unicode));
@@ -549,6 +655,7 @@ final class JsPattern {
                 write(set);
                 return;
             }
+            spend(set.cardinality());
             BitSet matched = new BitSet();
             set.stream().forEach(c -> matched.set(oneCase(c, unicode)));
             write(matched);

@@ -131,6 +131,12 @@ public final class GroupedSelect<T> extends Query<List<T>> {
         Columns.ofGroups(query.select()).as(rowType);
     }
 
+    /** Not an empty list, which says that there are none. */
+    @Override
+    List<T> notReady() {
+        return null;
+    }
+
     @Override
     List<T> read(Object answer) {
         Columns columns = Columns.ofGroups(query.select());

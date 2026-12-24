@@ -1,7 +1,10 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.wire.ContextValues;
 import cm.linked.wire.DebugText;
+import cm.linked.wire.SelectModel.NodeId;
+import cm.linked.wire.Term;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -40,6 +43,23 @@ public final class Context implements NodeReference {
      */
     public Context withValue(Supplier<Ref> node) {
         return new Context(name, Checks.given(node, "The lookup of a context"));
+    }
+
+    Term term(String property) {
+        return new Term.Context(name, property, value);
+    }
+
+    NodeId nodeId() {
+        return new NodeId(name, value);
+    }
+
+    /** The id of the node now, for JSON that holds the ids alone. */
+    String idToWrite() {
+        Ref node = ContextValues.lookUp(value);
+        if (node == null) {
+            throw new UnresolvedContextException(name);
+        }
+        return node.id();
     }
 
     /** The name. */

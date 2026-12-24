@@ -107,14 +107,14 @@ public final class Route {
             return new Term.Path(path);
         }
         if (path.last() == null) {
-            return new Term.Context(context.name(), null);
+            return context.term(null);
         }
         if (context.value().isEmpty()) {
             throw new IllegalStateException(
                     "'" + path.labels() + "' of the context \"" + context.name()
                             + "\" can only be read when the context has a value here: use withValue(…), with a node or a lookup.");
         }
-        return new Term.Context(context.name(), path.last().label());
+        return context.term(path.last().label());
     }
 
     /** Only what is selected or sorted by keeps a filter in the JSON. */

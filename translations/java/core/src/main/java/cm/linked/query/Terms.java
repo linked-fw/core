@@ -52,7 +52,7 @@ final class Terms {
         if (node instanceof Ref ref) {
             return new Term.Node(ref.id());
         } else if (node instanceof Context context) {
-            return new Term.Context(context.name(), null);
+            return context.term(null);
         }
         throw new IllegalArgumentException(
                 node == null
