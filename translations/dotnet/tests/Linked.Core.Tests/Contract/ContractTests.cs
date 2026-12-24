@@ -75,6 +75,7 @@ public class ContractTests(ITestOutputHelper output)
 
         Assert.Equal(file.RootElement.GetProperty("contractVersion").GetString(), version.GetProperty("contractVersion").GetString());
         Assert.Equal(file.RootElement.GetProperty("digest").GetString(), ContractFiles.Digest());
+        Assert.Equal(file.RootElement.GetProperty("digest").GetString(), version.GetProperty("digest").GetString());
         Assert.Equal(Wire.Version, version.GetProperty("wireVersion").GetString());
     }
 }

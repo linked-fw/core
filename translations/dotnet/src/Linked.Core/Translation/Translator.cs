@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Linked;
 
@@ -85,6 +86,8 @@ internal sealed partial class Translator
         body = StripConversions(body);
         switch (body)
         {
+            case NewExpression { Arguments.Count: 0, Type: var type } when type.IsDefined(typeof(CompilerGeneratedAttribute), false):
+                return []; // new { }
             case NewExpression { Arguments.Count: > 0 } row when !Local.IsLocal(row, _scope):
                 // An anonymous type, a record or a class whose constructor takes the fields.
                 var names = row.Members?.Select(m => m.Name) ?? row.Constructor!.GetParameters().Select(p => p.Name!);

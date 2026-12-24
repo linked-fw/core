@@ -162,6 +162,27 @@ public class Sealed : HalfSealed
     public new IReadOnlyList<string> Narrowed { get; set; } = [];
 }
 
+[Shape(Ns.Field + "Restated", Package = Packages.FieldNotes)]
+public class Restated : Unsealed
+{
+    [Property(Ns.Field + "unlimited", MaxCount = 5)]
+    public new IReadOnlyList<string> Unlimited { get; set; } = [];
+}
+
+[Shape(Ns.Field + "Resealed", Package = Packages.FieldNotes)]
+public class Resealed : Restated
+{
+    [Disallowed]
+    public new IReadOnlyList<string> Unlimited { get; set; } = [];
+}
+
+[Shape(Ns.Field + "Reopened", Package = Packages.FieldNotes)]
+public class Reopened : Sealed
+{
+    [Property(Ns.Field + "stated", MaxLength = 4)]
+    public new IReadOnlyList<string> Stated { get; set; } = [];
+}
+
 /// <summary>Shapes that are no classes.</summary>
 internal static class GivenAsData
 {

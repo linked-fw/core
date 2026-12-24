@@ -269,21 +269,23 @@ public class QueryTests
     }
 
     [Fact]
-    public void A_context_is_read_when_the_query_is_built()
+    public void A_target_reads_a_context_at_the_call_and_a_removal_when_it_is_written()
     {
         var user = Node.Context<Person>("reader");
         var query = Linked<Person>.All.For(user);
         var update = Linked<Person>.Update(p => new Person { Hobby = "Go" }).For(user);
         var upsert = Linked<Person>.Upsert(p => new Person { Hobby = "Go" }).For(user);
+        UpdateQuery<Person> removal;
         using (LinkedContext.Set("reader", "urn:moa"))
         {
             var later = Linked<Person>.All.For(user);
             var several = Linked<Person>.All.ForAll(user);
-            var removal = Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(user) }).For(user);
+            removal = Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(user) }).For(user);
             using (LinkedContext.Set("reader", "urn:jinx"))
             {
                 Assert.All([query.ToJson(), update.ToJson(), upsert.ToJson()], json => Assert.Contains("""{"@ctx":"reader"}""", json, StringComparison.Ordinal));
-                Assert.All([later.ToJson(), several.ToJson(), removal.ToJson()], json => Assert.DoesNotContain("jinx", json, StringComparison.Ordinal));
+                Assert.All([later.ToJson(), several.ToJson()], json => Assert.Contains("urn:moa", json, StringComparison.Ordinal));
+                Assert.EndsWith("""{"@remove":["urn:jinx"]}},"targetId":"urn:moa"}""", removal.ToJson(), StringComparison.Ordinal);
             }
 
             // As a value, and to delete, it stays the name, as in core.
@@ -292,6 +294,7 @@ public class QueryTests
         }
 
         Assert.Throws<QueryException>(() => Linked<Person>.All.ForAll(user));
+        Assert.Contains("LinkedContext.Set", Assert.Throws<QueryException>(removal.ToJson).Message, StringComparison.Ordinal);
     }
 
     [Fact]

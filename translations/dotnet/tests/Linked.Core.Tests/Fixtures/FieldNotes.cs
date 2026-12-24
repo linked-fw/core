@@ -131,6 +131,47 @@ public class PressReleaseShape : Article
     public new string? LegacyId { get; set; }
 }
 
+/// <summary>Patterns that other engines read in another way, and properties without a type.</summary>
+[Shape(Ns.Field + "Notice", Package = Packages.FieldNotes)]
+public class Notice : Shape
+{
+    [Property(Ns.Field + "blank", Pattern = @"^\s$")]
+    public string? Blank { get; set; }
+
+    [Property(Ns.Field + "digits", Pattern = @"^\d+$")]
+    public string? Digits { get; set; }
+
+    [Property(Ns.Field + "word", Pattern = @"^\w+$")]
+    public string? Word { get; set; }
+
+    [Property(Ns.Field + "unit", Pattern = "^.$")]
+    public string? Unit { get; set; }
+
+    [Property(Ns.Field + "point", Pattern = "^.$", PatternFlags = "u")]
+    public string? Point { get; set; }
+
+    [Property(Ns.Field + "dashed", Pattern = @"^[\d-x]+$")]
+    public string? Dashed { get; set; }
+
+    [Property(Ns.Field + "letter", Pattern = "^[ks]$", PatternFlags = "i")]
+    public string? Letter { get; set; }
+
+    [Property(Ns.Field + "line", Pattern = "^ok$", PatternFlags = "m")]
+    public string? Line { get; set; }
+
+    [Property(Ns.Field + "entry")]
+    public IReadOnlyList<Entry> Entries { get; set; } = [];
+
+    [Property(Ns.Field + "about", NodeKind = NodeKind.IriOrLiteral)]
+    public object? About { get; set; }
+
+    [Property(Ns.Field + "remarks", NodeKind = NodeKind.Literal)]
+    public IReadOnlyList<object> Remarks { get; set; } = [];
+
+    [Property(Ns.Field + "subtitle", NodeKind = NodeKind.Literal)]
+    public object? Subtitle { get; set; }
+}
+
 [Shape(Ns.Field + "Route", Package = Packages.FieldNotes)]
 public class Route : Shape
 {

@@ -14,9 +14,9 @@ internal static class Nodes
     public static SelectQuery<Person> PersonCard { get; } = Linked<Person>.Select(p => new { p.Name, p.Hobby });
 
     /// <summary>Builds a query while the context "user" has a value.</summary>
-    public static T WithUser<T>(Func<T> build)
+    public static T WithUser<T>(Func<T> build, string id = "p3")
     {
-        using (LinkedContext.Set("user", Entity("p3")))
+        using (LinkedContext.Set("user", Entity(id)))
         {
             return build();
         }

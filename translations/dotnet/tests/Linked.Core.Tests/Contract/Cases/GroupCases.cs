@@ -80,6 +80,31 @@ internal static class GroupCases
             .Where(r => r.Last < new DateTime(2020, 1, 1))
             .OrderBy(r => r.Last)
             .Take(10),
+        ["having-relation"] = () => Linked<Person>.All.GroupBy(p => p.BestFriend)
+            .Select(g => new { Friend = g.Key, N = g.Count() })
+            .Where(r => r.Friend == Entity("p2")),
+        // Each() reads the key as the one value a group has.
+        ["having-set"] = () => Linked<Person>.All.GroupBy(p => p.Friends.Each())
+            .Select(g => new { Friend = g.Key, N = g.Count() })
+            .Where(r => r.Friend == Entity("p2")),
+        ["having-literals"] = () => Linked<Person>.All.GroupBy(p => p.NickNames.Each())
+            .Select(g => new { Nick = g.Key, N = g.Count() })
+            .Where(r => r.Nick != "Sem"),
+        ["having-type"] = () => Linked<Person>.All.GroupBy(p => p.Types().Each())
+            .Select(g => new { Kind = g.Key, N = g.Count() })
+            .Where(r => r.Kind == Node.Ref(Field("Person"))),
+        ["having-class-relation"] = () => Linked<Article>.All.GroupBy(a => a.Topics.Each())
+            .Select(g => new { Topic = g.Key, N = g.Count() })
+            .Where(r => r.Topic == Node.Ref(Field("Birds"))),
+        ["having-subject"] = () => Linked<Person>.All.GroupBy(p => p)
+            .Select(g => new { Person = g.Key, N = g.SelectMany(p => p.Friends).Count() })
+            .Where(r => r.Person == Entity("p1")),
+        ["having-cast"] = () => Linked<Person>.All.GroupBy(p => ((Dog)p.FirstPet!).GuardDogLevel)
+            .Select(g => new { Level = g.Key, N = g.Count() })
+            .Where(r => r.Level > 1),
+        ["having-literal-or-node"] = () => Linked<Notice>.All.GroupBy(n => n.About)
+            .Select(g => new { About = g.Key, N = g.Count() })
+            .Where(r => Equals(r.About, "x")),
     };
 
     public static readonly Feature GroupByRefusalsCases = new("group-by.refusals")

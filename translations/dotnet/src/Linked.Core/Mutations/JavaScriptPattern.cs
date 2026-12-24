@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -7,25 +8,13 @@ namespace Linked;
 /// <summary>
 /// Runs a JavaScript regular expression, the kind <see cref="PropertyAttribute.Pattern"/> holds and every other reader of the
 /// shape uses. The syntax is nearly .NET's, but <c>$</c>, <c>.</c>, <c>\d</c>, <c>\s</c>, <c>\w</c>, <c>\b</c>, a bracket in a character
-/// class and the escapes only one of them has mean something else.
+/// class, the flags <c>i</c> and <c>u</c>, and the escapes only one of them has mean something else.
 /// </summary>
-/// <remarks>
-/// Two things are left as .NET has them: with the flag <c>i</c>, <c>k</c> also matches the Kelvin sign, and a group inside a
-/// repetition keeps what it matched before.
-/// </remarks>
+/// <remarks>One thing is left as .NET has it: a group inside a repetition keeps what it matched before.</remarks>
 internal static partial class JavaScriptPattern
 {
-    private const string LineEnd = @"\n\r\u2028\u2029";
-    private const string Digit = "0-9";
-    private const string NoDigit = @"\u0000-/:-\uffff";
-    private const string Word = "0-9A-Z_a-z";
-    private const string NoWord = @"\u0000-/:-@\[-\^`{-\uffff";
-    private const string Space = @"\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
-    private const string NoSpace =
-        @"\u0000-\u0008\u000e-\u001f!-\u009f\u00a1-\u167f\u1681-\u1fff\u200b-\u2027\u202a-\u202e\u2030-\u205e\u2060-\u2fff\u3001-\ufefe\uff00-\uffff";
-
-    private const string Boundary = $"(?:(?<=[{Word}])(?![{Word}])|(?<![{Word}])(?=[{Word}]))";
-    private const string NoBoundary = $"(?:(?<=[{Word}])(?=[{Word}])|(?<![{Word}])(?![{Word}]))";
+    // Only shapes have patterns, so this grows no further than they do.
+    private static readonly ConcurrentDictionary<(string Pattern, string Flags), Regex> Compiled = new();
 
     /// <summary>
     /// The pattern as JavaScript itself would write it down (<c>RegExp.source</c>): what the metadata, the Turtle and the hash hold
@@ -61,8 +50,8 @@ internal static partial class JavaScriptPattern
     /// <exception cref="ShapeException">A flag is unknown or given twice.</exception>
     public static string? Flags(string? flags) =>
         string.IsNullOrEmpty(flags) ? null
-        : flags.Distinct().Count() == flags.Length && flags.All("ims".Contains) ? string.Concat(flags.Order())
-        : throw new ShapeException($"The pattern flags \"{flags}\" are wrong: use any of i, m and s, each once.");
+        : flags.Distinct().Count() == flags.Length && flags.All("imsu".Contains) ? string.Concat(flags.Order())
+        : throw new ShapeException($"The pattern flags \"{flags}\" are wrong: use any of i, m, s and u, each once.");
 
     /// <summary>Says early, when the shape is declared, that a pattern is no regular expression.</summary>
     /// <exception cref="ShapeException">It is none.</exception>
@@ -80,12 +69,9 @@ internal static partial class JavaScriptPattern
 
     public static bool IsMatch(string text, string pattern, string? flags) => Compile(pattern, flags).IsMatch(text);
 
-    private static Regex Compile(string pattern, string? flags)
-    {
-        flags ??= "";
-        var options = RegexOptions.CultureInvariant | (flags.Contains('i') ? RegexOptions.IgnoreCase : RegexOptions.None);
-        return new Regex(new Reader(pattern, flags.Contains('m'), flags.Contains('s')).Read(), options, TimeSpan.FromSeconds(5));
-    }
+    // Case is handled by the reader, as JavaScript and .NET pair different letters.
+    private static Regex Compile(string pattern, string? flags) => Compiled.GetOrAdd((pattern, flags ?? ""), static key =>
+        new Regex(new Reader(key.Pattern, key.Flags).Read(), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)));
 
     private static string? EscapedLineEnd(char c) => c switch
     {
@@ -96,38 +82,50 @@ internal static partial class JavaScriptPattern
         _ => null,
     };
 
-    private static string Literal(int unit) => $@"\u{unit:x4}";
-
-    private static string? Set(char escape) => escape switch
-    {
-        'd' => Digit,
-        'D' => NoDigit,
-        's' => Space,
-        'S' => NoSpace,
-        'w' => Word,
-        'W' => NoWord,
-        _ => null,
-    };
-
     /// <summary>An escape, a character class, or the start of a group that captures, with its name.</summary>
     [GeneratedRegex(@"\\.|\[(?:\\.|[^\]])*\]|(?<group>\((?!\?))|(?<group>\(\?<(?![=!])(?<name>[^>]*)>)", RegexOptions.Singleline)]
     private static partial Regex Groups();
 
     /// <summary>Writes the pattern in .NET's syntax.</summary>
-    private sealed class Reader(string pattern, bool multiline, bool dotAll)
+    private sealed class Reader(string pattern, string flags)
     {
+        private readonly bool _ignoreCase = flags.Contains('i');
+        private readonly bool _multiline = flags.Contains('m');
+        private readonly bool _dotAll = flags.Contains('s');
+        private readonly bool _unicode = flags.Contains('u');
         private readonly StringBuilder _result = new();
 
         /// <summary>The names of the groups, empty for those without one. JavaScript numbers them all in one row, .NET does not.</summary>
         private readonly List<string> _groups = [.. Groups().Matches(pattern).Where(m => m.Groups["group"].Success).Select(m => m.Groups["name"].Value)];
 
+        /// <summary>For each open group, whether it may be repeated.</summary>
+        private readonly Stack<bool> _open = new();
+
         private int _at;
 
         public string Read()
         {
+            if (_groups.Where(name => name.Length > 0).GroupBy(name => name).Any(same => same.Count() > 1))
+            {
+                throw new ArgumentException("two groups have the same name.");
+            }
+
+            var canRepeat = false;
             while (_at < pattern.Length)
             {
                 var c = pattern[_at++];
+                if (!canRepeat && (c is '*' or '+' or '?' || (c == '{' && Quantifier().IsMatch(pattern, _at - 1))))
+                {
+                    throw new ArgumentException($"there is nothing that {c} can repeat.");
+                }
+
+                canRepeat = c switch
+                {
+                    '^' or '$' or '|' or '(' => false,
+                    '\\' => !Next('b') && !Next('B'),
+                    ')' => _open.TryPop(out var group) && group,
+                    _ => true,
+                };
                 switch (c)
                 {
                     case '\\' when _at < pattern.Length:
@@ -139,21 +137,41 @@ internal static partial class JavaScriptPattern
                     case '(' when _groups.Count > 0 && Groups().Match(pattern, _at - 1) is { Success: true } group && group.Index == _at - 1
                         && group.Groups["name"].Length > 0:
                         _result.Append('(');
+                        _open.Push(true);
                         _at += group.Length - 1;
                         break;
                     case '(' when Next('?') && _at + 1 < pattern.Length && !":=!<".Contains(pattern[_at + 1]):
                         throw new ArgumentException($"JavaScript has no group that starts with (?{pattern[_at + 1]}.");
                     case '.':
-                        _result.Append(dotAll ? @"[\s\S]" : $"[^{LineEnd}]");
+                        Add(_dotAll ? CharacterSet.Everything : CharacterSet.LineEnds.Complement());
                         break;
                     case '$':
-                        _result.Append(multiline ? $@"(?=[{LineEnd}]|\z)" : @"\z");
+                        _result.Append(_multiline ? $@"(?={CharacterSet.LineEnds.ToPattern(false)}|\z)" : @"\z");
                         break;
                     case '^':
-                        _result.Append(multiline ? $@"(?<=\A|[{LineEnd}])" : @"\A");
+                        _result.Append(_multiline ? $@"(?<=\A|{CharacterSet.LineEnds.ToPattern(false)})" : @"\A");
+                        break;
+                    case '{' when Quantifier().Match(pattern, _at - 1) is { Success: true } quantifier:
+                        _result.Append(quantifier.Value);
+                        _at += quantifier.Length - 1;
+                        break;
+                    case '{' or '}' or ']' when _unicode:
+                        throw new ArgumentException($"with the flag u, write \\{c} for the character {c}.");
+                    case '(' when Opening().Match(pattern, _at - 1) is { Success: true } opening:
+                        _result.Append(opening.Value);
+                        _open.Push(opening.Value == "(?:" || (!_unicode && !opening.Value.Contains('<', StringComparison.Ordinal)));
+                        _at += opening.Length - 1;
+                        break;
+                    case '(':
+                        _result.Append(c);
+                        _open.Push(true);
+                        break;
+                    case ')' or '|' or '*' or '+' or '?':
+                        _result.Append(c);
                         break;
                     default:
-                        _result.Append(c);
+                        _at--;
+                        Add(CharacterSet.Of(Character()));
                         break;
                 }
             }
@@ -163,20 +181,33 @@ internal static partial class JavaScriptPattern
 
         private bool Next(char expected) => _at < pattern.Length && pattern[_at] == expected;
 
+        private void Add(CharacterSet set) => _result.Append((_ignoreCase ? set.WithOtherCase(_unicode) : set).ToPattern(_unicode));
+
+        /// <summary>The next character as it stands: a unit, or with the flag <c>u</c> a code point.</summary>
+        private int Character()
+        {
+            var isPair = _unicode && _at + 1 < pattern.Length && char.IsSurrogatePair(pattern, _at);
+            var character = isPair ? char.ConvertToUtf32(pattern, _at) : pattern[_at];
+            _at += isPair ? 2 : 1;
+            return character;
+        }
+
         private void Escape()
         {
             var c = pattern[_at];
-            if (Set(c) is { } set)
+            if (Set() is { } set)
             {
-                _result.Append('[').Append(set).Append(']');
-                _at++;
+                Add(set);
             }
             else if (c is 'b' or 'B')
             {
-                _result.Append(c == 'b' ? Boundary : NoBoundary);
+                var word = Words.ToPattern(false);
+                _result.Append(c == 'b'
+                    ? $"(?:(?<={word})(?!{word})|(?<!{word})(?={word}))"
+                    : $"(?:(?<={word})(?={word})|(?<!{word})(?!{word}))");
                 _at++;
             }
-            else if (c == 'k' && _groups.Exists(name => name.Length > 0))
+            else if (c == 'k' && (_unicode || _groups.Exists(name => name.Length > 0)))
             {
                 var end = pattern.IndexOf('>', _at);
                 var name = end > _at + 2 && pattern[_at + 1] == '<' ? pattern[(_at + 2)..end] : "";
@@ -192,12 +223,12 @@ internal static partial class JavaScriptPattern
             }
             else
             {
-                _result.Append(Literal(Unit()));
+                Add(CharacterSet.Of(EscapedCharacter(inClass: false)));
             }
         }
 
         // A group that took no part matches nothing in JavaScript, and fails in .NET.
-        private void Reference(int group) => _result.Append($"(?({group})\\{group}|)");
+        private void Reference(int group) => _result.Append($"(?({group}){(_ignoreCase ? $"(?i:\\{group})" : $"\\{group}")}|)");
 
         private string Digits(int most) => string.Concat(pattern.Skip(_at).Take(most).TakeWhile(char.IsAsciiDigit));
 
@@ -205,86 +236,131 @@ internal static partial class JavaScriptPattern
         {
             var negated = Next('^');
             _at += negated ? 1 : 0;
-            var members = new StringBuilder();
+            var members = CharacterSet.Nothing;
             while (!Next(']'))
             {
-                if (_at == pattern.Length)
-                {
-                    throw new ArgumentException("a character class is not closed.");
-                }
-
                 var (set, first) = Member();
                 var isRange = Next('-') && _at + 1 < pattern.Length && pattern[_at + 1] != ']';
                 if (!isRange)
                 {
-                    members.Append(set ?? Literal(first));
+                    members = members.With(set ?? CharacterSet.Of(first));
                     continue;
                 }
 
                 _at++;
                 var (lastSet, last) = Member();
-                if (set is not null || lastSet is not null)
+                if (set is null && lastSet is null)
                 {
-                    members.Append(set ?? Literal(first)).Append(Literal('-')).Append(lastSet ?? Literal(last));
+                    members = members.With(first <= last ? CharacterSet.Range(first, last) : throw new ArgumentException("a range is in the wrong order."));
+                }
+                else if (_unicode)
+                {
+                    throw new ArgumentException("with the flag u, write \\- beside \\d, \\s and \\w in a character class.");
                 }
                 else
                 {
-                    members.Append(first <= last ? $"{Literal(first)}-{Literal(last)}" : throw new ArgumentException("a range is in the wrong order."));
+                    members = members.With(set ?? CharacterSet.Of(first)).With(CharacterSet.Of('-')).With(lastSet ?? CharacterSet.Of(last));
                 }
             }
 
             _at++;
-            _result.Append(members.Length > 0 ? $"[{(negated ? "^" : "")}{members}]" : negated ? @"[\s\S]" : "(?!)");
+            members = _ignoreCase ? members.WithOtherCase(_unicode) : members;
+            _result.Append((negated ? members.Complement() : members).ToPattern(_unicode));
         }
 
-        private (string? Set, int Unit) Member()
+        private (CharacterSet? Set, int Character) Member()
         {
-            var c = pattern[_at++];
-            if (c != '\\' || _at == pattern.Length)
+            if (_at == pattern.Length)
             {
-                return (null, c);
+                throw new ArgumentException("a character class is not closed.");
             }
 
-            if (Set(pattern[_at]) is { } set)
+            if (pattern[_at] != '\\' || _at + 1 == pattern.Length)
             {
-                _at++;
-                return (set, 0);
+                return (null, Character());
             }
 
-            if (pattern[_at] == 'b')
-            {
-                _at++;
-                return (null, '\b');
-            }
+            _at++;
+            return Set() is { } set ? (set, 0) : (null, EscapedCharacter(inClass: true));
+        }
 
-            return (null, Unit());
+        private CharacterSet Words => _ignoreCase && _unicode ? CharacterSet.Words.WithOtherCase(true) : CharacterSet.Words;
+
+        /// <summary>The set an escape stands for, if it is one.</summary>
+        private CharacterSet? Set()
+        {
+            var c = pattern[_at];
+            var set = char.ToLowerInvariant(c) switch
+            {
+                'd' => CharacterSet.Digits,
+                's' => CharacterSet.Spaces,
+                'w' => Words,
+                'p' when _unicode => Category(),
+                _ => null,
+            };
+            _at += set is null ? 0 : 1;
+            return set is not null && char.IsAsciiLetterUpper(c) ? set.Complement() : set;
+        }
+
+        /// <summary><c>\p{L}</c> and <c>\p{Lu}</c>. Leaves the position at the last character.</summary>
+        private CharacterSet Category()
+        {
+            var category = CategoryName().Match(pattern, _at + 1);
+            _at += category.Success ? category.Length : 0;
+            return category.Success && CharacterSet.OfCategory(category.Groups["name"].Value) is { } set
+                ? set
+                : throw new ArgumentException("of \\p{…}, only the short names of general categories are supported, such as \\p{L} and \\p{Lu}.");
         }
 
         /// <summary>The character an escape stands for; one that means nothing stands for the character itself.</summary>
-        private int Unit()
+        private int EscapedCharacter(bool inClass)
         {
             var c = pattern[_at++];
             switch (c)
             {
+                case 'b' when inClass: return '\b';
                 case 't': return '\t';
                 case 'n': return '\n';
                 case 'v': return '\v';
                 case 'f': return '\f';
                 case 'r': return '\r';
                 case 'x' when Hex(2) is { } two: return two;
-                case 'u' when Hex(4) is { } four: return four;
+                case 'u' when _unicode && CodePoint().Match(pattern, _at) is { Success: true } point
+                    && int.TryParse(point.Groups["hex"].Value.TrimStart('0').PadLeft(1, '0'), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value)
+                    && value is >= 0 and <= CharacterSet.Last:
+                    _at += point.Length;
+                    return value;
+                case 'u' when Hex(4) is { } four:
+                    var at = _at;
+                    if (_unicode && char.IsHighSurrogate((char)four) && Next('\\') && _at + 1 < pattern.Length && pattern[_at + 1] == 'u')
+                    {
+                        _at += 2;
+                        if (Hex(4) is { } low && char.IsLowSurrogate((char)low))
+                        {
+                            return char.ConvertToUtf32((char)four, (char)low);
+                        }
+
+                        _at = at;
+                    }
+
+                    return four;
                 case 'c' when _at < pattern.Length && char.IsAsciiLetter(pattern[_at]): return pattern[_at++] % 32;
+                case '0' when _unicode && !(_at < pattern.Length && char.IsAsciiDigit(pattern[_at])): return 0;
+                case var _ when _unicode:
+                    return @"^$\.*+?()[]{}|/".Contains(c) || (inClass && c == '-')
+                        ? c
+                        : throw new ArgumentException($"with the flag u, \\{c} is no escape.");
                 case 'c':
                     _at--; // The backslash stands for itself.
                     return '\\';
                 case >= '0' and <= '7':
-                    var value = c - '0';
-                    for (var i = 0; i < 2 && _at < pattern.Length && pattern[_at] is >= '0' and <= '7' && (value * 8) + pattern[_at] - '0' <= 255; i++)
+                    var octal = c - '0';
+                    for (var i = 0; i < 2 && _at < pattern.Length && pattern[_at] is >= '0' and <= '7' && (octal * 8) + pattern[_at] - '0' <= 255; i++)
                     {
-                        value = (value * 8) + pattern[_at++] - '0';
+                        octal = (octal * 8) + pattern[_at++] - '0';
                     }
 
-                    return value;
+                    return octal;
                 default: return c;
             }
         }
@@ -301,4 +377,16 @@ internal static partial class JavaScriptPattern
             return unit;
         }
     }
+
+    [GeneratedRegex(@"\G\(\?(?:[:=!]|<[=!])")]
+    private static partial Regex Opening();
+
+    [GeneratedRegex(@"\G\{[0-9]+(?:,[0-9]*)?\}")]
+    private static partial Regex Quantifier();
+
+    [GeneratedRegex(@"\G\{(?:(?:gc|General_Category)=)?(?<name>[A-Z][a-z]?)\}")]
+    private static partial Regex CategoryName();
+
+    [GeneratedRegex(@"\G\{(?<hex>[0-9a-fA-F]+)\}")]
+    private static partial Regex CodePoint();
 }

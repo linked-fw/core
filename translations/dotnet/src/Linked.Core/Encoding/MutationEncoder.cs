@@ -131,7 +131,8 @@ internal static class MutationEncoder
     private static string RemovedId(Term value, PropertyMetadata property) => value switch
     {
         ReferenceTerm node => node.Id,
-        ContextTerm context => throw new QueryException($"The context \"{context.Name}\" has no value yet, which Remove needs: set it with LinkedContext.Set."),
+        // The wire has no context here, so it becomes its node when the query is written (SPEC section 15).
+        ContextTerm context => LinkedContext.Find(context.Name) ?? throw new QueryException($"The context \"{context.Name}\" has no value yet, which Remove needs: set it with LinkedContext.Set."),
         _ => throw new QueryException($"Only existing nodes can be removed from '{property.Label}': name them with Node.Ref."),
     };
 }

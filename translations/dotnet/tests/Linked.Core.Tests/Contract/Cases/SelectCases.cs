@@ -167,6 +167,9 @@ internal static class SelectCases
         ["filter"] = () => Linked<Person>.Select(p => p.Pets.OfType<Dog>().Where(d => d.GuardDogLevel > 2).Each().GuardDogLevel),
         ["filter-then-subselect"] = () => Linked<Person>.Select(p => p.Pets.OfType<Dog>().Where(d => d.GuardDogLevel > 2).Select(d => new object?[] { d.GuardDogLevel })),
         ["two-casts"] = () => Linked<Person>.Select(p => ((Dog)((Employee)p.BestFriend!).FirstPet!).GuardDogLevel),
+        ["declaring-shape"] = () => Linked<Notice>.Select(n => n.Entries.OfType<PressReleaseShape>().Each().Status),
+        ["subselect-empty"] = () => Linked<Person>.Select(p => p.Pets.OfType<Dog>().Select(d => new { })),
+        ["subselect-empty-limit"] = () => Linked<Person>.Select(p => p.Pets.OfType<Dog>().Take(2).Select(d => new { })),
     };
 
     public static readonly Feature SelectTypeCases = new("select.type")
@@ -219,6 +222,19 @@ internal static class SelectCases
         ["one-after-limit"] = () => Linked<Person>.Select(p => p.Name).Take(5).One(),
         ["unknown-prefix"] = () => Linked<Person>.Select(p => p.Name).For("nope:p1"),
         ["no-iri"] = () => Linked<Person>.Select(p => p.Name).For("p1"),
+        ["null-after-one"] = () => Linked<Person>.Select(p => p.Name).For(Entity("p1")).For(null),
+        ["null-after-several"] = () => Linked<Person>.Select(p => p.Name).ForAll(Entity("p1")).For(null),
+        ["several-after-null"] = () => Linked<Person>.Select(p => p.Name).For(null).ForAll(Entity("p1")),
+        ["all-after-null"] = () => Linked<Person>.Select(p => p.Name).For(null).ForAll(),
+        ["one-after-one"] = () => Linked<Person>.Select(p => p.Name).For(Entity("p1")).For(Entity("p2")),
+        ["several-after-one"] = () => Linked<Person>.Select(p => p.Name).For(Entity("p1")).ForAll(Entity("p2")),
+        ["several-after-several"] = () => Linked<Person>.Select(p => p.Name).ForAll(Entity("p1")).ForAll(Entity("p2")),
+        ["all-after-several"] = () => Linked<Person>.Select(p => p.Name).ForAll(Entity("p1")).ForAll(),
+        ["none-after-one"] = () => Linked<Person>.Select(p => p.Name).For(Entity("p1")).ForAll(Array.Empty<NodeId>()),
+        ["several-repeated"] = () => Linked<Person>.Select(p => p.Name).ForAll(Entity("p1"), Entity("p1")),
+        ["several-after-first"] = () => Linked<Person>.Select(p => p.Name).One().ForAll(Entity("p1"), Entity("p2")),
+        ["several-first"] = () => Linked<Person>.Select(p => p.Name).ForAll(Entity("p1"), Entity("p2")).One(),
+        ["for-after-limit"] = () => Linked<Person>.Select(p => p.Name).Take(5).For(Entity("p1")),
     };
 
     public static readonly Feature SelectPagingCases = new("select.paging")
@@ -412,9 +428,21 @@ internal static class SelectCases
         ["create-value"] = () => Linked<Person>.Create(() => new Person { Friends = new Person[] { Entity<Person>("p2"), Node.Context<Person>("user") } }),
         ["add"] = () => Linked<Person>.Update(p => new Person { Friends = p.Friends.Add(Node.Context<Person>("user")) })
             .For(Entity("p1")),
-        ["remove-set"] = () => WithUser(() => Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(Node.Context<Person>("user")) }).For(Entity("p1"))),
+        ["remove-set"] = () => WithUser(() => Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(Node.Context<Person>("user")) }).For(Entity("p1")).ToJson()),
         ["delete"] = () => Linked<Person>.Delete(Node.Context("user")),
+        // The value changes between the call and the JSON: a target is resolved at the call, a removal when the query is written.
+        ["subject-then-changed"] = () => WrittenAsP4(WithUser(() => Linked<Person>.Select(p => p.Name).For(Node.Context("user")))),
+        ["subject-then-set"] = () => WrittenAsP4(Linked<Person>.Select(p => p.Name).For(Node.Context("user"))),
+        ["subjects-then-changed"] = () => WrittenAsP4(WithUser(() => Linked<Person>.Select(p => p.Name).ForAll(Node.Context("user"), Entity("p1")))),
+        ["update-target-then-changed"] = () => WrittenAsP4(WithUser(() => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For(Node.Context("user")))),
+        ["update-target-then-set"] = () => WrittenAsP4(Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For(Node.Context("user"))),
+        ["upsert-target-then-changed"] = () => WrittenAsP4(WithUser(() => Linked<Person>.Upsert(p => new Person { Hobby = "Chess" }).For(Node.Context("user")))),
+        ["remove-then-changed"] = () => WrittenAsP4(WithUser(() => Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(Node.Context<Person>("user")) }).For(Entity("p1")))),
+        ["remove-then-set"] = () => WrittenAsP4(Linked<Person>.Update(p => new Person { Friends = p.Friends.Remove(Node.Context<Person>("user")) }).For(Entity("p1"))),
+        ["add-set"] = () => WithUser(() => Linked<Person>.Update(p => new Person { Friends = p.Friends.Add(Node.Context<Person>("user")) }).For(Entity("p1"))),
     };
+
+    private static string WrittenAsP4(LinkedQuery query) => WithUser(query.ToJson, "p4");
 
     public static readonly Feature CountCases = new("count")
     {

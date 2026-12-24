@@ -76,7 +76,7 @@ The C# type says most of the rest:
 | an enum | one of its names, in camel case |
 | a shape class | a node of that shape |
 
-`Name` is `name` in the JSON. Where the type is not enough, `[Property]` has the options of SHACL: `Label`, `MinCount`, `MaxCount`, `Datatype`, `Pattern`, `MinInclusive`, `Class`, `Contains`, `List` and more. A subclass inherits properties and may narrow them, with `new`; the new declaration replaces the old one, so repeat a pattern, a range, a length or a list of allowed values you want to keep. `Pattern` is a JavaScript regular expression, as every store reads it that way. A property without `[Property]` is yours, and unknown to queries.
+`Name` is `name` in the JSON. Where the type is not enough, `[Property]` has the options of SHACL: `Label`, `MinCount`, `MaxCount`, `Datatype`, `Pattern`, `MinInclusive`, `Class`, `Contains`, `List` and more. A subclass inherits properties and may narrow them, with `new`; the new declaration replaces the old one, so repeat a pattern, a range, a length or a list of allowed values you want to keep. `Pattern` is a JavaScript regular expression, as every store reads it that way, with the flags `i`, `m`, `s` and `u`: `\d` is an ASCII digit, and `$` the very end. A property without `[Property]` is yours, and unknown to queries.
 
 `LinkedPackage` names your package; the IRIs of your shapes start with it. A path can use SPARQL's operators: `[Property("^<https://schema.org/parent>/<https://schema.org/name>")]`. Write IRIs in full there: a prefix is stored as it is written, and a store that gets the shape from a sync finds no data for it.
 
@@ -102,7 +102,7 @@ var same = (from p in Linked<Person>.All
 string json = adults.ToJson();
 ```
 
-Variables of your program are evaluated when the query is built. What a query cannot do is refused at that moment, with the part that is wrong: `p.Name.Trim()` *cannot be used in a query: of a string, a query has Length, ToUpper, …*
+A second `Where` adds a condition, as LINQ does; in TypeScript it replaces the first. Variables of your program are evaluated when the query is built. What a query cannot do is refused at that moment, with the part that is wrong: `p.Name.Trim()` *cannot be used in a query: of a string, a query has Length, ToUpper, …*
 
 **Relations.** `Select` on a relation is a sub-select, which can be filtered, sorted and paged. `Each()` goes on with any member. `OfType` or a cast reads a subclass.
 
@@ -175,7 +175,7 @@ var cards = Linked<Person>.Select(card.Add("spouse.name"));
 var page = Linked<Person>.Select(p => new object?[] { p.Name, p.Friends.PreloadFor(card) });
 ```
 
-**The signed-in user, and the like.** A context is a node known by name. The query can name it before it has a value. A value holds until the scope ends, and only for the code that runs in it, so requests that run at the same time do not see each other's.
+**The signed-in user, and the like.** A context is a node known by name. The query can name it before it has a value. A value holds until the scope ends, and only for the code that runs in it, so requests that run at the same time do not see each other's. `For` and `ForAll` read the value when they are called, `Remove(…)` when the query is sent, so send it within the scope. Everywhere else the query holds the name.
 
 ```csharp
 var mine = Linked<Person>.Select(p => p.Name).Where(p => p.Friends.Contains(Node.Context<Person>("user")));
@@ -214,7 +214,7 @@ var tidy = Linked<Person>.DeleteWhere(p => p.Active == false);
 
 Only what is written in the initialiser is sent; `null` clears a property. An object you have already works too, `Linked<Person>.Create(person)`: there, null and empty lists mean "not set".
 
-An update has one target: `For`, `Where` or `ForAll`. `ToJson()` checks the data against the shape and throws `ShapeValidationException` with every problem it finds.
+An update has one target: `For`, `Where` or `ForAll`. (In TypeScript a second one replaces the first.) `ToJson()` checks the data against the shape and throws `ShapeValidationException` with every problem it finds.
 
 ## Shapes known only at run time
 
@@ -299,7 +299,7 @@ foreach (var step in await dataset.PlanShapeSyncAsync(new() { Orphans = OrphanSc
 }
 ```
 
-`Orphans` says what happens to stored shapes that this process does not know. They stay by default. `OwnedNamespaces` removes those of your packages, so register every assembly of a package first. `All` removes every other shape in the store.
+`Orphans` says what happens to stored shapes that this process does not know. They stay by default. `OwnedNamespaces` removes those of your packages, so register every assembly of a package first. `All` removes every other shape in the store: only for the one app that writes shapes there, with all of them registered.
 
 Two shapes with the same IRI are refused, when they are registered.
 

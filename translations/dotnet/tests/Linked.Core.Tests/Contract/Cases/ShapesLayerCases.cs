@@ -99,6 +99,8 @@ internal static class ShapesLayerCases
         ["Extended"] = _ => ShapeTurtle.Write([GivenAsData.Extended], WithField),
         ["Patterns"] = _ => Turtle<Patterns>(),
         ["Sealed"] = _ => Turtle<Sealed>(),
+        ["Resealed"] = _ => Turtle<Resealed>(),
+        ["Reopened"] = _ => Turtle<Reopened>(),
     };
 
     private static readonly ShapesFeature TurtleSettings = new("turtle.options")
@@ -189,6 +191,8 @@ internal static class ShapesLayerCases
         ["Extended"] = _ => GivenAsData.Extended,
         ["Patterns"] = _ => Shapes.Get<Patterns>(),
         ["Sealed"] = _ => Shapes.Get<Sealed>(),
+        ["Resealed"] = _ => Shapes.Get<Resealed>(),
+        ["Reopened"] = _ => Shapes.Get<Reopened>(),
         ["core-Shape"] = _ => Shapes.Get<Shape>(),
         ["core-NodeShape"] = _ => Shapes.Get<NodeShape>(),
         ["core-PropertyShape"] = _ => Shapes.Get<PropertyShape>(),

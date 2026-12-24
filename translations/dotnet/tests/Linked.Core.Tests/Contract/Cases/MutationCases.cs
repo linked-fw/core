@@ -176,6 +176,7 @@ internal static class MutationCases
         // Two targets in core, of which the last counts. Here an update takes one, so these are the queries that result.
         ["all-after-one"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).ForAll(),
         ["one-after-where"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For(Entity("p1")),
+        ["one-after-one"] = () => Linked<Person>.Update(p => new Person { Hobby = "Chess" }).For(Entity("p2")),
     };
 
     public static readonly Feature UpsertCases = new("upsert")
@@ -254,5 +255,29 @@ internal static class MutationCases
         ["mixed-kind"] = () => Linked<Article>.Update(p => new Article { Sources = new object[] { "x", Entity("p1") } }).For(Entity("a1")),
         ["equals-not-checked"] = () => Linked<Article>.Update(p => new Article { PublishedOn = new DateOnly(2024, 1, 2), UpdatedAt = new DateTime(2024, 1, 1) })
             .For(Entity("a1")),
+    };
+
+    public static readonly Feature ValidationPatternCases = new("validation.patterns")
+    {
+        ["blank-no-break"] = () => Linked<Notice>.Create(() => new Notice { Blank = "\u00a0" }),
+        ["blank-byte-order-mark"] = () => Linked<Notice>.Create(() => new Notice { Blank = "\ufeff" }),
+        ["blank-line-separator"] = () => Linked<Notice>.Create(() => new Notice { Blank = "\u2028" }),
+        ["blank-next-line"] = () => Linked<Notice>.Create(() => new Notice { Blank = "\u0085" }),
+        ["blank-separator"] = () => Linked<Notice>.Create(() => new Notice { Blank = "\u001c" }),
+        ["digits"] = () => Linked<Notice>.Create(() => new Notice { Digits = "\u0663" }),
+        ["digits-line-end"] = () => Linked<Notice>.Create(() => new Notice { Digits = "12\n" }),
+        ["word"] = () => Linked<Notice>.Create(() => new Notice { Word = "\u00e9" }),
+        ["unit"] = () => Linked<Notice>.Create(() => new Notice { Unit = "\U0001f3bb" }),
+        ["unit-next-line"] = () => Linked<Notice>.Create(() => new Notice { Unit = "\u0085" }),
+        ["unit-line-separator"] = () => Linked<Notice>.Create(() => new Notice { Unit = "\u2028" }),
+        ["unit-return"] = () => Linked<Notice>.Create(() => new Notice { Unit = "\r" }),
+        ["point"] = () => Linked<Notice>.Create(() => new Notice { Point = "\U0001f3bb" }),
+        ["dashed"] = () => Linked<Notice>.Create(() => new Notice { Dashed = "1-x" }),
+        ["dashed-other"] = () => Linked<Notice>.Create(() => new Notice { Dashed = "a" }),
+        ["letter"] = () => Linked<Notice>.Create(() => new Notice { Letter = "S" }),
+        ["letter-kelvin"] = () => Linked<Notice>.Create(() => new Notice { Letter = "\u212a" }),
+        ["letter-long-s"] = () => Linked<Notice>.Create(() => new Notice { Letter = "\u017f" }),
+        ["line"] = () => Linked<Notice>.Create(() => new Notice { Line = "no\u2028ok" }),
+        ["line-other"] = () => Linked<Notice>.Create(() => new Notice { Line = "nok" }),
     };
 }

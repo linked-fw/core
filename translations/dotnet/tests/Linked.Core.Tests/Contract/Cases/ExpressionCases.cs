@@ -210,6 +210,7 @@ internal static class ExpressionCases
         ["early-year"] = () => Linked<Person>.Create(() => new Person { BirthDate = new DateTime(99, 3, 1, 0, 0, 0, DateTimeKind.Utc) }),
         ["date-only-datatype"] = () => Linked<Metric>.Create(() => new Metric { JoinedOn = new DateOnly(2024, 12, 31) }),
         ["time"] = () => Linked<Article>.Update(new NodeData { { "embargo", "14:30:00.250Z" } }).For(Entity("a1")),
+        ["date-only-with-time"] = () => Linked<Metric>.Create(new NodeData { { "joinedOn", new DateTime(2024, 12, 31, 14, 30, 0) } }),
     };
 
     public static readonly Feature ValuesBooleansCases = new("values.booleans")

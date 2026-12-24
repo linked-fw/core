@@ -26,6 +26,10 @@ internal static class WhereCases
         ["eq"] = () => Linked<Metric>.Select(m => m.Count).Where(m => m.Count == 42),
         ["complex-path"] = () => Linked<PathNodeShape>.Select(n => n.FriendName).Where(n => n.FriendName == "Bea"),
         ["cast"] = () => Linked<Person>.Select(p => p.Name).Where(p => ((Dog)p.FirstPet!).GuardDogLevel == 3),
+        ["date-with-time"] = () => Linked<Metric>.Select(m => m.Count).Where(m => m.JoinedOn.Equals(new DateTime(2024, 12, 31, 14, 30, 0))),
+        ["literal-by-node-kind"] = () => Linked<Notice>.Select(n => n.Digits).Where(n => Equals(n.Subtitle, "x")),
+        ["literal-by-node-kind-number"] = () => Linked<Notice>.Select(n => n.Digits).Where(n => Equals(n.Subtitle, 3)),
+        ["literal-by-node-kind-set"] = () => Linked<Notice>.Select(n => n.Digits).Where(n => n.Remarks.Contains("x")),
     };
 
     public static readonly Feature WhereImplicitSomeCases = new("where.implicit-some")
@@ -79,6 +83,7 @@ internal static class WhereCases
         ["computed"] = () => Linked<Person>.Select(p => p.Name).Where(p => new[] { "moa", "jinx" }.Contains(p.Name!.ToLower())),
         ["computed-not"] = () => Linked<Person>.Select(p => p.Name).Where(p => Expr.NotOneOf(p.Name!.ToLower(), "moa")),
         ["negated"] = () => Linked<Person>.Select(p => p.Name).Where(p => !new[] { "Chess" }.Contains(p.Hobby!)),
+        ["nodes-and-literals"] = () => Linked<Notice>.Select(n => n.Digits).Where(n => new object?[] { "x", Node.Ref(Field("About")) }.Contains(n.About)),
     };
 
     public static readonly Feature WhereLogicCases = new("where.logic")
@@ -206,6 +211,9 @@ internal static class WhereCases
         ["two-segments"] = () => Linked<Person>.Select(p => p.Name).Where(p => ((Dog)((Employee)p.BestFriend!).FirstPet!).GuardDogLevel > 2),
         ["unshaped-relation"] = () => Linked<Article>.Select(a => a.Title).Where(a => ((Topic)a.License!).Name == "CC0"),
         ["computed"] = () => Linked<Person>.Select(p => p.Name).Where(p => ((Dog)p.FirstPet!).GuardDogLevel + 1 > 2),
+        ["declaring-shape"] = () => Linked<Notice>.Select(n => n.Digits).Where(n => n.Entries.OfType<PressReleaseShape>().Each().Status == ArticleStatus.Draft),
+        ["quantifier-target"] = () => Linked<Notice>.Select(n => n.Digits)
+            .Where(n => n.Entries.OfType<PressReleaseShape>().Any(e => e.Status == ArticleStatus.Draft)),
     };
 
     public static readonly Feature WhereExistenceCases = new("where.existence")

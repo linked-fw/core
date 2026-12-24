@@ -38,6 +38,17 @@ public class PatternTests
     [InlineData("^b.c$", "a\nb\nc", "m", false)]
     [InlineData("^b$", "a\u2028b", "m", true)]
     [InlineData("MOA", "moa", "i", true)]
+    [InlineData("^k$", "\u212a", "i", false)]
+    [InlineData("^k$", "\u212a", "iu", true)]
+    [InlineData("^\u00b5$", "\u039c", "i", true)]
+    [InlineData("^[^a-z]$", "K", "i", false)]
+    [InlineData(@"^(a)\1$", "aA", "i", true)]
+    [InlineData("^.$", "\U0001f600", "u", true)]
+    [InlineData("^..$", "\U0001f600", "u", false)]
+    [InlineData("^\U0001f600{2}$", "\U0001f600\U0001f600", "u", true)]
+    [InlineData(@"^[\u{1f600}-\u{1f64f}a]+$", "a\U0001f601", "u", true)]
+    [InlineData(@"^[^\u{1f600}]$", "\U0001f601", "u", true)]
+    [InlineData(@"^\p{Lu}\P{L}$", "\u00c9\u0663", "u", true)]
     public void And_so_do_the_flags(string pattern, string text, string flags, bool expected) =>
         Assert.Equal(expected, JavaScriptPattern.IsMatch(text, pattern, flags));
 
@@ -61,13 +72,22 @@ public class PatternTests
     [InlineData("[a", null)]
     [InlineData("(?i)a", null)]
     [InlineData("[b-a]", null)]
+    [InlineData(@"[\d-x]", "u")]
+    [InlineData(@"\_", "u")]
+    [InlineData("a}", "u")]
+    [InlineData(@"\p{Script=Greek}", "u")]
+    [InlineData("a", "g")]
     public void Is_refused_when_it_is_none(string pattern, string? flags) =>
-        Assert.Throws<ShapeException>(() => JavaScriptPattern.Check(pattern, flags));
+        Assert.Throws<ShapeException>(() =>
+        {
+            JavaScriptPattern.Flags(flags);
+            JavaScriptPattern.Check(pattern, flags);
+        });
 
     [Fact]
     public void Flags_are_kept_in_the_order_of_JavaScript()
     {
-        Assert.Equal("ims", JavaScriptPattern.Flags("smi"));
+        Assert.Equal("imsu", JavaScriptPattern.Flags("usmi"));
         Assert.Throws<ShapeException>(() => JavaScriptPattern.Flags("g"));
         Assert.Throws<ShapeException>(() => JavaScriptPattern.Flags("ii"));
     }

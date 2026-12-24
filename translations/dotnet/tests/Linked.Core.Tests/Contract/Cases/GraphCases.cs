@@ -79,5 +79,9 @@ internal static class GraphCases
         ["upsert"] = () => Linked<DraftGraph>.Upsert(_ => new DraftGraph { }).For("urn:graph:d"),
         ["delete-all"] = () => Linked<DraftGraph>.DeleteAll(),
         ["delete-where"] = () => Linked<DraftGraph>.DeleteWhere(g => g.Name != null),
+        ["patch-both"] = () => Graph.Patch<DraftGraph>("urn:graph:d").Insert(GraphContent.Turtle("<urn:a> <urn:b> 1 .")).Delete(GraphContent.Turtle("<urn:a> <urn:b> 2 .")),
+        ["patch-delete"] = () => Graph.Patch<DraftGraph>("urn:graph:d").Delete(GraphContent.Turtle("<urn:a> <urn:b> 2 .")),
+        ["patch-delete-first"] = () => Graph.Patch<DraftGraph>("urn:graph:d").Delete(GraphContent.Turtle("<urn:a> <urn:b> 2 .")).Insert(GraphContent.Turtle("<urn:a> <urn:b> 1 .")),
+        ["patch-delete-first-sent"] = () => Sent(Graph.Patch<DraftGraph>("urn:graph:d").Delete(GraphContent.Turtle("<urn:a> <urn:b> 2 .")).Insert(GraphContent.Turtle("<urn:a> <urn:b> 1 ."))),
     };
 }

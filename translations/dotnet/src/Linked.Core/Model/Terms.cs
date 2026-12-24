@@ -104,20 +104,8 @@ internal sealed record DescriptionTerm(ShapeMetadata? Shape, string? Id, Immutab
 /// <summary>Values to add to and remove from a property; null when that part is not given.</summary>
 internal sealed record SetChangeTerm(ImmutableArray<Term>? Added, ImmutableArray<Term>? Removed) : Term
 {
-    private readonly ImmutableArray<Term>? _removed = Resolve(Removed);
-
-    /// <summary>A context among them becomes its node here: the wire has no context in this place (SPEC section 15).</summary>
-    public ImmutableArray<Term>? Removed
-    {
-        get => _removed;
-        init => _removed = Resolve(value);
-    }
-
     /// <summary>The property the change was written on, to compare with the one it is assigned to.</summary>
     public PathTerm? Source { get; init; }
-
-    private static ImmutableArray<Term>? Resolve(ImmutableArray<Term>? nodes) => nodes is not { } known ? null
-        : [.. known.Select(node => node is ContextTerm context && LinkedContext.Find(context.Name) is { } id ? new ReferenceTerm(id) : node)];
 }
 
 /// <summary>One selected field: a path, a sub-select, a size or a computed value.</summary>
