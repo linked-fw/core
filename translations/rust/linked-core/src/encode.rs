@@ -156,7 +156,7 @@ impl Encoder {
             self.problem(format!(
                 "The condition on the members of '{relation}' uses {path}. The store would read it off the member, \
                  and other nodes would be changed or deleted. If it does not depend on the member, put it outside \
-                 any(), all() or none(); otherwise select the nodes, compare them in the program, and name the ones \
+                 some(), every() or none(); otherwise select the nodes, compare them in the program, and name the ones \
                  to change by id."
             ));
         }

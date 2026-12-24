@@ -14,285 +14,339 @@ fn counts() -> Select<Metric> {
 
 pub fn where_equals(t: &mut Feature) {
     let digits = || Notice::select(|n| n.digits());
-    t.case("literal-by-node-kind", digits().filter(|n| n.subtitle().literal().eq("x")));
-    t.case("literal-by-node-kind-number", digits().filter(|n| n.subtitle().literal().eq(3)));
-    t.case("literal-by-node-kind-set", digits().filter(|n| n.remarks().literal().eq("x")));
-    t.case("date-with-time", counts().filter(|m| m.joined_on().eq(time("2024-12-31T14:30:00Z"))));
-    t.case("string", names().filter(|p| p.name().eq("Semmy")));
-    t.case("integer", counts().filter(|m| m.counted().eq(42)));
-    t.case("decimal", Metric::select(|m| m.score()).filter(|m| m.score().eq(1.5)));
-    t.case("boolean", names().filter(|p| p.is_real_person().eq(true)));
-    t.case("boolean-false", names().filter(|p| p.is_real_person().eq(false)));
-    t.case("date-time", names().filter(|p| p.birth_date().eq(time("1990-05-17T08:30:15.250Z"))));
-    t.case("date", counts().filter(|m| m.joined_on().eq(day("2020-06-15"))));
-    t.case("node", names().filter(|p| p.best_friend().eq(entity("p3"))));
-    t.case("subject", names().filter(|p| p.eq(entity("p1"))));
-    t.case("nested", names().filter(|p| p.best_friend().name().eq("Moa")));
-    t.case("nested-node", names().filter(|p| p.best_friend().best_friend().eq(entity("p3"))));
-    t.case("empty-string", names().filter(|p| p.name().eq("")));
-    t.case("path", names().filter(|p| p.name().eq(p.hobby())));
-    t.case("path-nested", names().filter(|p| p.name().eq(p.best_friend().name())));
-    t.case("eq", counts().filter(|m| m.counted().eq(42)));
-    t.case("complex-path", PathNode::select(|n| n.friend_name()).filter(|n| n.friend_name().eq("Bea")));
-    t.case("cast", names().filter(|p| p.first_pet().cast::<Dog>().guard_dog_level().eq(3)));
+    t.case("literal-by-node-kind", digits().where_(|n| n.subtitle().literal().equals("x")));
+    t.case("literal-by-node-kind-number", digits().where_(|n| n.subtitle().literal().equals(3)));
+    t.case("literal-by-node-kind-set", digits().where_(|n| n.remarks().literal().equals("x")));
+    t.case("date-with-time", counts().where_(|m| m.joined_on().equals(time("2024-12-31T14:30:00Z"))));
+    t.case("string", names().where_(|p| p.name().equals("Semmy")));
+    t.case("integer", counts().where_(|m| m.counted().equals(42)));
+    t.case("decimal", Metric::select(|m| m.score()).where_(|m| m.score().equals(1.5)));
+    t.case("boolean", names().where_(|p| p.is_real_person().equals(true)));
+    t.case("boolean-false", names().where_(|p| p.is_real_person().equals(false)));
+    t.case("date-time", names().where_(|p| p.birth_date().equals(time("1990-05-17T08:30:15.250Z"))));
+    t.case("date", counts().where_(|m| m.joined_on().equals(day("2020-06-15"))));
+    t.case("node", names().where_(|p| p.best_friend().equals(entity("p3"))));
+    t.case("subject", names().where_(|p| p.equals(entity("p1"))));
+    t.case("nested", names().where_(|p| p.best_friend().name().equals("Moa")));
+    t.case("nested-node", names().where_(|p| p.best_friend().best_friend().equals(entity("p3"))));
+    t.case("empty-string", names().where_(|p| p.name().equals("")));
+    t.case("path", names().where_(|p| p.name().equals(p.hobby())));
+    t.case("path-nested", names().where_(|p| p.name().equals(p.best_friend().name())));
+    t.case("eq", counts().where_(|m| m.counted().equals(42)));
+    t.case("complex-path", PathNode::select(|n| n.friend_name()).where_(|n| n.friend_name().equals("Bea")));
+    t.case("cast", names().where_(|p| p.first_pet().as_::<Dog>().guard_dog_level().equals(3)));
     t.no_compile("node-invalid", "a node is compared with an IRI or a context, not with text");
 }
 
 pub fn where_implicit_some(t: &mut Feature) {
     let titles = || Article::select(|a| a.title());
-    t.case("untyped-relation", titles().filter(|a| a.sources().eq(field("Archive"))));
-    t.case("literal-set", names().filter(|p| p.nick_names().eq("Sem")));
-    t.case("through-relation", names().filter(|p| p.friends().name().eq("Moa")));
-    t.case("through-two", names().filter(|p| p.friends().friends().name().eq("Moa")));
-    t.case("relation-set", names().filter(|p| p.friends().eq(entity("p2"))));
-    t.case("relation-set-not", names().filter(|p| !p.friends().eq(entity("p2"))));
-    t.case("nested-relation-set", names().filter(|p| p.best_friend().friends().eq(entity("p2"))));
+    t.case("untyped-relation", titles().where_(|a| a.sources().equals(field("Archive"))));
+    t.case("literal-set", names().where_(|p| p.nick_names().equals("Sem")));
+    t.case("through-relation", names().where_(|p| p.friends().name().equals("Moa")));
+    t.case("through-two", names().where_(|p| p.friends().friends().name().equals("Moa")));
+    t.case("relation-set", names().where_(|p| p.friends().equals(entity("p2"))));
+    t.case("relation-set-not", names().where_(|p| !p.friends().equals(entity("p2"))));
+    t.case("nested-relation-set", names().where_(|p| p.best_friend().friends().equals(entity("p2"))));
 }
 
 pub fn where_compare(t: &mut Feature) {
     let millennium: DateTime = day("2000-01-01").into();
     // Core has two names for each comparison; the pairs are one method here.
-    t.case("neq", counts().filter(|m| m.counted().ne(1)));
-    t.case("not-equals", counts().filter(|m| m.counted().ne(1)));
-    t.case("neq-string", names().filter(|p| p.name().ne("Alice")));
-    t.case("neq-boolean", names().filter(|p| p.is_real_person().ne(true)));
-    t.case("gt", counts().filter(|m| m.counted().gt(1)));
-    t.case("greater-than", counts().filter(|m| m.counted().gt(1)));
-    t.case("gte", counts().filter(|m| m.counted().ge(1)));
-    t.case("greater-than-or-equal", counts().filter(|m| m.counted().ge(1)));
-    t.case("lt", counts().filter(|m| m.counted().lt(1)));
-    t.case("less-than", counts().filter(|m| m.counted().lt(1)));
-    t.case("lte", counts().filter(|m| m.counted().le(1)));
-    t.case("less-than-or-equal", counts().filter(|m| m.counted().le(1)));
-    t.case("date", names().filter(|p| p.birth_date().gt(millennium)));
-    t.case("string", names().filter(|p| p.name().lt("M")));
-    t.case("string-gt", names().filter(|p| p.name().gt("M")));
-    t.case("string-gte", names().filter(|p| p.name().ge("M")));
-    t.case("string-lte", names().filter(|p| p.name().le("M")));
-    t.case("date-gte", names().filter(|p| p.birth_date().ge(millennium)));
-    t.case("path", counts().filter(|m| m.score().gt(m.rating())));
-    t.case("nested", names().filter(|p| p.best_friend().birth_date().le(millennium)));
-    t.case("range", counts().filter(|m| m.counted().ge(1) & m.counted().lt(10)));
+    t.case("neq", counts().where_(|m| m.counted().not_equals(1)));
+    t.case("not-equals", counts().where_(|m| m.counted().not_equals(1)));
+    t.case("neq-string", names().where_(|p| p.name().not_equals("Alice")));
+    t.case("neq-boolean", names().where_(|p| p.is_real_person().not_equals(true)));
+    t.case("gt", counts().where_(|m| m.counted().gt(1)));
+    t.case("greater-than", counts().where_(|m| m.counted().gt(1)));
+    t.case("gte", counts().where_(|m| m.counted().gte(1)));
+    t.case("greater-than-or-equal", counts().where_(|m| m.counted().gte(1)));
+    t.case("lt", counts().where_(|m| m.counted().lt(1)));
+    t.case("less-than", counts().where_(|m| m.counted().lt(1)));
+    t.case("lte", counts().where_(|m| m.counted().lte(1)));
+    t.case("less-than-or-equal", counts().where_(|m| m.counted().lte(1)));
+    t.case("date", names().where_(|p| p.birth_date().gt(millennium)));
+    t.case("string", names().where_(|p| p.name().lt("M")));
+    t.case("string-gt", names().where_(|p| p.name().gt("M")));
+    t.case("string-gte", names().where_(|p| p.name().gte("M")));
+    t.case("string-lte", names().where_(|p| p.name().lte("M")));
+    t.case("date-gte", names().where_(|p| p.birth_date().gte(millennium)));
+    t.case("path", counts().where_(|m| m.score().gt(m.rating())));
+    t.case("nested", names().where_(|p| p.best_friend().birth_date().lte(millennium)));
+    t.case("range", counts().where_(|m| m.counted().gte(1) & m.counted().lt(10)));
 }
 
 pub fn where_one_of(t: &mut Feature) {
     t.case(
         "nodes-and-literals",
-        Notice::select(|n| n.digits()).filter(|n| n.about().literal().is_in(("x", field("About")))),
+        Notice::select(|n| n.digits()).where_(|n| n.about().literal().one_of(("x", field("About")))),
     );
-    t.case("strings", names().filter(|p| p.hobby().is_in(["Chess", "Go"])));
-    t.case("not-strings", names().filter(|p| p.hobby().not_in(["Golf"])));
-    t.case("numbers", counts().filter(|m| m.counted().is_in((1, 2, 3.5))));
-    t.case("dates", names().filter(|p| p.birth_date().is_in([day("2000-01-01"), day("2001-01-01")])));
-    t.case("nodes", names().filter(|p| p.best_friend().is_in([entity("p1"), entity("p2")])));
-    t.case("not-nodes", names().filter(|p| p.best_friend().not_in([entity("p1")])));
-    t.case("subject", names().filter(|p| p.is_in([entity("p1"), entity("p2")])));
-    t.case("subject-not", names().filter(|p| p.not_in([entity("p1")])));
-    t.case("computed-members", names().filter(|p| p.name().is_in((p.hobby().str(), "Moa"))));
-    t.case("empty", names().filter(|p| p.hobby().is_in(Vec::<String>::new())));
-    t.case("computed", names().filter(|p| p.name().to_lowercase().is_in(["moa", "jinx"])));
-    t.case("computed-not", names().filter(|p| p.name().to_lowercase().not_in(["moa"])));
-    t.case("negated", names().filter(|p| !p.hobby().is_in(["Chess"])));
-    t.case("node-paths", names().filter(|p| p.best_friend().is_in((p.first_pet(), p))));
+    t.case("strings", names().where_(|p| p.hobby().one_of(["Chess", "Go"])));
+    t.case("not-strings", names().where_(|p| p.hobby().not_one_of(["Golf"])));
+    t.case("numbers", counts().where_(|m| m.counted().one_of((1, 2, 3.5))));
+    t.case("dates", names().where_(|p| p.birth_date().one_of([day("2000-01-01"), day("2001-01-01")])));
+    t.case("nodes", names().where_(|p| p.best_friend().one_of([entity("p1"), entity("p2")])));
+    t.case("not-nodes", names().where_(|p| p.best_friend().not_one_of([entity("p1")])));
+    t.case("subject", names().where_(|p| p.one_of([entity("p1"), entity("p2")])));
+    t.case("subject-not", names().where_(|p| p.not_one_of([entity("p1")])));
+    t.case("computed-members", names().where_(|p| p.name().one_of((p.hobby().str(), "Moa"))));
+    t.case("empty", names().where_(|p| p.hobby().one_of(Vec::<String>::new())));
+    t.case("computed", names().where_(|p| p.name().lcase().one_of(["moa", "jinx"])));
+    t.case("computed-not", names().where_(|p| p.name().lcase().not_one_of(["moa"])));
+    t.case("negated", names().where_(|p| !p.hobby().one_of(["Chess"])));
+    t.case("node-paths", names().where_(|p| p.best_friend().one_of((p.first_pet(), p))));
 }
 
 pub fn where_logic(t: &mut Feature) {
-    t.case("and", names().filter(|p| p.name().eq("Moa") & p.hobby().eq("Jogging")));
-    t.case("and-operators", counts().filter(|m| m.counted().gt(1) & m.rating().le(4.5)));
-    t.case("and-same-key", names().filter(|p| p.name().eq("Moa") & p.name().ne("Jinx")));
+    t.case("and", names().where_(|p| p.name().equals("Moa") & p.hobby().equals("Jogging")));
+    t.case("and-operators", counts().where_(|m| m.counted().gt(1) & m.rating().lte(4.5)));
+    t.case("and-same-key", names().where_(|p| p.name().equals("Moa") & p.name().not_equals("Jinx")));
     t.case(
         "and-three",
-        names().filter(|p| p.name().eq("Moa") & p.hobby().eq("Go") & p.is_real_person().eq(true)),
+        names().where_(|p| p.name().equals("Moa") & p.hobby().equals("Go") & p.is_real_person().equals(true)),
     );
     t.case(
         "and-four",
-        names().filter(|p| {
-            p.name().eq("Moa")
-                & p.hobby().eq("Go")
-                & p.is_real_person().eq(true)
-                & p.best_friend().eq(entity("p1"))
+        names().where_(|p| {
+            p.name().equals("Moa")
+                & p.hobby().equals("Go")
+                & p.is_real_person().equals(true)
+                & p.best_friend().equals(entity("p1"))
         }),
     );
     t.case(
         "and-right-nested",
-        names().filter(|p| p.name().eq("Moa") & (p.hobby().eq("Go") & p.is_real_person().eq(true))),
+        names()
+            .where_(|p| p.name().equals("Moa") & (p.hobby().equals("Go") & p.is_real_person().equals(true))),
     );
     t.case(
         "and-pairs",
-        names().filter(|p| {
-            (p.name().eq("Moa") & p.hobby().eq("Go"))
-                & (p.best_friend().name().eq("Jinx") & p.is_real_person().eq(true))
+        names().where_(|p| {
+            (p.name().equals("Moa") & p.hobby().equals("Go"))
+                & (p.best_friend().name().equals("Jinx") & p.is_real_person().equals(true))
         }),
     );
-    t.case("or", names().filter(|p| p.name().eq("Moa") | p.hobby().eq("Jogging")));
-    t.case("or-three", names().filter(|p| p.name().eq("Moa") | p.name().eq("Jinx") | p.name().eq("Quinn")));
+    t.case("or", names().where_(|p| p.name().equals("Moa") | p.hobby().equals("Jogging")));
+    t.case(
+        "or-three",
+        names().where_(|p| p.name().equals("Moa") | p.name().equals("Jinx") | p.name().equals("Quinn")),
+    );
     t.case(
         "or-then-and",
-        names().filter(|p| (p.name().eq("Jinx") | p.hobby().eq("Go")) & p.is_real_person().eq(true)),
+        names()
+            .where_(|p| (p.name().equals("Jinx") | p.hobby().equals("Go")) & p.is_real_person().equals(true)),
     );
     t.case(
         "or-of-ands",
-        names().filter(|p| {
-            p.name().eq("Jinx") & p.hobby().eq("Go") | p.name().eq("Moa") & p.hobby().eq("Chess")
+        names().where_(|p| {
+            p.name().equals("Jinx") & p.hobby().equals("Go")
+                | p.name().equals("Moa") & p.hobby().equals("Chess")
         }),
     );
-    t.case("not", names().filter(|p| !p.name().eq("Moa")));
-    t.case("not-function", names().filter(|p| !p.name().eq("Moa")));
-    t.case("not-and", names().filter(|p| !(p.name().eq("Moa") & p.hobby().eq("Go"))));
-    t.case("not-or", names().filter(|p| !(p.name().eq("Moa") | p.hobby().eq("Go"))));
-    t.case("not-inside-and", names().filter(|p| p.name().eq("Moa") & !p.hobby().eq("Go")));
+    t.case("not", names().where_(|p| !p.name().equals("Moa")));
+    t.case("not-function", names().where_(|p| !p.name().equals("Moa")));
+    t.case("not-and", names().where_(|p| !(p.name().equals("Moa") & p.hobby().equals("Go"))));
+    t.case("not-or", names().where_(|p| !(p.name().equals("Moa") | p.hobby().equals("Go"))));
+    t.case("not-inside-and", names().where_(|p| p.name().equals("Moa") & !p.hobby().equals("Go")));
     t.case(
         "or-inside-and",
-        names().filter(|p| p.name().eq("Moa") & (p.hobby().eq("Go") | p.hobby().eq("Chess"))),
+        names().where_(|p| p.name().equals("Moa") & (p.hobby().equals("Go") | p.hobby().equals("Chess"))),
     );
-    t.case("double-not", names().filter(|p| !!p.name().eq("Moa")));
-    t.case("boolean-property", names().filter(|p| p.is_real_person() & p.name().eq("Moa")));
-    t.case("boolean-property-not", names().filter(|p| !p.is_real_person()));
-    t.case("boolean-property-or", names().filter(|p| p.is_real_person() | p.name().eq("Moa")));
+    t.case("double-not", names().where_(|p| !!p.name().equals("Moa")));
+    t.case("boolean-property", names().where_(|p| p.is_real_person() & p.name().equals("Moa")));
+    t.case("boolean-property-not", names().where_(|p| !p.is_real_person()));
+    t.case("boolean-property-or", names().where_(|p| p.is_real_person() | p.name().equals("Moa")));
 }
 
 pub fn where_quantifiers(t: &mut Feature) {
     let titles = || Article::select(|a| a.title());
-    t.case("untyped-relation", titles().filter(|a| a.sources().any(|s| s.label().eq("Archive"))));
-    t.case("untyped-relation-none", titles().filter(|a| a.sources().none(|s| s.label().eq("Archive"))));
-    t.case("some", names().filter(|p| p.friends().any(|f| f.name().eq("Moa"))));
-    t.case("every", names().filter(|p| p.friends().all(|f| f.name().eq("Moa"))));
-    t.case("none", names().filter(|p| p.friends().none(|f| f.hobby().eq("Chess"))));
-    t.case("some-and", names().filter(|p| p.friends().any(|f| f.name().eq("Moa") & f.hobby().eq("Go"))));
-    t.case("every-or", names().filter(|p| p.friends().all(|f| f.name().eq("Moa") | f.name().eq("Jinx"))));
-    t.case("nested-path", names().filter(|p| p.best_friend().friends().any(|f| f.name().eq("Moa"))));
-    t.case("set-of-set", names().filter(|p| p.friends().friends().any(|f| f.name().eq("Moa"))));
-    t.case("member-path", names().filter(|p| p.friends().any(|f| f.best_friend().name().eq("Moa"))));
-    t.case("member-itself", names().filter(|p| p.friends().any(|f| f.eq(entity("p2")))));
-    t.case("member-one-of", names().filter(|p| p.friends().any(|f| f.is_in([entity("p2"), entity("p3")]))));
-    t.case("member-defined", names().filter(|p| p.friends().all(|f| f.hobby().is_defined())));
-    t.case("comparison", names().filter(|p| p.friends().any(|f| f.birth_date().lt(day("2000-01-01")))));
-    t.case("outer-path", names().filter(|p| p.friends().any(|f| f.name().eq(p.best_friend().name()))));
+    t.case("untyped-relation", titles().where_(|a| a.sources().some(|s| s.label().equals("Archive"))));
+    t.case("untyped-relation-none", titles().where_(|a| a.sources().none(|s| s.label().equals("Archive"))));
+    t.case("some", names().where_(|p| p.friends().some(|f| f.name().equals("Moa"))));
+    t.case("every", names().where_(|p| p.friends().every(|f| f.name().equals("Moa"))));
+    t.case("none", names().where_(|p| p.friends().none(|f| f.hobby().equals("Chess"))));
+    t.case(
+        "some-and",
+        names().where_(|p| p.friends().some(|f| f.name().equals("Moa") & f.hobby().equals("Go"))),
+    );
+    t.case(
+        "every-or",
+        names().where_(|p| p.friends().every(|f| f.name().equals("Moa") | f.name().equals("Jinx"))),
+    );
+    t.case("nested-path", names().where_(|p| p.best_friend().friends().some(|f| f.name().equals("Moa"))));
+    t.case("set-of-set", names().where_(|p| p.friends().friends().some(|f| f.name().equals("Moa"))));
+    t.case("member-path", names().where_(|p| p.friends().some(|f| f.best_friend().name().equals("Moa"))));
+    t.case("member-itself", names().where_(|p| p.friends().some(|f| f.equals(entity("p2")))));
+    t.case("member-one-of", names().where_(|p| p.friends().some(|f| f.one_of([entity("p2"), entity("p3")]))));
+    t.case("member-defined", names().where_(|p| p.friends().every(|f| f.hobby().is_defined())));
+    t.case("comparison", names().where_(|p| p.friends().some(|f| f.birth_date().lt(day("2000-01-01")))));
+    t.case("outer-path", names().where_(|p| p.friends().some(|f| f.name().equals(p.best_friend().name()))));
     t.case(
         "two-of-the-member",
-        names().filter(|p| p.friends().any(|f| f.name().eq("Moa") & f.name().eq(f.hobby()))),
+        names().where_(|p| p.friends().some(|f| f.name().equals("Moa") & f.name().equals(f.hobby()))),
     );
-    t.case("some-not", names().filter(|p| !p.friends().any(|f| f.hobby().eq("Chess"))));
-    t.case("none-not", names().filter(|p| !p.friends().none(|f| f.hobby().eq("Chess"))));
-    t.case("every-not", names().filter(|p| !p.friends().all(|f| f.hobby().eq("Chess"))));
-    t.case("some-of-not", names().filter(|p| p.friends().any(|f| !f.hobby().eq("Chess"))));
-    t.case("none-of-not", names().filter(|p| p.friends().none(|f| !f.hobby().eq("Chess"))));
-    t.case("every-of-not", names().filter(|p| p.friends().all(|f| !f.hobby().eq("Chess"))));
-    t.case("in-expression", names().filter(|p| p.friends().any(|f| f.name().len().gt(3))));
+    t.case("some-not", names().where_(|p| !p.friends().some(|f| f.hobby().equals("Chess"))));
+    t.case("none-not", names().where_(|p| !p.friends().none(|f| f.hobby().equals("Chess"))));
+    t.case("every-not", names().where_(|p| !p.friends().every(|f| f.hobby().equals("Chess"))));
+    t.case("some-of-not", names().where_(|p| p.friends().some(|f| !f.hobby().equals("Chess"))));
+    t.case("none-of-not", names().where_(|p| p.friends().none(|f| !f.hobby().equals("Chess"))));
+    t.case("every-of-not", names().where_(|p| p.friends().every(|f| !f.hobby().equals("Chess"))));
+    t.case("in-expression", names().where_(|p| p.friends().some(|f| f.name().strlen().gt(3))));
     t.no_compile("not-a-condition", "a text property is no condition");
 }
 
 pub fn where_quantifier_nesting(t: &mut Feature) {
-    t.case("some-some", names().filter(|p| p.friends().any(|f| f.friends().any(|g| g.name().eq("Moa")))));
-    t.case("some-none", names().filter(|p| p.friends().any(|f| f.friends().none(|g| g.name().eq("Moa")))));
-    t.case("some-every", names().filter(|p| p.friends().any(|f| f.friends().all(|g| g.name().eq("Moa")))));
-    t.case("every-some", names().filter(|p| p.friends().all(|f| f.friends().any(|g| g.name().eq("Moa")))));
-    t.case("every-none", names().filter(|p| p.friends().all(|f| f.friends().none(|g| g.name().eq("Moa")))));
-    t.case("every-every", names().filter(|p| p.friends().all(|f| f.friends().all(|g| g.name().eq("Moa")))));
-    t.case("none-some", names().filter(|p| p.friends().none(|f| f.friends().any(|g| g.name().eq("Moa")))));
-    t.case("none-none", names().filter(|p| p.friends().none(|f| f.friends().none(|g| g.name().eq("Moa")))));
-    t.case("none-every", names().filter(|p| p.friends().none(|f| f.friends().all(|g| g.name().eq("Moa")))));
+    t.case(
+        "some-some",
+        names().where_(|p| p.friends().some(|f| f.friends().some(|g| g.name().equals("Moa")))),
+    );
+    t.case(
+        "some-none",
+        names().where_(|p| p.friends().some(|f| f.friends().none(|g| g.name().equals("Moa")))),
+    );
+    t.case(
+        "some-every",
+        names().where_(|p| p.friends().some(|f| f.friends().every(|g| g.name().equals("Moa")))),
+    );
+    t.case(
+        "every-some",
+        names().where_(|p| p.friends().every(|f| f.friends().some(|g| g.name().equals("Moa")))),
+    );
+    t.case(
+        "every-none",
+        names().where_(|p| p.friends().every(|f| f.friends().none(|g| g.name().equals("Moa")))),
+    );
+    t.case(
+        "every-every",
+        names().where_(|p| p.friends().every(|f| f.friends().every(|g| g.name().equals("Moa")))),
+    );
+    t.case(
+        "none-some",
+        names().where_(|p| p.friends().none(|f| f.friends().some(|g| g.name().equals("Moa")))),
+    );
+    t.case(
+        "none-none",
+        names().where_(|p| p.friends().none(|f| f.friends().none(|g| g.name().equals("Moa")))),
+    );
+    t.case(
+        "none-every",
+        names().where_(|p| p.friends().none(|f| f.friends().every(|g| g.name().equals("Moa")))),
+    );
     t.case(
         "three",
-        names().filter(|p| p.friends().any(|f| f.friends().any(|g| g.pets().any(|x| x.is_iri())))),
+        names().where_(|p| p.friends().some(|f| f.friends().some(|g| g.pets().some(|x| x.is_iri())))),
     );
     t.case(
         "chain-inside",
-        names()
-            .filter(|p| p.friends().any(|f| f.friends().any(|g| g.name().eq("Moa")) & f.name().eq("Jinx"))),
+        names().where_(|p| {
+            p.friends().some(|f| f.friends().some(|g| g.name().equals("Moa")) & f.name().equals("Jinx"))
+        }),
     );
     t.case(
         "chain-inside-every",
-        names()
-            .filter(|p| p.friends().all(|f| f.friends().any(|g| g.name().eq("Moa")) | f.name().eq("Jinx"))),
+        names().where_(|p| {
+            p.friends().every(|f| f.friends().some(|g| g.name().equals("Moa")) | f.name().equals("Jinx"))
+        }),
     );
     t.case(
         "chain-inside-none",
-        names()
-            .filter(|p| p.friends().none(|f| f.friends().any(|g| g.name().eq("Moa")) & f.name().eq("Jinx"))),
+        names().where_(|p| {
+            p.friends().none(|f| f.friends().some(|g| g.name().equals("Moa")) & f.name().equals("Jinx"))
+        }),
     );
 }
 
 pub fn where_quantifier_logic(t: &mut Feature) {
     t.case(
         "and-condition",
-        names().filter(|p| p.friends().any(|f| f.name().eq("Jinx")) & p.name().eq("Semmy")),
+        names().where_(|p| p.friends().some(|f| f.name().equals("Jinx")) & p.name().equals("Semmy")),
     );
     t.case(
         "or-condition",
-        names().filter(|p| p.friends().any(|f| f.name().eq("Jinx")) | p.name().eq("Semmy")),
+        names().where_(|p| p.friends().some(|f| f.name().equals("Jinx")) | p.name().equals("Semmy")),
     );
     t.case(
         "and-quantifier",
-        names().filter(|p| p.friends().any(|f| f.name().eq("Jinx")) & p.pets().none(|x| x.is_blank())),
+        names().where_(|p| p.friends().some(|f| f.name().equals("Jinx")) & p.pets().none(|x| x.is_blank())),
     );
     t.case(
         "and-same-relation",
-        names()
-            .filter(|p| p.friends().any(|f| f.name().eq("Jinx")) & p.friends().any(|f| f.name().eq("Moa"))),
+        names().where_(|p| {
+            p.friends().some(|f| f.name().equals("Jinx")) & p.friends().some(|f| f.name().equals("Moa"))
+        }),
     );
     t.case(
         "or-quantifier",
-        names()
-            .filter(|p| p.friends().any(|f| f.name().eq("Jinx")) | p.friends().all(|f| f.name().eq("Moa"))),
+        names().where_(|p| {
+            p.friends().some(|f| f.name().equals("Jinx")) | p.friends().every(|f| f.name().equals("Moa"))
+        }),
     );
     t.case(
         "chain-and",
-        names()
-            .filter(|p| p.friends().any(|f| f.name().eq("Jinx")) & p.name().eq("Semmy") & p.hobby().eq("Go")),
+        names().where_(|p| {
+            p.friends().some(|f| f.name().equals("Jinx")) & p.name().equals("Semmy") & p.hobby().equals("Go")
+        }),
     );
     t.case(
         "chain-mixed",
-        names().filter(|p| {
-            let known = p.friends().any(|f| f.name().eq("Jinx")) & p.name().eq("Semmy");
-            (known | p.hobby().eq("Go")) & p.pets().any(|x| x.is_iri())
+        names().where_(|p| {
+            let known = p.friends().some(|f| f.name().equals("Jinx")) & p.name().equals("Semmy");
+            (known | p.hobby().equals("Go")) & p.pets().some(|x| x.is_iri())
         }),
     );
     t.case(
         "and-pair",
-        names().filter(|p| {
-            p.friends().any(|f| f.name().eq("Jinx")) & (p.name().eq("Semmy") & p.hobby().eq("Go"))
+        names().where_(|p| {
+            p.friends().some(|f| f.name().equals("Jinx"))
+                & (p.name().equals("Semmy") & p.hobby().equals("Go"))
         }),
     );
     t.case(
         "and-chain",
-        names().filter(|p| {
-            p.friends().any(|f| f.name().eq("Jinx")) & (p.pets().any(|x| x.is_iri()) | p.name().eq("Semmy"))
+        names().where_(|p| {
+            p.friends().some(|f| f.name().equals("Jinx"))
+                & (p.pets().some(|x| x.is_iri()) | p.name().equals("Semmy"))
         }),
     );
     t.case(
         "and-computed",
-        names().filter(|p| p.friends().any(|f| f.name().eq("Jinx")) & p.name().len().gt(3)),
+        names().where_(|p| p.friends().some(|f| f.name().equals("Jinx")) & p.name().strlen().gt(3)),
     );
-    t.case("not-and", names().filter(|p| !(p.friends().any(|f| f.name().eq("Jinx")) & p.name().eq("Semmy"))));
-    t.case("not-or", names().filter(|p| !(p.friends().none(|f| f.name().eq("Jinx")) | p.name().eq("Semmy"))));
+    t.case(
+        "not-and",
+        names().where_(|p| !(p.friends().some(|f| f.name().equals("Jinx")) & p.name().equals("Semmy"))),
+    );
+    t.case(
+        "not-or",
+        names().where_(|p| !(p.friends().none(|f| f.name().equals("Jinx")) | p.name().equals("Semmy"))),
+    );
     t.case(
         "not-chain-quantifiers",
-        names().filter(|p| !(p.friends().any(|f| f.name().eq("Jinx")) & p.pets().all(|x| x.is_iri()))),
+        names().where_(|p| !(p.friends().some(|f| f.name().equals("Jinx")) & p.pets().every(|x| x.is_iri()))),
     );
     t.case(
         "not-unwraps",
-        names().filter(|p| !(p.friends().any(|f| f.name().eq("Jinx")) & !p.name().eq("Semmy"))),
+        names().where_(|p| !(p.friends().some(|f| f.name().equals("Jinx")) & !p.name().equals("Semmy"))),
     );
     t.case(
         "not-chain-three",
-        names().filter(|p| {
-            !(p.friends().any(|f| f.name().eq("Jinx")) & p.name().eq("Semmy") | p.hobby().eq("Go"))
+        names().where_(|p| {
+            !(p.friends().some(|f| f.name().equals("Jinx")) & p.name().equals("Semmy")
+                | p.hobby().equals("Go"))
         }),
     );
     t.case(
         "not-twice",
-        names().filter(|p| !!(p.friends().any(|f| f.name().eq("Jinx")) & p.name().eq("Semmy"))),
+        names().where_(|p| !!(p.friends().some(|f| f.name().equals("Jinx")) & p.name().equals("Semmy"))),
     );
     t.either_order(
         "condition-first",
-        names().filter(|p| p.name().eq("Semmy") & p.friends().any(|f| f.name().eq("Jinx"))),
-        names().filter(|p| p.friends().any(|f| f.name().eq("Jinx")) & p.name().eq("Semmy")),
+        names().where_(|p| p.name().equals("Semmy") & p.friends().some(|f| f.name().equals("Jinx"))),
+        names().where_(|p| p.friends().some(|f| f.name().equals("Jinx")) & p.name().equals("Semmy")),
     );
     t.either_order(
         "condition-first-or",
-        names().filter(|p| p.name().eq("Semmy") | p.friends().any(|f| f.name().eq("Jinx"))),
-        names().filter(|p| p.friends().any(|f| f.name().eq("Jinx")) | p.name().eq("Semmy")),
+        names().where_(|p| p.name().equals("Semmy") | p.friends().some(|f| f.name().equals("Jinx"))),
+        names().where_(|p| p.friends().some(|f| f.name().equals("Jinx")) | p.name().equals("Semmy")),
     );
 }
 
@@ -300,86 +354,92 @@ pub fn where_cast(t: &mut Feature) {
     let digits = || Notice::select(|n| n.digits());
     t.case(
         "declaring-shape",
-        digits().filter(|n| n.entries().cast::<PressReleaseShape>().status().eq("draft")),
+        digits().where_(|n| n.entries().as_::<PressReleaseShape>().status().equals("draft")),
     );
     t.case(
         "quantifier-target",
-        digits().filter(|n| n.entries().cast::<PressReleaseShape>().any(|e| e.status().eq("draft"))),
+        digits().where_(|n| n.entries().as_::<PressReleaseShape>().some(|e| e.status().equals("draft"))),
     );
-    t.case("path", names().filter(|p| p.pets().cast::<Dog>().guard_dog_level().eq(2)));
-    t.case("quantifier", names().filter(|p| p.pets().cast::<Dog>().any(|d| d.guard_dog_level().gt(2))));
-    t.case("quantifier-every", names().filter(|p| p.pets().cast::<Dog>().all(|d| d.guard_dog_level().eq(2))));
-    t.case("quantifier-none", names().filter(|p| p.pets().cast::<Dog>().none(|d| d.guard_dog_level().eq(2))));
-    t.case("same-shape", names().filter(|p| p.pets().cast::<Pet>().any(|x| x.is_iri())));
+    t.case("path", names().where_(|p| p.pets().as_::<Dog>().guard_dog_level().equals(2)));
+    t.case("quantifier", names().where_(|p| p.pets().as_::<Dog>().some(|d| d.guard_dog_level().gt(2))));
+    t.case(
+        "quantifier-every",
+        names().where_(|p| p.pets().as_::<Dog>().every(|d| d.guard_dog_level().equals(2))),
+    );
+    t.case(
+        "quantifier-none",
+        names().where_(|p| p.pets().as_::<Dog>().none(|d| d.guard_dog_level().equals(2))),
+    );
+    t.case("same-shape", names().where_(|p| p.pets().as_::<Pet>().some(|x| x.is_iri())));
     t.case(
         "nested-quantifier",
-        names().filter(|p| p.friends().any(|f| f.pets().cast::<Dog>().any(|d| d.guard_dog_level().gt(2)))),
+        names().where_(|p| p.friends().some(|f| f.pets().as_::<Dog>().some(|d| d.guard_dog_level().gt(2)))),
     );
     t.case(
         "inside-quantifier",
-        names().filter(|p| p.friends().any(|f| f.first_pet().cast::<Dog>().guard_dog_level().gt(2))),
+        names().where_(|p| p.friends().some(|f| f.first_pet().as_::<Dog>().guard_dog_level().gt(2))),
     );
     t.case(
         "employee",
-        Person::select(|p| p.friends().cast::<Employee>().filter(|e| e.department().eq("Sales")).name()),
+        Person::select(|p| p.friends().as_::<Employee>().where_(|e| e.department().equals("Sales")).name()),
     );
     t.case(
         "merged",
-        names().filter(|p| p.first_pet().cast::<Dog>().guard_dog_level().gt(2) & p.name().eq("Moa")),
+        names().where_(|p| p.first_pet().as_::<Dog>().guard_dog_level().gt(2) & p.name().equals("Moa")),
     );
     t.case(
         "two-segments",
         names()
-            .filter(|p| p.best_friend().cast::<Employee>().first_pet().cast::<Dog>().guard_dog_level().gt(2)),
+            .where_(|p| p.best_friend().as_::<Employee>().first_pet().as_::<Dog>().guard_dog_level().gt(2)),
     );
     t.case(
         "unshaped-relation",
-        Article::select(|a| a.title()).filter(|a| a.license().cast::<Topic>().name().eq("CC0")),
+        Article::select(|a| a.title()).where_(|a| a.license().as_::<Topic>().name().equals("CC0")),
     );
-    t.case("computed", names().filter(|p| (p.first_pet().cast::<Dog>().guard_dog_level() + 1).gt(2)));
+    t.case("computed", names().where_(|p| (p.first_pet().as_::<Dog>().guard_dog_level() + 1).gt(2)));
 }
 
 pub fn where_existence(t: &mut Feature) {
-    t.case("defined", names().filter(|p| p.hobby().is_defined()));
-    t.case("not-defined", names().filter(|p| p.hobby().is_not_defined()));
-    t.case("relation", names().filter(|p| p.best_friend().is_defined()));
-    t.case("relation-not", names().filter(|p| p.best_friend().is_not_defined()));
-    t.case("nested", names().filter(|p| p.best_friend().hobby().is_defined()));
-    t.case("and", names().filter(|p| p.hobby().is_defined() & p.name().eq("Moa")));
-    t.case("or", names().filter(|p| p.hobby().is_not_defined() | p.hobby().eq("Chess")));
+    t.case("defined", names().where_(|p| p.hobby().is_defined()));
+    t.case("not-defined", names().where_(|p| p.hobby().is_not_defined()));
+    t.case("relation", names().where_(|p| p.best_friend().is_defined()));
+    t.case("relation-not", names().where_(|p| p.best_friend().is_not_defined()));
+    t.case("nested", names().where_(|p| p.best_friend().hobby().is_defined()));
+    t.case("and", names().where_(|p| p.hobby().is_defined() & p.name().equals("Moa")));
+    t.case("or", names().where_(|p| p.hobby().is_not_defined() | p.hobby().equals("Chess")));
 }
 
 pub fn where_terms(t: &mut Feature) {
-    t.case("subject-iri", names().filter(|p| p.is_iri()));
-    t.case("subject-blank", names().filter(|p| p.is_blank()));
-    t.case("relation-iri", names().filter(|p| p.best_friend().is_iri()));
-    t.case("relation-blank", names().filter(|p| p.best_friend().is_blank()));
-    t.case("not", names().filter(|p| !p.is_iri()));
-    t.case("string-of-node", names().filter(|p| p.str().starts_with("https://")));
-    t.case("string-of-relation", names().filter(|p| p.best_friend().str().contains("p2")));
+    t.case("subject-iri", names().where_(|p| p.is_iri()));
+    t.case("subject-blank", names().where_(|p| p.is_blank()));
+    t.case("relation-iri", names().where_(|p| p.best_friend().is_iri()));
+    t.case("relation-blank", names().where_(|p| p.best_friend().is_blank()));
+    t.case("not", names().where_(|p| !p.is_iri()));
+    t.case("string-of-node", names().where_(|p| p.str().starts_with("https://")));
+    t.case("string-of-relation", names().where_(|p| p.best_friend().str().contains("p2")));
 }
 
 pub fn where_size(t: &mut Feature) {
-    t.case("equals", names().filter(|p| p.friends().count().eq(2)));
-    t.case("eq", names().filter(|p| p.friends().count().eq(2)));
-    t.case("neq", names().filter(|p| p.friends().count().ne(2)));
-    t.case("not-equals", names().filter(|p| p.friends().count().ne(2)));
-    t.case("gt", names().filter(|p| p.friends().count().gt(2)));
-    t.case("greater-than", names().filter(|p| p.friends().count().gt(2)));
-    t.case("gte", names().filter(|p| p.friends().count().ge(2)));
-    t.case("greater-than-or-equal", names().filter(|p| p.friends().count().ge(2)));
-    t.case("lt", names().filter(|p| p.friends().count().lt(2)));
-    t.case("less-than", names().filter(|p| p.friends().count().lt(2)));
-    t.case("lte", names().filter(|p| p.friends().count().le(2)));
-    t.case("less-than-or-equal", names().filter(|p| p.friends().count().le(2)));
-    t.case("literal", names().filter(|p| p.nick_names().count().gt(0)));
-    t.case("nested", names().filter(|p| p.best_friend().friends().count().gt(1)));
-    t.case("in-quantifier", names().filter(|p| p.friends().any(|f| f.friends().count().gt(1))));
-    t.case("and", names().filter(|p| p.friends().count().gt(1) & p.name().eq("Moa")));
+    t.case("equals", names().where_(|p| p.friends().size().equals(2)));
+    t.case("eq", names().where_(|p| p.friends().size().equals(2)));
+    t.case("neq", names().where_(|p| p.friends().size().not_equals(2)));
+    t.case("not-equals", names().where_(|p| p.friends().size().not_equals(2)));
+    t.case("gt", names().where_(|p| p.friends().size().gt(2)));
+    t.case("greater-than", names().where_(|p| p.friends().size().gt(2)));
+    t.case("gte", names().where_(|p| p.friends().size().gte(2)));
+    t.case("greater-than-or-equal", names().where_(|p| p.friends().size().gte(2)));
+    t.case("lt", names().where_(|p| p.friends().size().lt(2)));
+    t.case("less-than", names().where_(|p| p.friends().size().lt(2)));
+    t.case("lte", names().where_(|p| p.friends().size().lte(2)));
+    t.case("less-than-or-equal", names().where_(|p| p.friends().size().lte(2)));
+    t.case("literal", names().where_(|p| p.nick_names().size().gt(0)));
+    t.case("nested", names().where_(|p| p.best_friend().friends().size().gt(1)));
+    t.case("in-quantifier", names().where_(|p| p.friends().some(|f| f.friends().size().gt(1))));
+    t.case("and", names().where_(|p| p.friends().size().gt(1) & p.name().equals("Moa")));
 }
 
 pub fn where_special_labels(t: &mut Feature) {
-    t.case("type", names().filter(|p| p.label().eq("Moa")));
-    t.case("type-property", names().filter(|p| p.type_property().eq(field("Topic"))));
-    t.case("count-property", counts().filter(|m| m.counted().gt(1) & m.score().gt(1)));
+    t.case("type", names().where_(|p| p.label().equals("Moa")));
+    t.case("type-property", names().where_(|p| p.type_property().equals(field("Topic"))));
+    t.case("count-property", counts().where_(|m| m.counted().gt(1) & m.score().gt(1)));
 }

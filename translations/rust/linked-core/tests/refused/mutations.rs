@@ -17,7 +17,7 @@ fn main() {
     // create.nested/nested-list
     let _ = Person::create(|p| p.friends().set([[iri("ex:p2")]]));
     // update/into
-    let _ = Person::update(|p| p.hobby().set("Chess")).for_node(one).into_graph(graph);
+    let _ = Person::update(|p| p.hobby().set("Chess")).for_(one).into_graph(graph);
     // update/top-level-id
     let _ = Person::update(|p| p.hobby().set("Chess")).with_id(one);
     // update.set-change/other-key
@@ -25,7 +25,7 @@ fn main() {
     // upsert/for-all
     let _ = Person::upsert(|p| p.name().set("Moa")).for_all();
     // upsert/where
-    let _ = Person::upsert(|p| p.name().set("Moa")).filter(|p| p.name().eq("Moa"));
+    let _ = Person::upsert(|p| p.name().set("Moa")).where_(|p| p.name().equals("Moa"));
     // shape-sync.failures/no-shape
     let _ = linked_core::registry::current().sync_shape(String::shape().id());
     // upsert/top-level-id

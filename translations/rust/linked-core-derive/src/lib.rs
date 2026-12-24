@@ -51,7 +51,7 @@ use syn::{parse_macro_input, DeriveInput};
 /// | `equals`, `disjoint`, `less_than`, `less_than_or_equals` | another property, by IRI |
 /// | `order`, `group`, `display_rank`, `display_hidden`, `sort_by` | how it is shown |
 /// | `deactivated` | declared and not checked |
-/// | `hides_method` | the field has the name of a method of a node on purpose; the method is `p.this().count()` |
+/// | `hides_method` | the field has the name of a method of a node on purpose; the method is `p.this().size()` |
 /// | `disallow` | the shape does without this inherited property (a `Vec` that no `max_count` limits is kept: give the inherited one a `max_count`) |
 ///
 /// Write the IRIs of paths in full. A prefixed name stays as it is written, so a shape with

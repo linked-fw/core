@@ -17,10 +17,10 @@
 //!
 //! let read = Select::from_iri(person)
 //!     .select_fields(["name", "friends.name"])
-//!     .filter(|p| p.value("name").eq("Moa"));
+//!     .where_(|p| p.value("name").equals("Moa"));
 //! let write = Update::from_iri(person)
 //!     .set(|p| p.property("name").set("Moa"))
-//!     .for_node("https://example.org/moa");
+//!     .for_("https://example.org/moa");
 //! # read.to_json().unwrap(); write.to_json().unwrap();
 //! ```
 
@@ -93,7 +93,7 @@ impl<C: Cardinality> Node<Dynamic, C> {
     }
 
     /// Reads the node as another registered shape.
-    pub fn cast_iri(&self, shape: &str) -> Node<Dynamic, C> {
+    pub fn as_iri(&self, shape: &str) -> Node<Dynamic, C> {
         let mut trail = self.trail.clone();
         match registry::require(shape) {
             Ok(shape) => trail.shape = shape,

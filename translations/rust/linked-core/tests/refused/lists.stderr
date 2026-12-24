@@ -1,25 +1,18 @@
-error[E0599]: `ListProp<String>` is not an iterator
+error[E0599]: no method named `equals` found for struct `ListProp<T>` in the current scope
   --> tests/refused/lists.rs:11:54
    |
-11 |     let _ = Article::query().filter(|a| a.keywords().eq("x"));
-   |                                                      ^^ `ListProp<String>` is not an iterator
-   |
-  ::: src/handle.rs
-   |
-   | pub struct ListProp<T> {
-   | ---------------------- doesn't satisfy `ListProp<String>: Iterator`
-   |
-   = note: the following trait bounds were not satisfied:
-           `ListProp<String>: Iterator`
-           which is required by `&mut ListProp<String>: Iterator`
+11 |     let _ = Article::query().where_(|a| a.keywords().equals("x"));
+   |                                         -            ^^^^^^ method not found in `ListProp<String>`
+   |                                         |
+   |                                         method `equals` is available on `&ArticleFields`
 
-error[E0599]: no method named `is_in` found for struct `ListProp<T>` in the current scope
+error[E0599]: no method named `one_of` found for struct `ListProp<T>` in the current scope
   --> tests/refused/lists.rs:13:54
    |
-13 |     let _ = Article::query().filter(|a| a.keywords().is_in(["x"]));
-   |                                         -            ^^^^^ method not found in `ListProp<String>`
+13 |     let _ = Article::query().where_(|a| a.keywords().one_of(["x"]));
+   |                                         -            ^^^^^^ method not found in `ListProp<String>`
    |                                         |
-   |                                         method `is_in` is available on `&ArticleFields`
+   |                                         method `one_of` is available on `&ArticleFields`
 
 error[E0599]: no method named `count_distinct` found for struct `ListProp<T>` in the current scope
   --> tests/refused/lists.rs:15:50
@@ -54,28 +47,21 @@ help: there is a method `set` with a similar name
 17 +     let _ = Article::select(|a| a.contributors().set(|c| c.label()));
    |
 
-error[E0599]: `ListProp<Resource>` is not an iterator
+error[E0599]: no method named `where_` found for struct `ListProp<T>` in the current scope
   --> tests/refused/lists.rs:19:50
    |
-19 |     let _ = Article::select(|a| a.contributors().filter(|c| c.is_iri()));
-   |                                                  ^^^^^^ `ListProp<Resource>` is not an iterator
-   |
-  ::: src/handle.rs
-   |
-   | pub struct ListProp<T> {
-   | ---------------------- doesn't satisfy `ListProp<Resource>: Iterator`
-   |
-   = note: the following trait bounds were not satisfied:
-           `ListProp<Resource>: Iterator`
-           which is required by `&mut ListProp<Resource>: Iterator`
+19 |     let _ = Article::select(|a| a.contributors().where_(|c| c.is_iri()));
+   |                                 -                ^^^^^^ method not found in `ListProp<Resource>`
+   |                                 |
+   |                                 method `where_` is available on `&ArticleFields`
 
-error[E0599]: no method named `cast` found for struct `ListProp<T>` in the current scope
+error[E0599]: no method named `as_` found for struct `ListProp<T>` in the current scope
   --> tests/refused/lists.rs:21:50
    |
-21 |     let _ = Article::select(|a| a.contributors().cast::<Person>());
-   |                                 -                ^^^^ method not found in `ListProp<Resource>`
+21 |     let _ = Article::select(|a| a.contributors().as_::<Person>());
+   |                                 -                ^^^ method not found in `ListProp<Resource>`
    |                                 |
-   |                                 method `cast` is available on `&ArticleFields`
+   |                                 method `as_` is available on `&ArticleFields`
 
 error[E0277]: `&str` is not a list of values for this property
   --> tests/refused/lists.rs:23:50

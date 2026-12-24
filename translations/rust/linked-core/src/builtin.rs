@@ -18,7 +18,7 @@ pub(crate) const CORE: Package<'static> = Package::new("@_linked/core");
 pub(crate) const ROOT_ID: &str = "https://linked.cm/shape/core/Shape";
 
 /// Any node, whatever its shape: the type of a property that points to nodes the shape says
-/// nothing more about. [`cast`](Node::cast) reads it as a shape.
+/// nothing more about. [`as_`](Node::as_) reads it as a shape.
 ///
 /// ```
 /// # use linked_core::{prelude::*, Resource};
@@ -34,7 +34,7 @@ pub enum Resource {}
 pub enum Anything {}
 
 impl<C: Cardinality> Node<Anything, C> {
-    /// The values that are literals, to compare them: `note.sources().literal().eq("field notes")`.
+    /// The values that are literals, to compare them: `note.sources().literal().equals("field notes")`.
     /// A property of [`Anything`] reads as nodes, and compares with nodes, without it.
     pub fn literal(&self) -> Prop<kind::Any, C> {
         Prop::new(self.trail.clone())
@@ -44,7 +44,7 @@ impl<C: Cardinality> Node<Anything, C> {
 impl Resource {
     /// Asks whether anything is known about this node.
     pub fn exists(node: impl Into<NodeId>) -> AskQuery {
-        Select::<()>::on(root()).for_node(node).exists().any_shape()
+        Select::<()>::on(root()).for_(node).exists().any_shape()
     }
 
     /// Deletes these nodes, whatever their shape.

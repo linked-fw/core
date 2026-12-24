@@ -66,10 +66,10 @@ note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S, 
    |                                   ^^^^^^^^^^^^^^^^^^^ required by this bound in `linked_core::mutation::<impl Node<S, Many>>::set`
 
 error[E0599]: no method named `into_graph` found for struct `linked_core::Update<S>` in the current scope
-  --> tests/refused/mutations.rs:20:70
+  --> tests/refused/mutations.rs:20:66
    |
-20 |     let _ = Person::update(|p| p.hobby().set("Chess")).for_node(one).into_graph(graph);
-   |                                                                      ^^^^^^^^^^ method not found in `linked_core::Update<shapes::Person>`
+20 |     let _ = Person::update(|p| p.hobby().set("Chess")).for_(one).into_graph(graph);
+   |                                                                  ^^^^^^^^^^ method not found in `linked_core::Update<shapes::Person>`
 
 error[E0599]: no method named `with_id` found for struct `linked_core::Update<S>` in the current scope
   --> tests/refused/mutations.rs:22:56
@@ -92,25 +92,23 @@ error[E0599]: no method named `for_all` found for struct `linked_core::Upsert<S>
   --> tests/refused/mutations.rs:26:53
    |
 26 |     let _ = Person::upsert(|p| p.name().set("Moa")).for_all();
-   |                                                     ^^^^^^^ method not found in `linked_core::Upsert<shapes::Person>`
+   |                                                     ^^^^^^^
+   |
+help: there is a method `for_` with a similar name, but with different arguments
+  --> src/mutation.rs
+   |
+   |             pub fn for_(mut self, node: impl Into<NodeId>) -> Self {
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | for_one!(Update Upsert);
+   | ----------------------- in this macro invocation
+   = note: this error originates in the macro `for_one` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0599]: `linked_core::Upsert<shapes::Person>` is not an iterator
+error[E0599]: no method named `where_` found for struct `linked_core::Upsert<S>` in the current scope
   --> tests/refused/mutations.rs:28:53
    |
-28 |       let _ = Person::upsert(|p| p.name().set("Moa")).filter(|p| p.name().eq("Moa"));
-   |                                                       ^^^^^^ `linked_core::Upsert<shapes::Person>` is not an iterator
-   |
-  ::: src/mutation.rs
-   |
-   | /         pub struct $name<S> {
-   | |             data: Draft,
-   | |             kind: PhantomData<fn() -> S>,
-   | |         }
-   | |_________- doesn't satisfy `linked_core::Upsert<shapes::Person>: Iterator`
-   |
-   = note: the following trait bounds were not satisfied:
-           `linked_core::Upsert<shapes::Person>: Iterator`
-           which is required by `&mut linked_core::Upsert<shapes::Person>: Iterator`
+28 |     let _ = Person::upsert(|p| p.name().set("Moa")).where_(|p| p.name().equals("Moa"));
+   |                                                     ^^^^^^ method not found in `linked_core::Upsert<shapes::Person>`
 
 error[E0599]: no associated function or constant named `shape` found for struct `String` in the current scope
   --> tests/refused/mutations.rs:30:65

@@ -6,7 +6,7 @@ use std::sync::{LazyLock, RwLock};
 /// The IRI of a node, written as it is given: a prefix in it is not expanded. Use
 /// [`prefixed`] for that.
 ///
-/// Where only an id fits, a plain string works too: `for_node("https://…")`. The string has to be a
+/// Where only an id fits, a plain string works too: `for_("https://…")`. The string has to be a
 /// whole IRI; this type also names a node that has another kind of id.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Iri(String);
@@ -97,7 +97,7 @@ pub fn register_prefix(prefix: impl Into<String>, namespace: impl Into<String>) 
 /// # #[derive(Shape)]
 /// # struct Person { #[property(path = "https://example.org/name")] name: Option<String> }
 /// linked_core::register_prefix("ex", "https://data.example.org/");
-/// let json = Person::get(prefixed("ex:moa")).to_json().unwrap();
+/// let json = Person::select_all().for_(prefixed("ex:moa")).to_json().unwrap();
 /// assert!(json.contains(r#""subject":"https://data.example.org/moa""#));
 /// ```
 pub fn prefixed(name: impl Into<String>) -> NodeId {
@@ -196,7 +196,7 @@ fn is_js_space(c: char) -> bool {
 /// The id of a node wherever a query asks for one: a string that is a whole IRI, an [`Iri`],
 /// which is written as it is given, a [`prefixed`] name, a [`Context`](crate::Context), or an `Option` of those.
 ///
-/// All of them convert by themselves, so a call reads `for_node("https://…")` or `for_node(&moa)`.
+/// All of them convert by themselves, so a call reads `for_("https://…")` or `for_(&moa)`.
 #[derive(Clone, Debug)]
 pub struct NodeId(pub(crate) IdSource);
 
@@ -363,14 +363,14 @@ pub(crate) fn read_graphs(names: impl GraphNames) -> Result<Vec<String>, String>
     let mut graphs: Vec<String> = Vec::new();
     for name in names.into_names(Seal) {
         if !is_absolute(&name) {
-            return Err(format!("from_graph(): a graph name must be an absolute IRI; got \"{name}\"."));
+            return Err(format!("from(): a graph name must be an absolute IRI; got \"{name}\"."));
         }
         if !graphs.contains(&name) {
             graphs.push(name);
         }
     }
     if graphs.is_empty() {
-        return Err("from_graph() takes a graph name or a list of graph names that is not empty.".to_owned());
+        return Err("from() takes a graph name or a list of graph names that is not empty.".to_owned());
     }
     Ok(graphs)
 }

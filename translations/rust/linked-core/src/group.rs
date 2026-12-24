@@ -99,10 +99,10 @@ impl GroupedSelect {
     }
 
     /// Reads from this graph, or from these graphs, instead of the shape's own.
-    pub fn from_graph(mut self, graphs: impl GraphNames) -> Self {
+    pub fn from(mut self, graphs: impl GraphNames) -> Self {
         let shape = self.select.shape;
         let select = std::mem::replace(&mut self.select, Select::<()>::on(shape).data);
-        self.select = Select::<()>::of(select).from_graph(graphs).data;
+        self.select = Select::<()>::of(select).from(graphs).data;
         self
     }
 
@@ -121,7 +121,7 @@ fn fields(select: &SelectData) -> &[Field] {
 /// Why a select cannot be grouped by these keys.
 fn refusal(select: &SelectData, keys: &[String]) -> Option<String> {
     if select.one || select.nobody {
-        return Some("group_by groups many rows: it cannot follow for_node() or one().".to_owned());
+        return Some("group_by groups many rows: it cannot follow for_() or one().".to_owned());
     }
     if !select.order.is_empty() {
         return Some(
@@ -138,7 +138,7 @@ fn refusal(select: &SelectData, keys: &[String]) -> Option<String> {
     }
     if select.filter.as_ref().is_some_and(Ast::is_aggregate) {
         return Some(
-            "group_by: the filter holds an aggregate. It chooses the members before they are grouped; choose \
+            "group_by: the condition of where_() holds an aggregate. It chooses the members before they are grouped; choose \
              groups with having(): `.having(\"n\", |n| n.gt(1))`."
                 .to_owned(),
         );
@@ -168,7 +168,7 @@ fn field_refusal(field: &Field, is_key: bool) -> Option<&'static str> {
     let aggregate = match &field.item {
         Item::Sub(..) => return Some("is a nested select; a grouped row holds keys and aggregates only."),
         Item::Path(trail) | Item::Count(trail) if trail.filter.is_some() => {
-            return Some("filters its path; filter the members with filter() before group_by().");
+            return Some("filters its path; filter the members with where_() before group_by().");
         }
         Item::Path(_) => false,
         Item::Count(_) => true,

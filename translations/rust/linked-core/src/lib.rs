@@ -14,7 +14,7 @@
 //!
 //! # fn main() -> Result<(), linked_core::Error> {
 //! let query = Person::select(|p| (p.name(), p.friends().name()))
-//!     .filter(|p| p.friends().any(|f| f.name().eq("Moa")) & p.name().starts_with("S"))
+//!     .where_(|p| p.friends().some(|f| f.name().equals("Moa")) & p.name().starts_with("S"))
 //!     .order_by(|p| p.name())
 //!     .limit(20);
 //!

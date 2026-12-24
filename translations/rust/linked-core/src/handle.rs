@@ -103,8 +103,8 @@ impl Trail {
         self.problem.clone().or_else(|| {
             self.filter.as_ref().map(|_| {
                 format!(
-                    "The filter() inside '{}' would be lost in a condition or a computed value: put its \
-                     condition into any(), all() or none() of the relation.",
+                    "The where_() inside '{}' would be lost in a condition or a computed value: put its \
+                     condition into some(), every() or none() of the relation.",
                     self.labels()
                 )
             })
@@ -120,7 +120,7 @@ impl Trail {
             return self.fail(context_problem("filtered"));
         }
         if self.filter.is_some() {
-            return self.fail("A path takes one filter(). To say more about the members, use any(), all() or none() inside it.");
+            return self.fail("A path takes one where_(). To say more about the members, use some(), every() or none() inside it.");
         }
         let index = self.path.len().saturating_sub(1);
         self.filter = Some(Arc::new(PathFilter { index, condition }));
@@ -130,7 +130,7 @@ impl Trail {
     /// For a place where the wire has no filter.
     pub(crate) fn unfiltered(self, place: &str) -> Self {
         match self.filter {
-            Some(_) => self.fail(format!("The filter() before {place} would be lost: leave it out.")),
+            Some(_) => self.fail(format!("The where_() before {place} would be lost: leave it out.")),
             None => self,
         }
     }
@@ -161,7 +161,7 @@ pub(crate) fn labels(path: &[&'static PropertyMeta]) -> String {
 
 fn uncounted(why: &str) -> String {
     format!(
-        "The filter() before count() would be lost. {why} To count some of them, select the filtered path and \
+        "The where_() before size() would be lost. {why} To count some of them, select the filtered path and \
          count the result, or ask from the other side with a count() query."
     )
 }
@@ -201,8 +201,8 @@ impl<K, C> Prop<K, C> {
         self.trail.to_ast()
     }
 
-    /// Reads only the values that meet a condition: `p.hobby().filter(|h| h.starts_with("C"))`.
-    pub fn filter<T: Condition>(&self, condition: impl FnOnce(Prop<K, One>) -> T) -> Prop<K, C> {
+    /// Reads only the values that meet a condition: `p.hobby().where_(|h| h.starts_with("C"))`.
+    pub fn where_<T: Condition>(&self, condition: impl FnOnce(Prop<K, One>) -> T) -> Prop<K, C> {
         let member = Prop::new(Trail::subject(self.trail.shape));
         Prop::new(self.trail.clone().filtered(inner_condition(|| condition(member).into_condition())))
     }
@@ -210,12 +210,12 @@ impl<K, C> Prop<K, C> {
 
 impl<K> Prop<K, Many> {
     /// Whether one of the values is this one.
-    pub fn eq(&self, value: impl Operand<K>) -> Expr<Bool> {
+    pub fn equals(&self, value: impl Operand<K>) -> Expr<Bool> {
         Expr::new(crate::expr::beside("=", self.as_ast(), value))
     }
 
     /// How many values there are.
-    pub fn count(&self) -> Count {
+    pub fn size(&self) -> Count {
         let trail = self.trail.clone().without_context("counted");
         Count::new(match trail.filter {
             Some(_) => trail.fail(uncounted("The values of a property are counted all together.")),
@@ -245,8 +245,8 @@ impl<K> Prop<K, Many> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` can have several values, and this method takes one",
     label = "the path reaches several values",
-    note = "behind a relation, ask its nodes: `p.friends().any(|f| f.name().contains(\"x\"))`",
-    note = "several values of one property can be compared with `eq`, which holds when one of them is equal"
+    note = "behind a relation, ask its nodes: `p.friends().some(|f| f.name().contains(\"x\"))`",
+    note = "several values of one property can be compared with `equals`, which holds when one of them is equal"
 )]
 #[doc(hidden)]
 pub trait SingleValue {}
@@ -254,7 +254,6 @@ pub trait SingleValue {}
 macro_rules! needs_one_value {
     ($($name:ident($($arg:ident)?) -> $kind:ty;)*) => {
         #[doc(hidden)]
-        #[allow(clippy::len_without_is_empty)]
         impl<K> Prop<K, Many> {
             $(
                 pub fn $name$(<$arg>)?(&self $(, _: $arg)?) -> Expr<$kind>
@@ -268,11 +267,11 @@ macro_rules! needs_one_value {
     };
 }
 needs_one_value! {
-    ne(T) -> Bool; gt(T) -> Bool; ge(T) -> Bool; lt(T) -> Bool; le(T) -> Bool;
-    is_in(T) -> Bool; not_in(T) -> Bool; is_defined() -> Bool; is_not_defined() -> Bool;
+    not_equals(T) -> Bool; gt(T) -> Bool; gte(T) -> Bool; lt(T) -> Bool; lte(T) -> Bool;
+    one_of(T) -> Bool; not_one_of(T) -> Bool; is_defined() -> Bool; is_not_defined() -> Bool;
     contains(T) -> Bool; starts_with(T) -> Bool; ends_with(T) -> Bool; matches(T) -> Bool;
-    default_to(T) -> K; str() -> Text; len() -> Number; concat(T) -> Text;
-    to_lowercase() -> Text; to_uppercase() -> Text; abs() -> Number; round() -> Number;
+    default_to(T) -> K; str() -> Text; strlen() -> Number; concat(T) -> Text;
+    lcase() -> Text; ucase() -> Text; abs() -> Number; round() -> Number;
     year() -> Number; month() -> Number; day() -> Number;
 }
 
@@ -299,7 +298,7 @@ impl Deref for Count {
     }
 }
 
-/// A condition on the members of a relation, made by `any`, `all` or `none`.
+/// A condition on the members of a relation, made by `some`, `every` or `none`.
 ///
 /// It combines with other conditions in either order; the wire has it first.
 #[derive(Clone, Debug)]
@@ -373,13 +372,13 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
         Node::new(self.trail.step(builtin::root_property("type"), builtin::root()))
     }
 
-    /// The classes of the node: `p.types().eq(iri("https://example.org/Person"))`.
+    /// The classes of the node: `p.types().equals(iri("https://example.org/Person"))`.
     pub fn types(&self) -> Node<Resource, Many> {
         Node::new(self.trail.step(builtin::types_property(), builtin::root()))
     }
 
-    /// Reads the node as another shape: `p.pets().cast::<Dog>().guard_dog_level()`.
-    pub fn cast<T: Shape>(&self) -> T::Fields<T, C> {
+    /// Reads the node as another shape: `p.pets().as_::<Dog>().guard_dog_level()`.
+    pub fn as_<T: Shape>(&self) -> T::Fields<T, C> {
         let mut trail = self.trail.clone();
         trail.shape = T::shape();
         Handle::wrap(Node::new(trail))
@@ -400,24 +399,24 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
     }
 
     /// Selects what a component needs: the fields of a [`FieldSet`](crate::FieldSet) or of a select.
-    pub fn preload(&self, card: &impl Card) -> SubSelect<S> {
-        SubSelect::card(self.trail.clone().unfiltered("preload()"), card)
+    pub fn preload_for(&self, card: &impl Card) -> SubSelect<S> {
+        SubSelect::card(self.trail.clone().unfiltered("preload_for()"), card)
     }
 }
 
 impl<S: Shape> Node<S, One> {
     /// Whether it is this node.
-    pub fn eq(&self, node: impl Operand<crate::expr::kind::Ref>) -> Expr<Bool> {
+    pub fn equals(&self, node: impl Operand<crate::expr::kind::Ref>) -> Expr<Bool> {
         Expr::new(self.call("=", [node.into_ast()]))
     }
 
     /// Whether it is one of these nodes.
-    pub fn is_in(&self, nodes: impl Operands<crate::expr::kind::Ref>) -> Expr<Bool> {
+    pub fn one_of(&self, nodes: impl Operands<crate::expr::kind::Ref>) -> Expr<Bool> {
         Expr::new(self.call("in", nodes.into_asts()))
     }
 
     /// Whether it is none of these nodes.
-    pub fn not_in(&self, nodes: impl Operands<crate::expr::kind::Ref>) -> Expr<Bool> {
+    pub fn not_one_of(&self, nodes: impl Operands<crate::expr::kind::Ref>) -> Expr<Bool> {
         Expr::new(self.call("not-in", nodes.into_asts()))
     }
 
@@ -454,7 +453,7 @@ impl<S: Shape> Node<S, One> {
 
 impl<S: Shape> Node<S, Many> {
     /// Whether one of the nodes is this one.
-    pub fn eq(&self, node: impl Operand<crate::expr::kind::Ref>) -> Exists {
+    pub fn equals(&self, node: impl Operand<crate::expr::kind::Ref>) -> Exists {
         let predicate = Ast::call("=", [Ast::Path(Vec::new(), Scope::INNERMOST), node.into_ast()]);
         Exists { ast: self.trail.quantified((Scope::INNERMOST, predicate), false) }
     }
@@ -464,12 +463,12 @@ impl<S: Shape> Node<S, Many> {
     /// Paths on the wire start at the node the closure is about. A property of an outer node that is
     /// used inside is written the same way, so the store reads it off the inner node. A select writes
     /// that as core does; the condition of an update or a delete refuses it.
-    pub fn any<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
+    pub fn some<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
         Exists { ast: self.trail.quantified(self.about_member(condition), false) }
     }
 
     /// Holds when every node meets the condition, also when there is none.
-    pub fn all<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
+    pub fn every<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
         let (member, predicate) = self.about_member(condition);
         Exists { ast: self.trail.quantified((member, predicate.negated()), true) }
     }
@@ -479,9 +478,9 @@ impl<S: Shape> Node<S, Many> {
         Exists { ast: self.trail.quantified(self.about_member(condition), true) }
     }
 
-    /// How many nodes there are. Selected after a [`filter`](Self::filter) on the same relation it
+    /// How many nodes there are. Selected after a [`where_`](Self::where_) on the same relation it
     /// is the count of all of them, as core writes it.
-    pub fn count(&self) -> Count {
+    pub fn size(&self) -> Count {
         let trail = self.trail.clone().without_context("counted");
         let past = trail.filter.as_ref().is_some_and(|filter| filter.index + 1 != trail.path.len());
         Count::new(if past {
@@ -492,8 +491,8 @@ impl<S: Shape> Node<S, Many> {
     }
 
     /// Goes on with the nodes that meet a condition:
-    /// `p.friends().filter(|f| f.hobby().eq("Chess")).name()`. A path takes one filter.
-    pub fn filter<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> S::Fields<S, Many> {
+    /// `p.friends().where_(|f| f.hobby().equals("Chess")).name()`. A path takes one filter.
+    pub fn where_<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> S::Fields<S, Many> {
         let condition = inner_condition(|| condition(self.member()).into_condition());
         Handle::wrap(Node::new(self.trail.clone().filtered(condition)))
     }
@@ -538,7 +537,7 @@ impl<T> ListProp<T> {
 /// #     #[property(path = "https://example.org/bestFriend")] best_friend: Option<Box<Person>>,
 /// # }
 /// let user = Person::context("user").with_value("https://example.org/moa");
-/// let query = Person::select(|p| p.name()).filter(|p| p.best_friend().eq(&user) | p.name().eq(user.name()));
+/// let query = Person::select(|p| p.name()).where_(|p| p.best_friend().equals(&user) | p.name().equals(user.name()));
 /// # query.to_json().unwrap();
 /// ```
 ///
@@ -593,7 +592,7 @@ impl<S: Shape> Context<S> {
     }
 }
 
-/// The properties of the node, to compare with: `f.name().eq(user.name())`. That needs a context
+/// The properties of the node, to compare with: `f.name().equals(user.name())`. That needs a context
 /// [with a value](Context::with_value).
 impl<S: Shape> Deref for Context<S> {
     type Target = S::Fields<S, One>;

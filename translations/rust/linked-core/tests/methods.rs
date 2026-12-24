@@ -36,20 +36,19 @@ fn the_derive_knows_every_method() {
 
 #[derive(Shape)]
 struct Meter {
-    #[property(path = "https://example.org/count", label = "count")]
-    counted: Option<i32>,
-    #[property(path = "https://example.org/filter", hides_method)]
-    filter: Vec<Meter>,
+    #[property(path = "https://example.org/size", label = "size")]
+    amount: Option<i32>,
+    #[property(path = "https://example.org/where", hides_method)]
+    where_: Vec<Meter>,
 }
 
 #[test]
 fn a_hidden_method_is_behind_this() {
     let query = Meter::select(|m| {
-        let some = m.filter().this().filter(|f| f.counted().gt(1)).counted();
-        (m.counted(), m.filter().count(), m.filter().filter().counted(), some)
+        let some = m.where_().this().where_(|f| f.amount().gt(1)).amount();
+        (m.amount(), m.where_().size(), m.where_().where_().amount(), some)
     });
     let json = query.to_json().expect("a query");
-    let fields =
-        r#"["count",{"filter":{"aggregation":"count"}},"filter.filter.count",{"filter.count":{"where":"#;
+    let fields = r#"["size",{"where":{"aggregation":"count"}},"where.where.size",{"where.size":{"where":"#;
     assert!(json.contains(fields), "{json}");
 }

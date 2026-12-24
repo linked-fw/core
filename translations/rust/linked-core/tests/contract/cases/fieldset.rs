@@ -24,8 +24,8 @@ pub fn fieldset(t: &mut Feature) {
     t.case("path-object", Fields(FieldSet::labels::<Person>((labels(&["bestFriend.name"]), "hobby"))));
     t.case("type", Fields(labels(&["name", "$type", "bestFriend.$type"])));
     t.case("subselect", Fields(Person::fields(|p| p.friends().select(|f| f.name()).named("friends"))));
-    t.case("computed", Fields(Person::fields(|p| p.name().len().named("len"))));
-    t.case("cast", Fields(Person::fields(|p| p.pets().cast::<Dog>().guard_dog_level())));
+    t.case("computed", Fields(Person::fields(|p| p.name().strlen().named("len"))));
+    t.case("cast", Fields(Person::fields(|p| p.pets().as_::<Dog>().guard_dog_level())));
     t.case("unknown-label", Fields(labels(&["nope"])));
     t.case("unknown-nested", Fields(labels(&["friends.nope"])));
     t.case("through-literal", Fields(labels(&["name.length"])));
@@ -53,7 +53,7 @@ pub fn fieldset_compose(t: &mut Feature) {
     t.case("merge", Fields(FieldSet::merge(&[two(), labels(&["hobby", "friends.name"]), labels(&["name"])])));
     t.case(
         "merge-aggregate",
-        Fields(FieldSet::merge(&[labels(&["friends"]), Person::fields(|p| p.friends().count())])),
+        Fields(FieldSet::merge(&[labels(&["friends"]), Person::fields(|p| p.friends().size())])),
     );
     t.case("in-select", Person::query().select_fields(labels(&["name"]).add(["hobby"])).limit(3));
     t.case("empty", Fields(labels(&["name"]).remove(["name"])));

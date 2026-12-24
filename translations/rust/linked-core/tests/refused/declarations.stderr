@@ -52,12 +52,6 @@ error: two properties have the label `name`
 58 |     #[property(path = "field:x10", label = "name")]
    |     ^
 
-error: `count` is a method of every node, and a property of this name would take its place: rename the field and keep the name on the wire with `label = "count"`. To hide the method, add `hides_method`; it is still there as `p.this().count(…)`
-  --> tests/refused/declarations.rs:65:5
-   |
-65 |     count: Option<i32>,
-   |     ^^^^^
-
 error: `is_defined` is a method of every node, and a property of this name would take its place: rename the field and keep the name on the wire with `label = "isDefined"`. To hide the method, add `hides_method`; it is still there as `p.this().is_defined(…)`
   --> tests/refused/declarations.rs:67:5
    |
@@ -68,12 +62,6 @@ error: `this()` is the way to a method that a property hides: rename the field a
   --> tests/refused/declarations.rs:69:5
    |
 69 |     this: Option<bool>,
-   |     ^^^^
-
-error: `size` hides no method of a node, so `hides_method` does not belong here
-  --> tests/refused/declarations.rs:71:5
-   |
-71 |     size: Option<bool>,
    |     ^^^^
 
 error: a shape is a struct

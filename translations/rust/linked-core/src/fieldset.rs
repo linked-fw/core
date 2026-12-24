@@ -22,7 +22,7 @@ use crate::shape::{Handle, Shape};
 /// #     #[property(path = "https://example.org/hobby")] hobby: Option<String>,
 /// #     #[property(path = "https://example.org/friends")] friends: Vec<Person>,
 /// # }
-/// let card = Person::fields(|p| (p.name(), p.friends().count().named("friendCount")));
+/// let card = Person::fields(|p| (p.name(), p.friends().size().named("friendCount")));
 /// let page = card.add(["hobby"]);
 /// let query = Person::query().select_fields(&page).preload(|p| p.friends(), &card);
 /// # query.to_json().unwrap();

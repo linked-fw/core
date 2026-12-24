@@ -12,9 +12,9 @@ use crate::seal::Seal;
 /// ```
 /// use linked_core::{prelude::*, Triples};
 ///
-/// let about = Triples::of_subject("https://example.org/moa").limit(100);
-/// let tagged = Triples::of_predicate("https://example.org/tag").from_graph("urn:graph:a");
-/// let used = Triples::to_any_of(["https://example.org/a", "https://example.org/b"]).from_graph("urn:graph:a");
+/// let about = Triples::for_node("https://example.org/moa").limit(100);
+/// let tagged = Triples::of_predicate("https://example.org/tag").from("urn:graph:a");
+/// let used = Triples::to_any_of(["https://example.org/a", "https://example.org/b"]).from("urn:graph:a");
 /// # about.to_json().unwrap(); tagged.to_json().unwrap(); used.to_json().unwrap();
 /// ```
 #[derive(Clone)]
@@ -67,8 +67,7 @@ impl Pattern {
 
     fn read_from(&mut self, graphs: impl GraphNames) {
         if self.record_class.is_some() {
-            self.problems
-                .push("A graph read names its graph already; from_graph() is for other reads.".to_owned());
+            self.problems.push("A graph read names its graph already; from() is for other reads.".to_owned());
             return;
         }
         match read_graphs(graphs) {
@@ -83,7 +82,7 @@ impl Pattern {
         let predicate = self.predicate.is_some() || self.predicates.is_some();
         if self.subject.is_none() && !object && self.graphs.is_empty() {
             problems.push(
-                "Invalid triples query: a read of a predicate needs the graphs it reads: name them with from_graph()."
+                "Invalid triples query: a read of a predicate needs the graphs it reads: name them with from()."
                     .to_owned(),
             );
         }
@@ -114,20 +113,20 @@ impl Pattern {
 
 impl Triples {
     /// The triples about a node.
-    pub fn of_subject(node: impl Into<Iri>) -> Self {
+    pub fn for_node(node: impl Into<Iri>) -> Self {
         let mut pattern = Pattern::default();
         pattern.subject = pattern.term("subject", node);
         Triples(pattern)
     }
 
     /// The triples that point to a node.
-    pub fn to_object(node: impl Into<Iri>) -> Self {
+    pub fn to_node(node: impl Into<Iri>) -> Self {
         let mut pattern = Pattern::default();
         pattern.object = pattern.term("object", node);
         Triples(pattern)
     }
 
-    /// The triples with a predicate, in the graphs that `from_graph` names.
+    /// The triples with a predicate, in the graphs that `from` names.
     pub fn of_predicate(predicate: impl Into<Iri>) -> Self {
         Triples(Pattern::default()).with_predicate(predicate)
     }
@@ -139,7 +138,7 @@ impl Triples {
         TriplesTerms(pattern)
     }
 
-    /// Asks which of these predicates occur, in the graphs that `from_graph` names.
+    /// Asks which of these predicates occur, in the graphs that `from` names.
     pub fn of_any_predicate<T: Into<Iri>>(predicates: impl IntoIterator<Item = T>) -> TriplesTerms {
         Triples(Pattern::default()).with_any_predicate(predicates)
     }
@@ -169,7 +168,7 @@ impl Triples {
     }
 
     /// Reads from this graph or from these graphs.
-    pub fn from_graph(mut self, graphs: impl GraphNames) -> Self {
+    pub fn from(mut self, graphs: impl GraphNames) -> Self {
         self.0.read_from(graphs);
         self
     }
@@ -200,7 +199,7 @@ impl TriplesTerms {
     }
 
     /// Reads from this graph or from these graphs.
-    pub fn from_graph(mut self, graphs: impl GraphNames) -> Self {
+    pub fn from(mut self, graphs: impl GraphNames) -> Self {
         self.0.read_from(graphs);
         self
     }

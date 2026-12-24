@@ -238,7 +238,7 @@ tuples!(Selection into_fields Field; ()(A)(A B)(A B C)(A B C D)(A B C D E)(A B C
     (A B C D E F G H I J K L M)(A B C D E F G H I J K L M N)(A B C D E F G H I J K L M N O)
     (A B C D E F G H I J K L M N O P));
 
-/// Named fields without the repetition: `fields! { title: p.name(), friends: p.friends().count() }`
+/// Named fields without the repetition: `fields! { title: p.name(), friends: p.friends().size() }`
 /// is a list of `p.name().named("title")` and so on. A name that is no identifier is written as a
 /// string: `"first name": p.name()`.
 #[macro_export]
@@ -624,7 +624,7 @@ impl<S> Select<S> {
 
     /// Reads this node. `None` reads nobody: the query answers nothing, which is what a caller
     /// without a node wants.
-    pub fn for_node(mut self, node: impl Into<NodeId>) -> Self {
+    pub fn for_(mut self, node: impl Into<NodeId>) -> Self {
         self.data.subjects.clear();
         self.data.subject = None;
         self.data.one = true;
@@ -643,9 +643,12 @@ impl<S> Select<S> {
         self
     }
 
-    /// Reads these nodes: an array, a `Vec` or a tuple. An empty list reads every node.
-    pub fn for_nodes(mut self, nodes: impl NodeIds) -> Self {
-        self = self.for_all();
+    /// Reads these nodes: an array, a `Vec` or a tuple. An empty list, `()`, reads every node
+    /// of the shape again, as `forAll()` does in core.
+    pub fn for_all(mut self, nodes: impl NodeIds) -> Self {
+        self.data.subjects.clear();
+        self.data.subject = None;
+        self.data.one = false;
         for node in nodes.into_ids(Seal) {
             let id = self.check(read_id(node.0));
             self.data.subjects.extend(id);
@@ -653,16 +656,8 @@ impl<S> Select<S> {
         self
     }
 
-    /// Reads every node of the shape again, after `for_node` or `for_nodes`.
-    pub fn for_all(mut self) -> Self {
-        self.data.subjects.clear();
-        self.data.subject = None;
-        self.data.one = false;
-        self
-    }
-
     /// Reads from this graph, or from these graphs, instead of the shape's own.
-    pub fn from_graph(mut self, graphs: impl GraphNames) -> Self {
+    pub fn from(mut self, graphs: impl GraphNames) -> Self {
         let graphs = read_graphs(graphs);
         self.data.graphs = self.check(graphs).unwrap_or_default();
         self
@@ -735,7 +730,7 @@ impl<S: Shape> Select<S> {
         self
     }
 
-    /// Reads only the nodes that meet a condition. Each `filter` adds one: the nodes meet them all,
+    /// Reads only the nodes that meet a condition. Each `where_` adds one: the nodes meet them all,
     /// as with `&` inside one condition.
     ///
     /// ```
@@ -746,15 +741,15 @@ impl<S: Shape> Select<S> {
     /// #     #[property(path = "https://example.org/hobby")] hobby: Option<String>,
     /// # }
     /// fn search(name: Option<&str>) -> linked_core::Select<Person> {
-    ///     let query = Person::select_all().filter(|p| p.hobby().is_defined());
+    ///     let query = Person::select_all().where_(|p| p.hobby().is_defined());
     ///     match name {
-    ///         Some(name) => query.filter(|p| p.name().contains(name)),
+    ///         Some(name) => query.where_(|p| p.name().contains(name)),
     ///         None => query,
     ///     }
     /// }
     /// # search(Some("Moa")).to_json().unwrap();
     /// ```
-    pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+    pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let condition = condition(self.node()).into_condition();
         self.data.filter = Some(narrow(self.data.filter.take(), condition));
         self
@@ -776,7 +771,7 @@ impl<S: Shape> Select<S> {
     }
 
     /// Leaves out the nodes that meet a condition, or that have a value for each of some paths:
-    /// `.minus(|p| p.hobby().eq("Chess"))`, `.minus(|p| (p.hobby(), p.nick_names()))`.
+    /// `.minus(|p| p.hobby().equals("Chess"))`, `.minus(|p| (p.hobby(), p.nick_names()))`.
     pub fn minus<T: Exclusion>(mut self, exclusion: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         self.data.minus.push(exclusion(self.node()).into_minus(Seal));
         self
@@ -864,8 +859,8 @@ macro_rules! answers {
     ($($type:ident)*) => {$(
         impl $type {
             /// Reads from this graph, or from these graphs, instead of the shape's own.
-            pub fn from_graph(mut self, graphs: impl GraphNames) -> Self {
-                self.data = Select::<()>::of(self.data).from_graph(graphs).data;
+            pub fn from(mut self, graphs: impl GraphNames) -> Self {
+                self.data = Select::<()>::of(self.data).from(graphs).data;
                 self
             }
         }

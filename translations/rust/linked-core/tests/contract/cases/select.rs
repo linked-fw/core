@@ -137,22 +137,26 @@ pub fn select_subselect(t: &mut Feature) {
 pub fn select_class_relation(t: &mut Feature) {
     t.case("relation", Article::select(|a| (a.topics(), a.main_topic())));
     t.case("root-properties", Article::select(|a| (a.topics().label(), a.main_topic().label())));
-    t.case("path", Article::select(|a| a.topics().cast::<Topic>().name()));
-    t.case("path-single", Article::select(|a| a.main_topic().cast::<Topic>().name()));
-    t.case("subselect", Article::select(|a| a.topics().cast::<Topic>().select(|t| t.name())));
+    t.case("path", Article::select(|a| a.topics().as_::<Topic>().name()));
+    t.case("path-single", Article::select(|a| a.main_topic().as_::<Topic>().name()));
+    t.case("subselect", Article::select(|a| a.topics().as_::<Topic>().select(|t| t.name())));
     t.case("subselect-root", Article::select(|a| a.topics().select(|t| t.label())));
-    t.case("filter", Article::select(|a| a.topics().cast::<Topic>().filter(|t| t.name().eq("Birds")).name()));
+    t.case(
+        "filter",
+        Article::select(|a| a.topics().as_::<Topic>().where_(|t| t.name().equals("Birds")).name()),
+    );
     t.case(
         "quantifier",
-        Article::select(|a| a.title()).filter(|a| a.topics().cast::<Topic>().any(|t| t.name().eq("Birds"))),
+        Article::select(|a| a.title())
+            .where_(|a| a.topics().as_::<Topic>().some(|t| t.name().equals("Birds"))),
     );
     t.case(
         "nested-quantifier",
         Article::select(|a| a.title())
-            .filter(|a| a.topics().cast::<Topic>().any(|t| t.broader().all(|b| b.name().eq("Nature")))),
+            .where_(|a| a.topics().as_::<Topic>().some(|t| t.broader().every(|b| b.name().equals("Nature")))),
     );
-    t.case("equals", Article::select(|a| a.title()).filter(|a| a.topics().eq(field("Topic1"))));
-    t.case("sort", Article::select(|a| a.title()).order_by(|a| a.topics().cast::<Topic>().name()));
+    t.case("equals", Article::select(|a| a.title()).where_(|a| a.topics().equals(field("Topic1"))));
+    t.case("sort", Article::select(|a| a.title()).order_by(|a| a.topics().as_::<Topic>().name()));
     t.no_compile("own-property", "a node without a shape has no method for the property");
 }
 
@@ -163,77 +167,79 @@ pub fn select_all(t: &mut Feature) {
     t.case("builder", Metric::query().select_all());
     t.case("relation", Person::select(|p| p.best_friend().select_all()));
     t.case("relation-set", Person::select(|p| p.friends().select_all()));
-    t.case("cast", Person::select(|p| p.pets().cast::<Dog>().select_all()));
-    t.case("filtered", Person::select(|p| p.friends().filter(|f| f.name().eq("Moa")).select_all()));
+    t.case("cast", Person::select(|p| p.pets().as_::<Dog>().select_all()));
+    t.case("filtered", Person::select(|p| p.friends().where_(|f| f.name().equals("Moa")).select_all()));
     t.case("no-properties", Part::select_all());
 }
 
 pub fn select_inline_filter(t: &mut Feature) {
-    t.case("relation", Person::select(|p| p.friends().filter(|f| f.name().eq("Moa"))));
-    t.case("then-path", Person::select(|p| p.friends().filter(|f| f.name().eq("Moa")).name()));
+    t.case("relation", Person::select(|p| p.friends().where_(|f| f.name().equals("Moa"))));
+    t.case("then-path", Person::select(|p| p.friends().where_(|f| f.name().equals("Moa")).name()));
     t.case(
         "second-segment",
-        Person::select(|p| p.best_friend().friends().filter(|f| f.name().eq("Moa")).hobby()),
+        Person::select(|p| p.best_friend().friends().where_(|f| f.name().equals("Moa")).hobby()),
     );
     t.case(
         "first-of-three",
-        Person::select(|p| p.friends().filter(|f| f.name().eq("Moa")).best_friend().hobby()),
+        Person::select(|p| p.friends().where_(|f| f.name().equals("Moa")).best_friend().hobby()),
     );
     t.case(
         "subselect",
-        Person::select(|p| p.friends().filter(|f| f.hobby().eq("Chess")).select(|f| (f.name(), f.hobby()))),
+        Person::select(|p| {
+            p.friends().where_(|f| f.hobby().equals("Chess")).select(|f| (f.name(), f.hobby()))
+        }),
     );
     t.case(
         "nested-subselects",
         Person::select(|p| {
-            p.friends().filter(|f| f.name().eq("Moa")).select(|f| {
-                let jinxes = f.friends().filter(|g| g.name().eq("Jinx"));
+            p.friends().where_(|f| f.name().equals("Moa")).select(|f| {
+                let jinxes = f.friends().where_(|g| g.name().equals("Jinx"));
                 (f.name(), jinxes.select(|g| g.hobby().named("hobby")))
             })
         }),
     );
-    t.case("named", Person::select(|p| p.friends().filter(|f| f.name().eq("Moa")).named("moas")));
-    t.case("and", Person::select(|p| p.friends().filter(|f| f.name().eq("Moa") & f.hobby().eq("Jogging"))));
-    t.case("expression", Person::select(|p| p.friends().filter(|f| f.name().len().gt(3)).name()));
+    t.case("named", Person::select(|p| p.friends().where_(|f| f.name().equals("Moa")).named("moas")));
+    t.case(
+        "and",
+        Person::select(|p| p.friends().where_(|f| f.name().equals("Moa") & f.hobby().equals("Jogging"))),
+    );
+    t.case("expression", Person::select(|p| p.friends().where_(|f| f.name().strlen().gt(3)).name()));
     t.case(
         "quantifier",
-        Person::select(|p| p.friends().filter(|f| f.friends().any(|g| g.name().eq("Moa"))).name()),
+        Person::select(|p| p.friends().where_(|f| f.friends().some(|g| g.name().equals("Moa"))).name()),
     );
-    t.case("literal", Person::select(|p| p.hobby().filter(|h| h.eq("Jogging"))));
-    t.case("literal-nested", Person::select(|p| p.best_friend().hobby().filter(|h| h.eq("Jogging"))));
-    t.case("member-itself", Person::select(|p| p.friends().filter(|f| f.eq(entity("p2"))).name()));
+    t.case("literal", Person::select(|p| p.hobby().where_(|h| h.equals("Jogging"))));
+    t.case("literal-nested", Person::select(|p| p.best_friend().hobby().where_(|h| h.equals("Jogging"))));
+    t.case("member-itself", Person::select(|p| p.friends().where_(|f| f.equals(entity("p2"))).name()));
     t.case(
         "member-one-of",
-        Person::select(|p| p.friends().filter(|f| f.is_in([entity("p2"), entity("p3")])).name()),
+        Person::select(|p| p.friends().where_(|f| f.one_of([entity("p2"), entity("p3")])).name()),
     );
-    t.case("count", Person::select(|p| p.friends().filter(|f| f.hobby().eq("Chess")).count()));
+    t.case("count", Person::select(|p| p.friends().where_(|f| f.hobby().equals("Chess")).size()));
     t.case(
         "twice",
         Person::select(|p| {
-            let moas = p.friends().filter(|f| f.name().eq("Moa"));
-            moas.friends().filter(|f| f.name().eq("Jinx"))
+            let moas = p.friends().where_(|f| f.name().equals("Moa"));
+            moas.friends().where_(|f| f.name().equals("Jinx"))
         }),
     );
     t.no_compile("not-a-condition", "a text property is no condition");
 }
 
 pub fn select_size(t: &mut Feature) {
-    t.case("relation", Person::select(|p| p.friends().count()));
-    t.case("literal", Person::select(|p| p.nick_names().count()));
-    t.case("nested", Person::select(|p| p.friends().friends().count()));
-    t.case("named", Person::select(|p| p.friends().count().named("numFriends")));
+    t.case("relation", Person::select(|p| p.friends().size()));
+    t.case("literal", Person::select(|p| p.nick_names().size()));
+    t.case("nested", Person::select(|p| p.friends().friends().size()));
+    t.case("named", Person::select(|p| p.friends().size().named("numFriends")));
     t.case(
         "subselect",
         Person::select(|p| {
-            p.friends().select(|f| fields! { name: f.name(), numFriends: f.friends().count() })
+            p.friends().select(|f| fields! { name: f.name(), numFriends: f.friends().size() })
         }),
     );
-    t.case(
-        "two",
-        Person::select(|p| fields! { friends: p.friends().count(), nicks: p.nick_names().count() }),
-    );
+    t.case("two", Person::select(|p| fields! { friends: p.friends().size(), nicks: p.nick_names().size() }));
     // Core forgets the label of `.as('howMany')`; here a name is given in one way, `named`.
-    t.case("label", Person::select(|p| p.friends().count()));
+    t.case("label", Person::select(|p| p.friends().size()));
 }
 
 pub fn select_nested_paging(t: &mut Feature) {
@@ -260,8 +266,8 @@ pub fn select_nested_paging(t: &mut Feature) {
         "everything",
         Person::select(|p| {
             p.friends()
-                .filter(|f| f.hobby().eq("Chess"))
-                .select(|f| fields! { name: f.name(), friends: f.friends().count() })
+                .where_(|f| f.hobby().equals("Chess"))
+                .select(|f| fields! { name: f.name(), friends: f.friends().size() })
                 .order_by_desc(|f| f.name())
                 .limit(5)
                 .offset(10)
@@ -280,40 +286,40 @@ pub fn select_nested_paging(t: &mut Feature) {
 }
 
 pub fn select_cast(t: &mut Feature) {
-    t.case("declaring-shape", Notice::select(|n| n.entries().cast::<PressReleaseShape>().status()));
-    t.case("subselect-empty", Person::select(|p| p.pets().cast::<Dog>().select(|_| ())));
-    t.case("subselect-empty-limit", Person::select(|p| p.pets().cast::<Dog>().select(|_| ()).limit(2)));
-    t.case("set", Person::select(|p| p.pets().cast::<Dog>().guard_dog_level()));
-    t.case("single", Person::select(|p| p.first_pet().cast::<Dog>().guard_dog_level()));
-    t.case("inherited-property", Person::select(|p| p.pets().cast::<Dog>().best_friend()));
-    t.case("alone", Person::select(|p| p.pets().cast::<Dog>()));
-    t.case("nested", Person::select(|p| p.best_friend().first_pet().cast::<Dog>().guard_dog_level()));
-    t.case("to-employee", Person::select(|p| p.friends().cast::<Employee>().department()));
-    t.case("deeper-shape", Article::select(|a| a.related().cast::<PressReleaseShape>().contacts()));
-    t.case("unrelated-base", Article::select(|a| a.license().cast::<Topic>().name()));
+    t.case("declaring-shape", Notice::select(|n| n.entries().as_::<PressReleaseShape>().status()));
+    t.case("subselect-empty", Person::select(|p| p.pets().as_::<Dog>().select(|_| ())));
+    t.case("subselect-empty-limit", Person::select(|p| p.pets().as_::<Dog>().select(|_| ()).limit(2)));
+    t.case("set", Person::select(|p| p.pets().as_::<Dog>().guard_dog_level()));
+    t.case("single", Person::select(|p| p.first_pet().as_::<Dog>().guard_dog_level()));
+    t.case("inherited-property", Person::select(|p| p.pets().as_::<Dog>().best_friend()));
+    t.case("alone", Person::select(|p| p.pets().as_::<Dog>()));
+    t.case("nested", Person::select(|p| p.best_friend().first_pet().as_::<Dog>().guard_dog_level()));
+    t.case("to-employee", Person::select(|p| p.friends().as_::<Employee>().department()));
+    t.case("deeper-shape", Article::select(|a| a.related().as_::<PressReleaseShape>().contacts()));
+    t.case("unrelated-base", Article::select(|a| a.license().as_::<Topic>().name()));
     t.case(
         "subselect",
-        Person::select(|p| p.pets().cast::<Dog>().select(|d| (d.guard_dog_level(), d.best_friend()))),
+        Person::select(|p| p.pets().as_::<Dog>().select(|d| (d.guard_dog_level(), d.best_friend()))),
     );
     t.case(
         "subselect-named",
         Person::select(|p| {
-            p.pets().cast::<Dog>().select(|d| d.guard_dog_level().named("level")).named("dogs")
+            p.pets().as_::<Dog>().select(|d| d.guard_dog_level().named("level")).named("dogs")
         }),
     );
     t.case(
         "filter",
-        Person::select(|p| p.pets().cast::<Dog>().filter(|d| d.guard_dog_level().gt(2)).guard_dog_level()),
+        Person::select(|p| p.pets().as_::<Dog>().where_(|d| d.guard_dog_level().gt(2)).guard_dog_level()),
     );
     t.case(
         "filter-then-subselect",
         Person::select(|p| {
-            p.pets().cast::<Dog>().filter(|d| d.guard_dog_level().gt(2)).select(|d| d.guard_dog_level())
+            p.pets().as_::<Dog>().where_(|d| d.guard_dog_level().gt(2)).select(|d| d.guard_dog_level())
         }),
     );
     t.case(
         "two-casts",
-        Person::select(|p| p.best_friend().cast::<Employee>().first_pet().cast::<Dog>().guard_dog_level()),
+        Person::select(|p| p.best_friend().as_::<Employee>().first_pet().as_::<Dog>().guard_dog_level()),
     );
 }
 
@@ -324,15 +330,15 @@ pub fn select_type(t: &mut Feature) {
     t.case("nested", Person::select(|p| (p.best_friend().types(), p.friends().types())));
     t.case("subselect", Person::select(|p| p.friends().select(|f| (f.name(), f.types()))));
     t.case("label", Person::query().select_fields(["name", "$type"]));
-    t.case("where", names().filter(|p| p.types().eq(field("Topic"))));
-    t.case("where-both", names().filter(|p| p.types().eq(field("A")) & p.types().eq(field("B"))));
-    t.case("where-not", names().filter(|p| !p.types().eq(field("Topic"))));
-    t.case("where-some", names().filter(|p| p.types().any(|t| t.is_in([field("A"), field("B")]))));
-    t.case("where-none", names().filter(|p| p.types().none(|t| t.eq(field("Topic")))));
-    t.case("where-nested", names().filter(|p| p.friends().types().eq(field("Topic"))));
+    t.case("where", names().where_(|p| p.types().equals(field("Topic"))));
+    t.case("where-both", names().where_(|p| p.types().equals(field("A")) & p.types().equals(field("B"))));
+    t.case("where-not", names().where_(|p| !p.types().equals(field("Topic"))));
+    t.case("where-some", names().where_(|p| p.types().some(|t| t.one_of([field("A"), field("B")]))));
+    t.case("where-none", names().where_(|p| p.types().none(|t| t.equals(field("Topic")))));
+    t.case("where-nested", names().where_(|p| p.friends().types().equals(field("Topic"))));
     t.case(
         "where-in-quantifier",
-        names().filter(|p| p.friends().any(|f| f.types().eq(field("Topic")) & f.name().eq("Moa"))),
+        names().where_(|p| p.friends().some(|f| f.types().equals(field("Topic")) & f.name().equals("Moa"))),
     );
     t.case("sort", names().order_by(|p| p.best_friend().types()));
 }
@@ -344,12 +350,12 @@ fn person_card() -> Select<Person> {
 
 pub fn select_preload(t: &mut Feature) {
     let card = person_card();
-    t.case("field", Person::select(|p| (p.hobby(), p.best_friend().preload(&card))));
-    t.case("field-set", Person::select(|p| p.friends().preload(&card)));
+    t.case("field", Person::select(|p| (p.hobby(), p.best_friend().preload_for(&card))));
+    t.case("field-set", Person::select(|p| p.friends().preload_for(&card)));
     let fields = Person::fields(|p| (p.name(), p.hobby()));
-    t.case("fieldset-component", Person::select(|p| p.best_friend().preload(&fields)));
+    t.case("fieldset-component", Person::select(|p| p.best_friend().preload_for(&fields)));
     let first = Person::fields(|p| fields! { first: p.nick_names().min() });
-    t.case("field-min", Person::select(|p| p.best_friend().preload(&first)));
+    t.case("field-min", Person::select(|p| p.best_friend().preload_for(&first)));
     t.case("builder", Person::select(|p| p.name()).preload(|p| p.best_friend(), &card));
     t.case(
         "builder-two",
@@ -363,40 +369,40 @@ pub fn select_preload(t: &mut Feature) {
 
 pub fn select_target(t: &mut Feature) {
     let names = || Person::select(|p| p.name());
-    t.case("reference", names().for_node(entity("p1")));
-    t.case("string", names().for_node("https://data.example.org/p1"));
-    t.case("prefixed", names().for_node(prefixed("ex:p1")));
-    t.case("scheme", names().for_node("urn:person:p1"));
-    t.case("reference-not-expanded", names().for_node(linked_core::iri("ex:p1")));
-    t.case("null", names().for_node(None::<&str>));
-    t.case("several", names().for_nodes([entity("p1"), entity("p2")]));
-    t.case("several-strings", names().for_nodes((prefixed("ex:p1"), entity("p2"))));
-    t.case("several-none", names().for_nodes(Vec::<linked_core::Iri>::new()));
-    t.case("all-after-one", names().for_node(entity("p1")).for_all());
-    t.case("one-after-several", names().for_nodes([entity("p1")]).for_node(entity("p2")));
-    t.case("after-null", names().for_node(None::<&str>).for_node(entity("p1")));
+    t.case("reference", names().for_(entity("p1")));
+    t.case("string", names().for_("https://data.example.org/p1"));
+    t.case("prefixed", names().for_(prefixed("ex:p1")));
+    t.case("scheme", names().for_("urn:person:p1"));
+    t.case("reference-not-expanded", names().for_(linked_core::iri("ex:p1")));
+    t.case("null", names().for_(None::<&str>));
+    t.case("several", names().for_all([entity("p1"), entity("p2")]));
+    t.case("several-strings", names().for_all((prefixed("ex:p1"), entity("p2"))));
+    t.case("several-none", names().for_all(Vec::<linked_core::Iri>::new()));
+    t.case("all-after-one", names().for_(entity("p1")).for_all(()));
+    t.case("one-after-several", names().for_all([entity("p1")]).for_(entity("p2")));
+    t.case("after-null", names().for_(None::<&str>).for_(entity("p1")));
     t.case("one", names().one());
-    t.case("one-filtered", names().filter(|p| p.eq(entity("p1"))).one());
+    t.case("one-filtered", names().where_(|p| p.equals(entity("p1"))).one());
     t.case("one-after-limit", names().limit(5).one());
     t.case("limit-after-one", names().one().limit(5));
-    t.case("all-after-first", names().limit(5).one().for_all());
+    t.case("all-after-first", names().limit(5).one().for_all(()));
     let (p1, p2) = (|| entity("p1"), || entity("p2"));
     let nobody = None::<&str>;
-    t.case("null-after-one", names().for_node(p1()).for_node(nobody));
-    t.case("null-after-several", names().for_nodes([p1()]).for_node(nobody));
-    t.case("several-after-null", names().for_node(nobody).for_nodes([p1()]));
-    t.case("all-after-null", names().for_node(nobody).for_all());
-    t.case("one-after-one", names().for_node(p1()).for_node(p2()));
-    t.case("several-after-one", names().for_node(p1()).for_nodes([p2()]));
-    t.case("several-after-several", names().for_nodes([p1()]).for_nodes([p2()]));
-    t.case("all-after-several", names().for_nodes([p1()]).for_all());
-    t.case("none-after-one", names().for_node(p1()).for_nodes(()));
-    t.case("several-repeated", names().for_nodes([p1(), p1()]));
-    t.case("several-after-first", names().one().for_nodes([p1(), p2()]));
-    t.case("several-first", names().for_nodes([p1(), p2()]).one());
-    t.case("for-after-limit", names().limit(5).for_node(p1()));
-    t.case("unknown-prefix", names().for_node(prefixed("nope:p1")));
-    t.case("no-iri", names().for_node(prefixed("p1")));
+    t.case("null-after-one", names().for_(p1()).for_(nobody));
+    t.case("null-after-several", names().for_all([p1()]).for_(nobody));
+    t.case("several-after-null", names().for_(nobody).for_all([p1()]));
+    t.case("all-after-null", names().for_(nobody).for_all(()));
+    t.case("one-after-one", names().for_(p1()).for_(p2()));
+    t.case("several-after-one", names().for_(p1()).for_all([p2()]));
+    t.case("several-after-several", names().for_all([p1()]).for_all([p2()]));
+    t.case("all-after-several", names().for_all([p1()]).for_all(()));
+    t.case("none-after-one", names().for_(p1()).for_all(()));
+    t.case("several-repeated", names().for_all([p1(), p1()]));
+    t.case("several-after-first", names().one().for_all([p1(), p2()]));
+    t.case("several-first", names().for_all([p1(), p2()]).one());
+    t.case("for-after-limit", names().limit(5).for_(p1()));
+    t.case("unknown-prefix", names().for_(prefixed("nope:p1")));
+    t.case("no-iri", names().for_(prefixed("p1")));
 }
 
 pub fn select_paging(t: &mut Feature) {
@@ -419,23 +425,24 @@ pub fn select_sort(t: &mut Feature) {
     t.case("subject-last", names().order_by(|p| (p.name(), p)));
     // `sortBy` is an older name of `orderBy` in core; there is one name here.
     t.case("old-name", names().order_by_desc(|p| p.name()));
-    t.case("expression", names().order_by_desc(|p| p.hobby().len()));
-    t.case("expression-and-path", names().order_by(|p| (p.hobby().to_lowercase(), p.name())));
-    t.case("filtered", names().order_by(|p| p.friends().filter(|f| f.name().eq("Anna")).hobby()));
+    t.case("expression", names().order_by_desc(|p| p.hobby().strlen()));
+    t.case("expression-and-path", names().order_by(|p| (p.hobby().lcase(), p.name())));
+    t.case("filtered", names().order_by(|p| p.friends().where_(|f| f.name().equals("Anna")).hobby()));
     t.case(
         "filtered-second",
-        names().order_by_desc(|p| p.best_friend().friends().filter(|f| f.name().eq("Anna")).hobby()),
+        names().order_by_desc(|p| p.best_friend().friends().where_(|f| f.name().equals("Anna")).hobby()),
     );
     t.case(
         "filtered-and",
-        names()
-            .order_by(|p| p.friends().filter(|f| f.name().eq("Anna") & f.hobby().eq("Chess")).birth_date()),
+        names().order_by(|p| {
+            p.friends().where_(|f| f.name().equals("Anna") & f.hobby().equals("Chess")).birth_date()
+        }),
     );
     t.case(
         "filtered-cast",
-        names().order_by(|p| p.pets().cast::<Dog>().filter(|d| d.guard_dog_level().gt(1)).guard_dog_level()),
+        names().order_by(|p| p.pets().as_::<Dog>().where_(|d| d.guard_dog_level().gt(1)).guard_dog_level()),
     );
-    t.case("cast", names().order_by(|p| p.first_pet().cast::<Dog>().guard_dog_level()));
+    t.case("cast", names().order_by(|p| p.first_pet().as_::<Dog>().guard_dog_level()));
     t.case("replaced", names().order_by(|p| p.hobby()).order_by(|p| p.name()));
     t.no_compile("aggregate", "a count is no sort key of a select");
     t.no_compile("string", "a sort key is a path or an expression");
@@ -443,16 +450,16 @@ pub fn select_sort(t: &mut Feature) {
     t.case(
         "filtered-class-relation",
         Article::select(|a| a.title())
-            .order_by(|a| a.topics().cast::<Topic>().filter(|t| t.name().eq("Birds")).name()),
+            .order_by(|a| a.topics().as_::<Topic>().where_(|t| t.name().equals("Birds")).name()),
     );
 }
 
 pub fn select_minus(t: &mut Feature) {
     let names = || Person::select(|p| p.name());
     t.case("shape", names().minus_shape::<Employee>());
-    t.case("condition", names().minus(|p| p.hobby().eq("Chess")));
-    t.case("condition-and", names().minus(|p| p.hobby().eq("Chess") & p.name().eq("Moa")));
-    t.case("condition-quantifier", names().minus(|p| p.friends().any(|f| f.name().eq("Moa"))));
+    t.case("condition", names().minus(|p| p.hobby().equals("Chess")));
+    t.case("condition-and", names().minus(|p| p.hobby().equals("Chess") & p.name().equals("Moa")));
+    t.case("condition-quantifier", names().minus(|p| p.friends().some(|f| f.name().equals("Moa"))));
     t.case("condition-term", names().minus(|p| p.is_blank()));
     t.case("property", names().minus(|p| p.hobby()));
     t.case("properties", names().minus(|p| (p.hobby(), p.nick_names())));
@@ -462,18 +469,18 @@ pub fn select_minus(t: &mut Feature) {
     t.case("inherited", Employee::select(|e| e.name()).minus(|e| (e.name(), e.hobby())));
     t.case(
         "several",
-        names().minus_shape::<Employee>().minus(|p| p.hobby().eq("Chess")).minus(|p| p.friends()),
+        names().minus_shape::<Employee>().minus(|p| p.hobby().equals("Chess")).minus(|p| p.friends()),
     );
 }
 
 pub fn select_graphs(t: &mut Feature) {
     let names = || Person::select(|p| p.name());
     let (a, b) = ("https://data.example.org/graph/a", "https://data.example.org/graph/b");
-    t.case("one", names().from_graph(a));
-    t.case("several", names().from_graph([b, a, b]));
+    t.case("one", names().from(a));
+    t.case("several", names().from([b, a, b]));
     t.case(
         "portable",
-        names().from_graph([
+        names().from([
             names::DEFAULT,
             names::UNION,
             names::ALL_ONTOLOGIES,
@@ -481,15 +488,15 @@ pub fn select_graphs(t: &mut Feature) {
             names::REGISTRY,
         ]),
     );
-    t.case("urn", names().from_graph("urn:graph:a"));
+    t.case("urn", names().from("urn:graph:a"));
     t.case(
         "last",
-        names().from_graph("urn:graph:a").filter(|p| p.name().eq("Moa")).order_by(|p| p.name()).limit(1),
+        names().from("urn:graph:a").where_(|p| p.name().equals("Moa")).order_by(|p| p.name()).limit(1),
     );
-    t.case("replaced", names().from_graph("urn:graph:a").from_graph("urn:graph:b"));
-    t.case("empty", names().from_graph(Vec::<String>::new()));
-    t.case("relative", names().from_graph("graph/a"));
-    t.case("spaces", names().from_graph("https://data.example.org/graph a"));
+    t.case("replaced", names().from("urn:graph:a").from("urn:graph:b"));
+    t.case("empty", names().from(Vec::<String>::new()));
+    t.case("relative", names().from("graph/a"));
+    t.case("spaces", names().from("https://data.example.org/graph a"));
 }
 
 pub fn select_builder(t: &mut Feature) {
@@ -499,20 +506,22 @@ pub fn select_builder(t: &mut Feature) {
     t.case("shape-iri", Select::from_iri(person).select_fields(["name"]));
     t.case(
         "iri-callback",
-        Select::<Dynamic>::from_iri(person).select(|p| p.value("name")).filter(|p| p.value("name").eq("Moa")),
+        Select::<Dynamic>::from_iri(person)
+            .select(|p| p.value("name"))
+            .where_(|p| p.value("name").equals("Moa")),
     );
     t.case("fieldset", Person::query().select_fields(Person::fields(|p| (p.name(), p.friends().name()))));
     t.case("replaced", names().select(|p| p.hobby()));
     // Two filters add up here. In core the second takes the place of the first.
-    t.case("where-replaced", names().filter(|p| p.hobby().eq("Chess")));
+    t.case("where-replaced", names().where_(|p| p.hobby().equals("Chess")));
     t.case(
         "everything",
         names()
-            .from_graph("urn:graph:a")
+            .from("urn:graph:a")
             .minus_shape::<Employee>()
             .order_by(|p| p.name())
-            .filter(|p| p.hobby().eq("Chess"))
-            .for_nodes([entity("p1"), entity("p2")])
+            .where_(|p| p.hobby().equals("Chess"))
+            .for_all([entity("p1"), entity("p2")])
             .offset(5)
             .limit(10),
     );
@@ -548,26 +557,26 @@ pub fn select_combinations(t: &mut Feature) {
     t.case(
         "subselect-one",
         Person::select(|p| p.friends().select(|f| fields! { name: f.name(), hobby: f.hobby() }))
-            .filter(|p| p.eq(entity("p1")))
+            .where_(|p| p.equals(entity("p1")))
             .one(),
     );
     t.case(
         "minus-chain",
-        Person::select(|p| p.name()).minus_shape::<Employee>().minus(|p| p.hobby().eq("Chess")),
+        Person::select(|p| p.name()).minus_shape::<Employee>().minus(|p| p.hobby().equals("Chess")),
     );
     t.case("minus-mixed", Person::select(|p| p.name()).minus(|p| (p.hobby(), p.best_friend().name())));
-    t.case("computed-named", Person::select(|p| p.name().len().named("nameLen")));
-    t.case("computed-nested", Person::select(|p| p.best_friend().name().to_uppercase()));
-    t.case("computed-in-list", Person::select(|p| (p.name(), p.name().len())));
-    t.case("named-where-computed", named().filter(|p| p.name().len().gt(5)));
-    t.case("named-where-arithmetic", named().filter(|p| (p.name().len() + 10).lt(100)));
-    t.case("named-where-range", named().filter(|p| p.name().len().gt(5) & p.name().len().lt(20)));
-    t.case("named-where-mixed", named().filter(|p| p.name().eq("Bob") & p.name().len().gt(3)));
-    t.case("named-where-nested", named().filter(|p| p.best_friend().name().len().gt(3)));
+    t.case("computed-named", Person::select(|p| p.name().strlen().named("nameLen")));
+    t.case("computed-nested", Person::select(|p| p.best_friend().name().ucase()));
+    t.case("computed-in-list", Person::select(|p| (p.name(), p.name().strlen())));
+    t.case("named-where-computed", named().where_(|p| p.name().strlen().gt(5)));
+    t.case("named-where-arithmetic", named().where_(|p| (p.name().strlen() + 10).lt(100)));
+    t.case("named-where-range", named().where_(|p| p.name().strlen().gt(5) & p.name().strlen().lt(20)));
+    t.case("named-where-mixed", named().where_(|p| p.name().equals("Bob") & p.name().strlen().gt(3)));
+    t.case("named-where-nested", named().where_(|p| p.best_friend().name().strlen().gt(3)));
     t.case(
         "computed-field-and-where",
-        Person::select(|p| fields! { name: p.name(), nameLen: p.name().len() })
-            .filter(|p| p.name().len().gt(2)),
+        Person::select(|p| fields! { name: p.name(), nameLen: p.name().strlen() })
+            .where_(|p| p.name().strlen().gt(2)),
     );
     t.case("report", report());
 }
@@ -578,26 +587,28 @@ fn report() -> Select<Article> {
             title: a.title(),
             words: a.word_count(),
             long: a.word_count().gt(1000),
-            author: a.author().select(|p| fields! { name: p.name(), friends: p.friends().count() }),
+            author: a.author().select(|p| fields! { name: p.name(), friends: p.friends().size() }),
             sections: a
                 .sections()
-                .filter(|s| s.position().gt(0))
+                .where_(|s| s.position().gt(0))
                 .select(|s| (s.heading(), s.subsections().select(|sub| sub.heading())))
                 .order_by(|s| s.position())
                 .limit(20),
-            topics: a.topics().cast::<Topic>().select(|t| t.name()),
+            topics: a.topics().as_::<Topic>().select(|t| t.name()),
             keywords: a.keywords(),
             best: a.rating().max(),
         }
     })
-    .filter(|a| {
-        a.status().is_in(["draft", "published"]) & a.author().name().eq("Moa") & a.title().contains("delta")
+    .where_(|a| {
+        a.status().one_of(["draft", "published"])
+            & a.author().name().equals("Moa")
+            & a.title().contains("delta")
     })
-    .minus(|a| a.published().eq(false))
-    .order_by_desc(|a| (a.published_on(), a.title().to_lowercase()))
+    .minus(|a| a.published().equals(false))
+    .order_by_desc(|a| (a.published_on(), a.title().lcase()))
     .limit(10)
     .offset(20)
-    .from_graph(["urn:graph:a", "urn:graph:b"])
+    .from(["urn:graph:a", "urn:graph:b"])
 }
 
 pub fn select_list_refusals(t: &mut Feature) {
@@ -609,9 +620,9 @@ pub fn select_list_refusals(t: &mut Feature) {
 
 pub fn transactions(t: &mut Feature) {
     let names = || Person::select(|p| p.name());
-    t.case("select", names().from_graph("urn:graph:a").in_transaction("t-1"));
+    t.case("select", names().from("urn:graph:a").in_transaction("t-1"));
     t.case("create", Person::create(|p| p.name().set("Moa")).in_transaction("t-1"));
-    t.case("update", Person::update(|p| p.name().set("Moa")).for_node(entity("p1")).in_transaction("t-1"));
+    t.case("update", Person::update(|p| p.name().set("Moa")).for_(entity("p1")).in_transaction("t-1"));
     t.case("delete", Person::delete(entity("p1")).in_transaction("t-1"));
     t.case("count", Person::count().in_transaction("t-1"));
     t.case("same-again", names().in_transaction("t-1").in_transaction("t-1"));

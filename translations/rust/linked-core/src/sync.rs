@@ -146,8 +146,8 @@ impl ShapeSync {
             plan.read_orphans()?;
         } else {
             let hashes = NodeShape::select(|shape| shape.shape_hash())
-                .for_nodes(shapes.iter().map(|shape| shape.id()).collect::<Vec<_>>())
-                .from_graph(names::DEFAULT);
+                .for_all(shapes.iter().map(|shape| shape.id()).collect::<Vec<_>>())
+                .from(names::DEFAULT);
             plan.request = Some(Pending { request: Request::of(&hashes)?, about: About::Hashes });
             plan.shapes = shapes;
         }
@@ -271,7 +271,7 @@ impl SyncPlan {
 
     fn read_orphans(&mut self) -> Result<()> {
         if self.orphans != Orphans::Keep {
-            let request = Request::of(&NodeShape::query().from_graph(names::DEFAULT))?;
+            let request = Request::of(&NodeShape::query().from(names::DEFAULT))?;
             self.request = Some(Pending { request, about: About::Orphans });
         }
         Ok(())

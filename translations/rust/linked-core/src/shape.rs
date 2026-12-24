@@ -51,17 +51,12 @@ pub trait Queries: Shape {
 
     /// Asks whether this node has the shape.
     fn exists(node: impl Into<NodeId>) -> AskQuery {
-        Self::query().for_node(node).exists()
+        Self::query().for_(node).exists()
     }
 
     /// The node of this shape that is known by a name where the query runs, such as `"user"`.
     fn context(name: impl Into<String>) -> Context<Self> {
         Context::new(name)
-    }
-
-    /// A query for one node: `Person::get("https://…")` selects every property of it.
-    fn get(node: impl Into<NodeId>) -> Select<Self> {
-        Self::select_all().for_node(node)
     }
 }
 

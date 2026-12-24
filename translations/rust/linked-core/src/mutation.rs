@@ -537,7 +537,7 @@ fn shape_or_problem(shape: &str) -> (&'static ShapeMeta, Option<String>) {
 /// # use linked_core::{prelude::*, rdf_list, Anything};
 /// # #[derive(Shape)]
 /// # struct Note { #[property(path = "https://example.org/extra")] extra: Option<Anything> }
-/// let query = Note::update(|n| n.extra().set(rdf_list(("a", iri("https://example.org/b"))))).for_node("urn:n1");
+/// let query = Note::update(|n| n.extra().set(rdf_list(("a", iri("https://example.org/b"))))).for_("urn:n1");
 /// # query.to_json().unwrap();
 /// ```
 pub fn rdf_list(members: impl Values<Nodes<Anything>>) -> NodeData {
@@ -748,7 +748,7 @@ pub trait Mutations: Queries {
         NodeData::of::<Self, T>(Self::shape(), data)
     }
 
-    /// Changes nodes: `Person::update(|p| p.score().set(p.score() + 1)).for_node("https://…")`.
+    /// Changes nodes: `Person::update(|p| p.score().set(p.score() + 1)).for_("https://…")`.
     /// What the data does not mention stays as it is.
     fn update<T: Changes>(data: impl FnOnce(Self::Fields<Self, One>) -> T) -> Update<Self> {
         Update::on(Self::shape()).set(data)
@@ -769,7 +769,7 @@ pub trait Mutations: Queries {
         Delete::new(Some(Self::shape()), Which::All)
     }
 
-    /// Deletes the nodes that meet a condition. [`filter`](Delete::filter) adds another.
+    /// Deletes the nodes that meet a condition. [`where_`](Delete::where_) adds another.
     fn delete_where<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Delete<Self> {
         let node = Handle::wrap(Node::new(Trail::subject(Self::shape())));
         Delete::new(Some(Self::shape()), Which::Where(condition(node).into_condition()))
@@ -878,10 +878,10 @@ drafts! {
     /// A query that creates a node. Made by [`Person::create`](Mutations::create).
     Create;
     /// A query that changes nodes. Made by [`Person::update`](Mutations::update); say which with
-    /// `for_node`, `filter` or `for_all`.
+    /// `for_`, `where_` or `for_all`.
     Update;
     /// A query that changes the node with a known id, or creates it. Made by
-    /// [`Person::upsert`](Mutations::upsert); say which node with `for_node`.
+    /// [`Person::upsert`](Mutations::upsert); say which node with `for_`.
     Upsert;
 }
 
@@ -925,18 +925,18 @@ impl<S> Create<S> {
     }
 }
 
-macro_rules! for_node {
+macro_rules! for_one {
     ($($name:ident)*) => {$(
         impl<S> $name<S> {
             /// Says which node.
-            pub fn for_node(mut self, node: impl Into<NodeId>) -> Self {
+            pub fn for_(mut self, node: impl Into<NodeId>) -> Self {
                 self.data.aim(Target::Node(node.into()));
                 self
             }
         }
     )*};
 }
-for_node!(Update Upsert);
+for_one!(Update Upsert);
 
 impl<S> Update<S> {
     /// Changes every node of the shape.
@@ -951,9 +951,9 @@ impl<S> Update<S> {
 }
 
 impl<S: Shape> Update<S> {
-    /// Changes the nodes that meet a condition. Each `filter` adds one: the nodes meet them all.
-    /// It stands in place of `for_node` or `for_all`; the two together are refused.
-    pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+    /// Changes the nodes that meet a condition. Each `where_` adds one: the nodes meet them all.
+    /// It stands in place of `for_` or `for_all`; the two together are refused.
+    pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let node = Handle::wrap(Node::new(Trail::subject(self.data.shape)));
         self.data.aim(Target::Where(condition(node).into_condition()));
         self
@@ -976,7 +976,7 @@ impl Draft {
             (Some(known), _) => {
                 self.problems.push(
                     "An update or upsert has one target: the nodes that meet a condition, one node, or all. Call one of \
-                     filter(), for_node() and for_all(), and the last two only once."
+                     where_(), for_() and for_all(), and the last two only once."
                         .to_owned(),
                 );
                 known
@@ -989,9 +989,9 @@ impl Draft {
         Error::many(ErrorKind::Query, self.problems.clone())?;
         let Some(target) = &self.target else {
             return Err(Error::query(if op == "upsert" {
-                "An upsert needs the node it is about: name it with for_node()."
+                "An upsert needs the node it is about: name it with for_()."
             } else {
-                "An update needs its nodes: say which with for_node(), filter() or for_all()."
+                "An update needs its nodes: say which with for_(), where_() or for_all()."
             }));
         };
         let data = write_data(self.shape, None, self.changes.as_deref(), Mode::Partial)?;
@@ -1086,7 +1086,7 @@ impl Delete<Dynamic> {
     }
 
     /// Deletes the nodes that meet a condition:
-    /// `Delete::where_from_iri(shape, |p| p.value("name").eq("Moa"))`.
+    /// `Delete::where_from_iri(shape, |p| p.value("name").equals("Moa"))`.
     pub fn where_from_iri<T: Condition>(
         shape: &str,
         condition: impl FnOnce(Node<Dynamic, One>) -> T,
@@ -1103,7 +1103,7 @@ impl<S: Shape> Delete<S> {
 
     /// Deletes only the nodes that also meet this condition, besides that of
     /// [`delete_where`](Mutations::delete_where).
-    pub fn filter<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+    pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
         let node = Handle::wrap(Node::new(Trail::subject(self.data.shape.unwrap_or(builtin::root()))));
         let condition = condition(node).into_condition();
         match &mut self.data.mode {

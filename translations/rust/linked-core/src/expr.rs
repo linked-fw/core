@@ -50,7 +50,7 @@ pub mod kind {
 }
 use kind::{Any, Bool, Moment, Number, Ref, Text};
 
-/// A value computed from properties: `p.name().len()`, `p.score() + 1`, `p.name().eq("Moa")`.
+/// A value computed from properties: `p.name().strlen()`, `p.score() + 1`, `p.name().equals("Moa")`.
 ///
 /// Conditions are expressions too, of the kind [`Bool`]; combine them with `&`, `|` and `!`.
 #[must_use = "an expression does nothing until a query uses it"]
@@ -424,8 +424,8 @@ pub(crate) fn beside<K>(name: &'static str, value: Ast, other: impl Operand<K>) 
     match &value {
         Ast::Path(path, _) if other.is_count() => Ast::Invalid(format!(
             "A count cannot follow the property '{}': the wire would lose that it is a count. Put the count \
-             first: `p.friends().count() + p.score()`, or `p.friends().count().lt(p.score())` for \
-             `p.score().gt(p.friends().count())`.",
+             first: `p.friends().size() + p.score()`, or `p.friends().size().lt(p.score())` for \
+             `p.score().gt(p.friends().size())`.",
             crate::handle::labels(path)
         )),
         _ => Ast::call(name, [value, other.into_ast()]),
@@ -447,7 +447,7 @@ fn regex_call(name: &'static str, mut args: Vec<Ast>, flags: &str) -> Ast {
 fn power(base: Ast, exponent: u32) -> Ast {
     if !(1..=20).contains(&exponent) {
         return Ast::Invalid(format!(
-            "pow() takes an exponent from 1 to 20, got {exponent}: it is written out as a product."
+            "power() takes an exponent from 1 to 20, got {exponent}: it is written out as a product."
         ));
     }
     (1..exponent).fold(base.clone(), |product, _| Ast::call("*", [product, base.clone()]))
@@ -468,13 +468,13 @@ macro_rules! literal_methods {
     ($kind:ty) => {
         methods! {
             /// `=`
-            eq(value: impl Operand<$kind>) -> Bool = |x| beside("=", x, value);
+            equals(value: impl Operand<$kind>) -> Bool = |x| beside("=", x, value);
             /// `!=`
-            ne(value: impl Operand<$kind>) -> Bool = |x| beside("!=", x, value);
+            not_equals(value: impl Operand<$kind>) -> Bool = |x| beside("!=", x, value);
             /// One of these values.
-            is_in(values: impl Operands<$kind>) -> Bool = |x| membership("in", x, values);
+            one_of(values: impl Operands<$kind>) -> Bool = |x| membership("in", x, values);
             /// None of these values.
-            not_in(values: impl Operands<$kind>) -> Bool = |x| membership("not-in", x, values);
+            not_one_of(values: impl Operands<$kind>) -> Bool = |x| membership("not-in", x, values);
             /// There is a value.
             is_defined() -> Bool = |x| Ast::call("BOUND", [x]);
             /// There is no value.
@@ -525,11 +525,11 @@ macro_rules! ordered_methods {
             /// `>`
             gt(value: impl Operand<$kind>) -> Bool = |x| beside(">", x, value);
             /// `>=`
-            ge(value: impl Operand<$kind>) -> Bool = |x| beside(">=", x, value);
+            gte(value: impl Operand<$kind>) -> Bool = |x| beside(">=", x, value);
             /// `<`
             lt(value: impl Operand<$kind>) -> Bool = |x| beside("<", x, value);
             /// `<=`
-            le(value: impl Operand<$kind>) -> Bool = |x| beside("<=", x, value);
+            lte(value: impl Operand<$kind>) -> Bool = |x| beside("<=", x, value);
         }
     };
 }
@@ -566,11 +566,11 @@ macro_rules! text_methods {
             matches_with_flags(pattern: &str, flags: &str) -> Bool =
                 |x| regex_call("REGEX", vec![x, Ast::Text(pattern.into())], flags);
             /// In capitals.
-            to_uppercase() -> Text = |x| Ast::call("UCASE", [x]);
+            ucase() -> Text = |x| Ast::call("UCASE", [x]);
             /// In small letters.
-            to_lowercase() -> Text = |x| Ast::call("LCASE", [x]);
+            lcase() -> Text = |x| Ast::call("LCASE", [x]);
             /// The number of characters.
-            len() -> Number = |x| Ast::call("STRLEN", [x]);
+            strlen() -> Number = |x| Ast::call("STRLEN", [x]);
             /// Escaped for use in an IRI.
             encode_for_uri() -> Text = |x| Ast::call("ENCODE_FOR_URI", [x]);
         }
@@ -589,7 +589,7 @@ macro_rules! number_methods {
             /// Down to a whole number.
             floor() -> Number = |x| Ast::call("FLOOR", [x]);
             /// Multiplied by itself, for an exponent from 1 to 20.
-            pow(exponent: u32) -> Number = |x| power(x, exponent);
+            power(exponent: u32) -> Number = |x| power(x, exponent);
         }
     };
 }
@@ -617,6 +617,55 @@ macro_rules! moment_methods {
     };
 }
 
+macro_rules! logic_methods {
+    () => {
+        /// Holds when both do, as `&`.
+        pub fn and<T>(&self, other: T) -> <Self as ops::BitAnd<T>>::Output
+        where
+            Self: ops::BitAnd<T>,
+        {
+            self.clone() & other
+        }
+
+        /// Holds when one of them does, as `|`.
+        pub fn or<T>(&self, other: T) -> <Self as ops::BitOr<T>>::Output
+        where
+            Self: ops::BitOr<T>,
+        {
+            self.clone() | other
+        }
+
+        /// Holds when it does not, as `!`.
+        pub fn not(&self) -> <Self as ops::Not>::Output {
+            !self.clone()
+        }
+    };
+}
+
+macro_rules! calculation_methods {
+    () => {
+        /// The sum, as `+`.
+        pub fn plus(&self, other: impl Operand<Number>) -> Expr<Number> {
+            self.clone() + other
+        }
+
+        /// The difference, as `-`.
+        pub fn minus(&self, other: impl Operand<Number>) -> Expr<Number> {
+            self.clone() - other
+        }
+
+        /// The product, as `*`.
+        pub fn times(&self, other: impl Operand<Number>) -> Expr<Number> {
+            self.clone() * other
+        }
+
+        /// The quotient, as `/`.
+        pub fn divide(&self, other: impl Operand<Number>) -> Expr<Number> {
+            self.clone() / other
+        }
+    };
+}
+
 macro_rules! all_methods {
     ($($type:ty => $kind:ty { $($group:ident)* })*) => {$(
         impl $type {
@@ -626,12 +675,12 @@ macro_rules! all_methods {
     )*};
     (@ordered $kind:ty) => { ordered_methods!($kind); };
     (@text $kind:ty) => { text_methods!(); };
-    (@number $kind:ty) => { number_methods!(); };
+    (@number $kind:ty) => { number_methods!(); calculation_methods!(); };
+    (@logic $kind:ty) => { logic_methods!(); };
     (@moment $kind:ty) => { moment_methods!(); };
 }
 
-// `len` counts characters of a value in a store; there is nothing to be empty here.
-#[allow(clippy::len_without_is_empty, clippy::should_implement_trait)]
+#[allow(clippy::should_implement_trait)]
 mod inherent {
     use super::*;
 
@@ -640,12 +689,20 @@ mod inherent {
         Prop<Text, One> => Text { ordered text }
         Expr<Number> => Number { ordered number }
         Prop<Number, One> => Number { ordered number }
-        Expr<Bool> => Bool {}
-        Prop<Bool, One> => Bool {}
+        Expr<Bool> => Bool { logic }
+        Prop<Bool, One> => Bool { logic }
         Expr<Moment> => Moment { ordered moment }
         Prop<Moment, One> => Moment { ordered moment }
-        Expr<Any> => Any { ordered text number moment }
-        Prop<Any, One> => Any { ordered text number moment }
+        Expr<Any> => Any { ordered text number moment logic }
+        Prop<Any, One> => Any { ordered text number moment logic }
+    }
+
+    impl Exists {
+        logic_methods!();
+    }
+
+    impl Count {
+        calculation_methods!();
     }
 }
 
@@ -669,12 +726,12 @@ macro_rules! arithmetic {
 arithmetic!(Expr<Number>, Prop<Number, One>, Count, Expr<Any>, Prop<Any, One>);
 
 /// Something that holds or does not: a comparison, or a condition on the members of a relation. A
-/// boolean property is compared: `p.published().eq(true)`.
+/// boolean property is compared: `p.published().equals(true)`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a condition",
-    label = "expected a condition, such as `p.name().eq(\"Moa\")`",
-    note = "a filter takes a comparison, or `any`, `all` or `none` of a relation",
-    note = "a boolean property by itself is no condition: compare it, `p.published().eq(true)`"
+    label = "expected a condition, such as `p.name().equals(\"Moa\")`",
+    note = "`where_` takes a comparison, or `some`, `every` or `none` of a relation",
+    note = "a boolean property by itself is no condition: compare it, `p.published().equals(true)`"
 )]
 pub trait Condition {
     #[doc(hidden)]
@@ -685,8 +742,8 @@ pub trait Condition {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is no condition on single values",
     label = "expected a comparison",
-    note = "`any`, `all` and `none` ask about the members of a relation; only a filter can do that",
-    note = "a boolean property by itself is no condition: compare it, `p.published().eq(true)`"
+    note = "`some`, `every` and `none` ask about the members of a relation; only `where_` can do that",
+    note = "a boolean property by itself is no condition: compare it, `p.published().equals(true)`"
 )]
 pub trait SingleCondition: Condition {}
 

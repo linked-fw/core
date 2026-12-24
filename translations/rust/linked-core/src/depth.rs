@@ -5,10 +5,10 @@ use std::cell::Cell;
 
 /// How deep conditions, computed values, sub-selects, described nodes and property paths can nest.
 ///
-/// Every [`filter`](crate::Select::filter) after the first, every `&`, `|` and `+`, every
+/// Every [`where_`](crate::Select::where_) after the first, every `&`, `|` and `+`, every
 /// sub-select inside another, every node described inside another and every cell of an
 /// [`rdf_list`](crate::rdf_list) is one level. What goes deeper is refused by `to_json()`. Lists of
-/// values do not nest: [`is_in`](crate::Node::is_in) takes any number of them, and so does a
+/// values do not nest: [`one_of`](crate::Node::one_of) takes any number of them, and so does a
 /// property of the type [`List`](crate::List).
 pub const MAX_DEPTH: usize = 256;
 

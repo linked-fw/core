@@ -71,7 +71,7 @@ fn both_types(problem: impl std::fmt::Display) {
 #[test]
 fn the_registry_of_a_program() {
     // A cast names a shape and does not register it.
-    let calls = || Ship::query().filter(|s| s.calls().cast::<Port>().any(|p| p.name().eq("Oslo")));
+    let calls = || Ship::query().where_(|s| s.calls().as_::<Port>().some(|p| p.name().equals("Oslo")));
     let refused = calls().to_json().expect_err("a refusal").to_string();
     assert!(refused.contains("no registered shape describes that class"), "{refused}");
 
@@ -91,7 +91,8 @@ fn the_registry_of_a_program() {
     registry::register::<Berth>().expect("a shape");
     let refused = calls().to_json().expect_err("a refusal").to_string();
     assert!(refused.contains("The shape Port is not registered"), "{refused}");
-    let sorted = Ship::query().order_by(|s| s.calls().cast::<Port>().filter(|p| p.name().eq("Oslo")).name());
+    let sorted =
+        Ship::query().order_by(|s| s.calls().as_::<Port>().where_(|p| p.name().equals("Oslo")).name());
     let refused = sorted.to_json().expect_err("a refusal").to_string();
     assert!(refused.contains("The shape Port is not registered"), "{refused}");
 
@@ -146,13 +147,13 @@ fn deletes_by_name() {
     use linked_core::Delete;
     let port = Port::shape().id();
     let json = |query: Delete<Dynamic>| query.to_json().expect("a query");
-    let typed = Port::delete_where(|p| p.name().eq("Oslo")).filter(|p| !p.name().contains("x"));
-    let named = Delete::where_from_iri(port, |p| p.value("name").eq("Oslo"));
-    assert_eq!(json(named.filter(|p| !p.value("name").contains("x"))), typed.to_json().expect("a query"));
+    let typed = Port::delete_where(|p| p.name().equals("Oslo")).where_(|p| !p.name().contains("x"));
+    let named = Delete::where_from_iri(port, |p| p.value("name").equals("Oslo"));
+    assert_eq!(json(named.where_(|p| !p.value("name").contains("x"))), typed.to_json().expect("a query"));
     assert_eq!(json(Delete::all_from_iri(port)), Port::delete_all().to_json().expect("a query"));
     assert_eq!(json(Delete::from_iri(port, "urn:a")), Port::delete("urn:a").to_json().expect("a query"));
 
-    let unknown = Delete::where_from_iri("urn:nothing", |p| p.value("name").eq("Oslo"));
+    let unknown = Delete::where_from_iri("urn:nothing", |p| p.value("name").equals("Oslo"));
     assert!(unknown.to_json().expect_err("a refusal").to_string().contains("No shape is registered"));
     assert!(Delete::all_from_iri("urn:nothing").to_json().is_err());
     assert!(Select::from_iri(port).to_json().is_ok());

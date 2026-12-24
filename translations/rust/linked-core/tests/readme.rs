@@ -37,7 +37,7 @@ fn first() {
 
     fn main() -> Result<(), linked_core::Error> {
         let query = Person::select(|p| (p.name(), p.friends().name()))
-            .filter(|p| p.name().eq("Semmy") & p.friends().any(|f| f.hobby().eq("Chess")))
+            .where_(|p| p.name().equals("Semmy") & p.friends().some(|f| f.hobby().equals("Chess")))
             .order_by(|p| p.name())
             .limit(20);
 
@@ -70,13 +70,13 @@ fn a_method_that_is_hidden() {
     use linked_core::prelude::*;
     #[derive(Shape)]
     struct Survey {
-        #[property(path = "https://example.org/count", label = "count")]
-        counted: Option<i32>,
-        #[property(path = "https://example.org/filter", hides_method)]
-        filter: Vec<Survey>,
+        #[property(path = "https://example.org/size", label = "size")]
+        amount: Option<i32>,
+        #[property(path = "https://example.org/some", hides_method)]
+        some: Vec<Survey>,
     }
 
-    let query = Survey::select(|s| (s.counted(), s.filter().this().count()));
+    let query = Survey::select(|s| (s.amount(), s.some().this().size()));
     assert!(query.to_json().is_ok());
 }
 
@@ -107,25 +107,25 @@ fn reading() {
         fields! {
             who: p.name(),
             friends: p.friends().select(|f| (f.name(), f.hobby())).order_by(|f| f.name()).limit(3),
-            popularity: p.friends().count(),
-            guards: p.pets().cast::<Dog>().guard_level(),
-            shout: p.name().to_uppercase(),
+            popularity: p.friends().size(),
+            guards: p.pets().as_::<Dog>().guard_level(),
+            shout: p.name().ucase(),
         }
     });
 
     // Only some of the friends.
-    Person::select(|p| p.friends().filter(|f| f.hobby().eq("Chess")).name());
+    Person::select(|p| p.friends().where_(|f| f.hobby().equals("Chess")).name());
 
     // Conditions: `&`, `|`, `!`, comparisons, `is_in`, `any`, `all`, `none`.
-    Person::query().filter(|p| !p.hobby().is_in(["Chess", "Go"]) | p.friends().count().gt(10));
+    Person::query().where_(|p| !p.hobby().one_of(["Chess", "Go"]) | p.friends().size().gt(10));
 
     // One node, some nodes, everything but.
-    Person::get("https://example.org/moa");
-    Person::select_all().for_nodes(["https://example.org/moa", "https://example.org/kim"]);
+    Person::select_all().for_("https://example.org/moa");
+    Person::select_all().for_all(["https://example.org/moa", "https://example.org/kim"]);
     Person::query().minus(|p| p.friends());
 
     // How many, and whether there are any.
-    Person::query().filter(|p| p.hobby().is_defined()).count();
+    Person::query().where_(|p| p.hobby().is_defined()).count();
     Person::exists("https://example.org/moa");
 
     // Groups.
@@ -135,9 +135,9 @@ fn reading() {
         .order_by_desc(["n"]);
 
     let name = Some("Moa");
-    let mut query = Person::query().filter(|p| p.hobby().is_defined());
+    let mut query = Person::query().where_(|p| p.hobby().is_defined());
     if let Some(name) = name {
-        query = query.filter(|p| p.name().contains(name));
+        query = query.where_(|p| p.name().contains(name));
     }
     assert!(query.to_json().unwrap().contains("CONTAINS"));
 }
@@ -174,9 +174,9 @@ fn writing() {
             p.friends().remove(iri("https://example.org/semmy")),
         )
     })
-    .for_node("https://example.org/moa");
+    .for_("https://example.org/moa");
 
-    Person::upsert(|p| p.name().set("Moa")).for_node("https://example.org/moa");
+    Person::upsert(|p| p.name().set("Moa")).for_("https://example.org/moa");
     Person::delete_where(|p| p.visits().lt(1));
 }
 
@@ -222,7 +222,7 @@ mod in_a_store {
         registry::register::<Person>()?;
         let query = Select::from_iri("https://linked.cm/shape/people/Person")
             .select_fields(["name"])
-            .filter(|p| p.value("name").eq("Moa"));
+            .where_(|p| p.value("name").equals("Moa"));
         query.to_json().map(drop)
     }
 

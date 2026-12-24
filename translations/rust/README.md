@@ -20,7 +20,7 @@ struct Person {
 
 fn main() -> Result<(), linked_core::Error> {
     let query = Person::select(|p| (p.name(), p.friends().name()))
-        .filter(|p| p.name().eq("Semmy") & p.friends().any(|f| f.hobby().eq("Chess")))
+        .where_(|p| p.name().equals("Semmy") & p.friends().some(|f| f.hobby().equals("Chess")))
         .order_by(|p| p.name())
         .limit(20);
 
@@ -51,18 +51,18 @@ A shape is a declaration: the struct is never filled. The type of a field says w
 
 `T` is `String`, a number, `bool`, `DateTime`, `Date`, another shape (in a `Box` when it contains itself), `Resource` for any node, or `Anything` for nodes and literals. Options in `#[property(…)]` add to that or overrule it: `datatype`, `min_count`, `pattern`, `one_of`, `contains`, `label` and [more](FEATURES.md). A field `best_friend` has the label `bestFriend` on the wire.
 
-A field cannot have the name of a method that every node has, such as `count`, `filter` or `any`: the compiler says so. Rename the field and keep the label, or say `hides_method` and reach the method through `this()`:
+A field cannot have the name of a method that every node has, such as `size`, `select` or `some`: the compiler says so. Rename the field and keep the label, or say `hides_method` and reach the method through `this()`:
 
 ```rust
 #[derive(Shape)]
 struct Survey {
-    #[property(path = "https://example.org/count", label = "count")]
-    counted: Option<i32>,
-    #[property(path = "https://example.org/filter", hides_method)]
-    filter: Vec<Survey>,
+    #[property(path = "https://example.org/size", label = "size")]
+    amount: Option<i32>,
+    #[property(path = "https://example.org/some", hides_method)]
+    some: Vec<Survey>,
 }
 
-let query = Survey::select(|s| (s.counted(), s.filter().this().count()));
+let query = Survey::select(|s| (s.amount(), s.some().this().size()));
 ```
 
 `path` takes an IRI or a path in SPARQL notation, checked while compiling, or an expression for constants of your own; the functions of `linked_core::path`, such as `seq` and `inv`, put paths together. Write IRIs in full: a prefixed name is stored as it is written, so a shape that is [synced](#shapes-in-a-store) with `path = "ex:name"` matches no data.
@@ -95,25 +95,25 @@ Person::select(|p| {
     fields! {
         who: p.name(),
         friends: p.friends().select(|f| (f.name(), f.hobby())).order_by(|f| f.name()).limit(3),
-        popularity: p.friends().count(),
-        guards: p.pets().cast::<Dog>().guard_level(),
-        shout: p.name().to_uppercase(),
+        popularity: p.friends().size(),
+        guards: p.pets().as_::<Dog>().guard_level(),
+        shout: p.name().ucase(),
     }
 });
 
 // Only some of the friends.
-Person::select(|p| p.friends().filter(|f| f.hobby().eq("Chess")).name());
+Person::select(|p| p.friends().where_(|f| f.hobby().equals("Chess")).name());
 
 // Conditions: `&`, `|`, `!`, comparisons, `is_in`, `any`, `all`, `none`.
-Person::query().filter(|p| !p.hobby().is_in(["Chess", "Go"]) | p.friends().count().gt(10));
+Person::query().where_(|p| !p.hobby().one_of(["Chess", "Go"]) | p.friends().size().gt(10));
 
 // One node, some nodes, everything but.
-Person::get("https://example.org/moa");
-Person::select_all().for_nodes(["https://example.org/moa", "https://example.org/kim"]);
+Person::select_all().for_("https://example.org/moa");
+Person::select_all().for_all(["https://example.org/moa", "https://example.org/kim"]);
 Person::query().minus(|p| p.friends());
 
 // How many, and whether there are any.
-Person::query().filter(|p| p.hobby().is_defined()).count();
+Person::query().where_(|p| p.hobby().is_defined()).count();
 Person::exists("https://example.org/moa");
 
 // Groups.
@@ -123,28 +123,28 @@ Person::select(|p| fields! { hobby: p.hobby(), n: linked_core::expr::count() })
     .order_by_desc(["n"]);
 ```
 
-Selects are values: clone them, pass them on, add to them. Each `filter` adds a condition, and the nodes meet them all, on updates and deletes as well. (In TypeScript core a second `.where` replaces the first.) A second `order_by` replaces the first.
+Selects are values: clone them, pass them on, add to them. Each `where_` adds a condition, and the nodes meet them all, on updates and deletes as well. (In TypeScript core a second `.where` replaces the first.) A second `order_by` replaces the first.
 
 ```rust
-let mut query = Person::query().filter(|p| p.hobby().is_defined());
+let mut query = Person::query().where_(|p| p.hobby().is_defined());
 if let Some(name) = name {
-    query = query.filter(|p| p.name().contains(name));
+    query = query.where_(|p| p.name().contains(name));
 }
 ```
 
 An empty list in `for_nodes` reads every node, as in the other libraries: check a list that can be empty before you ask.
 
-A boolean property is compared like any other: `p.active().eq(true)`. A count stands in front of a property in a comparison or a sum, `p.friends().count().gt(p.visits())`; behind one it is refused, because the wire would lose that it is a count.
+A boolean property is compared like any other: `p.active().equals(true)`. A count stands in front of a property in a comparison or a sum, `p.friends().size().gt(p.visits())`; behind one it is refused, because the wire would lose that it is a count.
 
 `in_transaction("…")` is the last step of a query.
 
-**A path inside `any`, `all`, `none` or an inner `filter` starts at the inner node.** The wire has no way to point back to the outer one: in `p.friends().any(|f| f.name().eq(p.name()))` the store reads both names off the friend, so this does not find people who have a friend with their own name. A select writes it, as core does. In the condition of an update or a delete it is refused, because other nodes would be changed or deleted: put what does not depend on the friend outside, `p.friends().any(…) & p.name().eq("Moa")`, or select the nodes, compare them in the program, and name the ones to change.
+**A path inside `some`, `every`, `none` or an inner `where_` starts at the inner node.** The wire has no way to point back to the outer one: in `p.friends().some(|f| f.name().equals(p.name()))` the store reads both names off the friend, so this does not find people who have a friend with their own name. A select writes it, as core does. In the condition of an update or a delete it is refused, because other nodes would be changed or deleted: put what does not depend on the friend outside, `p.friends().some(…) & p.name().equals("Moa")`, or select the nodes, compare them in the program, and name the ones to change.
 
 `Triples` reads statements without a shape, `FieldSet` keeps selections to reuse, and `preload` takes over what a component needs.
 
-A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other, and a query keeps the value it was given. Compare with the context itself where you can. A property of its own, `user.name()`, needs a context with a value, and the receiver looks it up on the shape that the query is about, not on that of the context: in `Author::query().filter(|a| a.name().eq(user.name()))`, where the user is a `Person`, it may refuse the query or read another property. Of a longer path, such as `user.best_friend().name()`, the wire keeps the last step only, and the receiver reads `name` off the user.
+A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other, and a query keeps the value it was given. Compare with the context itself where you can. A property of its own, `user.name()`, needs a context with a value, and the receiver looks it up on the shape that the query is about, not on that of the context: in `Author::query().where_(|a| a.name().equals(user.name()))`, where the user is a `Person`, it may refuse the query or read another property. Of a longer path, such as `user.best_friend().name()`, the wire keeps the last step only, and the receiver reads `name` off the user.
 
-A property of the type `Anything` can hold a node or a literal: compare it as a node, or through `literal()`, as in `n.source().literal().eq("a book")`.
+A property of the type `Anything` can hold a node or a literal: compare it as a node, or through `literal()`, as in `n.source().literal().equals("a book")`.
 
 ## Writing
 
@@ -165,9 +165,9 @@ Person::update(|p| {
         p.friends().remove(iri("https://example.org/semmy")),
     )
 })
-.for_node("https://example.org/moa");
+.for_("https://example.org/moa");
 
-Person::upsert(|p| p.name().set("Moa")).for_node("https://example.org/moa");
+Person::upsert(|p| p.name().set("Moa")).for_("https://example.org/moa");
 Person::delete_where(|p| p.visits().lt(1));
 ```
 
@@ -189,7 +189,7 @@ use linked_core::{registry, Select};
 registry::register::<Person>()?;
 let query = Select::from_iri("https://linked.cm/shape/people/Person")
     .select_fields(["name"])
-    .filter(|p| p.value("name").eq("Moa"));
+    .where_(|p| p.value("name").equals("Moa"));
 ```
 
 Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to, and a tuple registers several: `registry::register::<(Person, Invoice)>()?`. Two different shapes with one IRI are an error that names both types.

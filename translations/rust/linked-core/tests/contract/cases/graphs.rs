@@ -6,49 +6,46 @@ use crate::shapes::*;
 use crate::suite::Feature;
 
 pub fn triples(t: &mut Feature) {
-    let p1 = || Triples::of_subject(entity("p1"));
+    let p1 = || Triples::for_node(entity("p1"));
     let draft = || DraftGraph::read_content("urn:graph:draft");
     t.case("node", p1());
-    t.case("to-node", Triples::to_object(entity("p1")));
-    t.case("predicate", Triples::of_predicate(field("tag")).from_graph("urn:graph:a"));
+    t.case("to-node", Triples::to_node(entity("p1")));
+    t.case("predicate", Triples::of_predicate(field("tag")).from("urn:graph:a"));
     t.case("node-predicate", p1().with_predicate(field("tag")));
-    t.case("to-node-predicate", Triples::to_object(entity("p1")).with_predicate(field("tag")));
-    t.case("graphs", p1().from_graph(["urn:graph:b", "urn:graph:a", "urn:graph:b"]));
-    t.case("everything", p1().limit(10).from_graph("urn:graph:a").with_predicate(field("tag")));
+    t.case("to-node-predicate", Triples::to_node(entity("p1")).with_predicate(field("tag")));
+    t.case("graphs", p1().from(["urn:graph:b", "urn:graph:a", "urn:graph:b"]));
+    t.case("everything", p1().limit(10).from("urn:graph:a").with_predicate(field("tag")));
     t.case("graph", draft());
     t.case("graph-limit", NamedGraph::read_content("urn:graph:draft").limit(1001));
     t.case("exec", p1());
     t.case("exists", p1().limit(10).exists());
-    t.case("relative", Triples::of_subject(iri("p1")));
+    t.case("relative", Triples::for_node(iri("p1")));
     t.case("limit-zero", p1().limit(0));
     t.no_compile("limit-fraction", "a limit is a whole number, `u64`");
     t.case("predicate-alone", Triples::of_predicate(field("tag")));
-    t.case("graph-from", draft().from_graph("urn:graph:a"));
-    t.case("empty-graphs", p1().from_graph(Vec::<String>::new()));
+    t.case("graph-from", draft().from("urn:graph:a"));
+    t.case("empty-graphs", p1().from(Vec::<String>::new()));
 }
 
 pub fn triples_terms(t: &mut Feature) {
-    let a = || Triples::to_any_of([field("A")]).from_graph("urn:graph:a");
-    t.case("objects", Triples::to_any_of([field("A"), field("B")]).from_graph("urn:graph:a"));
+    let a = || Triples::to_any_of([field("A")]).from("urn:graph:a");
+    t.case("objects", Triples::to_any_of([field("A"), field("B")]).from("urn:graph:a"));
     t.case(
         "objects-predicate",
-        Triples::to_any_of([field("A"), field("B")]).with_predicate(field("topic")).from_graph("urn:graph:a"),
+        Triples::to_any_of([field("A"), field("B")]).with_predicate(field("topic")).from("urn:graph:a"),
     );
     t.case("objects-alone", Triples::to_any_of([field("A"), field("B")]));
     t.case("objects-predicate-alone", Triples::to_any_of([field("A")]).with_predicate(field("topic")));
     let none = || Vec::<linked_core::Iri>::new();
-    t.case("objects-none", Triples::to_any_of(none()).from_graph("urn:graph:a"));
-    t.case("predicates-none", Triples::of_any_predicate(none()).from_graph("urn:graph:a"));
-    t.case(
-        "predicates-to-node",
-        Triples::to_object(entity("p1")).with_any_predicate([field("a"), field("b")]),
-    );
+    t.case("objects-none", Triples::to_any_of(none()).from("urn:graph:a"));
+    t.case("predicates-none", Triples::of_any_predicate(none()).from("urn:graph:a"));
+    t.case("predicates-to-node", Triples::to_node(entity("p1")).with_any_predicate([field("a"), field("b")]));
     t.case("predicates-alone", Triples::of_any_predicate([field("a")]));
-    t.case("predicates", Triples::of_any_predicate([field("a"), field("b")]).from_graph("urn:graph:a"));
-    t.case("predicates-node", Triples::of_subject(entity("p1")).with_any_predicate([field("a"), field("b")]));
+    t.case("predicates", Triples::of_any_predicate([field("a"), field("b")]).from("urn:graph:a"));
+    t.case("predicates-node", Triples::for_node(entity("p1")).with_any_predicate([field("a"), field("b")]));
     // A list of terms has no page, so there is no limit to drop.
     t.case("limit-dropped", a());
-    t.case("repeats", Triples::to_any_of([field("A"), field("A")]).from_graph("urn:graph:a"));
+    t.case("repeats", Triples::to_any_of([field("A"), field("A")]).from("urn:graph:a"));
     t.case("which-exist", a());
     t.case("exists", a());
     t.no_compile("two-lists", "a read that lists objects takes one predicate");

@@ -22,7 +22,7 @@ pub fn values_numbers(t: &mut Feature) {
     t.case("small-exponent", Metric::create(|m| (m.rating().set(1e-7), m.score().set(1.5e-10))));
     t.case("negative-zero", Metric::create(|m| m.score().set(-0.0)));
     t.case("max-safe", Metric::create(|m| m.views().set(9_007_199_254_740_991_i64)));
-    t.case("where", Metric::select(|m| m.counted()).filter(|m| m.rating().gt(1e21) & m.score().lt(1e-7)));
+    t.case("where", Metric::select(|m| m.counted()).where_(|m| m.rating().gt(1e21) & m.score().lt(1e-7)));
     t.case("double-extremes", Metric::create(|m| (m.rating().set(f64::MAX), m.score().set(5e-324))));
 }
 
@@ -34,7 +34,7 @@ pub fn values_strings(t: &mut Feature) {
     t.case("slash-html", Person::create(|p| p.name().set("</script> & <b>'x'</b>")));
     t.cannot("lone-surrogate", "a Rust string is valid Unicode");
     t.case("empty", Person::create(|p| p.name().set("")));
-    t.case("where", Person::select(|p| p.name()).filter(|p| p.name().eq("\"Zoë\"\n")));
+    t.case("where", Person::select(|p| p.name()).where_(|p| p.name().equals("\"Zoë\"\n")));
     t.case("looks-like-iri", Person::create(|p| p.name().set("https://example.org/x")));
     t.case("looks-like-tag", Person::create(|p| p.name().set("@id")));
 }
@@ -47,7 +47,7 @@ pub fn values_dates(t: &mut Feature) {
     t.case("early-year", Person::create(|p| p.birth_date().set(time("0099-03-01T00:00:00Z"))));
     t.case("date-only-datatype", Metric::create(|m| m.joined_on().set(day("2024-12-31"))));
     t.case("date-only-with-time", Metric::create(|m| m.joined_on().set(time("2024-12-31T14:30:00Z"))));
-    t.case("time", Article::update(|a| a.embargo().set("14:30:00.250Z")).for_node(entity("a1")));
+    t.case("time", Article::update(|a| a.embargo().set("14:30:00.250Z")).for_(entity("a1")));
 }
 
 pub fn values_booleans(t: &mut Feature) {

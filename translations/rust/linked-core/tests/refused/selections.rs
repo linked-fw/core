@@ -10,13 +10,13 @@ fn main() {
     // select.class-relation/own-property
     let _ = Article::select(|a| a.topics().name());
     // select.sort/aggregate
-    let _ = Person::query().order_by(|p| p.friends().count());
+    let _ = Person::query().order_by(|p| p.friends().size());
     // select.sort/string
     let _ = Person::query().order_by(|_| "name");
     // select.sort/nothing
     let _ = Person::query().order_by(|_| ());
     // expr.arithmetic/power-fraction
-    let _ = Metric::select(|m| m.counted().pow(1.5));
+    let _ = Metric::select(|m| m.counted().power(1.5));
     // count/root-shape
     let _ = Resource::count();
     // A plain string is no field.

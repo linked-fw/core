@@ -10,8 +10,8 @@ use linked_core::{
 
 #[derive(Shape)]
 struct Item {
-    #[property(path = "https://example.org/size")]
-    size: Option<f64>,
+    #[property(path = "https://example.org/weight")]
+    weight: Option<f64>,
     #[property(path = "https://example.org/next")]
     next: Option<Box<Item>>,
     #[property(path = "https://example.org/items")]
@@ -35,16 +35,16 @@ fn too_deep(result: Result<String, Error>) {
 }
 
 fn filters(count: i32) -> Select<Item> {
-    (0..count).fold(Item::query(), |query, size| query.filter(move |i| i.size().ne(size)))
+    (0..count).fold(Item::query(), |query, size| query.where_(move |i| i.weight().not_equals(size)))
 }
 
 fn nodes(count: usize) -> NodeData {
-    (1..count).fold(Item::node(|i| i.size().set(1)), |inner, _| Item::node(|i| i.next().set(inner)))
+    (1..count).fold(Item::node(|i| i.weight().set(1)), |inner, _| Item::node(|i| i.next().set(inner)))
 }
 
 fn selects(node: Node<Item>, left: usize) -> SubSelect<Item> {
     node.select(move |i| match left {
-        1 => i.size().ne(1).named("size"),
+        1 => i.weight().not_equals(1).named("size"),
         left => selects(i.next().this(), left - 1).named("next"),
     })
 }
@@ -58,8 +58,8 @@ fn as_deep_as_it_goes() {
         assert!(query.to_json().is_ok());
         assert!(format!("{query:?}").len() > 1000);
         let quantified = (2..deepest)
-            .fold(Item::query().filter(|i| i.items().any(|i| i.size().eq(0))), |q, n| {
-                q.filter(move |i| i.size().ne(n))
+            .fold(Item::query().where_(|i| i.items().some(|i| i.weight().equals(0))), |q, n| {
+                q.where_(move |i| i.weight().not_equals(n))
             });
         assert!(quantified.to_json().is_ok());
         let update = Item::update(|i| i.next().set(nodes(MAX_DEPTH - 1))).for_all();
@@ -82,17 +82,17 @@ fn conditions_too_deep_are_refused() {
     on_a_thread(|| {
         too_deep(filters(MANY).to_json());
         too_deep(filters(MAX_DEPTH as i32 + 2).to_json());
-        let any = |i: &ItemFields| i.items().any(|i| i.size().gt(1));
-        too_deep((0..MANY).fold(Item::query(), |query, _| query.filter(|i| any(&i))).to_json());
-        let sum = |i: ItemFields| (0..MANY).fold(i.size() + 1, |sum, n| sum + n);
+        let any = |i: &ItemFields| i.items().some(|i| i.weight().gt(1));
+        too_deep((0..MANY).fold(Item::query(), |query, _| query.where_(|i| any(&i))).to_json());
+        let sum = |i: ItemFields| (0..MANY).fold(i.weight() + 1, |sum, n| sum + n);
         too_deep(Item::select(|i| sum(i).named("sum")).to_json());
         too_deep(Item::query().order_by(sum).to_json());
-        too_deep(Item::update(|i| i.size().set(sum(i))).for_all().to_json());
-        let no = |i: ItemFields| (0..MANY).fold(i.size().gt(1), |condition, _| !condition);
+        too_deep(Item::update(|i| i.weight().set(sum(i))).for_all().to_json());
+        let no = |i: ItemFields| (0..MANY).fold(i.weight().gt(1), |condition, _| !condition);
         too_deep(Item::delete_where(no).to_json());
         // Powers of powers are not deep but have as many factors as there are atoms.
         let powers =
-            Item::query().filter(|i| (0..MANY).fold(i.size().pow(20), |power, _| power.pow(20)).gt(1));
+            Item::query().where_(|i| (0..MANY).fold(i.weight().power(20), |power, _| power.power(20)).gt(1));
         let problem = powers.to_json().expect_err("a refusal").to_string();
         assert!(problem.contains("nests deeper") || problem.contains("operations"), "{problem}");
     });
@@ -104,8 +104,8 @@ fn nodes_and_lists_too_deep_are_refused() {
         too_deep(Item::create(|i| i.next().set(nodes(MANY as usize))).to_json());
         too_deep(Item::create(|i| i.cells().set(rdf_list((0..MANY).collect::<Vec<_>>()))).to_json());
         too_deep(Item::select(|i| selects(i.this(), MAX_DEPTH + 1)).to_json());
-        let sets =
-            (0..MANY).fold(Item::fields(|i| i.size()), |set, _| Item::fields(|i| i.next().preload(&set)));
+        let sets = (0..MANY)
+            .fold(Item::fields(|i| i.weight()), |set, _| Item::fields(|i| i.next().preload_for(&set)));
         too_deep(FieldSet::to_json(&sets));
 
         let path = (0..MANY).fold(Path::from("urn:a"), |path, _| inv(path));
@@ -126,25 +126,25 @@ fn nodes_and_lists_too_deep_are_refused() {
 fn what_is_only_long_is_written() {
     on_a_thread(|| {
         let numbers = || (0..MANY).collect::<Vec<_>>();
-        assert!(Item::query().filter(|i| i.size().is_in(numbers())).to_json().is_ok());
+        assert!(Item::query().where_(|i| i.weight().one_of(numbers())).to_json().is_ok());
         assert!(Item::create(|i| i.list().set(numbers())).to_json().is_ok());
         let ids: Vec<_> = numbers().iter().map(|n| format!("urn:{n}")).collect();
-        assert!(Item::select(|i| i.size()).for_nodes(&ids).to_json().is_ok());
+        assert!(Item::select(|i| i.weight()).for_all(&ids).to_json().is_ok());
         let long = |i: ItemFields| (0..MANY).fold(i.next(), |next, _| next.next());
-        assert!(Item::select(|i| long(i).size()).to_json().is_ok());
+        assert!(Item::select(|i| long(i).weight()).to_json().is_ok());
     });
 }
 
 fn any_in_any(items: Node<Item, Many>, left: usize) -> Exists {
-    items.any(|i| match left {
-        1 => i.items().any(|i| i.size().eq(1)),
+    items.some(|i| match left {
+        1 => i.items().some(|i| i.weight().equals(1)),
         left => any_in_any(i.items().this(), left - 1),
     })
 }
 
 fn node_in_node(left: usize) -> NodeData {
     Item::node(|i| match left {
-        1 => i.size().set(1),
+        1 => i.weight().set(1),
         left => i.next().set(node_in_node(left - 1)),
     })
 }
@@ -152,7 +152,7 @@ fn node_in_node(left: usize) -> NodeData {
 fn set_in_set(left: usize) -> FieldSet {
     Item::fields(|i| match left {
         1 => i.next().select_all(),
-        left => i.next().preload(&set_in_set(left - 1)),
+        left => i.next().preload_for(&set_in_set(left - 1)),
     })
 }
 
@@ -162,14 +162,14 @@ fn set_in_set(left: usize) -> FieldSet {
 fn closures_in_closures_are_stopped() {
     on_a_thread(|| {
         for deep in [MAX_DEPTH + 1, MANY as usize] {
-            too_deep(Item::query().filter(|i| any_in_any(i.items().this(), deep)).to_json());
+            too_deep(Item::query().where_(|i| any_in_any(i.items().this(), deep)).to_json());
             too_deep(Item::create(|i| i.next().set(node_in_node(deep))).to_json());
             too_deep(Item::select(|i| selects(i.this(), deep)).to_json());
             too_deep(set_in_set(deep).to_json());
         }
         // The count starts again with each query.
         let most = MAX_DEPTH - 2;
-        assert!(Item::query().filter(|i| any_in_any(i.items().this(), most)).to_json().is_ok());
+        assert!(Item::query().where_(|i| any_in_any(i.items().this(), most)).to_json().is_ok());
         assert!(Item::create(|i| i.next().set(node_in_node(most))).to_json().is_ok());
         assert!(Item::select(|i| selects(i.this(), most)).to_json().is_ok());
     });

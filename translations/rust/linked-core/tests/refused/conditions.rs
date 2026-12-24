@@ -8,24 +8,24 @@ use shapes::*;
 
 fn main() {
     // where.equals/node-invalid
-    let _ = Person::query().filter(|p| p.best_friend().eq("p3"));
+    let _ = Person::query().where_(|p| p.best_friend().equals("p3"));
     // select.inline-filter/not-a-condition
-    let _ = Person::select(|p| p.friends().filter(|f| f.name()));
+    let _ = Person::select(|p| p.friends().where_(|f| f.name()));
     // where.quantifiers/not-a-condition
-    let _ = Person::query().filter(|p| p.friends().any(|f| f.name()));
+    let _ = Person::query().where_(|p| p.friends().some(|f| f.name()));
     // group-by.refusals/having-not-a-condition
     let _ = Person::select(|p| p.hobby().named("hobby")).group_by(["hobby"]).having("hobby", |_| true);
     // A condition on members has no value.
-    let _ = Person::query().filter(|p| {
-        linked_core::expr::if_then(p.friends().any(|f| f.name().eq("Jinx")), "a", "b").eq("a")
+    let _ = Person::query().where_(|p| {
+        linked_core::expr::if_then(p.friends().some(|f| f.name().equals("Jinx")), "a", "b").equals("a")
     });
     // A boolean property by itself.
-    let _ = Person::query().filter(|p| p.is_real_person());
-    let _ = Person::query().filter(|p| p.name().eq("Moa") & p.is_real_person());
-    let _ = Person::query().filter(|p| p.is_real_person() & p.friends().any(|f| f.name().eq("Moa")));
+    let _ = Person::query().where_(|p| p.is_real_person());
+    let _ = Person::query().where_(|p| p.name().equals("Moa") & p.is_real_person());
+    let _ = Person::query().where_(|p| p.is_real_person() & p.friends().some(|f| f.name().equals("Moa")));
     // Several values where one is asked for.
-    let _ = Person::query().filter(|p| p.friends().name().contains("x"));
+    let _ = Person::query().where_(|p| p.friends().name().contains("x"));
     // Text and numbers do not mix.
-    let _ = Person::query().filter(|p| p.name().eq(1));
-    let _ = Metric::query().filter(|m| m.counted().gt("1"));
+    let _ = Person::query().where_(|p| p.name().equals(1));
+    let _ = Metric::query().where_(|m| m.counted().gt("1"));
 }
