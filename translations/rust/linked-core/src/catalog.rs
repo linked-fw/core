@@ -19,7 +19,7 @@ use crate::shape_data::{PropertyData, ShapeData};
 /// versions of one, has the same shape with different properties side by side: each set is a catalog.
 ///
 /// ```
-/// use linked_core::{Select, ShapeCatalog, Update};
+/// use linked_core::{prelude::*, Select, ShapeCatalog, Update};
 ///
 /// # fn main() -> Result<(), linked_core::Error> {
 /// let draft = ShapeCatalog::from_json("acme#draft", r#"[{

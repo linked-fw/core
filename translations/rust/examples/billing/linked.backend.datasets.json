@@ -1,0 +1,12 @@
+{
+  "datasets": {
+    "main": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {"url": "${DATA_URL}", "token": "${DATA_TOKEN:-}"}
+    },
+    "billing": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {"url": "${BILLING_URL}", "token": "${BILLING_TOKEN:-}"}
+    }
+  }
+}

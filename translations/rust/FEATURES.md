@@ -12,16 +12,16 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | Feature | Status | How it reads | Tests |
 | --- | --- | --- | --- |
 | `shape.iri` | done | `#[shape(package = "@example/notes", name = "Article")]`, `Package::new("acme").base_uri("…")` | `shape::shape_iri`, 3 |
-| `shape.options` | done | `#[shape(target_class = "…", description = "…", closed, ignored_properties = […], dependent, shared_target_class)]` | `metadata` |
+| `shape.options` | done | `#[shape(target_class = schema::Person, description = "…", closed, ignored_properties = […], dependent, shared_target_class)]` | `metadata` |
 | `shape.cardinality` | done | the type: `T`, `Option<T>`, `Vec<T>`; `min_count`, `max_count`, `required` | `metadata` |
 | `shape.literal` | done | the type: `String`, numbers, `bool`, `DateTime`, `Date`; `datatype = xsd::decimal` | `metadata` |
-| `shape.relation` | done | `Option<Box<Person>>`, `Vec<Person>`, `Resource`; `class = "…"` | `metadata` |
+| `shape.relation` | done | `Option<Box<Person>>`, `Vec<Person>`, `Resource`; `class = schema::Country` | `metadata` |
 | `shape.node-kind` | done | `node_kind = shacl::IRIOrLiteral`; `Anything` for nodes and literals | `metadata` |
 | `shape.owned` | done | `contains` on the property, `dependent` on the shape | `metadata` |
-| `shape.constraints` | done | `one_of`, `has_value`, `pattern`, `min_length`, `max_inclusive`, `less_than`, `disjoint`, … | `metadata` |
+| `shape.constraints` | done | `in`, `has_value`, `pattern`, `min_length`, `max_inclusive`, `less_than`, `disjoint`, … | `metadata` |
 | `shape.display` | done | `name`, `description`, `order`, `group`, `display_rank`, `display_hidden`, `sort_by`, `deactivated` | `metadata` |
 | `shape.lists` | done | `keywords: List<String>` | `shape::shape_lists`, 4 |
-| `shape.paths` | done | `path = "^<https://…/knows>/<https://…/name>"`, `path = [inv(iri("…")), iri("…").into()]` | `shape::shape_paths`, 3 |
+| `shape.paths` | done | `path = [ex::author, ex::name]`, `path = [inv(ex::knows), ex::name.into()]`, `path = "^<https://…/knows>/<https://…/name>"` | `shape::shape_paths`, 3 |
 | `shape.inheritance` | done | `#[shape(extends = Person)]`, `disallow`; checked by `ShapeMeta::check` and by every query | `shape::shape_inheritance`, 10 |
 | `shape.labels` | done | field names in camel case, or `label = "…"` | `shape::shape_labels`, 2 |
 | `shape.owned-refusals` | done | `contains` needs a shape as the type | `shape::shape_owned_refusals`, 1 |
@@ -41,27 +41,27 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `select.sort` | done | `.order_by(\|p\| (p.hobby(), p.name()))`, `.order_by_desc(…)` | `select::select_sort`, 20 |
 | `select.minus` | done | `.minus(\|p\| p.hobby().equals("Chess"))`, `.minus(\|p\| p.friends())`, `.minus_shape::<Employee>()` | `select::select_minus`, 12 |
 | `select.graphs` | done | `.from("urn:graph:a")`, `.from([a, graph::graphs::default])` | `select::select_graphs`, 9 |
-| `select.builder` | done | `Person::query().select_fields(["name", "friends.name"])`, `Select::from_iri("…")` | `select::select_builder`, 11 |
+| `select.builder` | done | `Person::query().select_fields(["name", "friends.name"])`, `Select::from_shape("…")` | `select::select_builder`, 11 |
 | `select.combinations` | done | all of the above | `select::select_combinations`, 17 |
 | `select.list-refusals` | done | a `ListProp` has no methods to compare, count or walk it | `select::select_list_refusals`, 6 |
 | `transactions` | done | `.in_transaction("t-1")`, the last step | `select::transactions`, 8 |
 | `where.equals` | done | `.where_(\|p\| p.name().equals("Moa"))` | `where_::where_equals`, 22 |
 | `where.implicit-some` | done | `p.friends().name().equals("Moa")` | `where_::where_implicit_some`, 7 |
-| `where.compare` | done | `ne`, `gt`, `ge`, `lt`, `le` | `where_::where_compare`, 21 |
-| `where.one-of` | done | `is_in(["Chess", "Go"])`, `not_in([…])` | `where_::where_one_of`, 15 |
-| `where.logic` | done | `a & b`, `a \| b`, `!a` | `where_::where_logic`, 21 |
-| `where.quantifiers` | done | `p.friends().any(\|f\| …)`, `all`, `none` | `where_::where_quantifiers`, 24 |
-| `where.quantifier-nesting` | done | `p.friends().any(\|f\| f.friends().none(\|g\| …))` | `where_::where_quantifier_nesting`, 13 |
-| `where.quantifier-logic` | done | `p.friends().any(…) & p.name().equals("Moa")`, in either order | `where_::where_quantifier_logic`, 18 |
-| `where.cast` | done | `p.pets().as_::<Dog>().any(\|d\| d.guard_dog_level().gt(2))` | `where_::where_cast`, 14 |
+| `where.compare` | done | `not_equals`, `gt`, `gte`, `lt`, `lte` | `where_::where_compare`, 21 |
+| `where.one-of` | done | `one_of(["Chess", "Go"])`, `not_one_of([…])` | `where_::where_one_of`, 15 |
+| `where.logic` | done | `a.and(b)`, `a.or(b)`, `a.not()`, or `a & b`, `a \| b`, `!a` | `where_::where_logic`, 21 |
+| `where.quantifiers` | done | `p.friends().some(\|f\| …)`, `every`, `none` | `where_::where_quantifiers`, 24 |
+| `where.quantifier-nesting` | done | `p.friends().some(\|f\| f.friends().none(\|g\| …))` | `where_::where_quantifier_nesting`, 13 |
+| `where.quantifier-logic` | done | `p.friends().some(…) & p.name().equals("Moa")`, in either order | `where_::where_quantifier_logic`, 18 |
+| `where.cast` | done | `p.pets().as_::<Dog>().some(\|d\| d.guard_dog_level().gt(2))` | `where_::where_cast`, 14 |
 | `where.existence` | done | `is_defined()`, `is_not_defined()` | `where_::where_existence`, 7 |
 | `where.terms` | done | `is_iri()`, `is_blank()`, `str()` | `where_::where_terms`, 7 |
 | `where.size` | done | `p.friends().size().gt(2)` | `where_::where_size`, 16 |
 | `where.special-labels` | done | `p.label()`, `p.type_property()` | `where_::where_special_labels`, 3 |
 | `context` | done | `let user = Person::context("user"); p.best_friend().equals(&user)`, `with_value(…)` | `context::context`, 34 |
-| `expr.arithmetic` | done | `(m.count() + 1) * 2`, `abs`, `round`, `ceil`, `floor`, `pow(3)` | `expr::expr_arithmetic`, 18 |
+| `expr.arithmetic` | done | `(m.count() + 1) * 2`, `abs`, `round`, `ceil`, `floor`, `power(3)` | `expr::expr_arithmetic`, 18 |
 | `expr.compare` | done | `p.name().equals("Moa").named("isMoa")` | `expr::expr_compare`, 11 |
-| `expr.string` | done | `concat`, `contains`, `starts_with`, `substr`, `replace`, `matches`, `to_uppercase`, `len`, … | `expr::expr_string`, 21 |
+| `expr.string` | done | `concat`, `contains`, `starts_with`, `substr`, `replace`, `matches`, `ucase`, `strlen`, … | `expr::expr_string`, 21 |
 | `expr.date` | done | `year`, `month`, `day`, `hours`, `minutes`, `seconds`, `timezone`, `tz` | `expr::expr_date`, 10 |
 | `expr.null` | done | `default_to("none")`, `is_defined()` | `expr::expr_null`, 6 |
 | `expr.type` | done | `str`, `iri`, `lang`, `datatype`, `is_literal`, `is_numeric`, … | `expr::expr_type`, 10 |
@@ -83,19 +83,19 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `update.bulk` | done | `.for_all()`, `.where_(\|p\| …)`; a second `where_` adds, any other second target is refused | `mutation::update_bulk`, 8 |
 | `upsert` | done | `Person::upsert(…).for_("https://…/moa")` | `mutation::upsert`, 8 |
 | `delete` | done | `Person::delete(["https://…/a", "https://…/b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 15 |
-| `delete.shapeless` | done | `Resource::delete("https://…/a")`; by the name of a shape `Delete::from_iri`, `where_from_iri`, `all_from_iri` | `mutation::delete_shapeless`, 7 |
+| `delete.shapeless` | done | `Resource::delete("https://…/a")`; by the name of a shape `Delete::from_shape`, `where_from_shape`, `all_from_shape` | `mutation::delete_shapeless`, 7 |
 | `validation` | done | errors of `to_json()`: all that is wrong at once | `mutation::validation`, 34 |
 | `validation.patterns` | done | `pattern = r"^\d+$"`, with the rules of JavaScript | `mutation::validation_patterns`, 25 |
 | `count` | done | `Person::count()`, `query.count()` | `answers::count`, 15 |
 | `ask` | done | `Person::exists("https://…/moa")`, `query.exists()`, `Resource::exists("https://…/moa")` | `answers::ask`, 12 |
 | `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 37 |
 | `group-by.refusals` | done | errors of `to_json()` | `group::group_by_refusals`, 17 |
-| `triples` | done | `Triples::for_node(…)`, `to_object`, `of_predicate`, `DraftGraph::read_content(…)` | `graphs::triples`, 17 |
+| `triples` | done | `Triples::for_node(…)`, `to_node`, `of_predicate`, `DraftGraph::read_content(…)` | `graphs::triples`, 17 |
 | `triples.terms` | done | `Triples::to_any_of([…])`, `of_any_predicate([…])` | `graphs::triples_terms`, 17 |
 | `graph-queries` | done | `OntologyGraph::create("…").set(\|g\| …).with_content(Content::turtle("…"))`, `update`, `delete`; `.text_first()` writes the text before its media type | `graphs::graph_queries`, 30 |
 | `fieldset` | done | `Person::fields(\|p\| …)`, `FieldSet::labels::<Person>(["name"])`, `nested("friends", […])` | `fieldset::fieldset`, 16 |
 | `fieldset.all` | done | `FieldSet::all::<Person>()`, `all_to_depth::<Person>(2)` | `fieldset::fieldset_all`, 6 |
-| `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet::merge(&[a, b])` | `fieldset::fieldset_compose`, 12 |
+| `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet::merge([&a, &b])` | `fieldset::fieldset_compose`, 12 |
 | `fixtures.queries` | done | as above | `fixtures::queries`, 136 |
 | `fixtures.counts` | done | as above | `fixtures::counts`, 9 |
 | `fixtures.asks` | done | as above | `fixtures::asks`, 4 |
@@ -123,10 +123,82 @@ A second target on an update is refused here, where in core the last one counts.
 | `turtle.packages` | done | `Turtle::new().package(&registry::current(), "@example/notes")` | `turtle::turtle_packages`, 5 |
 | `shape-hash.values` | done | inside of the hash | `hash::shape_hash_values`, 11 |
 | `shape-hash.shapes` | done | `ShapeData::from(Person::shape()).hash()` | `hash::shape_hash_shapes`, 30 |
-| `shape-sync.data` | done | what a task sends: `task.run(&store)`, `task.requests()` | `sync::shape_sync_data`, 11 |
-| `shape-sync.one` | done | `registry.sync_shape(Person::shape().id())`, then `.tasks(&store)`, or `.plan()` without a store | `sync::shape_sync_one`, 8 |
+| `shape-sync.data` | done | what a task sends: `task.run()`, `task.run_on(&store)`, `task.requests()` | `sync::shape_sync_data`, 11 |
+| `shape-sync.one` | done | `registry.sync_shape(Person::shape().id())`, then `.tasks()` or `.tasks_on(&store)`, or `.plan()` without a store | `sync::shape_sync_one`, 8 |
 | `shape-sync.all` | done | `registry.sync_shapes()`, `.force()` | `sync::shape_sync_all`, 7 |
 | `shape-sync.orphans` | done | `.orphans(Orphans::OwnedNamespaces)`, `Orphans::All`, `Keep` | `sync::shape_sync_orphans`, 6 |
 | `shape-sync.failures` | done | errors of `tasks`, `plan` and each task | `sync::shape_sync_failures`, 14 |
 
 Each of the 175 cases gives what the contract has, or is refused where the contract refuses it; `shape-sync.failures/no-shape` does not compile.
+
+The layers below are newer than the contract that is pinned here. Their tests run with `LINKED_CONTRACT_DIR` pointing at a contract that has them.
+
+## Layer `ontologies`
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `ontologies.names` | done | the closest Rust name, `type_`, `_3DModel`; `model = "3DModel"` for one of your own | `ontologies::vocabularies`, 10 |
+| `ontologies.register` | done | `ontology! { … }`, `register_ontologies([billing::ONTOLOGY])`, `get_registered_ontologies()` | `ontologies::registering`, 20 |
+| `prefixes.load` | done | `Prefix::load([("ex", ex::NAMESPACE)])`, `add`, `delete`, `clear`; `PrefixMap` as a value | `ontologies::prefixes`, 8 |
+| `prefixes.expand` | done | `Prefix::to_full("ex:Person")` | `ontologies::prefixes`, 8 |
+| `prefixes.compact` | done | `Prefix::to_prefixed(iri)`, `to_prefixed_if_possible`, `get_prefix` | `ontologies::prefixes`, 6 |
+
+## Layer `results`
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `results.fields` | done | `(p.name(), p.age())` is a tuple, `fields!` a struct | `results::every_result_is_read`, 12 |
+| `results.labels` | done | the names in `fields!`; the labels in the JSON of `select_fields` | `results::every_result_is_read`, 11 |
+| `results.nested` | done | `p.knows().name()` is a `Vec`; `p.knows().select(…)` a `Vec<Row<_>>` | `results::every_result_is_read`, 16 |
+| `results.rows` | done | `Vec<Row<T>>`; `Option<Row<T>>` after `for_` and `one` | `results::every_result_is_read`, 8 |
+| `results.grouped` | done | `Vec<T>`, without ids | `results::every_result_is_read`, 16 |
+| `results.min-max` | done | `Option` of the type of the property | `results::every_result_is_read`, 5 |
+| `results.scalars` | done | `u64`, `bool` | `results::every_result_is_read`, 8 |
+| `results.writes` | done | `Row<Value>`, `DeleteResponse`; `()` for writes to many | `results::every_result_is_read`, 20 |
+| `results.lenient` | done | dates as text, `3.0` for a whole number | `results::every_result_is_read`, 4 |
+| `results.misfits` | done | `ExecError::Answer`, which names the field | `results::every_result_is_read`, 16 |
+
+## Layer `routing`
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `routing.shapes` | done | `LinkedStorage::set_default_dataset(a)`, `set_dataset_for_shapes::<(Invoice, Line)>(b)`; `Storage` as a value | `routing::queries_go_where_the_contract_says`, 16 |
+| `routing.shapeless` | done | `Resource::exists(…)`, `Resource::delete(…)` | `routing::queries_go_where_the_contract_says`, 11 |
+| `routing.features` | done | `Dataset::supports()` | `routing::queries_go_where_the_contract_says`, 7 |
+| `routing.ask` | done | `Person::exists(…)` | `routing::queries_go_where_the_contract_says`, 2 |
+| `routing.count` | done | an answer that is no count is an error | `routing::queries_go_where_the_contract_says`, 2 |
+| `routing.triples` | done | `Triples::for_node(…)`, joined from every dataset | `routing::queries_go_where_the_contract_says`, 3 |
+| `routing.graphs` | done | `DraftGraph::create(…)`, by its kind of record | `routing::queries_go_where_the_contract_says`, 4 |
+| `routing.transactions` | done | `LinkedStorage::begin()`, `LinkedStorage::transaction(\|tx\| …)`, `exec_on(&tx)` | `routing::queries_go_where_the_contract_says`, 24 |
+
+## Layer `store`
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `store.methods` | done | `RemoteDataset::new("https://…").with_token("…")` | `store::a_data_server_gets_what_the_contract_says`, 13 |
+| `store.features` | done | sent to the server, which refuses what its store cannot run | `store::a_data_server_gets_what_the_contract_says`, 6 |
+| `store.graphs` | done | `GraphQueryError` with its code | `store::a_data_server_gets_what_the_contract_says`, 9 |
+| `store.config` | done | `RemoteDataset::from_config(&config)` | `store::a_data_server_gets_what_the_contract_says`, 8 |
+| `store.ping` | done | `dataset.init()`, `info()` | `store::a_data_server_gets_what_the_contract_says`, 17 |
+| `store.answers` | done | `RemoteDatasetError`: `is_unreachable()`, `is_unauthorized()`, `status()`, `code()` | `store::a_data_server_gets_what_the_contract_says`, 21 |
+| `store.transactions` | done | by itself, with `LinkedStorage::begin()` | `store::a_data_server_gets_what_the_contract_says`, 6 |
+| `store.user-token` | done | `.with_user_token(\|request\| async { … })` | `store::a_data_server_gets_what_the_contract_says`, 7 |
+
+## Layer `config`
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `config.file` | done | `parse_datasets_config(file, env)`, `load_stores(&config)` | `config::config_files_are_read_as_the_contract_says`, 8 |
+| `config.variables` | done | `${URL}`, `${URL:-default}` | `config::config_files_are_read_as_the_contract_says`, 14 |
+| `config.refused` | done | an error that names the entry | `config::config_files_are_read_as_the_contract_says`, 16 |
+| `config.graph-targets` | done | `GraphTargets::from_env(env)` | `config::config_files_are_read_as_the_contract_says`, 14 |
+
+## Layer `catalogs`
+
+| Feature | Status | How it reads | Tests |
+| --- | --- | --- | --- |
+| `catalogs.contents` | done | `ShapeCatalog::from_json("name", json)`, `ShapeCatalog::new("name", shapes)` | `catalogs::catalogs_do_what_the_contract_says`, 6 |
+| `catalogs.queries` | done | `Select::from_shape(catalog.shape("https://…")?)` | `catalogs::catalogs_do_what_the_contract_says`, 9 |
+| `catalogs.kept` | done | a query keeps the shape it was made with | `catalogs::catalogs_do_what_the_contract_says`, 4 |
+| `catalogs.decode` | done | the same query, built with shapes of the catalog | `catalogs::catalogs_do_what_the_contract_says`, 5 |
+| `catalogs.routing` | done | by the shape itself, never by its IRI alone | `catalogs::catalogs_do_what_the_contract_says`, 4 |

@@ -141,7 +141,8 @@ impl Feature {
         }
         self.compare(case, query.json());
         for wanted in results::of_query(&format!("{}/{case}", self.id)) {
-            let own = query.read(wanted.answer());
+            let Some(answer) = wanted.answer() else { continue };
+            let own = query.read(answer);
             self.failures.extend(wanted.problem(own));
         }
     }

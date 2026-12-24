@@ -20,8 +20,17 @@ pub fn of_query(id: &str) -> impl Iterator<Item = &'static Case> + use<'_> {
 }
 
 impl Case {
-    pub fn answer(&self) -> Value {
-        serde_json::from_str(self.0["answer"].as_str().expect("the text of an answer")).expect("JSON")
+    /// The answer, or nothing for one that is refused before it is a value: with a number that no
+    /// `f64` holds. `RemoteDataset` says so of the body (`tests/remote.rs`), without the field.
+    pub fn answer(&self) -> Option<Value> {
+        match serde_json::from_str(self.0["answer"].as_str().expect("the text of an answer")) {
+            Ok(answer) => Some(answer),
+            Err(error) => {
+                let too_large = error.to_string().starts_with("number out of range");
+                assert!(too_large && self.0.get("misfit").is_some(), "{}: {error}", self.0["id"]);
+                None
+            }
+        }
     }
 
     /// What is wrong with what the library read.

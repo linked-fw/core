@@ -1,129 +1,395 @@
 # linked-core for Rust
 
-Declare the shapes of your data as structs, and write queries that the compiler checks. Every query becomes DSL-JSON, the wire format that [`@_linked/core`](https://www.npmjs.com/package/@_linked/core) and its siblings in other languages share.
+Name your words in an ontology, declare what your data looks like as structs, and write queries that the compiler checks. A query goes to the data server that holds its shape and comes back as typed rows. On the way it is DSL-JSON, the format that [`@_linked/core`](https://www.npmjs.com/package/@_linked/core) and its siblings in other languages share.
 
 ```rust
-use linked_core::prelude::*;
-
-#[derive(Shape)]
-#[shape(target_class = "https://example.org/Person")]
-struct Person {
-    #[property(path = "https://example.org/name")]
-    name: String,
-    #[property(path = "https://example.org/hobby")]
-    hobby: Option<String>,
-    #[property(path = "https://example.org/bestFriend")]
-    best_friend: Option<Box<Person>>,
-    #[property(path = "https://example.org/friends")]
-    friends: Vec<Person>,
-}
-
-fn main() -> Result<(), linked_core::Error> {
-    let query = Person::select(|p| (p.name(), p.friends().name()))
-        .where_(|p| p.name().equals("Semmy") & p.friends().some(|f| f.hobby().equals("Chess")))
-        .order_by(|p| p.name())
-        .limit(20);
-
-    println!("{}", query.to_json()?);
-    Ok(())
+ontology! {
+    /// Our own words for bills.
+    #[ontology(suggested_prefix = "bill", data = ["../data/billing.ttl"])]
+    pub mod billing = "https://example.org/ont/billing/" {
+        /// A bill for one customer.
+        Invoice,
+        InvoiceLine,
+        Status, Draft, Sent, Paid,
+        number, issuedOn, customer, status, line,
+        description, amount,
+    }
 }
 ```
+
+```rust
+#[derive(Shape)]
+#[shape(target_class = schema::Person)]
+pub struct Person {
+    #[property(path = schema::name, min_length = 1, max_length = 80)]
+    name: String,
+    #[property(path = schema::email, pattern = r"^[^@\s]+@[^@\s]+$")]
+    email: Option<String>,
+    #[property(path = schema::knows)]
+    knows: Vec<Person>,
+    #[property(path = schema::nationality, class = schema::Country, node_kind = shacl::IRI)]
+    nationality: Option<Resource>,
+}
+
+#[derive(Shape)]
+#[shape(target_class = billing::Invoice)]
+pub struct Invoice {
+    #[property(path = billing::number, pattern = r"^\d{4}-\d{3}$")]
+    number: String,
+    #[property(path = billing::issuedOn)]
+    issued_on: Date,
+    #[property(path = billing::customer)]
+    customer: Person,
+    #[property(path = billing::status, in = [billing::Draft, billing::Sent, billing::Paid])]
+    status: Resource,
+    #[property(path = billing::line, contains, min_count = 1)]
+    lines: Vec<InvoiceLine>,
+}
+```
+
+People live in one data server and invoices in another. A file names the servers, the program says which shapes go where:
+
+```rust
+let config = parse_datasets_config(include_str!("../linked.backend.datasets.json"), env)?;
+let stores = load_stores(&config)?;
+LinkedStorage::set_default_dataset(stores.get("main")?);
+LinkedStorage::set_dataset_for_shapes::<(Invoice, InvoiceLine)>(stores.get("billing")?);
+```
+
+A query knows the type of its rows:
+
+```rust
+let people = Person::select(|p| (p.name(), p.email(), p.knows().name()))
+    .where_(|p| p.name().equals("Semmy"))
+    .await?;
+for person in &people {
+    // Each field has the type that the shape gives it.
+    let (name, email, friends): &(String, Option<String>, Vec<String>) = &person.fields;
+    println!("{name} <{}> knows {}", email.as_deref().unwrap_or("-"), friends.join(" and "));
+}
+```
+
+This is from [`examples/billing`](examples/billing), an app that runs from a clean checkout and brings two small servers to talk to:
+
+```sh
+cd translations/rust && cargo run -p billing-example
+```
+
+## Installation
 
 ```toml
 [dependencies]
 linked-core = { path = "translations/rust/linked-core" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-One crate is all you add; it brings the derive. Rust 1.88 or later. The features `chrono` and `time` convert the dates of those crates.
+Rust 1.88 or later. The features:
 
-This library builds queries and [keeps the shapes of a store up to date](#shapes-in-a-store). It does not bring an HTTP client and does not turn answers into values; see [Sending](#sending).
+| Feature | |
+| --- | --- |
+| `remote` | `RemoteDataset`, the client of a data server. On by default. It brings `reqwest` with `rustls`; with `default-features = false` there is no HTTP in the library. |
+| `chrono`, `time` | conversions between `DateTime`, `Date` and the types of these crates |
+
+## Names
+
+A name is that of core in snake case: `where_`, `for_` and `as_` have an underscore because Rust keeps the plain word, and `order_by_desc` stands for core's second argument. `and`, `or`, `not`, `plus` and their like can be written `&`, `|`, `!` and `+` as well.
+
+## Ontologies
+
+`ontology!` declares a vocabulary. Every term is a constant, so a typing mistake does not compile. Name the terms through the module, `billing::status`.
+
+`linked_core::ontologies` has `rdf`, `rdfs`, `xsd`, `owl`, `shacl`, `prov`, `sd` and the vocabulary of Linked itself.
+
+`register_ontologies` tells the rest of the program which vocabularies there are. A term whose name is not a Rust name gets the closest one, `type_` or `_3DModel`; `billing::ns("other")` makes a term that is not listed.
+
+### Prefixes: one map per app
+
+**A suggested prefix is not a loaded one.** `suggested_prefix` is a proposal that `suggested_prefixes()` lists. The app decides, once, at its start:
+
+```rust
+Prefix::load([("schema", schema::NAMESPACE), ("bill", billing::NAMESPACE)])?;
+```
+
+After that `Prefix::to_full("schema:name")` gives the IRI, `Prefix::to_prefixed(&term)` the short form, and `"schema:Moa"` can stand where an id is asked for. An unknown prefix is an error.
 
 ## Shapes
 
 A shape is a declaration: the struct is never filled. The type of a field says what the property holds and how often.
 
-| Field | Property |
-| --- | --- |
-| `T` | exactly one value |
-| `Option<T>` | at most one |
-| `Vec<T>` | any number, without an order |
-| `List<T>` | one ordered `rdf:List`, read and written as a whole |
+| Field | Property | In a row |
+| --- | --- | --- |
+| `T` | exactly one value | `T` |
+| `Option<T>` | at most one | `Option<T>` |
+| `Vec<T>` | any number, without an order | `Vec<T>` |
+| `List<T>` | one ordered `rdf:List`, read and written as a whole | `Vec<T>` |
 
-`T` is `String`, a number, `bool`, `DateTime`, `Date`, another shape (in a `Box` when it contains itself), `Resource` for any node, or `Anything` for nodes and literals. Options in `#[property(…)]` add to that or overrule it: `datatype`, `min_count`, `pattern`, `one_of`, `contains`, `label` and [more](FEATURES.md). A field `best_friend` has the label `bestFriend` on the wire.
+`T` is `String`, a number, `bool`, `DateTime`, `Date`, another shape (in a `Box` when it contains itself), `Resource` for any node, or `Anything` for nodes and literals. The options in `#[property(…)]` are those of core: `path`, `datatype`, `class`, `node_kind`, `min_count`, `pattern`, `in`, `min_length`, `max_inclusive`, `contains` and [more](FEATURES.md). A field `best_friend` has the label `bestFriend` on the wire.
+
+A property with `contains` owns its values: they go when the node goes.
 
 A field cannot have the name of a method that every node has, such as `size`, `select` or `some`: the compiler says so. Rename the field and keep the label, or say `hides_method` and reach the method through `this()`:
 
 ```rust
 #[derive(Shape)]
 struct Survey {
-    #[property(path = "https://example.org/size", label = "size")]
+    #[property(path = ex::size, label = "size")]
     amount: Option<i32>,
-    #[property(path = "https://example.org/some", hides_method)]
+    #[property(path = ex::some, hides_method)]
     some: Vec<Survey>,
 }
 
 let query = Survey::select(|s| (s.amount(), s.some().this().size()));
 ```
 
-`path` takes an IRI or a path in SPARQL notation, checked while compiling, or an expression for constants of your own; the functions of `linked_core::path`, such as `seq` and `inv`, put paths together. Write IRIs in full: a prefixed name is stored as it is written, so a shape that is [synced](#shapes-in-a-store) with `path = "ex:name"` matches no data.
+`path` also takes a list of terms that follow each other, `[ex::author, ex::name]`, and the functions of `linked_core::path`, such as `inv` and `seq`. A string is an IRI in full or a path in SPARQL notation: a prefixed name in it is stored as it is written, so it matches no data.
 
-`extends` inherits the properties of another shape, and their methods:
-
-```rust
-#[derive(Shape)]
-#[shape(extends = Person, target_class = "https://example.org/Employee")]
-struct Employee {
-    #[property(path = "https://example.org/salary")]
-    salary: Option<i32>,
-}
-
-let query = Employee::select(|e| (e.name(), e.salary()));
-```
-
-A shape can declare an inherited property again, to say more about it. The new declaration stands alone: repeat the pattern, lengths, ranges and `one_of` that should still hold.
+`extends` inherits the properties of another shape, and their methods. A property that is declared again stands alone: repeat the pattern, lengths, ranges and `in` that should still hold.
 
 A `pattern` means what it means in JavaScript, because that is what the other libraries check, and it is written without delimiters. Two limits, as the values it meets come from your users:
 
 - A repeat of a part that can be empty, inside another repeat, such as `(?:(?:a|)*)*b`, is refused: the engine could run without end and take all memory. Write `a*b`.
 - Matching backtracks, as in JavaScript: a pattern such as `(a+)+$` takes time that doubles with each character of a value that does not fit. Write it without the nested repeat, `a+$`, or give the property a short `max_length`, which is checked first.
 
-## Reading
+### Registering
+
+Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to. Two different shapes with one IRI are an error that names both types.
 
 ```rust
-// Named results, a sub-select with its own order and page, a count, a cast, a computed value.
-Person::select(|p| {
-    fields! {
-        who: p.name(),
-        friends: p.friends().select(|f| (f.name(), f.hobby())).order_by(|f| f.name()).limit(3),
-        popularity: p.friends().size(),
-        guards: p.pets().as_::<Dog>().guard_level(),
-        shout: p.name().ucase(),
-    }
-});
-
-// Only some of the friends.
-Person::select(|p| p.friends().where_(|f| f.hobby().equals("Chess")).name());
-
-// Conditions: `&`, `|`, `!`, comparisons, `is_in`, `any`, `all`, `none`.
-Person::query().where_(|p| !p.hobby().one_of(["Chess", "Go"]) | p.friends().size().gt(10));
-
-// One node, some nodes, everything but.
-Person::select_all().for_("https://example.org/moa");
-Person::select_all().for_all(["https://example.org/moa", "https://example.org/kim"]);
-Person::query().minus(|p| p.friends());
-
-// How many, and whether there are any.
-Person::query().where_(|p| p.hobby().is_defined()).count();
-Person::exists("https://example.org/moa");
-
-// Groups.
-Person::select(|p| fields! { hobby: p.hobby(), n: linked_core::expr::count() })
-    .group_by(["hobby"])
-    .having("n", |n| n.gt(1))
-    .order_by_desc(["n"]);
+registry::register::<(Person, Invoice, InvoiceLine)>()?;
 ```
 
-Selects are values: clone them, pass them on, add to them. Each `where_` adds a condition, and the nodes meet them all, on updates and deletes as well. (In TypeScript core a second `.where` replaces the first.) A second `order_by` replaces the first.
+Queries on types need it in one case only: a condition on a relation that is declared with `class` instead of a shape. What is written depends on the shape of that class, so the condition is refused while no such shape is registered. If the class has none, say so with `registry::class_without_shape(schema::Country)`.
+
+## Storage
+
+`LinkedStorage` sends a query to the dataset of its shape, or to the default one. A shape that extends another goes where that one goes, unless it has a dataset of its own.
+
+`set_dataset_for_shapes::<(Invoice, InvoiceLine)>(billing)` takes the shapes as type arguments, because a Rust type is not a value.
+
+`LinkedStorage` is one for the whole program. `Storage` is the same as a value: one for each tenant, or for each test, so that tests can run side by side. A query goes to a storage, a dataset or a transaction with `exec_on`:
+
+```rust
+let storage = Storage::default();
+storage.set_default_dataset(RemoteDataset::new("https://data.example.org").with_token(token));
+let names = Person::select(|p| p.name()).exec_on(&storage).await?;
+```
+
+### The config file
+
+`parse_datasets_config` reads the file that names the datasets, `linked.backend.datasets.json`, which is the same for every language:
+
+```json
+{
+  "datasets": {
+    "main": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {"url": "${DATA_URL}", "token": "${DATA_TOKEN:-}"}
+    },
+    "billing": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {"url": "${BILLING_URL}", "token": "${BILLING_TOKEN:-}"}
+    }
+  }
+}
+```
+
+A store of your own gets its name in code, with `StoreLoader::with_store`: the file cannot choose which code runs.
+
+### A data server
+
+`RemoteDataset` talks to the backend of an app of `@_linked/server`. Queries to it must be sent inside a Tokio runtime. No message and no debug output holds its tokens. What to know of a real one:
+
+- **A create with an id of your choice, `.with_id(…)`, answers 403.** Let the server choose, and read the id from the row.
+- **The answer of a write is an echo.** An update of a node that is not there writes nothing and still answers a row. Only a read tells what is stored.
+- **A delete or an update of many does not know how many.** `delete_all`, `delete_where`, `for_all` and `where_` answer `()`. Count before, if you need the number.
+- **Nothing is sent twice.** A write that ends with `is_unreachable()` may have been carried out: read before you send it again.
+- It takes no reads of triples. A grouped query that its store cannot run is refused by the server, with the code `unsupported-query-feature`.
+
+```rust
+match Person::create(|p| p.name().set("Moa")).await {
+    Ok(moa) => println!("{}", moa.id),
+    Err(error) => match error.dataset_error::<RemoteDatasetError>() {
+        Some(remote) if remote.is_unauthorized() => println!("the token does not do"),
+        Some(remote) if remote.is_unreachable() => println!("stored or not: ask before trying again"),
+        _ => return Err(error.into()),
+    },
+}
+```
+
+`with_user_token` lets the server act for the user that a query is for.
+
+### A dataset of your own
+
+`Dataset` is the interface. It is given the query as JSON and answers JSON, so it can stand in front of anything. It can be used from several threads.
+
+```rust
+use linked_core::{Answer, Dataset, QueryFeature, Request};
+
+struct Logged<D>(D);
+
+impl<D: Dataset> Dataset for Logged<D> {
+    fn supports(&self) -> &[QueryFeature] {
+        self.0.supports()
+    }
+    fn read_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
+        println!("{}", query.json());
+        self.0.read_query(query)
+    }
+    fn create_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
+        self.0.create_query(query)
+    }
+    fn update_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
+        self.0.update_query(query)
+    }
+    fn delete_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
+        self.0.delete_query(query)
+    }
+}
+```
+
+A query that needs a feature which is not in `supports` is refused before it is sent.
+
+### Transactions
+
+```rust
+let tx = LinkedStorage::begin();
+Person::delete("https://my.app/node1").exec_on(&tx).await?;
+Person::create(|p| p.name().set("Moa")).exec_on(&tx).await?;
+tx.commit().await?;
+
+// Commits when the function gives Ok, and takes all back when it gives an error.
+LinkedStorage::transaction(|tx| async move {
+    Person::delete("https://my.app/node1").exec_on(&tx).await?;
+    Person::create(|p| p.name().set("Moa")).exec_on(&tx).await?;
+    Ok::<_, ExecError>(())
+})
+.await?;
+```
+
+A query that fails ends the transaction, and all of it is taken back. Each store it reaches has a transaction of its own, so several stores together are not atomic. A store without transactions runs the queries at once, what was written there stays, and the log warns of it once.
+
+When a store breaks off before it answers the commit, nobody knows whether it committed. The state is then `TransactionState::Unknown` and the error `TransactionError::Unknown`, not a rollback: read what is there.
+
+## Rows
+
+A select answers a `Row` for each node: its `id`, and its `fields`, which a row can be used as directly.
+
+| Selected | In the row |
+| --- | --- |
+| `p.name()` | the value |
+| `(p.name(), p.age())` | a tuple |
+| `fields! { who: p.name(), age: p.age() }` | a struct with these names |
+| `p.knows().name()` | a `Vec` of all names |
+| `p.knows().select(\|f\| (f.name(), f.hobby()))` | a `Vec<Row<_>>` |
+| `Person::select_all()` | a `PersonRow` with every property |
+| `select_fields(["name"])` | JSON, as nothing is known of its types |
+
+`select` answers a `Vec`, `for_` and `one` an `Option`, `count` a `u64`, `exists` a `bool`. A property that the shape says is always there, and that is missing in an answer, is an error that names the field; so is a value of another type, or a number that the type cannot hold.
+
+## Query examples
+
+They stand in the order of [those of core](../../README.md#query-examples), and use this shape:
+
+```rust
+#[derive(Shape)]
+#[shape(target_class = schema::Person)]
+struct Person {
+    #[property(path = schema::name)]
+    name: String,
+    #[property(path = schema::birthDate)]
+    birth_date: Option<Date>,
+    #[property(path = ex::age, min_inclusive = 0)]
+    age: Option<u32>,
+    #[property(path = ex::hobby)]
+    hobby: Option<String>,
+    #[property(path = ex::status, in = ["active", "inactive", "archived"])]
+    status: Option<String>,
+    #[property(path = ex::isRealPerson)]
+    is_real_person: Option<bool>,
+    #[property(path = ex::lastSeen)]
+    last_seen: Option<DateTime>,
+    #[property(path = ex::nickName)]
+    nick_names: Vec<String>,
+    #[property(path = ex::steps)]
+    steps: List<String>,
+    #[property(path = schema::knows)]
+    knows: Vec<Person>,
+    #[property(path = ex::bestFriend)]
+    best_friend: Option<Box<Person>>,
+    #[property(path = ex::pet)]
+    pets: Vec<Pet>,
+}
+```
+
+#### Basic selection
+
+```rust
+let names: Vec<Row<String>> = Person::select(|p| p.name()).await?;
+let friends: Vec<Row<Vec<Iri>>> = Person::select(|p| p.knows()).await?;
+let dates = Person::select(|p| (p.birth_date(), p.name())).await?;
+let flags = Person::select(|p| p.is_real_person()).await?;
+```
+
+#### Target a specific subject
+
+```rust
+let one: Option<Row<String>> = Person::select(|p| p.name()).for_("https://my.app/node1").await?;
+let some = Person::select(|p| p.name()).for_all(["https://my.app/node1", "https://my.app/node2"]).await?;
+```
+
+An empty list in `for_all` reads every node, as in the other libraries: check a list that can be empty before you ask.
+
+#### Multiple paths + nested paths
+
+```rust
+let mixed = Person::select(|p| (p.name(), p.knows(), p.best_friend().name())).await?;
+let deep = Person::select(|p| p.knows().best_friend().name()).await?;
+```
+
+#### Sub-queries
+
+```rust
+let detailed = Person::select(|p| p.knows().select(|f| f.name())).await?;
+let sorted = Person::select(|p| p.knows().select(|f| f.name()).order_by(|f| f.name()).limit(3)).await?;
+
+let all_people: Vec<Row<PersonRow>> = Person::select_all().await?;
+let detailed_all = Person::select(|p| p.knows().select_all()).await?;
+```
+
+#### Where + equals
+
+```rust
+let filtered = Person::query().where_(|p| p.name().equals("Semmy")).await?;
+let by_ref = Person::query().where_(|p| p.best_friend().equals(iri("https://my.app/node3"))).await?;
+```
+
+#### And / Or
+
+```rust
+let and_query =
+    Person::select(|p| p.knows().where_(|f| f.name().equals("Moa").and(f.hobby().equals("Jogging")))).await?;
+let or_query =
+    Person::select(|p| p.knows().where_(|f| f.name().equals("Jinx") | f.hobby().equals("Jogging"))).await?;
+```
+
+#### Set filtering (some/every)
+
+```rust
+let implicit_some = Person::query().where_(|p| p.knows().name().equals("Moa")).await?;
+let explicit_some = Person::query().where_(|p| p.knows().some(|f| f.name().equals("Moa"))).await?;
+let every = Person::query()
+    .where_(|p| p.knows().every(|f| f.name().equals("Moa") | f.name().equals("Jinx")))
+    .await?;
+let none = Person::query().where_(|p| p.knows().none(|f| f.hobby().equals("Chess"))).await?;
+```
+
+#### Outer where chaining
+
+```rust
+let outer = Person::select(|p| p.knows()).where_(|p| p.name().equals("Semmy")).await?;
+```
+
+Several calls of `where_` add up: a node meets them all, on updates and deletes as well.
 
 ```rust
 let mut query = Person::query().where_(|p| p.hobby().is_defined());
@@ -132,101 +398,274 @@ if let Some(name) = name {
 }
 ```
 
-An empty list in `for_nodes` reads every node, as in the other libraries: check a list that can be empty before you ask.
-
-A boolean property is compared like any other: `p.active().equals(true)`. A count stands in front of a property in a comparison or a sum, `p.friends().size().gt(p.visits())`; behind one it is refused, because the wire would lose that it is a count.
-
-`in_transaction("…")` is the last step of a query.
-
-**A path inside `some`, `every`, `none` or an inner `where_` starts at the inner node.** The wire has no way to point back to the outer one: in `p.friends().some(|f| f.name().equals(p.name()))` the store reads both names off the friend, so this does not find people who have a friend with their own name. A select writes it, as core does. In the condition of an update or a delete it is refused, because other nodes would be changed or deleted: put what does not depend on the friend outside, `p.friends().some(…) & p.name().equals("Moa")`, or select the nodes, compare them in the program, and name the ones to change.
-
-`Triples` reads statements without a shape, `FieldSet` keeps selections to reuse, and `preload` takes over what a component needs.
-
-A `Context` stands for a node that is known where the query runs: `Person::context("user")` is written as that name. `.with_value("https://example.org/moa")` gives a copy that carries the node. There is no global store of contexts, so two requests cannot see the values of each other, and a query keeps the value it was given. Compare with the context itself where you can. A property of its own, `user.name()`, needs a context with a value, and the receiver looks it up on the shape that the query is about, not on that of the context: in `Author::query().where_(|a| a.name().equals(user.name()))`, where the user is a `Person`, it may refuse the query or read another property. Of a longer path, such as `user.best_friend().name()`, the wire keeps the last step only, and the receiver reads `name` off the user.
-
-A property of the type `Anything` can hold a node or a literal: compare it as a node, or through `literal()`, as in `n.source().literal().equals("a book")`.
-
-## Writing
+#### Counting
 
 ```rust
-Person::create(|p| {
-    (
-        p.name().set("Moa"),
-        p.best_friend().set(Person::node(|f| f.name().set("Kim"))),
-        p.friends().set([iri("https://example.org/semmy")]),
-    )
-});
-
-Person::update(|p| {
-    (
-        p.hobby().unset(),
-        p.visits().set(p.visits() + 1),
-        p.friends().add(iri("https://example.org/jinx")),
-        p.friends().remove(iri("https://example.org/semmy")),
-    )
-})
-.for_("https://example.org/moa");
-
-Person::upsert(|p| p.name().set("Moa")).for_("https://example.org/moa");
-Person::delete_where(|p| p.visits().lt(1));
+let total: u64 = Person::count().await?;
+let matching = Person::query().where_(|p| p.name().equals("Semmy")).count().await?;
+let per_person: Vec<Row<u64>> = Person::select(|p| p.knows().size()).await?;
+let is_there: bool = Person::exists("https://my.app/node1").await?;
 ```
 
-An update, an upsert or a delete has one target: a node, all of them, or a condition. A second one is refused, also a second `for_node`, so that none is lost without a word; in TypeScript core the later one counts. Only conditions add up.
+#### Grouping and aggregates
 
-An id given as a string is a whole IRI. `"ex:moa"` makes the full IRI, with a prefix that you gave to `register_prefix`; the string `"ex:moa"` alone is refused then, and so is `"moa"`. `iri("…")` is written as it is given, for a store with other ids.
+```rust
+let per_hobby = Person::select(|p| fields! { hobby: p.hobby(), n: expr::count() })
+    .where_(|p| p.name().is_defined())
+    .group_by(["hobby"])
+    .await?;
 
-Named graphs with their content are shapes too: `DraftGraph::create("urn:draft").with_content(Content::turtle("…"))`.
+let latest = Person::select(|p| fields! { friend: p.best_friend(), last: p.birth_date().max() })
+    .group_by(["friend"])
+    .having("last", |last| last.gt(Date::new(2000, 1, 1).expect("a day")))
+    .order_by_desc(["last"])
+    .limit(10)
+    .await?;
+```
+
+A group has no `id`.
+
+#### Node types (`types()`)
+
+```rust
+let things = Person::select(|p| (p.name(), p.types())).await?;
+let per_type = Person::select(|p| fields! { kind: p.types(), n: expr::count() }).group_by(["kind"]).await?;
+let of_class = Person::query().where_(|p| p.types().equals(ex::Employee)).exists().await?;
+```
+
+#### Triples reads (no shape)
+
+```rust
+let draft = DraftGraph::read_content("https://my.app/draft").limit(1001).await?;
+let staged = Triples::for_node("https://my.app/node1").from("https://my.app/import").exec_on(&dataset).await?;
+let refs = Triples::to_node("https://my.app/node1").exec_on(&dataset).await?;
+let used = Triples::to_any_of([ex::Employee, ex::Dog]).with_predicate(rdf::type_).from("https://my.app/data");
+let used = used.exec_on(&dataset).await?;
+```
+
+#### Custom result formats
+
+```rust
+let custom = Person::select(|p| {
+    fields! { name_is_moa: p.name().equals("Moa"), num_friends: p.knows().size() }
+})
+.await?;
+```
+
+#### Computed expressions
+
+```rust
+let with_len = Person::select(|p| fields! { name: p.name(), name_len: p.name().strlen() }).await?;
+let with_age = Person::select(|p| {
+    fields! {
+        name: p.name(),
+        age_in_months: p.age().times(12),
+        age_plus_ten: (p.age() + 10) * 2,
+    }
+})
+.await?;
+let upper = Person::select(|p| {
+    fields! { shout: p.name().ucase(), greeting: p.name().concat(" says hello") }
+})
+.await?;
+let birth_year = Person::select(|p| fields! { year: p.birth_date().year() }).await?;
+```
+
+Operators have the precedence of Rust; the methods go from left to right, as in core.
+
+| Type | Methods |
+| --- | --- |
+| **Numeric** | `plus`, `minus`, `times`, `divide` (or `+ - * /`), `abs`, `round`, `ceil`, `floor`, `power` |
+| **String** | `concat`, `contains`, `starts_with`, `ends_with`, `substr`, `substr_len`, `before`, `after`, `replace`, `replace_with_flags`, `ucase`, `lcase`, `strlen`, `encode_for_uri`, `matches`, `matches_with_flags` |
+| **Date** | `year`, `month`, `day`, `hours`, `minutes`, `seconds`, `timezone`, `tz` |
+| **Boolean** | `and`, `or`, `not` (or `& \| !`) |
+| **Comparison** | `equals`, `not_equals`, `gt`, `gte`, `lt`, `lte`, `one_of`, `not_one_of` |
+| **Null-handling** | `is_defined`, `is_not_defined`, `default_to` |
+| **Type** | `str`, `iri`, `is_iri`, `is_literal`, `is_blank`, `is_numeric`, `lang`, `datatype` |
+| **Hash** | `md5`, `sha256`, `sha512` |
+| **Aggregates** | `min`, `max`, `count_distinct`; `size` on what has several values |
+| **A relation** | `equals`, `one_of`, `not_one_of`, `is_defined`, `is_not_defined`, `str`, `is_iri`, `is_blank`, `select`, `select_all`, `as_`, `types`, `label`, `preload_for` |
+| **A relation with several values** | `equals`, `some`, `every`, `none`, `size`, `where_`, and to select from it the same |
+
+A boolean property is compared like any other: `p.is_real_person().equals(true)`.
+
+#### Expression-based WHERE filters
+
+```rust
+let long_names = Person::select(|p| p.name()).where_(|p| p.name().strlen().gt(5)).await?;
+let young = Person::select(|p| p.name()).where_(|p| p.age().plus(10).lt(100)).await?;
+let both = Person::select(|p| p.name()).where_(|p| p.name().strlen().gt(3) & p.age().gt(18)).await?;
+let nested = Person::select(|p| p.name()).where_(|p| p.best_friend().name().strlen().gt(3)).await?;
+Person::update(|p| p.status().set("archived")).where_(|p| p.age().plus(10).gt(65)).await?;
+```
+
+A count stands in front of a property in a comparison or a sum, `p.knows().size().gt(p.age())`; behind one it is refused, because the wire would lose that it is a count.
+
+#### The module `expr`
+
+```rust
+Person::update(|p| p.last_seen().set(expr::now())).for_("https://my.app/node1").await?;
+let labeled = Person::select(|p| {
+    fields! { label: expr::if_then(p.age().gt(18), "adult", "minor") }
+})
+.await?;
+let display = Person::select(|p| {
+    fields! { display: expr::first_defined((p.hobby(), p.name(), "Unknown")) }
+})
+.await?;
+```
+
+#### Query as (type casting to a sub shape)
+
+```rust
+let guards = Person::select(|p| p.pets().as_::<Dog>().guard_dog_level()).await?;
+```
+
+#### Minus (exclusion)
+
+```rust
+let non_employees = Person::select(|p| p.name()).minus_shape::<Employee>().await?;
+let no_hobby = Person::select(|p| p.name()).minus(|p| p.hobby()).await?;
+let sparse = Person::select(|p| p.name()).minus(|p| (p.hobby(), p.nick_names())).await?;
+let unnamed = Person::select(|p| p.name()).minus(|p| p.best_friend().name()).await?;
+let no_chess = Person::select(|p| p.name()).minus(|p| p.hobby().equals("Chess")).await?;
+let named = Person::select(|p| p.name()).minus(|p| p.is_blank()).await?;
+```
+
+#### Sorting, limiting, one
+
+```rust
+let sorted = Person::select(|p| p.name()).order_by(|p| p.name()).await?;
+let oldest = Person::select(|p| p.name()).order_by_desc(|p| (p.age(), p.name())).await?;
+let limited = Person::select(|p| p.name()).limit(1).await?;
+let single: Option<Row<String>> = Person::select(|p| p.name()).one().await?;
+let page3 = Person::select(|p| (p.name(), p.nick_names())).order_by(|p| p.name()).limit(20).offset(40).await?;
+```
+
+A second `order_by` replaces the first.
+
+#### Query context
+
+```rust
+let user = Person::context("user").with_value("https://my.app/user1");
+let ctx = Person::select(|p| p.name()).where_(|p| p.best_friend().equals(&user)).await?;
+```
+
+A context is a value, written by its name where that is enough. There is no store of contexts for the whole program, so two requests cannot see the values of each other. Compare with the context itself where you can. A property of its own, `user.name()`, needs a context with a value, and the receiver looks it up on the shape that the query is about, not on that of the context. Of a longer path, `user.best_friend().name()`, the wire keeps the last step only.
+
+#### Preload
+
+```rust
+let card = Person::fields(|p| (p.name(), p.hobby()));
+let preloaded = Person::select(|p| (p.hobby(), p.best_friend().preload_for(&card))).await?;
+```
+
+#### Create
+
+```rust
+let created = Person::create(|p| {
+    (
+        p.name().set("Alice"),
+        p.best_friend().set(Person::node(|f| f.name().set("Kim"))),
+        p.knows().set([iri("https://my.app/node1")]),
+        p.steps().set(["wake", "work", "sleep"]),
+    )
+})
+.await?;
+println!("{}", created.id);
+```
+
+`Person::node` describes a node that is created along with it. A `List`, such as `steps`, keeps its order and is written as a whole.
+
+#### Update
+
+```rust
+let updated = Person::update(|p| p.name().set("Alicia")).for_("https://my.app/node1").await?;
+
+Person::update(|p| (p.name().set("Bob"), p.age().set(p.age() + 1))).for_("https://my.app/node1").await?;
+Person::update(|p| p.hobby().set(p.best_friend().name().ucase())).for_("https://my.app/node1").await?;
+Person::update(|p| p.hobby().unset()).for_("https://my.app/node1").await?;
+
+Person::update(|p| p.status().set("archived")).where_(|p| p.status().equals("inactive")).await?;
+Person::update(|p| p.is_real_person().set(true)).for_all().await?;
+
+Person::update(|p| p.knows().set([iri("https://my.app/person2")])).for_("https://my.app/person1").await?;
+Person::update(|p| {
+    (p.knows().add(iri("https://my.app/person2")), p.knows().remove("https://my.app/person3"))
+})
+.for_("https://my.app/person1")
+.await?;
+
+Person::upsert(|p| p.name().set("Moa")).for_("https://my.app/moa").await?;
+```
+
+An update, an upsert or a delete has one target: a node, all of them, or a condition. A second one is refused, so that none is lost without a word. Only conditions add up.
+
+#### Delete
+
+```rust
+let gone = Person::delete("https://my.app/node1").await?;
+println!("{} deleted", gone.count);
+Person::delete(["https://my.app/node1", "https://my.app/node2"]).await?;
+Person::delete_all().await?;
+Person::delete_where(|p| p.status().equals("inactive")).await?;
+
+// Nodes of any type, in a dataset that supports it.
+Resource::delete(["https://my.app/node1"]).exec_on(&dataset).await?;
+```
+
+### Ids
+
+An id given as a string is a whole IRI, or a name with a [loaded prefix](#prefixes-one-map-per-app). Anything else is refused. `iri("…")` is written as it is given, for a store with other ids.
+
+### Inner nodes
+
+**A path inside `some`, `every`, `none` or an inner `where_` starts at the inner node.** The wire has no way to point back to the outer one: in `p.knows().some(|f| f.name().equals(p.name()))` the store reads both names off the friend. A select writes it, as core does. In the condition of an update or a delete it is refused, because other nodes would be changed or deleted: put what does not depend on the friend outside, `p.knows().some(…) & p.name().equals("Moa")`.
+
+## Queries made at run time
+
+Selects are values: clone them, pass them on, add to them. Fields can be given by name, and a shape by its IRI:
+
+```rust
+let query = Select::from_shape("https://linked.cm/shape/people/Person")
+    .select_fields(["name", "knows.name"])
+    .where_(|p| p.value("name").equals("Semmy"))
+    .limit(10);
+```
+
+`FieldSet` keeps a selection to use again, and can be put together:
+
+```rust
+let base = FieldSet::labels::<Person>(["name"]);
+let detail = base.add(["hobby", "birthDate"]).remove(["birthDate"]);
+let people = Person::query().select_fields(&FieldSet::merge([&base, &detail])).await?;
+```
+
+### Shape catalogs
+
+The registry holds one shape per IRI. A program that serves several projects, whose shapes share IRIs and differ in what they declare, reads them into a `ShapeCatalog` for each:
+
+```rust
+let branch = ShapeCatalog::from_json("project-1#main", shapes)?;
+let query = Select::from_shape(branch.shape("https://example.org/shape/Person")?).select_fields(["name"]);
+```
+
+A query made with a shape of a catalog finds all other shapes in that catalog. A catalog stays in memory until the program ends; one with the same name and content is not kept twice.
 
 ## When something is wrong
 
-The compiler refuses values of the wrong kind, properties a shape does not have and declarations that contradict themselves. What it cannot see, such as a text that is too long for its property, a filter that the format would lose or a condition that nests deeper than `MAX_DEPTH`, is an error of `to_json()`, which names everything that is wrong. Building a query never fails and never panics.
+The compiler refuses values of the wrong kind, properties a shape does not have and declarations that contradict themselves. It warns of a query that is never sent. What it cannot see, such as a text that is too long for its property, a filter that the format would lose or a condition that nests deeper than `MAX_DEPTH`, is an error of sending it, or of `to_json()`, and nothing is sent. The error names everything that is wrong. Building a query never fails and never panics.
 
-## Shapes known only at run time
-
-```rust
-use linked_core::{registry, Select};
-
-registry::register::<Person>()?;
-let query = Select::from_iri("https://linked.cm/shape/people/Person")
-    .select_fields(["name"])
-    .where_(|p| p.value("name").equals("Moa"));
-```
-
-Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to, and a tuple registers several: `registry::register::<(Person, Invoice)>()?`. Two different shapes with one IRI are an error that names both types.
-
-Queries on types need it in one case only: a condition on a relation that is declared with `class` instead of a shape. What is written depends on the shape of that class, so the condition is refused while no such shape is registered; a cast to the shape is no registration. If the class has none, say so with `registry::class_without_shape("https://example.org/Topic")`.
-
-## Sending
-
-Implement `Dataset` over whatever your store speaks, and `send` queries to it:
-
-```rust
-use linked_core::{prelude::*, Dataset, Request};
-
-struct Endpoint;
-
-impl Dataset for Endpoint {
-    type Error = std::io::Error;
-
-    async fn send(&self, request: Request) -> Result<String, Self::Error> {
-        // Post `request.json` with a client of your choice.
-        Ok("[]".to_owned())
-    }
-}
-
-async fn names(store: &Endpoint) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(Person::select(|p| p.name()).send(store).await?)
-}
-```
+`ExecError` says why there is no answer; a failure is never an empty one.
 
 ## Shapes in a store
 
-`registry::shapes()` lists what is registered; `registry::current()` is a `Registry` that finds shapes by IRI, class, package and inheritance. A shape can be written as SHACL in Turtle, and has a hash that changes with what it declares. The text and the hash are the same in every library of this family. `Turtle::package` gives `None` for a package that has no registered shape.
+`registry::shapes()` lists what is registered; `registry::current()` is a `Registry` that finds shapes by IRI, class, package and inheritance. A shape can be written as SHACL in Turtle, and has a hash that changes with what it declares. The text and the hash are the same in every library of this family.
 
 ```rust
 use linked_core::{registry, ShapeData, Turtle};
 
-let turtle = Turtle::new().prefix("ex", "https://example.org/").shapes([Person::shape()])?;
+let turtle = Turtle::new().prefix("ex", ex::NAMESPACE).shapes([Person::shape()])?;
 let package = Turtle::new().package(&registry::current(), "@example/people")?;
 let hash = ShapeData::from(Person::shape()).hash()?;
 ```
@@ -234,43 +673,42 @@ let hash = ShapeData::from(Person::shape()).hash()?;
 A sync writes the registered shapes to a store as data. It reads the stored hashes first and gives a task for each shape that changed:
 
 ```rust
-for task in registry::current().sync_shapes().tasks(&store).await? {
+for task in registry::current().sync_shapes().tasks().await? {
     println!("{}", task.shape());
-    task.run(&store).await?;
+    task.run().await?;
 }
 ```
 
-`sync_shape(iri)` is for one shape, and `.force()` writes unchanged ones too. Shapes that the store has and the registry has not stay, unless `.orphans(Orphans::OwnedNamespaces)` or `Orphans::All` says otherwise. **Those delete data.** A shape that this program did not register looks like one that is gone: `Orphans::All` is for the only program that writes shapes to the store, with every shape registered, and `Orphans::OwnedNamespaces` still deletes the rest of a package that is registered in part.
+**This sync does not work through a data server**, which refuses to create a shape under its own IRI (403) and to replace one while others point to it (400): the error of the task says so. It is for a dataset that writes to a store itself.
 
-To see what a sync covers, list `registry::shapes()`: those are its shapes, with the built-in ones, and every other shape of the store is an orphan. With only the built-in shapes registered, `Orphans::All` is refused, and `OwnedNamespaces` deletes nothing.
-
-```rust
-for shape in registry::shapes().iter().filter(|shape| !shape.is_built_in()) {
-    println!("{}", shape.id());
-}
-```
+`sync_shape(iri)` is for one shape, and `.force()` writes unchanged ones too. Shapes that the store has and the registry has not stay, unless `.orphans(Orphans::OwnedNamespaces)` or `Orphans::All` says otherwise. **Those delete data.** A shape that this program did not register looks like one that is gone: `Orphans::All` is for the only program that writes shapes to the store, with every shape registered, and `Orphans::OwnedNamespaces` still deletes the rest of a package that is registered in part. With only the built-in shapes registered, `Orphans::All` is refused.
 
 Without `async`, `plan()` gives the queries to send, and takes the answers:
 
 ```rust
 let mut plan = registry::current().sync_shapes().plan()?;
 while let Some(read) = plan.request() {
-    let answer = post(&read.json);
-    plan.answer(&answer)?;
+    let answer = post(read.json());
+    plan.answer(answer)?;
 }
 for task in plan.into_tasks() {
     for write in task.requests()? {
-        post(&write.json);
+        post(write.json());
     }
 }
 ```
 
+## Not included
+
+SPARQL, stores (one in memory too), file storage, live queries, and the server side.
+
 ## The contract
 
-`WIRE_VERSION` is the version of the format that this library writes. `contract.lock.json` pins the contract in `../contract` it is tested against: a test fails when the contract changes, and the suite fails when a case has no query here or another JSON. To move to a new contract, change the digest and add the missing cases. [FEATURES.md](FEATURES.md) lists the features.
+`WIRE_VERSION` is the version of the format that this library writes. `contract.lock.json` pins the contract in `../contract` it is tested against: a test fails when the contract changes, and the suite fails when a case has no query here or another JSON. [FEATURES.md](FEATURES.md) lists the features.
 
 ```sh
-cargo test --all-features
+cargo test --workspace --all-features
+cargo test -p linked-core --no-default-features --test refused
 cargo clippy --all-targets --all-features -- -D warnings
 ```
 

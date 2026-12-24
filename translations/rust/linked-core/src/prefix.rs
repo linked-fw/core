@@ -69,7 +69,8 @@ impl PrefixMap {
     }
 
     /// The prefix of a namespace, or of the namespace an IRI is in.
-    pub fn get_prefix(&self, iri: &str) -> Option<&str> {
+    pub fn get_prefix(&self, iri: impl AsRef<str>) -> Option<&str> {
+        let iri = iri.as_ref();
         get(&self.prefixes, iri).or_else(|| Some(self.find(iri)?.0))
     }
 
@@ -80,14 +81,14 @@ impl PrefixMap {
     }
 
     /// The short form of an IRI, `schema:name`, when it has one that SPARQL and Turtle can read.
-    pub fn to_prefixed(&self, iri: &str) -> Option<String> {
-        let (prefix, local) = self.find(iri)?;
+    pub fn to_prefixed(&self, iri: impl AsRef<str>) -> Option<String> {
+        let (prefix, local) = self.find(iri.as_ref())?;
         is_local_name(local).then(|| format!("{prefix}:{local}"))
     }
 
     /// As [`to_prefixed`](Self::to_prefixed); an IRI without a short form stays as it is.
-    pub fn to_prefixed_if_possible(&self, iri: &str) -> String {
-        self.to_prefixed(iri).unwrap_or_else(|| iri.to_owned())
+    pub fn to_prefixed_if_possible(&self, iri: impl AsRef<str>) -> String {
+        self.to_prefixed(&iri).unwrap_or_else(|| iri.as_ref().to_owned())
     }
 
     /// The full IRI of a name with a prefix. A full IRI stays as it is, and an unknown prefix is an
@@ -174,17 +175,17 @@ impl Prefix {
     }
 
     /// See [`PrefixMap::get_prefix`].
-    pub fn get_prefix(iri: &str) -> Option<String> {
+    pub fn get_prefix(iri: impl AsRef<str>) -> Option<String> {
         in_use(|map| map.get_prefix(iri).map(str::to_owned))
     }
 
     /// See [`PrefixMap::to_prefixed`].
-    pub fn to_prefixed(iri: &str) -> Option<String> {
+    pub fn to_prefixed(iri: impl AsRef<str>) -> Option<String> {
         in_use(|map| map.to_prefixed(iri))
     }
 
     /// See [`PrefixMap::to_prefixed_if_possible`].
-    pub fn to_prefixed_if_possible(iri: &str) -> String {
+    pub fn to_prefixed_if_possible(iri: impl AsRef<str>) -> String {
         in_use(|map| map.to_prefixed_if_possible(iri))
     }
 

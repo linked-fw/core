@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["linked-core", "linked-core-derive"]
+members = ["linked-core", "linked-core-derive", "examples/billing"]
 
 [workspace.package]
 version = "0.1.0"

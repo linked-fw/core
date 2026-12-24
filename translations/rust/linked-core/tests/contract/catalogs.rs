@@ -140,7 +140,11 @@ impl Run {
     fn step(&mut self, step: &Value) -> Result<(), String> {
         let scope = &step["in"];
         let differs = |own: Value| {
-            (own != step["value"]).then(|| Err(format!("{own}, not {}", step["value"]))).unwrap_or(Ok(()))
+            if own == step["value"] {
+                Ok(())
+            } else {
+                Err(format!("{own}, not {}", step["value"]))
+            }
         };
         self.selects.push(None);
         match text(step, "do") {

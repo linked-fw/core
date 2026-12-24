@@ -1,5 +1,7 @@
 //! FEATURES.md has the features of the contract, in its order, and says of each what the suite does.
 
+use std::collections::BTreeSet;
+
 use crate::contract;
 
 #[test]
@@ -7,9 +9,14 @@ fn features_md_lists_the_features_of_the_contract() {
     let text = contract::read(&contract::workspace().join("FEATURES.md"));
     let features = contract::json("features.json");
     let features = features["features"].as_array().expect("features");
-    for layer in ["dsl", "shapes"] {
+    let layers: BTreeSet<_> = features.iter().filter_map(|feature| feature["layer"].as_str()).collect();
+    assert!(layers.contains("dsl") && layers.contains("shapes"));
+    for layer in layers {
         let title = format!("Layer `{layer}`");
-        let section = text.split("\n## ").find(|section| section.starts_with(&title)).expect("the layer");
+        let section = text
+            .split("\n## ")
+            .find(|section| section.starts_with(&title))
+            .unwrap_or_else(|| panic!("no section on {layer}"));
         let rows: Vec<Vec<&str>> = section
             .lines()
             .filter(|line| line.starts_with("| `"))

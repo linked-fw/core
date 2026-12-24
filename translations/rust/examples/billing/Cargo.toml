@@ -1,0 +1,17 @@
+[package]
+name = "billing-example"
+description = "An app with an ontology, shapes with restrictions, and two data servers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+linked-core = { path = "../../linked-core" }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true
