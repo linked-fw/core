@@ -141,6 +141,14 @@ Aggregates are computed fields: `["count", x]` (a count always counts distinct v
 with `where` and `whereIndex` when it counts a filtered relation;
 any other `aggregation` value is refused.
 
+In a condition or a computed value a count is the S-expr `["count", {"@path": "friends"}]`, for each
+row's own node: `"where": [">", ["count", {"@path": "friends"}], 1]`. It may stand in the `where` of
+a select, count, ask, update or delete, and in a quantifier's condition. It has no form for a
+filtered relation there.
+
+A comparison with a missing value is false, and its `not` is true: a reader keeps the nodes without
+a hobby for `{"not": {"hobby": "Chess"}}`, and `every` fails for a member without the value.
+
 ## Paths
 
 A **path** is a dotted string of property labels: `"name"`, `"bestFriend.name"`,
@@ -376,7 +384,8 @@ access on it uses `@path` (the same dotted-path syntax):
 ```
 
 The marker carries no shape, so a `@path` on it is read from the shape the query (or the quantifier)
-reads. A context whose property is not of that shape is written with a cast to its own.
+reads. A context whose property is not of that shape is written with a cast to its own. The path is one
+property, after at most one cast: a longer one is refused when it is written.
 
 The marker appears anywhere a node id can: the select `subject`, the update `targetId`, a delete
 `id`, a mutation field value, and as a condition value or expression operand.

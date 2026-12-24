@@ -25,6 +25,7 @@ CONDITION  { "name":"Alice" }                       equals (implicit)
            { "name":"Alice", "age":{">":18} }       AND across keys
            { "and":[…] } | { "or":[…] } | { "not":<cond> }
            { "rel.some":<cond> } | "rel.every" | "rel.none"   quantifier over a relation
+           [ ">", ["count", {"@path":"rel"}], 1 ]   a number of values
            [ "op", <operand>, … ]                   S-expr: any computed/chained expr
                                                     (e.g. [">", ["STRLEN", {"@path":"name"}], 5])
 

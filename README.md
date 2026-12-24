@@ -1108,6 +1108,25 @@ A callback on a relation (`some`, `every`, `none`, a relation's `where` or `sele
 argument only. A path of an outer node inside it, `p.knows.some((f) => f.name.equals(p.name))`, has
 no form in a query and is refused; a query context (`getQueryContext('user').name`) may be used.
 
+`every` also holds for a node without any value for the relation; add `.and(p.knows.some(…))` or
+`.and(p.knows.size().gt(0))` to ask for one.
+
+#### Missing values in a condition
+
+A comparison with a value the node does not have is false, and its negation is true. So `.not()`
+keeps the nodes without the value, `every` fails for a member without it, and an `or` holds when
+one of its sides does, also for a node that lacks what the other side reads:
+
+```typescript
+// Everybody but the chess players called Moa, also a person without a hobby.
+const others = await Person.select((p) => p.name).where((p) =>
+  p.name.equals('Moa').and(p.hobby.equals('Chess')).not(),
+);
+```
+
+`p.hobby.neq('Chess')` is a comparison too: it is false for a person without a hobby. A computed
+value in a select (`p.hobby.strlen()`) stays `null` there.
+
 #### Outer where chaining
 ```typescript
 const outer = await Person.select((p) => p.knows).where((p) =>
@@ -1138,8 +1157,20 @@ const matching = await Person.select().where((p) => p.name.equals('Semmy')).coun
 const perPerson = await Person.select((p) => p.knows.size());
 ```
 
-A filter on the relation counts what it keeps: `p.knows.where((f) => f.name.equals('Moa')).size()`.
-Where a filter cannot be carried, such as in a computed value or in `minus`, the query is refused.
+A filter on the relation counts what it keeps: `p.knows.where((f) => f.name.equals('Moa')).size()`,
+as a field of a select. In a condition, a computed value or `minus` a filtered path has no form, and
+the query is refused.
+
+An unfiltered `.size()` is a number like any other: compare it in a `where` (also of a count, an
+`exists()`, an update or a delete), in the callback of `some` or `every`, give it to a computed value (`p.age.minus(p.knows.size())`),
+or select it beside the relation it counts. It always counts all values of that one node, whatever
+the query filters:
+
+```typescript
+const social = await Person.select((p) => ({names: p.knows.name, total: p.knows.size()})).where((p) =>
+  p.hobby.equals('Chess').and(p.knows.size().gt(1)),
+);
+```
 
 A count resolves to a real number and **rejects on failure** — it never reports an unreachable store
 as `0`. `.toCount()` gives you the count query itself, for a router that forwards
@@ -1526,6 +1557,11 @@ const ctx = await Person.select((p) => p.name).where((p) =>
 );
 ```
 
+A context's own property can be compared with and selected (`getQueryContext('user').name`): it is
+the user's, never the selected node's. A path of more steps (`user.bestFriend.name`), and a callback
+on a context's relation (`user.knows.some(…)`), have no form in a query and are refused; set a
+context of its own for the node in between.
+
 #### Preload
 Preloading appends another query to the current query so the combined data is loaded in one round-trip. This is helpful when rendering a nested tree of components and loading all data at once.
 
@@ -1631,13 +1667,13 @@ const addRemoveFriends = await Person.update({
   },
 }).for({id: 'https://my.app/person1'});
 ```
-This returns an object with the added and removed items
+This returns an object with the added and removed items; both are always there, empty when there is nothing
 ```json
 {
   id: "https://my.app/person1",
   knows: {
-    added?: [{id:"https://my.app/person2"},
-    removed?: [{id:"https://my.app/person3"}],
+    added: [{id:"https://my.app/person2"}],
+    removed: [{id:"https://my.app/person3"}],
   }
 }
 ```

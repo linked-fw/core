@@ -1,9 +1,9 @@
 ---
 date: 2026-12-24
 summary: >
-  Fixes 21 findings of the DSL-JSON encoder list (backlog 121): lost filters, targets, counts and
-  transaction ids, outer paths read as the member's, envelopes core could not read back, what shape
-  sync stores, and validation depth. Wire stays 1.10; `SHAPE_HASH_VERSION` is 6. Major.
+  Fixes 28 findings of the DSL-JSON encoder list (backlog 121): lost filters, targets, counts and
+  transaction ids, outer paths read as the member's, envelopes core could not read back, wrong rows
+  for counts, computed fields and missing values, what shape sync stores, and validation depth. Wire stays 1.10; `SHAPE_HASH_VERSION` is 6. Major.
 packages: [core]
 ---
 
@@ -11,11 +11,13 @@ packages: [core]
 
 The findings are numbered as in `docs/backlog/121-dsl-json-encoder-findings.md`, which comes with the
 wire contract (its case names are used below). Each was reproduced by a test that fails on `main`
-before it was fixed; all of them reproduced.
+before it was fixed; all of them reproduced. Findings about answers were run on an in-process
+SPARQL engine (`oxigraph`, a new dev dependency), and conditions are compared with a plain JavaScript
+evaluator over generated queries (`src/tests/conditions-against-javascript.test.ts`, seeded).
 
 ## PR
 
-**Title:** Queries keep every filter, target and count; envelopes read back; shapes are stored as declared
+**Title:** Queries keep every filter, target and count, and answer them right; envelopes read back; shapes are stored as declared
 
 ### Summary
 
@@ -23,7 +25,13 @@ A query could lose part of what it said without a word. A second `.where()` repl
 and `.where` replaced each other on a write, a filtered `.size()` counted everything, a path of an outer
 node was read from the member, and a step after `inTransaction` left the transaction. Each of these is
 now written correctly, or refused when a query has no form for it. Envelopes core wrote and could not
-read back now read back. Shape sync stores the paths, pattern flags, language constraints and
+read back now read back.
+
+Some queries were written well and answered wrongly. A count in a condition mixed with other conditions
+found nothing, a computed field of a sub-select stood on the root with one value for all members, two fields
+on one relation lost values, and a missing value made `not`, `or` and `every` wrong. A count in a condition,
+in a computed value or beside a field of its relation is now computed per node, apart from the rows. A
+comparison with a missing value is false and its negation true, as `InMemoryDataset` has it. Shape sync stores the paths, pattern flags, language constraints and
 disallowed properties the code declares, and no longer deletes a shape it then fails to write.
 Validation checks nested data at every level.
 
@@ -39,22 +47,30 @@ that ran with a silently wrong meaning now throw or return other results.
 - Encoding: filters and counts in computed values, conditions, quantifiers and preloads; casts in computed
   fields, sort keys and mutation values; boolean properties as conditions; a context's own shape.
 - Shape sync, Turtle, validation: see the changeset.
-- README, `documentation/dsl-json.md`, `dsl-json-llm-prompt.md`, `intermediate-representation.md`.
+- IR: `entity_aggregate_expr` (an aggregate as a value of one entity), `entity` on a projected computed field,
+  `member` on `exists_expr`; every alias names one thing. A store that lowers the IR itself must handle them.
+- Results: fields on one relation, computed fields of members, `{added, removed}` of a set change.
+- Catalogs: a shape of a catalog reads the dataset pinned for its IRI, or for one it extends.
+- README, `documentation/dsl-json.md`, `dsl-json-llm-prompt.md`, `intermediate-representation.md`,
+  `sparql-algebra.md`.
 - Backlog 108 is resolved and removed.
 
 ### Verification
 
-- `npm test`: 170 suites passed, 19 skipped; 3021 tests passed, 624 skipped, 0 failed (`main`: 162 and
-  2929). The skipped ones are the live Fuseki tests, which were not run.
+- `npm test`: 174 suites passed, 19 skipped; 3077 tests passed, 624 skipped, 0 failed (`main`: 162 and
+  2929). The skipped ones are the live Fuseki tests, which were not run. Their fixture queries were run on
+  the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
-- The wire contract's 1349 cases were generated against this build: 14 query cases differ and 10 shape
-  cases differ, each explained under "Contract cases that change"; 71 more differ only in the hash.
+- The wire contract (`ba27a9f`, 1870 cases) was generated against this build: 31 cases differ, each explained
+  under "Contract cases that change"; 74 more differ only in the hash.
+- Every `dsl` case was run on the contract's reference server. Five that failed there now answer; none that
+  answered fails.
 
 ### Follow-ups
 
 - The contract branch must be regenerated (`npm run contract:update`, a new `CONTRACT_REVISION`), and the
   language libraries follow the changed cases.
-- `user.bestFriend.name` on a query context reads `user`'s own `name` (see "Newly found", item 1).
+- The backlog under "Left".
 
 ## Per finding
 
@@ -83,17 +99,36 @@ shape, the bytes are as before. A cast names a shape by its label, as everywhere
 
 An older envelope that lacks the cast still reads as it always did, on the query's shape.
 
+Three more of the same kind, found on the way:
+
+- `getQueryContext('user').bestFriend.name` kept its last step only and was compared as `user`'s own `name`
+  (`context/path-nested`). The wire has one property there, so a longer path is refused.
+- A context's property selected as a field read the selected node's own property. It is now a computed field
+  with the context's value.
+- `user.friends.some(…)` was written as a path of the queried node, so a delete could match wrong nodes. It is
+  refused; `user.as(Employee).department` keeps its context.
+
 ### 6, 31, 32. Lost filters and counts
 
 - `p.friends.where(…).size()` is written as the relation's `aggregation: "count"` with `where` and
   `whereIndex`. The field already had all three members.
-- `.size()` as an argument (`p.age.gt(p.friends.size())`, an update's new value, `oneOf`) is written as a count.
+- `.size()` as an argument (`p.age.gt(p.friends.size())`, `oneOf`) is written as a count.
 - A filter before `some`, `every`, `none` or an implicit `some` becomes part of the quantifier's condition; one
   before `preloadFor` is kept.
-- A filter with no form where it stands (a computed value, a comparison, `minus`, an earlier relation of a
-  quantifier) is refused.
+- A filter with no form where it stands is refused: a filtered path or a filtered `.size()` in a condition, a
+  computed value, an update or `minus`, a filter before an implicit `some` on a further path
+  (`p.friends.where(…).hobby.equals('Go')`), and one on an earlier relation of a quantifier. An aggregate as
+  an update's value is refused too, as before.
+- `where` on a relation returns a filtered copy. It changed the relation object itself, so a filter leaked to
+  every other use of `friends` in `({friends}) => …`.
 - In SPARQL, a filtered relation is counted over its own traversal, so an unfiltered count or field beside
   it is not filtered.
+
+**How a count is answered.** `where(a.and(p.friends.size().gt(1)))` put the whole condition in `HAVING`, where the
+other properties are not bound, and found nothing; two `where` calls did the same. `p.age.gt(p.scores.size())`
+and a count in a quantifier or a computed value were wrong or invalid SPARQL. An aggregate outside a grouped select
+is now a value of one entity (`entity_aggregate_expr`), computed in a sub-select of its own. So it also works
+in `minus` and in the condition of a count or an ask, where it was refused.
 
 An older reader accepts a filtered count and counts everything, as it did when the filter was not sent.
 
@@ -102,7 +137,8 @@ Left of 6: `.size().as(label)` still ignores the label.
 ### 15. A path of an outer node
 
 `p.friends.some((f) => f.name.equals(p.name))` was written as `{"name":{"@path":"name"}}`: true for every
-friend with a name. The wire and the IR have no reference to an outer node, so the path is refused in the
+friend with a name. The same held for the `orderBy` callback of a sub-select, which also read a path of
+several steps as its last one; both are refused. The wire and the IR have no reference to an outer node, so the path is refused in the
 callback of a quantifier, an inline filter and a sub-select. The callback's own paths, its casts and query
 contexts are allowed.
 
@@ -119,6 +155,9 @@ All four change stored data, and share `SHAPE_HASH_VERSION` 6.
 
 A property that is required in the parent and disallowed in the sub-shape can never conform. That was so
 already when `maxCount` was stated.
+
+A shape that cannot be written (an unknown prefix, a negated path) is now named in the error, since one of
+them stops the whole plan of `syncShapes`.
 
 ### 1, 2, 47 (and 5 in part, 57). Envelopes core could not read back
 
@@ -137,19 +176,72 @@ Left of 5: an empty selection is still written again without `fields`.
 ### 61, 53, 55. Shape sync and validation
 
 - 61 (found by reading; confirmed with a fractional `order`): the create is built and serialized, which validates
-  it, before the delete is sent.
+  it, before the delete is sent. Building does not check IRIs, so those of `class`, `in`, `hasValue`, `equals` and the target class are
+  checked too.
 - 53: a store that answers `null` has no orphans.
 - 55 (found by reading; confirmed at 11 levels): the default depth is unbounded. An object that contains itself
-  is entered once. A `maxDepth` the caller gives still bounds the descent; what it leaves out is reported as
+  is entered once, and so is a description that several others share, for each shape it is checked against: its
+  results are reported once. The walk does not recurse, so depth costs no stack. A `maxDepth` the caller gives still bounds the descent; what it leaves out is reported as
   `sh:Info`, and `conforms` stays true.
 
 ### 13, 38, 36. Small ones
 
 - 13, 38: a context without a value in `{remove}` or `.forAll([…])` throws `UnresolvedContextError` when the
-  query is serialized or lowered; a read run with `exec()` resolves to `null`, as for a context elsewhere. The
+  query is serialized or lowered, also by a count and an ask; a read run with `exec()` resolves to `null`, as for a context elsewhere. The
   wire has room for an id only in those two places; carrying the reference would need a new wire version.
 - 36: `limit` and `offset` must be integers of 0 or more, on a select, a sub-select and in `fromJSON`. An older
   envelope with an invalid number is therefore refused where it is read; most stores refused it when it ran.
+
+### 62, 63, 64, and fields on one relation
+
+- 62: a computed field of a sub-select, `p.friends.select((f) => ({long: f.name.strlen()}))`, stood on the root
+  row with one value for all members. It belongs to its member now, and so does a count.
+- 63: a computed field over a nested path dropped the rows without that relation. They stay, with `null`.
+- `[p.friends.name, p.friends.size()]` lost a value under the shared key `friends`. A count or a computed field
+  beside a field of the same relation has its own variable. Two fields that would stand under one key, such as
+  two filters on one relation or a field named like the relation, are refused with a message that says what to do.
+- 64: the `expr.aggregates/arithmetic` cases, `where.size/in-quantifier` and `count/aggregate-where` were counts
+  without a group (see 6). `select.fields/duplicate`: the same field twice is one field.
+  `expr.fields/unnamed-list` has two computed fields with the one name `expr`: still refused, and the message
+  now says to name them.
+- Lowering used one alias (`a1`) for a path step and for a computed field, and the SPARQL layer renamed one of them
+  afterwards. The alias is unique in the IR now: a computed field is `a1_expr` or `a1_agg` where `a1` is a node.
+
+### 85. Missing values in `not`, `or` and `every`
+
+`not(name = 'Moa' and hobby = 'Go')` left out a person without a hobby, and `every` counted a member without the
+value as fitting. SPARQL makes a comparison with a missing value an error, whose negation is an error again.
+
+The meaning is now that such a comparison is false, and its negation true. A negated condition that can miss a
+value is written `!(COALESCE(…, false))`, and only what a condition cannot do without is required. The rule holds
+in a `where`, an inline filter, a quantifier, `having`, and the `where` of an update or delete, which therefore
+match the same nodes as the select. A computed value of a select stays `null`.
+
+This also ended two older wrong answers: an `or` or `not` over a relation dropped the nodes without that relation,
+and an inline filter that reads a further relation (`p.friends.where((f) => f.bestFriend.name.equals('Jinx'))`) could
+give a node members that were not its own.
+
+### 65. `add` with `remove` answers `null`
+
+Such a change now answers `{added, removed}`, both always arrays, as the types say.
+
+An overwrite still answers the plain array, while the README and the types name `updatedTo`. Changing it would
+break callers that read the array; left open.
+
+### 71, 74. Catalogs, and a term of OWL
+
+- 71: a shape of a `ShapeCatalog` goes to the dataset pinned for its IRI, or for the nearest shape it extends.
+- 74: `owl.DatatypeProperty` is added; `owl.DataProperty` stays for those who use it.
+
+## What changes for callers without an error
+
+- Rows: `every` and `not` as in 85; `isNotDefined()` on a path through a missing relation now includes the node;
+  `or` and `not` keep nodes that lack a relation. An update or delete by such a condition matches those nodes too.
+- Shape of the answer: computed fields and counts of a sub-select stand on their member, also without a plain field
+  beside them (`countLabel`). `p.friends.select((f) => ({n: f.friends.size(), name: f.name}))` gave `friends: []` and one
+  `n` on the root.
+- A root condition on a property that is also selected behind an inline filter no longer limits that field.
+- A nested count (`p.friends.friends.size()`) and a computed field answer for every node: 0 or `null`, not a missing row.
 
 ## Wire version and hashes
 
@@ -158,29 +250,39 @@ Left of 5: an empty selection is still written again without `fields`.
 | `WIRE_VERSION` | 1.10 | 1.10 |
 | `SHAPE_HASH_VERSION` | 5 | 6 |
 
+There is no new form on the wire. What has none is refused.
+
 ## Contract cases that change
 
-1349 cases, none missing. Queries:
+1870 cases, none missing. Queries, results and catalogs:
 
 | Case | Finding |
 |---|---|
 | `select.builder/where-replaced` | 46: both conditions |
 | `update.bulk/one-after-where` | 46: refused |
 | `context/path-other-shape` | 56 |
+| `context/path-nested` | 56: refused |
 | `select.inline-filter/count` | 6 |
 | `where.quantifiers/outer-path` | 15: refused |
 | `expr.fields/cast`, `expr.fields/sort-cast` | 1 |
 | `where.logic/boolean-property`, `-not`, `-or` | 2 |
 | `select.target/after-null`, `/several-after-null`, `/all-after-null`, `context/subject-set-after-null` | 47, 57 |
+| `results.writes/update-add-remove` (the answer) | 65 |
+| `catalogs.routing/same-iri`, `catalogs.routing/extends` | 71 |
 
 Shapes:
 
 | Case | Finding |
 |---|---|
 | `shape-hash.shapes/Trail`, `shape-sync.data/Trail`, `turtle.shapes/Trail`, `turtle.options/blank-nodes` | 23 |
+| `shape-sync.failures/negated-path`, `-all`, `-force` | the error names the shape |
 | `shape-hash.shapes/Entry`, `shape-sync.data/Entry`, `turtle.shapes/Entry`, `turtle.packages/package` | 23, 25 |
 | `shape-hash.shapes/Sealed`, `turtle.shapes/Sealed`, three `maxCount: 0` in `shapes-layer.json` | 43 |
-| 71 other `shape-hash.*` and `shape-sync.*` cases | the hash only: `SHAPE_HASH_VERSION` 6 |
+| 74 other `shape-hash.*` and `shape-sync.*` cases | the hash only: `SHAPE_HASH_VERSION` 6 |
+
+On the reference server these move from failing to answering: `count/aggregate-where`, `expr.aggregates/arithmetic`,
+`expr.aggregates/arithmetic-all`, `select.fields/duplicate`, `where.size/in-quantifier`. The answers of `where.logic/not-and`,
+`where.logic/not-or` and `fixtures.queries/where-expr-not` now include the person without a hobby (85).
 
 ## Decisions
 
@@ -193,23 +295,35 @@ Shapes:
 | Refuse outer paths | A new outer reference on the wire and in the IR | No reader has one; it is a feature, not a fix |
 | S-expr for a boolean condition | Teach the reader `{"@path": …}` as a condition | Older readers understand the S-expr |
 | An older envelope with `nullSubject` and a target reads nobody | Read the target | It keeps the meaning it had |
+| A comparison with a missing value is false, its negation true | SPARQL's error, which is neither | `InMemoryDataset` and JavaScript have it so, and `not` and `every` then mean what they say |
+| An aggregate is a value of its entity in the IR | Split the conjuncts over FILTER and HAVING | HAVING cannot hold an `or` or a quantifier, and counts are multiplied by other joins |
+| No new wire forms for a filtered count in a condition, a target with a filter, or an outer path | Add them, with version 1.11 | Each needs the builders, reader, IR and every language library. A small one for later: `["count", {"@path": "friends", "where": …, "whereIndex": 0}]` |
+| Two filters on one relation in a select are refused | Answer the second under its label | The answer has one key per relation; a second one is a feature |
+| `where(undefined)` adds nothing to a select and throws on a write | One rule for both | `main` ignored it on a select; on a write it could widen the match |
 | Unset context among ids throws | Carry `{"@ctx"}` in `subjects` and `@remove` | That needs a new version for a case that never worked |
 | Validation depth unbounded by default | Keep 10 with an `sh:Info` | A create or update looks at `conforms` only, so the bad data would still be written |
 | `sh:Info` for an explicit `maxDepth` | A violation | The caller asked for the bound |
 
 ## Left
 
-Not fixed, as agreed: 3, 4, 7–12, 16–22, 24, 26–30, 33–35, 37, 39–42, 44, 48–52, 54, 58–60, and the
-rest of 5 and 6 named above.
+Not fixed, as agreed: 3, 4, 7–12, 16–22, 24, 26–30, 33–35, 37, 39–42, 44, 48–52, 54, 58–60, 66–70, 72, 73, 75–84, 86,
+87, and the rest of 5 and 6 named above.
 
-### Newly found
+### For the backlog
 
-Seen while fixing, older than this work, not fixed:
+Seen while fixing; none of them gives a wrong answer that is new.
 
-1. **A nested path of a query context keeps its last step only.** `getQueryContext('user').bestFriend.name` is
-   written as `user`'s own `name` (`context/path-nested`): a wrong comparison without a word.
-2. A property of a query context selected as a field reads the selected node's own property.
-3. A cast names a shape by label; two registered shapes with one label resolve to the first.
-4. `.minus((p) => p.friends.size().gt(2))` gives invalid SPARQL.
-5. Two unnamed fields on one relation, `[p.friends.name, p.friends.size()]`, share the result key `friends`, and
-   the count is lost. Two fields on it of which one is filtered share one traversal.
+1. `Person.update(…).for('p1')`: an id that is no absolute IRI is written as it stands and is invalid SPARQL
+   (`update/plain-id`, the rest of 64). It should be refused where it is given.
+2. `expr.arithmetic/power-one` answers a list for one value (the rest of 64).
+3. An overwrite answers an array, not `updatedTo` (the rest of 65).
+4. A filtered relation with a name, `({chess: p.friends.where(…)})`, is answered under `friends`; without the filter the
+   name is used (67).
+5. `({m: p.friends.friends.size()})` is one total on the root, but beside any other field it is a count per friend.
+6. A field named like a relation another field reads, and a filtered beside an unfiltered read of one relation, are
+   refused; they could be answered under their own names.
+7. `p.name.equals('Moa').or(p.friends.some(…))` and `p.name.strlen().gt(p.friends.size())` throw "Invalid expression
+   input", as on `main`: a computed value takes no quantifier or count as its argument. The other order,
+   `p.friends.some(…).or(…)`, works, and so does a count as the argument of a property (`p.age.gt(p.friends.size())`).
+8. A `where` with a count on a grouped select is refused, though the lowering could answer it now.
+9. A cast names a shape by its label; two registered shapes with one label resolve to the first.

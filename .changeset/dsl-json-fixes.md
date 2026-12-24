@@ -2,7 +2,7 @@
 "@_linked/core": major
 ---
 
-Queries keep every filter, target and count they were given, or are refused; envelopes read back as written; stored shapes say what the code declares.
+Queries keep every filter, target and count they were given and answer them right, or are refused; envelopes read back as written; stored shapes say what the code declares.
 
 ```ts
 await Person.select((p) => p.name).where((p) => p.hobby.equals('Chess')).where((p) => p.age.gt(18));
@@ -14,22 +14,36 @@ await Person.update({status: 'archived'}).where((p) => p.equals({id}).and(p.stat
 
 await Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).size());
 // counts the friends who play chess, not all friends
+
+await Person.select((p) => p.name).where((p) => p.hobby.equals('Chess').and(p.friends.size().gt(1)));
+// found nobody before
+
+await Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Chess')).not());
+// now also finds a person without a hobby
 ```
 
 - Breaking: several `.where()` calls must all hold (AND), on a select, count, ask, update and delete. The last one used to win.
 - Breaking: an update or delete refuses a target together with a filter, in either order. One of the two was dropped, and more nodes were written than the code said.
-- Breaking: a path of an outer node inside a callback on a relation (`p.friends.some((f) => f.name.equals(p.name))`) is refused. It was read as the member's own path, so a delete could match far too much.
-- Breaking: a filter that has no form where it stands (a filtered path in a computed value, in a comparison or in `minus`) is refused instead of dropped.
+- Breaking: a path of an outer node inside a callback on a relation (`p.friends.some((f) => f.name.equals(p.name))`) is refused. It was read as the member's own path, so a delete could match far too much. The `orderBy` of a sub-select refuses it too, and a path of several steps.
+- Breaking: a comparison with a value the node does not have is false, and its negation is true. `.not()` and `or` keep nodes without the value or the relation, `isNotDefined()` holds behind a missing relation, and `every` fails for a member without the value. Updates and deletes with such a `where` match the same nodes.
+- Breaking: a computed field or a count inside a sub-select stands on its member, not on the root row, and a computed field over a missing relation gives a row with `null`.
+- Breaking: two fields that would be answered under one key are refused: two filters on one relation, a field named like the relation another one reads, two computed fields without a name. One of them was lost. The same field twice is one field.
+- Breaking: a path of more than one step on a query context (`user.bestFriend.name`), and a callback on its relation, are refused. They were read as another property, or as the queried node's.
+- Breaking, for stores that lower the IR themselves: a count or other aggregate outside a grouped select is an `entity_aggregate_expr` when it stands in a condition or a computed value, or beside a field of its relation; `exists_expr` names its `member`.
+- Breaking: a filter that has no form where it stands (a filtered path or a filtered `.size()` in a computed value, a condition, an update or `minus`) is refused instead of dropped.
 - Breaking: `limit` and `offset` take an integer of 0 or more, on a select, a sub-select and in an envelope.
 - Breaking: `validate`, `validateByClass`, creates and updates check nested data at every level. It stopped at ten levels without saying so; an explicit `maxDepth` that leaves something out now adds an `sh:Info` result.
 - Breaking: a property with `@disallowProperty` takes no value. A property that stated no `maxCount` still accepted data.
-- `.size()` counts a filtered relation, also in a condition, a computed value and an update; `.where(…)` before `some`, `every`, `none` and `preloadFor` is kept.
+- `.size()` selected on a filtered relation counts what the filter keeps. An unfiltered `.size()` works in any condition, also of a count, an `exists()`, `minus` and a quantifier, as the argument of a property's method, and beside a field of its relation. `.where(…)` before `some`, `every`, `none` and `preloadFor` is kept.
 - A step after `inTransaction(query, txId)` stays in the transaction.
-- A property of a query context is read from the context's shape, also when the query is on another shape.
+- A property of a query context is read from the context's shape, also when the query is on another shape, and can be selected as a field.
+- An update with `{add, remove}` answers `{added, removed}`; it answered `null`.
+- A shape of a `ShapeCatalog` reads the dataset pinned for its IRI, or for a shape it extends.
+- `owl.DatatypeProperty` is added; `owl.DataProperty` is deprecated.
 - A cast in a computed field, a sort key or a mutation value, and a boolean property used as a condition, can be read back by `fromJSON`.
 - `.for(id)` and `.forAll(…)` after `.for(null)` read the later target. A context that is still unset in `.forAll([…])` or `{remove: […]}` is an `UnresolvedContextError`, not a `null` among the ids.
 - Shape sync and Turtle write prefixed names in a property path as full IRIs, a pattern's flags as `sh:flags`, and `languageIn` and `uniqueLang`. An unknown prefix in a path throws `UnknownPrefixError`.
-- Shape sync checks that it can write a shape before it deletes the stored one, and the orphan sweep accepts a store that answers `null`.
+- Shape sync checks that it can write a shape before it deletes the stored one, its IRIs included, names the shape it cannot write, and the orphan sweep accepts a store that answers `null`.
 - `SHAPE_HASH_VERSION` 6: every stored shape is rewritten once by the next sync. The wire version stays 1.10, and envelopes of older versions read as before.
 
-Migration: join conditions that were meant to replace each other into the one you want. On a write, name the node in the condition: `.where((p) => p.equals({id}).and(…))`. Replace an outer path in a callback by a value you already have, or by a query context. Load your prefixes (`Prefix.load`) before you sync or build shapes whose paths use them.
+Migration: join conditions that were meant to replace each other into the one you want. On a write, name the node in the condition: `.where((p) => p.equals({id}).and(…))`. Replace an outer path in a callback by a value you already have, or by a query context. Where `.not()` or `every` relied on leaving out nodes without a value, add `.isDefined()`. Load your prefixes (`Prefix.load`) before you sync or build shapes whose paths use them.

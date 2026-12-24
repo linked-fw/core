@@ -3,6 +3,8 @@ import {Employee, Metric, Person} from '../test-helpers/query-fixtures';
 import {OxigraphStore} from '../test-helpers/OxigraphStore';
 import {fromJSON} from '../queries/fromJSON';
 import {setQueryContext, getQueryContext} from '../queries/QueryContext';
+import {Expr} from '../expressions/Expr';
+import {lower} from '../queries/lower';
 import {DeleteBuilder} from '../queries/DeleteBuilder';
 import {UpdateBuilder} from '../queries/UpdateBuilder';
 
@@ -160,6 +162,53 @@ describe('a condition an instance can meet without a value', () => {
     expect(await of(P.select((p: any) => p.friends.where(either).name), 'ann')).toEqual({id: 'ann', friends: [{id: 'jinx', name: 'Jinx'}, {id: 'moa', name: 'Moa'}]});
     expect(await of(P.select((p: any) => ({n: p.friends.where(either).size()})), 'ann')).toEqual({id: 'ann', n: 2});
     expect(await of(P.select((p: any) => ({n: p.friends.where(either).size(), long: p.name.strlen()})), 'ann')).toEqual({id: 'ann', n: 2, long: 3});
+  });
+});
+
+describe('a count of the entity itself, and one asked of a count or an ask', () => {
+  test('is one per row, and holds in both', async () => {
+    expect(await of(P.select((p: any) => ({n: Expr.count(), long: p.name.strlen()})), 'ann')).toEqual({id: 'ann', n: 1, long: 3});
+    expect((await ids(P.select().where((p: any) => p.countDistinct().equals(1)))).length).toBe(5);
+    const social = P.select().where((p: any) => p.friends.size().gt(1));
+    expect(await social.toCount().exec(store)).toBe(2);
+    expect(await social._toAsk().exec(store)).toBe(true);
+    expect(await P.select().where((p: any) => p.friends.size().gt(9))._toAsk().exec(store)).toBe(false);
+  });
+});
+
+describe('fields of one relation, and computed fields alone', () => {
+  test('a count beside the relation counts all of it, and a filtered one what it keeps', async () => {
+    const chess = (f: any) => f.hobby.equals('Chess');
+    const beside = await of(P.select((p: any) => ({a: p.friends.name, n: p.friends.size(), chess: p.friends.where(chess).size()})), 'ann');
+    expect(beside).toEqual({id: 'ann', n: 3, chess: 1, friends: [{id: 'jinx', a: 'Jinx'}, {id: 'mo2', a: 'Moa'}, {id: 'moa', a: 'Moa'}]});
+  });
+
+  test('two filters on one relation, and a field named like it, are refused by name', async () => {
+    const both = P.select((p: any) => ({a: p.friends.name, b: p.friends.where(moa).name}));
+    const named = P.select((p: any) => ({friends: p.name, x: p.friends.name}));
+    for (const query of [both, named]) await expect(query.exec(store)).rejects.toThrow('Duplicate result key "friends"');
+  });
+
+  test('a row without the value stays', async () => {
+    expect((await ids(P.select((p: any) => ({long: p.hobby.strlen()})))).length).toBe(5);
+    expect(await of(P.select((p: any) => ({long: p.bestFriend.hobby.strlen()})), 'quinn')).toEqual({id: 'quinn', long: null});
+  });
+});
+
+describe('the aliases of a lowered select', () => {
+  test('name one thing each', () => {
+    const queries = [
+      P.select((p: any) => ({long: p.name.strlen(), names: p.friends.name, n: p.friends.size(), best: p.bestFriend.friends.name})),
+      P.select((p: any) => p.friends.select((f: any) => ({n: f.friends.size(), long: f.name.strlen(), deep: f.bestFriend.hobby}))),
+      P.select((p: any) => ({n: p.friends.size()})).where((p: any) => p.friends.size().gt(p.bestFriend.friends.size())),
+    ];
+    for (const query of queries) {
+      const ir = lower(query) as any;
+      const nodes = [ir.root.alias, ...JSON.stringify(ir).matchAll(/"to":"(\w+)"/g)].map((m) => (Array.isArray(m) ? m[1] : m));
+      const computed = ir.projection.filter((item: any) => !['property_expr', 'alias_expr'].includes(item.expression.kind)).map((item: any) => item.alias);
+      expect(computed.length).toBeGreaterThan(0);
+      expect(computed.filter((alias: string, i: number) => nodes.includes(alias) || computed.indexOf(alias) !== i)).toEqual([]);
+    }
   });
 });
 

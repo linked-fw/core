@@ -288,7 +288,7 @@ const resolveValue = (node: {ir: IRExpression; _refs: PropertyRefMap}, ctx: Alia
       const resolved = resolveExpressionRefs(aggregate, node._refs, options.rootAlias, resolve) as IRAggregateExpression;
       const [arg] = resolved.args;
       // The entity itself is one.
-      if (arg.kind === 'alias_expr' && arg.alias === options.rootAlias) return {kind: 'literal_expr', value: 1};
+      if (resolved.name === 'count' && arg.kind === 'alias_expr' && arg.alias === options.rootAlias) return {kind: 'literal_expr', value: 1};
       return {kind: 'entity_aggregate_expr', entity: options.rootAlias, alias: valueAlias(ctx), aggregate: resolved, patterns};
     }),
     node._refs,

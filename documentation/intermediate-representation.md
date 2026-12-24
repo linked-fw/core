@@ -187,6 +187,14 @@ DSL: `Person.select().where((p) => p.friends.every((f) => f.name.equals('Moa')))
 }
 ```
 
+When the filter reads further relations, `pattern` is a join that also holds their traversals, and
+`member` names the node the filter is a condition on. The traversals leading to `member` are the
+quantified path. The others may be missing: a member without them is still tested.
+
+A comparison with a missing value is false, so a `not_expr` around it is true. This holds wherever
+an expression is a condition (`where`, `having`, a traversal's or an exists filter). As a projected
+value, an expression with a missing operand has no value.
+
 ### Logical expression (and/or)
 
 DSL: `p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy'))`
@@ -226,7 +234,35 @@ DSL: `Person.select((p) => p.friends.size())`
 A `count` always counts distinct values (`COUNT(DISTINCT …)` in SPARQL): a select that joins two
 multi-valued paths yields their cross product, and counting rows would multiply each count by
 the other path's size. A filtered relation (`p.friends.where(…).size()`) is counted over its own
-filtered traversal: the argument is that traversal's `alias_expr`. `min` and `max` are aggregates too (`p.birthDate.max()`).
+filtered traversal: the argument is that traversal's `alias_expr`.
+
+An aggregate in a condition, a computed value or an exists filter, or beside a field that reads the
+same relation, is a value of one entity. It is not computed over the query's rows, so nothing else
+in the query changes it. DSL: `.where((p) => p.friends.size().gt(1))`
+
+```ts
+where: {
+  kind: 'binary_expr',
+  operator: '>',
+  left: {
+    kind: 'entity_aggregate_expr',
+    entity: 'a0',                    // the entity it is computed for
+    alias: 'a2_value',               // unique in the query
+    aggregate: {kind: 'aggregate_expr', name: 'count', args: [{kind: 'alias_expr', alias: 'a1'}]},
+    patterns: [{kind: 'traverse', from: 'a0', to: 'a1', property: 'prop:friends'}]
+  },
+  right: {kind: 'literal_expr', value: 1}
+}
+```
+
+A count without values is 0; `min` and `max` have no value then. A plain `aggregate_expr` stands in
+a projection, and in `having`, only.
+
+A projected computed field is named after its position (`a2`), or `a2_expr` / `a2_agg` when a node of
+the query is named `a2`: an alias names one thing. A computed field of a sub-select carries `entity`,
+the alias of the member it belongs to.
+
+`min` and `max` are aggregates too (`p.birthDate.max()`).
 
 ### Grouped select (`groupBy`)
 
