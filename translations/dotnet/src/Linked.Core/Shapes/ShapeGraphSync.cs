@@ -146,29 +146,6 @@ public static class ShapeGraphSync
         }
     }
 
-    /// <summary>The record of every graph of shapes, by its name.</summary>
-    internal static async Task<SortedDictionary<string, GraphRecord>> ReadRecordsAsync(IDataset dataset, CancellationToken cancellationToken)
-    {
-        var rows = await ShapesGraph.Select(["package", "contentHash", "packageHashes"])
-            .ExecAsync(new ShapeSync.Empty(dataset), cancellationToken).ConfigureAwait(false);
-        var records = new SortedDictionary<string, GraphRecord>(StringComparer.Ordinal);
-        foreach (var row in rows)
-        {
-            records[row.Id] = new(row.Get<string?>("package"), row.Get<string?>("contentHash"), row.Get<IReadOnlyList<string>>("packageHashes"));
-        }
-
-        return records;
-    }
-
-    internal static Task DropAsync(IDataset dataset, string graph, CancellationToken cancellationToken) =>
-        Graph.Drop<ShapesGraph>(Node.Ref(graph)).ExecAsync(dataset, cancellationToken);
-
-    /// <summary>What the registry of graphs has of a graph of shapes.</summary>
-    /// <param name="Package">The package, or the application.</param>
-    /// <param name="Hash">The hash of the content.</param>
-    /// <param name="PackageHashes">For a graph of several packages: the name and the hash of each.</param>
-    internal sealed record GraphRecord(string? Package, string? Hash, IReadOnlyList<string> PackageHashes);
-
     /// <summary>One sync with one dataset (SPEC section 32).</summary>
     private sealed class Run(IDataset dataset, ShapeGraphSyncOptions options, ShapeTexts texts, CancellationToken cancellationToken)
     {
@@ -179,17 +156,17 @@ public static class ShapeGraphSync
 
         public async Task<ShapeGraphSyncResult> ToPackagesAsync()
         {
-            var records = await ReadRecordsAsync(dataset, cancellationToken).ConfigureAwait(false);
-            WarnOfOthers(records.Where(r => r.Value.PackageHashes.Count > 0).Select(r => r.Key));
+            var records = await GraphSync<ShapesGraph>.ReadRecordsAsync(dataset, cancellationToken).ConfigureAwait(false);
+            WarnOfOthers(records.Where(r => r.Value.IsShared).Select(r => r.Key));
             var (written, unchanged, dropped) = (new List<string>(), new List<string>(), new List<string>());
             foreach (var name in Packages())
             {
-                var isNew = await WriteAsync(ShapesGraph.IriFor(name), texts.Of(name), [Field("package", name), Field("sources", Source)]).ConfigureAwait(false);
+                var isNew = await WriteAsync(ShapesGraph.IriFor(name), texts.Of(name), name, [GraphWrite.Field("sources", Source)]).ConfigureAwait(false);
                 (isNew ? written : unchanged).Add(name);
             }
 
             bool? app = options.AppGraph is { } own
-                ? await WriteAsync(own.Graph, texts.App, own.Package is { } package ? [Field("package", package)] : []).ConfigureAwait(false)
+                ? await WriteAsync(own.Graph, texts.App, own.Package, []).ConfigureAwait(false)
                 : null;
             var cleaned = await CleanAsync([.. Packages().SelectMany(_registry.InPackage)]).ConfigureAwait(false);
             if (options is { DropOrphans: true, Packages: null })
@@ -197,9 +174,9 @@ public static class ShapeGraphSync
                 var known = _registry.Packages;
                 foreach (var (graph, record) in records)
                 {
-                    if (record.Package is { } name && record.PackageHashes.Count == 0 && !known.Contains(name) && GraphTargets.IsGraphOfShapes(graph))
+                    if (record is { Package: { } name, IsShared: false } && !known.Contains(name) && GraphTargets.IsGraphOfShapes(graph))
                     {
-                        await DropAsync(dataset, graph, cancellationToken).ConfigureAwait(false);
+                        await GraphSync<ShapesGraph>.DropAsync(dataset, graph, cancellationToken).ConfigureAwait(false);
                         dropped.Add(name);
                     }
                 }
@@ -207,7 +184,7 @@ public static class ShapeGraphSync
 
             return new() { Target = GraphTargets.Package, Written = written, Unchanged = unchanged, Dropped = dropped, Cleaned = cleaned, AppGraphWritten = app };
 
-            async Task<bool> WriteAsync(string graph, string text, ImmutableArray<KeyValuePair<string, Term>> fields)
+            async Task<bool> WriteAsync(string graph, string text, string? package, ImmutableArray<KeyValuePair<string, Term>> fields)
             {
                 var hash = ShapeHash.OfGraph(text);
                 var record = records.GetValueOrDefault(graph);
@@ -216,16 +193,16 @@ public static class ShapeGraphSync
                     return false;
                 }
 
-                // Whose graph it is does not change.
-                await SendAsync(record is null ? "graph_create" : "graph_replace", graph, text, hash, record is null ? fields : fields.RemoveAll(f => f.Key == "package"))
+                await GraphSync<ShapesGraph>.SendAsync(dataset, new(graph, package, fields, GraphContent.Turtle(text), hash), record is null, cancellationToken)
                     .ConfigureAwait(false);
+                HasWritten = true;
                 return true;
             }
         }
 
         public async Task<ShapeGraphSyncResult> ToOneGraphAsync(string graph)
         {
-            var records = await ReadRecordsAsync(dataset, cancellationToken).ConfigureAwait(false);
+            var records = await GraphSync<ShapesGraph>.ReadRecordsAsync(dataset, cancellationToken).ConfigureAwait(false);
             var names = Packages().ToList();
             var parts = names.Select(texts.Of).ToList();
             var left = await ShapeSync.ReadHashesAsync(dataset, [.. _registry.Packages.SelectMany(_registry.InPackage)], cancellationToken).ConfigureAwait(false);
@@ -241,49 +218,23 @@ public static class ShapeGraphSync
             }
 
             var content = string.Join('\n', parts.Append(texts.App));
-            ImmutableArray<KeyValuePair<string, Term>> fields = [Field("sources", [.. names.Select(name => $"{name}/{Source}")]), Field("packageHashes", hashes)];
-            await ReplaceOrCreateAsync().ConfigureAwait(false);
+            var write = new GraphWrite(
+                graph, null, [GraphWrite.Field("sources", names.Select(name => $"{name}/{Source}")), GraphWrite.Field("packageHashes", hashes)], GraphContent.Turtle(content), hash);
+            await GraphSync<ShapesGraph>.WriteAsync<ShapesGraph>(dataset, write, record is not null, cancellationToken).ConfigureAwait(false);
+            HasWritten = true;
             return result with
             {
                 Written = names,
                 AppGraphWritten = options.AppGraph is null ? null : true,
-                Dropped = [.. (record?.PackageHashes ?? []).Select(line => line.Split(' ')[0]).Except(names).Order(StringComparer.Ordinal)],
+                Dropped = record?.PackagesBeside(names) ?? [],
             };
-
-            async Task ReplaceOrCreateAsync()
-            {
-                if (record is null)
-                {
-                    try
-                    {
-                        await SendAsync("graph_create", graph, content, hash, fields).ConfigureAwait(false);
-                        return;
-                    }
-                    catch (GraphQueryException error) when (error.Code == "graph-exists")
-                    {
-                        // Another program was first, or the graph has no record.
-                    }
-                }
-
-                try
-                {
-                    await SendAsync("graph_replace", graph, content, hash, fields).ConfigureAwait(false);
-                }
-                catch (GraphQueryException error) when (record is null && error.Code == "graph-not-registered")
-                {
-                    await DropAsync(dataset, graph, cancellationToken).ConfigureAwait(false);
-
-                    // Without it the shapes would be gone.
-                    await SendAsync("graph_create", graph, content, hash, fields, CancellationToken.None).ConfigureAwait(false);
-                }
-            }
         }
 
         public async Task<ShapeGraphSyncResult> ToDefaultGraphAsync()
         {
             try
             {
-                WarnOfOthers((await ReadRecordsAsync(dataset, cancellationToken).ConfigureAwait(false)).Keys);
+                WarnOfOthers((await GraphSync<ShapesGraph>.ReadRecordsAsync(dataset, cancellationToken).ConfigureAwait(false)).Keys);
             }
             catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {
@@ -299,26 +250,7 @@ public static class ShapeGraphSync
             return new() { Target = target, WrittenToDefaultGraph = tasks.Count };
         }
 
-        private static KeyValuePair<string, Term> Field(string label, string value) => new(label, new LiteralTerm(value));
-
-        private static KeyValuePair<string, Term> Field(string label, List<string> values) =>
-            new(label, new ListTerm([.. values.Select(value => new LiteralTerm(value))]));
-
         private IEnumerable<string> Packages() => _registry.Packages.Where(name => options.Packages?.Contains(name) != false);
-
-        private async Task SendAsync(
-            string kind, string graph, string turtle, string hash, ImmutableArray<KeyValuePair<string, Term>> fields, CancellationToken? token = null)
-        {
-            var shape = Shapes.Get<ShapesGraph>();
-            var query = new GraphQuery(new GraphModel(kind, graph, shape)
-            {
-                Record = new DescriptionTerm(shape, null, fields),
-                Content = GraphContent.Turtle(turtle),
-                ContentHash = hash,
-            });
-            await query.ExecAsync(dataset, token ?? cancellationToken).ConfigureAwait(false);
-            HasWritten = true;
-        }
 
         /// <summary>Removes shapes from the default graph that the graphs hold now. Links to them stay, as the shapes do.</summary>
         private async Task<int> CleanAsync(IReadOnlyList<ShapeMetadata> shapes)

@@ -98,17 +98,42 @@ public static class LinkedStorage
     /// </summary>
     /// <returns>
     /// What was done in each. A dataset that fails does not stop the others, so end with
-    /// <see cref="RoutedShapeGraphSyncResult.ThrowIfFailed"/> or read <see cref="RoutedShapeGraphSyncResult.Failed"/>.
+    /// <see cref="RoutedSyncResult{TResult}.ThrowIfFailed"/> or read <see cref="RoutedSyncResult{TResult}.Failed"/>.
     /// </returns>
     /// <exception cref="ShapeException">A catalog is active, or all graphs of others are to be dropped and no shape is registered.</exception>
     /// <exception cref="DatasetException">A name of a graph cannot be used.</exception>
-    public static async Task<RoutedShapeGraphSyncResult> SyncShapeGraphsAsync(
+    public static async Task<RoutedSyncResult<ShapeGraphSyncResult>> SyncShapeGraphsAsync(
         ShapeGraphSyncOptions? options = null, CancellationToken cancellationToken = default)
     {
         options = ShapeGraphSync.Checked(options);
         return ShapeGraphRouting.Of(options.Registry!) is { } routing
             ? await routing.SyncAsync(options, cancellationToken).ConfigureAwait(false)
             : new();
+    }
+
+    /// <summary>
+    /// Stores the ontologies of the program as graphs, in every dataset that should have them: the default one, and those where shapes
+    /// of the package or for its classes belong. Say first what goes where; without a default dataset nothing is synced. For one
+    /// dataset, see <see cref="OntologyGraphSync.SyncOntologiesAsync"/>.
+    /// </summary>
+    /// <returns>
+    /// What was done in each. A dataset that fails does not stop the others, so end with
+    /// <see cref="RoutedSyncResult{TResult}.ThrowIfFailed"/> or read <see cref="RoutedSyncResult{TResult}.Failed"/>.
+    /// </returns>
+    /// <exception cref="ShapeException">A catalog is active.</exception>
+    /// <exception cref="ArgumentException">All graphs of others are to be dropped and no ontology is registered.</exception>
+    /// <exception cref="DatasetException">A name of a graph cannot be used, or the ontologies are to go to the default graph.</exception>
+    public static async Task<RoutedSyncResult<OntologyGraphSyncResult>> SyncOntologiesAsync(
+        OntologyGraphSyncOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        options = OntologyGraphSync.Checked(options);
+        var (readable, unreadable) = OntologyPackage.Read(options.Ontologies!);
+        return await new RoutedSync<OntologyGraph, OntologyGraphSyncResult>(GetDatasets(), OntologyRouting.Of(options.Ontologies!, options.Registry!), cancellationToken).RunAsync(
+            (dataset, packages) => packages.Count == 0 ? null : OntologyGraphSync.RunAsync(
+                dataset, options, [.. readable.Where(p => packages.Contains(p.Name))], [.. unreadable.Where(packages.Contains)], cancellationToken),
+            options is { DropMoved: true, Targets.Ontologies: GraphTargets.Package },
+            options.Packages,
+            OntologyGraph.IriFor).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -64,9 +64,9 @@ public class ShapeGraphTests
 
                 Assert.Null(error);
                 var expectedResult = run.GetProperty("result");
-                if (result is RoutedShapeGraphSyncResult all)
+                if (result is RoutedSyncResult<ShapeGraphSyncResult> all)
                 {
-                    Same(expectedResult, all);
+                    Same(expectedResult, all, Same);
                 }
                 else
                 {
@@ -81,7 +81,7 @@ public class ShapeGraphTests
         }
     }
 
-    private static Type ShapeCalled(string name) => ShapesLayerTests.FixturesByName.GetValueOrDefault(name) ?? typeof(Shape).Assembly.GetType("Linked." + name, throwOnError: true)!;
+    internal static Type ShapeCalled(string name) => ShapesLayerTests.FixturesByName.GetValueOrDefault(name) ?? typeof(Shape).Assembly.GetType("Linked." + name, throwOnError: true)!;
 
     private static ShapeGraphSyncOptions Options(JsonElement run, JsonElement contractCase, ShapeRegistry registry)
     {
@@ -111,11 +111,11 @@ public class ShapeGraphTests
         static IEnumerable<string> Names(IEnumerable<IDataset> datasets) => datasets.Select(d => d.ToString()!);
     }
 
-    private static void Same(JsonElement expected, RoutedShapeGraphSyncResult actual)
+    internal static void Same<T>(JsonElement expected, RoutedSyncResult<T> actual, Action<JsonElement, T> same)
     {
         var targets = expected.GetProperty("targets").EnumerateArray().ToList();
         Assert.Equal(targets.Select(Name), actual.Synced.Select(s => s.Dataset.ToString()));
-        Assert.All(targets.Zip(actual.Synced), t => Same(t.First.GetProperty("result"), t.Second.Result));
+        Assert.All(targets.Zip(actual.Synced), t => same(t.First.GetProperty("result"), t.Second.Result));
         Graphs("pruned", actual.Dropped);
         Graphs("leftovers", actual.Leftovers);
         Assert.Equal(expected.GetProperty("failed").EnumerateArray().Select(Name), actual.Failed.Select(f => f.Dataset.ToString()));

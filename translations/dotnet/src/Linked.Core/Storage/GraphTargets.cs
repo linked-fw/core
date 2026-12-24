@@ -39,7 +39,7 @@ public sealed partial record GraphTargets
     /// <summary>Where the shapes go.</summary>
     public string Shapes { get; }
 
-    /// <summary>Where the ontologies go. No sync of this library writes them yet.</summary>
+    /// <summary>Where the ontologies go. <see cref="Default"/> is for programs in TypeScript that reach the store itself: no query can write them there.</summary>
     public string Ontologies { get; }
 
     /// <summary>Reads <c>LINKED_SHAPE_GRAPH</c> and <c>LINKED_ONTOLOGY_GRAPH</c>. One that is not set, or empty, means <see cref="Package"/>.</summary>
@@ -55,6 +55,8 @@ public sealed partial record GraphTargets
     internal static bool IsShared(string target) => target is not (Package or Default);
 
     internal static bool IsGraphOfShapes(string graph) => PackageGraph().Match(graph) is { Success: true, Groups: [_, { Value: "shapes" }] };
+
+    internal static bool IsGraphOfOntology(string graph) => PackageGraph().Match(graph) is { Success: true, Groups: [_, { Value: "ontology" }] };
 
     /// <summary>Refuses a name that a sync cannot give to a graph of its own.</summary>
     internal static string RequireOwn(string graph, string name) =>

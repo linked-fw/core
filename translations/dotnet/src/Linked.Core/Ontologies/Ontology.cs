@@ -17,7 +17,10 @@ public sealed class OntologyAttribute(string name) : Attribute
     /// <summary>The prefix it suggests for its namespace. An application decides which prefixes it loads.</summary>
     public string? SuggestedPrefix { get; set; }
 
-    /// <summary>The files with its data, in Turtle, relative to the program.</summary>
+    /// <summary>
+    /// The files with its data, in Turtle, by their path in the project: <c>Data = ["data/people.ttl"]</c>. Embed them, with
+    /// <c>&lt;EmbeddedResource Include="data/*.ttl" /&gt;</c>, or copy them beside the program. <see cref="OntologyGraphSync"/> stores what is in them.
+    /// </summary>
     public string[]? Data { get; set; }
 
     /// <summary>Its package, one of those the assembly names. Needed only when it names several.</summary>
@@ -41,8 +44,16 @@ public sealed record Ontology(string Name, string Namespace)
     /// <summary>The IRIs of its terms by the names of their constants.</summary>
     public IReadOnlyDictionary<string, string> Terms { get; init; } = ImmutableDictionary<string, string>.Empty;
 
-    /// <summary>The files with its data. Null when it has none.</summary>
+    /// <summary>The files with its data, in Turtle. Null when it has none.</summary>
     public IReadOnlyList<string>? Data { get; init; }
+
+    /// <summary>
+    /// Reads such a file. Unless given, it is looked for in the assembly of the class, as an embedded resource, and then beside the
+    /// program.
+    /// </summary>
+    public Func<string, string>? ReadData { get; init; }
+
+    internal Assembly? Assembly { get; init; }
 
     /// <summary>The prefix it suggests for its namespace.</summary>
     public string? SuggestedPrefix { get; init; }
@@ -108,6 +119,7 @@ public sealed record Ontology(string Name, string Namespace)
             Package = PackageNames.For(assembly, attribute.Package, type).Name,
             Terms = constants.Where(c => c.Key != nameof(Namespace)).ToImmutableDictionary(StringComparer.Ordinal),
             Data = attribute.Data,
+            Assembly = assembly,
             SuggestedPrefix = attribute.SuggestedPrefix,
         };
 

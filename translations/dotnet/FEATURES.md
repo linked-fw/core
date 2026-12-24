@@ -122,5 +122,6 @@ These parts are held to the other layers of the contract. `LINKED_CONTRACT_NEXT`
 - **Configuration** (`ConfigTests`): `DatasetsConfig.Load("linked.datasets.json").LoadStores()` · `GraphTargets.FromVariables()`
 - **Catalogs** (`CatalogTests`, `ShapeCatalogTests`): `ShapeCatalog.FromJson(json).Open(iri)` · `ShapeCatalog.With(catalog, …)`
 - **Shapes as graphs** (`ShapeGraphTests`, `ShapeGraphSyncTests`): `LinkedStorage.SyncShapeGraphsAsync()` · `dataset.SyncShapeGraphsAsync(new() { Packages = ["people"] })`
+- **Ontologies as graphs, and reading Turtle** (`OntologyGraphTests`, `OntologyGraphSyncTests`): `[Ontology("billing", Data = ["data/billing.ttl"])]` · `LinkedStorage.SyncOntologiesAsync()` · `dataset.SyncOntologiesAsync(new() { Packages = ["people"] })`
 
-Not there yet: the sync of ontologies, and reading Turtle, which it needs. Nor does the library read a query back from JSON.
+Not there: reading a query back from JSON, and putting ontologies in the default graph, for which no query exists.

@@ -30,6 +30,7 @@ public partial class ReadmeTests
             public Task<JsonElement> UpdateQueryAsync(string query, CancellationToken cancellationToken = default) =>
                 Answer(query, JsonSerializer.Serialize(new { id = JsonDocument.Parse(query).RootElement.GetProperty("targetId").GetString() }));
             public Task<JsonElement> DeleteQueryAsync(string query, CancellationToken cancellationToken = default) => Answer(query, "{\"deleted\":[],\"count\":0}");
+            public Task<JsonElement> GraphQueryAsync(string query, CancellationToken cancellationToken = default) => Answer(query, "{\"graph\":\"urn:graph\",\"changed\":true}");
             private static Task<JsonElement> Answer(string query, string answer)
             {
                 Sent.Add(query);
@@ -39,7 +40,7 @@ public partial class ReadmeTests
         """;
 
     [Theory]
-    [InlineData("README.md", 2)]
+    [InlineData("README.md", 3)]
     [InlineData("docs/report.md", 2)]
     public async Task Code_of_the_example_is_what_the_example_has(string page, int atLeast)
     {

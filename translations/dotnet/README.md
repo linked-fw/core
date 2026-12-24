@@ -592,7 +592,7 @@ catch (RemoteDatasetException error)
 
 Another kind of store implements `IDataset`, four methods that take the JSON and give the answer. `query.ExecAsync(dataset)` goes past the routing.
 
-**From a file.** `DatasetsConfig` reads `linked.datasets.json`: `${VAR}` and `${VAR:-default}` are filled in from the environment, and a key that begins with `_` is a comment. The file is the same for an application in any language: `@_linked/server/shapes/quadstores/RemoteDataset` is the `RemoteDataset` of this library. Name other kinds in code; a name in the file is never loaded as code. Where a sync puts the shapes is said by variables too, see [below](#your-shapes-list-export-sync).
+**From a file.** `DatasetsConfig` reads `linked.datasets.json`: `${VAR}` and `${VAR:-default}` are filled in from the environment, and a key that begins with `_` is a comment. The file is the same for an application in any language: `@_linked/server/shapes/quadstores/RemoteDataset` is the `RemoteDataset` of this library. Name other kinds in code; a name in the file is never loaded as code. Where a sync puts the shapes and ontologies is said by variables too, see [below](#your-shapes-and-ontologies-list-export-sync).
 
 ```csharp
 var own = DatasetsConfig.Parse("""{"datasets": {"main": {"store": "my-app/MyDataset", "config": {}}}}""")
@@ -648,7 +648,7 @@ var patch = Graph.PatchContent<DraftGraph>("https://example.org/graphs/draft")
     .Insert(GraphContent.Turtle("<urn:a> <urn:b> \"d\" ."));
 ```
 
-## Your shapes: list, export, sync
+## Your shapes and ontologies: list, export, sync
 
 The shapes of an assembly are known once it is registered, or once one of them is used.
 
@@ -677,7 +677,7 @@ string hash = ShapeHash.Of(Shapes.Get<Person>());
 **Sync.** Stores the shapes, for tools and validators. Each package is a graph of its own, `https://linked.cm/pkg/people/graph/shapes`. It goes to the store its shapes belong to, and is written only when it changed, whichever language stored it last.
 
 ```csharp
-RoutedShapeGraphSyncResult synced = await LinkedStorage.SyncShapeGraphsAsync();
+RoutedSyncResult<ShapeGraphSyncResult> synced = await LinkedStorage.SyncShapeGraphsAsync();
 foreach (var (store, result) in synced.Synced)
 {
     Console.WriteLine($"{store}: wrote {string.Join(", ", result.Written)}");
@@ -689,6 +689,30 @@ synced.ThrowIfFailed();       // a store that fails does not stop the others
 It covers `Shapes.All`: the shapes of the library, and those that are registered or used so far, so register every assembly first. `ShapeGraphSyncOptions` has the rest: only some `Packages`, `Force`, `DropOrphans` for the graphs of packages this program does not know, and `AppGraph`, a graph for the rule that an owned node has one owner. `remote.SyncShapeGraphsAsync()` is the same for one store.
 
 The environment can choose other graphs, for every program that syncs to the store alike: `LINKED_SHAPE_GRAPH` is `package`, `default` for the default graph, or the IRI of one graph for all. `Targets` in the options says it in code.
+
+**Ontologies.** An ontology of your own can have its data, the classes and what they are called, in Turtle files. Embed them, with `<EmbeddedResource Include="data/*.ttl" />` in the project, and name them:
+
+```csharp
+// examples/People/Ontologies/Billing.cs
+[Ontology("billing", SuggestedPrefix = "bill", Data = ["data/billing.ttl"])]
+public static class Billing
+{
+    public const string Namespace = "https://example.org/billing#";
+```
+
+The sync stores them as graphs too, `https://linked.cm/pkg/people/graph/ontology`, each only when a file changed. From them a store knows that a credit note is an invoice, so that `Invoice.Select()` finds both.
+
+```csharp
+Ontology.Register(typeof(Billing).Assembly);
+RoutedSyncResult<OntologyGraphSyncResult> stored = await LinkedStorage.SyncOntologiesAsync();
+stored.ThrowIfFailed();
+```
+
+The ontologies of a package go to the default store, and to each store with shapes of the package or for its classes. `remote.SyncOntologiesAsync()` is for one store, `OntologyGraphSyncOptions` has `Packages`, `Force` and `DropOrphans`, and `LINKED_ONTOLOGY_GRAPH` can name one graph for all. Three things to know:
+
+- Before the first write, the store gets a few triples, to see whether it finds a node by a class above its own. They are removed again. If it does not, a warning says so.
+- A file that is missing, or no Turtle, gives a warning, and the graph of its package stays as it is.
+- The vocabulary of the library is stored as well. Programs with different versions of the library that share a store write that one graph in turns.
 
 **One by one.** A store without graphs gets each shape as nodes of its default graph. The sync above does so by itself when it must, except over a `RemoteDataset`: a data server lets no client replace a stored shape. Then nothing changes, and the error says so.
 

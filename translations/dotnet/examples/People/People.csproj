@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Linked.Core/Linked.Core.csproj" />
+    <EmbeddedResource Include="data/*.ttl" />
     <None Update="linked.datasets.json" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Linked" />
     <Using Include="Linked.Ontologies" />

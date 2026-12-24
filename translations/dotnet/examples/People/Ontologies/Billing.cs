@@ -1,7 +1,7 @@
 namespace People.Ontologies;
 
-/// <summary>The ontology of this application itself.</summary>
-[Ontology("billing", SuggestedPrefix = "bill")]
+/// <summary>The ontology of this application itself. What a store is to know of it is in the file.</summary>
+[Ontology("billing", SuggestedPrefix = "bill", Data = ["data/billing.ttl"])]
 public static class Billing
 {
     public const string Namespace = "https://example.org/billing#";

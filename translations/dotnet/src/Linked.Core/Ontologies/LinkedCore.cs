@@ -1,7 +1,7 @@
 namespace Linked.Ontologies;
 
 /// <summary>The vocabulary of Linked itself.</summary>
-[Ontology("core", SuggestedPrefix = "core")]
+[Ontology("core", SuggestedPrefix = "core", Data = ["data/core.ttl"])]
 public static class LinkedCore
 {
     /// <summary>The start of every IRI of the vocabulary.</summary>

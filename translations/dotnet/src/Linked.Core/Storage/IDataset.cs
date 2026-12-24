@@ -15,6 +15,12 @@ public interface IDataset
     /// </summary>
     IReadOnlyCollection<string> Supports => [];
 
+    /// <summary>
+    /// The start of the IRIs of its own data, as <c>https://data.example.org</c>. The sync of ontologies puts the graphs of its trial under
+    /// it. Unless given, the variable <c>DATA_ROOT</c>, else <c>https://linked.cm</c>.
+    /// </summary>
+    string? DataRoot => null;
+
     /// <summary>Gets ready: for a store on another machine, asks whether it is there.</summary>
     Task InitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
