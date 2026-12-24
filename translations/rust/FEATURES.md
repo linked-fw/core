@@ -58,7 +58,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `where.terms` | done | `is_iri()`, `is_blank()`, `str()` | `where_::where_terms`, 7 |
 | `where.size` | done | `p.friends().size().gt(2)` | `where_::where_size`, 27 |
 | `where.special-labels` | done | `p.label()`, `p.type_property()` | `where_::where_special_labels`, 3 |
-| `context` | done | `let user = Person::context("user"); p.best_friend().equals(&user)`, `with_value(…)` | `context::context`, 46 |
+| `context` | done | `let user = Person::context("user"); p.best_friend().equals(&user)`, `with_value(…)` | `context::context`, 47 |
 | `expr.arithmetic` | done | `(m.count() + 1) * 2`, `abs`, `round`, `ceil`, `floor`, `power(3)` | `expr::expr_arithmetic`, 18 |
 | `expr.compare` | done | `p.name().equals("Moa").named("isMoa")` | `expr::expr_compare`, 11 |
 | `expr.string` | done | `concat`, `contains`, `starts_with`, `substr`, `replace`, `matches`, `ucase`, `strlen`, … | `expr::expr_string`, 21 |
@@ -88,7 +88,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `validation.patterns` | done | `pattern = r"^\d+$"`, with the rules of JavaScript | `mutation::validation_patterns`, 25 |
 | `count` | done | `Person::count()`, `query.count()` | `answers::count`, 17 |
 | `ask` | done | `Person::exists("https://…/moa")`, `query.exists()`, `Resource::exists("https://…/moa")` | `answers::ask`, 15 |
-| `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 38 |
+| `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 44 |
 | `group-by.refusals` | done | errors of `to_json()` | `group::group_by_refusals`, 17 |
 | `triples` | done | `Triples::for_node(…)`, `to_node`, `of_predicate`, `DraftGraph::read_content(…)` | `graphs::triples`, 17 |
 | `triples.terms` | done | `Triples::to_any_of([…])`, `of_any_predicate([…])` | `graphs::triples_terms`, 17 |
@@ -102,7 +102,7 @@ What the contract asks of a library, and how it reads here. The rows are those o
 
 `values.strings/lone-surrogate` is the case that is not expressible: a Rust string is valid Unicode, so it cannot hold half a character.
 
-Of the 193 cases that the contract refuses, 139 are errors of `to_json()` here and 52 do not compile: `linked-core/tests/refused` shows each of those with what the compiler says. The other two, `where.quantifier-logic/condition-first` and `condition-first-or`, work and give the JSON of the quantifier first.
+Of the 201 cases that the contract refuses, 144 are errors of `to_json()` here and 55 do not compile: `linked-core/tests/refused` shows each of those with what the compiler says. The other two, `where.quantifier-logic/condition-first` and `condition-first-or`, work and give the JSON of the quantifier first.
 
 A second target on an update is refused here, where in core the last one of `for` and `forAll` counts. The cases `update/last-target-wins`, `update.bulk/one-after-one` and `all-after-one` are met by the query that results. The two cases marked `untyped`, `values.dates/date-only-with-time` and `where.equals/date-with-time`, are refused: a day is a `Date`. `update/plain-id` has the id `p1`, which is written `iri("p1")`: a string has to be a whole IRI.
 
@@ -122,14 +122,14 @@ A second target on an update is refused here, where in core the last one of `for
 | `turtle.single-owner` | done | `Turtle::new().single_owner_shapes([Article::shape()])` | `turtle::turtle_single_owner`, 6 |
 | `turtle.packages` | done | `Turtle::new().package(&registry::current(), "@example/notes")` | `turtle::turtle_packages`, 5 |
 | `shape-hash.values` | done | inside of the hash | `hash::shape_hash_values`, 11 |
-| `shape-hash.shapes` | done | `ShapeData::from(Person::shape()).hash()` | `hash::shape_hash_shapes`, 32 |
+| `shape-hash.shapes` | done | `ShapeData::from(Person::shape()).hash()` | `hash::shape_hash_shapes`, 33 |
 | `shape-sync.data` | done | what a task sends: `task.run()`, `task.run_on(&store)`, `task.requests()` | `sync::shape_sync_data`, 11 |
 | `shape-sync.one` | done | `registry.sync_shape(Person::shape().id())`, then `.tasks()` or `.tasks_on(&store)`, or `.plan()` without a store | `sync::shape_sync_one`, 8 |
 | `shape-sync.all` | done | `registry.sync_shapes()`, `.force()` | `sync::shape_sync_all`, 7 |
 | `shape-sync.orphans` | done | `.orphans(Orphans::OwnedNamespaces)`, `Orphans::All`, `Keep` | `sync::shape_sync_orphans`, 6 |
 | `shape-sync.failures` | done | errors of `tasks`, `plan` and each task | `sync::shape_sync_failures`, 14 |
 
-Each of the 179 cases gives what the contract has, or is refused where the contract refuses it; `shape-sync.failures/no-shape` does not compile.
+Each of the 180 cases gives what the contract has, or is refused where the contract refuses it; `shape-sync.failures/no-shape` does not compile.
 
 ## Layer `ontologies`
 
@@ -150,7 +150,7 @@ Each of the 179 cases gives what the contract has, or is refused where the contr
 | `results.nested` | done | `p.knows().name()` is a `Vec`; `p.knows().select(…)` a `Vec<Row<_>>` | `results::every_result_is_read`, 21 |
 | `results.conditions` | done | a comparison with a missing value is false, its negation true | `results::every_result_is_read`, 16 |
 | `results.rows` | done | `Vec<Row<T>>`; `Option<Row<T>>` after `for_` and `one` | `results::every_result_is_read`, 7 |
-| `results.grouped` | done | `Vec<T>`, without ids | `results::every_result_is_read`, 16 |
+| `results.grouped` | done | `Vec<T>`, without ids | `results::every_result_is_read`, 22 |
 | `results.min-max` | done | `Option` of the type of the property | `results::every_result_is_read`, 5 |
 | `results.scalars` | done | `u64`, `bool` | `results::every_result_is_read`, 13 |
 | `results.writes` | done | `Row<Value>`, `DeleteResponse`; `()` for writes to many | `results::every_result_is_read`, 19 |
@@ -168,7 +168,7 @@ Each of the 179 cases gives what the contract has, or is refused where the contr
 | `routing.count` | done | an answer that is no count is an error | `routing::queries_go_where_the_contract_says`, 2 |
 | `routing.triples` | done | `Triples::for_node(…)`, joined from every dataset | `routing::queries_go_where_the_contract_says`, 3 |
 | `routing.graphs` | done | `DraftGraph::create(…)`, by its kind of record | `routing::queries_go_where_the_contract_says`, 4 |
-| `routing.transactions` | done | `LinkedStorage::begin()`, `LinkedStorage::transaction(\|tx\| …)`, `exec_on(&tx)` | `routing::queries_go_where_the_contract_says`, 32 |
+| `routing.transactions` | done | `LinkedStorage::begin()`, `LinkedStorage::transaction(\|tx\| …)`, `exec_on(&tx)` | `routing::queries_go_where_the_contract_says`, 37 |
 
 ## Layer `store`
 
@@ -181,7 +181,7 @@ Each of the 179 cases gives what the contract has, or is refused where the contr
 | `store.config` | done | `RemoteDataset::from_config(&config)` | `store::a_data_server_gets_what_the_contract_says`, 8 |
 | `store.ping` | done | `dataset.init()`, `info()` | `store::a_data_server_gets_what_the_contract_says`, 17 |
 | `store.answers` | done | `RemoteDatasetError`: `outcome_unknown()`, `is_unreachable()`, `is_unauthorized()`, `status()`, `code()` | `store::a_data_server_gets_what_the_contract_says`, 22 |
-| `store.transactions` | done | by itself, with `LinkedStorage::begin()` | `store::a_data_server_gets_what_the_contract_says`, 8 |
+| `store.transactions` | done | by itself, with `LinkedStorage::begin()` | `store::a_data_server_gets_what_the_contract_says`, 11 |
 | `store.user-token` | done | `.with_user_token(\|request\| async { … })` | `store::a_data_server_gets_what_the_contract_says`, 7 |
 
 ## Layer `config`
@@ -230,5 +230,5 @@ Reading data files is the first step of the sync of ontologies, behind the featu
 | `catalogs.contents` | done | `ShapeCatalog::from_json("name", json)`, `ShapeCatalog::new("name", shapes)` | `catalogs::catalogs_do_what_the_contract_says`, 6 |
 | `catalogs.queries` | done | `Select::from_shape(catalog.shape("https://…")?)` | `catalogs::catalogs_do_what_the_contract_says`, 9 |
 | `catalogs.kept` | done | a query keeps the shape it was made with | `catalogs::catalogs_do_what_the_contract_says`, 4 |
-| `catalogs.decode` | done, 1 n/a | the same query, built with shapes of the catalog. DSL-JSON is not read back, so there is no reader to refuse a write that contradicts its mode | `catalogs::catalogs_do_what_the_contract_says`, 6 |
+| `catalogs.decode` | done, 5 n/a | the same query, built with shapes of the catalog. DSL-JSON is not read back, so there is no reader to refuse a malformed text: those cases are the 5 | `catalogs::catalogs_do_what_the_contract_says`, 10 |
 | `catalogs.routing` | done | by the IRI of the shape, or of the nearest one it extends | `catalogs::catalogs_do_what_the_contract_says`, 4 |

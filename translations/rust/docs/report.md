@@ -95,7 +95,7 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 - **`RemoteDataset`**, the client of `@_linked/server`, behind a feature that is on by default. It sends nothing twice, says when it is not known whether a write was carried out, follows no redirect and shows no token.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync that gives each store the shapes of its data and writes only what changed, and catalogs of shapes read at run time.
 - One crate to add. No `unsafe`. Rust 1.88 or later.
-- Contract 1.10.6 is pinned. All of its 2,023 cases are covered, but for two that Rust cannot say. `FEATURES.md` has the list.
+- Contract 1.10.7 is pinned. All of its 2,049 cases are covered, but for one that Rust cannot say and five that are only for a library that reads the JSON of queries. `FEATURES.md` has the list.
 - On purpose, an update or a delete with two targets is refused, and what core would still lose without a word, such as a filter in a nested field set, is an error that says how to write it instead.
 - Not in this change: SPARQL, stores, file storage, live queries, and the server side.
 
@@ -105,11 +105,11 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 
 | | |
 | --- | --- |
-| Contract | 1.10.6, digest pinned in `contract.lock.json` |
-| Query cases with JSON | 1,067: 1,064 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
+| Contract | 1.10.7, digest pinned in `contract.lock.json` |
+| Query cases with JSON | 1,074: 1,071 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
 | Refused query cases | 201: 144 errors of `to_json()`, 55 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
-| Shapes cases | 179: 162 identical, 17 refused (16 at run time, 1 does not compile) |
-| Other layers | results 140, routing 77, store 113, config 52, catalogs 29 with one not applicable (`catalogs.decode/contradictions` is for a library that reads DSL-JSON back), ontologies 52 with five marked `untyped`, which a typed language cannot write, sync 80, turtle 33 with one refused that a library may refuse, a graph in braces |
+| Shapes cases | 180: 163 identical, 17 refused (16 at run time, 1 does not compile) |
+| Other layers | results 146, routing 82, store 116, config 52, catalogs 33 with five not applicable (in `catalogs.decode`, `contradictions`, `null-members`, `unknown-op`, `context-path` and `context-path-malformed` are for a library that reads DSL-JSON back), ontologies 52 with five marked `untyped`, which a typed language cannot write, sync 80, turtle 33 with one refused that a library may refuse, a graph in braces |
 | Features | 164 of 164 |
 | Shape metadata | identical for every shape in `shapes.json` and `shapes-layer.json` |
 
@@ -121,7 +121,7 @@ The shapes layer was compared with core on 43,000 random shapes with odd values 
 
 The example and some 60 other queries were run by hand against the reference server of the contract, with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
 
-The sync of ontologies ran against that server with contract 1.10.6 and its SPARQL store: three packages were written, a second run skipped all three, a changed file wrote its package only, and a package that was taken out lost its graph. The trial found that the server infers from named graphs, and left nothing behind. One graph for all packages and `run_routed` worked as well. The queries of the example then ran again, twice, with the same rows as before.
+The sync of ontologies ran against that server with contract 1.10.7 and its SPARQL store: three packages were written, a second run skipped all three, a changed file wrote its package only, and a package that was taken out lost its graph. The trial found that the server infers from named graphs, and left nothing behind. One graph for all packages and `run_routed` worked as well. The queries of the example then ran again, twice, with the same rows as before.
 
 Every query in the README is compiled and run by a test, and so are the blocks above.
 
@@ -250,6 +250,12 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 110 | contract | `catalogs.decode/contradictions` | not applicable: it is about reading DSL-JSON, and nothing here does. The suite names it and `FEATURES.md` counts it | leave it out in silence | the contract asks it of libraries that decode |
 | 111 | remote | a write that may have been carried out | `outcome_unknown()` on `RemoteDatasetError` and on `ExecError`, and the message says it. Never for a read | count it as `is_unreachable()` | a gateway that answers 504 was reached, and a program that sends again stores twice |
 | 112 | shapes, ontologies | one package for a crate, when it is not the name of the crate | `linked_core::package!("…")` in the root of the crate, for both; a declaration can say another. Elsewhere than in the root it does not compile | `[package.metadata]` in `Cargo.toml`, a variable in `build.rs`; only `#[ontology(package = …)]` in the README | the compiler sees it, and nothing has to be read or rebuilt by hand |
+| 113 | contexts | a select with `for_all` of a context without a value | it runs and gives an empty list, and nothing is sent; `to_json()` refuses it. `Context::has_value()` tells it from a select without a match | an error, as before | SPEC 15, and the other libraries |
+| 114 | contexts | a write, count or question that needs the value of a context | always `UnresolvedContextError`, also for `remove(…)` and a count after `for_all`, which were an `ExecError::Query` | two kinds of error | one thing to test for, and the README already said so |
+| 115 | contexts | a store of your own that finds a context without a value | it gives `UnresolvedContextError::new(name)`; the library answers as above and a transaction goes on | only `RemoteDataset` could do it | `routing.transactions/unset-context` |
+| 116 | remote | opening or taking back a transaction without an answer | `outcome_unknown()` is false | true, as before | the contract names the calls that store something, and these do not |
+| 117 | ontology sync | the statement of a trial is refused | the two graphs go and nothing is taken back. With an unknown outcome it is taken back first, and the graphs stay when that fails, so that the next trial finds it | the graphs stay, as in core | contract 1.10.7 |
+| 118 | contract | four more cases of `catalogs.decode` | not applicable, as decision 110 | | they are texts to read |
 
 ### Beyond core
 
@@ -263,7 +269,7 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 
 ### Found in core and in the contract
 
-Still so in 1.10.6, where the first two were run again. The third is in SPEC's list. What was fixed before is not listed.
+Still so in 1.10.7, where the first two were run again. The third is in SPEC's list. What was fixed before is not listed.
 
 - `p.friends.pets.as(Dog)` and `p.pluralTestProp.where(…).pets.as(Dog)` fail with "Cannot read properties of null (reading 'getLeastSpecificShape')".
 - `p.bestFriend.equals(p)` and `p.bestFriend.equals(p.bestFriend.bestFriend)` fail in `JSON.stringify` with "Converting circular structure to JSON", not when they are made.
