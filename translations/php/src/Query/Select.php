@@ -11,7 +11,6 @@ use Linked\Exception\UnresolvedContextException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Conditions;
-use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Model\PathField;
 use Linked\Model\Selection;
@@ -194,8 +193,7 @@ final class Select extends Query
             $query->subject = $subject;
             $query->subjects = [];
             $query->isOne = true;
-            // Only a context without a value takes back a null from before, as in core.
-            $query->isForNobody = $subject === null || $query->isForNobody && $subject instanceof NodeId;
+            $query->isForNobody = $subject === null;
         });
     }
 
@@ -215,6 +213,7 @@ final class Select extends Query
             $query->subject = null;
             $query->subjects = $subjects;
             $query->isOne = false;
+            $query->isForNobody = false;
         });
     }
 
@@ -235,25 +234,19 @@ final class Select extends Query
     /** One row for each value of the named fields; the other fields have to be counts, minima or maxima. */
     public function groupBy(string ...$names): GroupedSelect
     {
-        $this->refuseInTransaction();
-
-        return new GroupedSelect($this->query, array_values($names));
+        return $this->sharingTransaction(new GroupedSelect($this->query, array_values($names)));
     }
 
     /** The query for how many nodes there are. What is selected, the order and the limit are left out. */
     public function toCount(): CountQuery
     {
-        $this->refuseInTransaction();
-
-        return new CountQuery($this->query);
+        return $this->sharingTransaction(new CountQuery($this->query));
     }
 
     /** The query for whether there is any node. What is selected, the order and the limit are left out. */
     public function toAsk(): AskQuery
     {
-        $this->refuseInTransaction();
-
-        return new AskQuery($this->query);
+        return $this->sharingTransaction(new AskQuery($this->query));
     }
 
     /** How many nodes there are. */

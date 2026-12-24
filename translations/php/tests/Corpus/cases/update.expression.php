@@ -24,4 +24,5 @@ return [
     'where' => fn() => Metric::update(fn($m) => ['count' => $m->count->plus(1)])->where(fn($p) => $p->count->lt(10)),
     'dates' => fn() => Metric::update(fn($m) => ['count' => $m->joinedOn->year()])->for(entity('m1')),
     'aggregate' => fn() => Metric::update(['count' => Expr::count()])->for(entity('m1')),
+    'size' => fn() => Metric::update(fn($m) => ['count' => $m->count->plus($m->scores->size())])->for(entity('m1')),
 ];

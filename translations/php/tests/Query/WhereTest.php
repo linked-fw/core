@@ -68,11 +68,9 @@ final class WhereTest extends TestCase
         $delete = Delete::of(Person::class);
         yield 'update for, where' => [static fn() => $update->for('ex:p1')->where(fn($p) => $p->name->equals('Moa'))];
         yield 'update where, for' => [static fn() => $update->where(fn($p) => $p->name->equals('Moa'))->for('ex:p1')];
-        yield 'update forAll, where' => [static fn() => $update->forAll()->where(fn($p) => $p->name->equals('Moa'))];
         yield 'update where, forAll' => [static fn() => $update->where(fn($p) => $p->name->equals('Moa'))->forAll()];
         yield 'delete nodes, where' => [static fn() => $delete->nodes('ex:p1')->where(fn($p) => $p->name->equals('Moa'))];
         yield 'delete where, nodes' => [static fn() => $delete->where(fn($p) => $p->name->equals('Moa'))->nodes('ex:p1')];
-        yield 'delete all, where' => [static fn() => $delete->all()->where(fn($p) => $p->name->equals('Moa'))];
         yield 'delete where, all' => [static fn() => $delete->where(fn($p) => $p->name->equals('Moa'))->all()];
         yield 'deleteWhere, nodes' => [static fn() => Person::deleteWhere(fn($p) => $p->name->equals('Moa'))->nodes(new Node('urn:p1'))];
     }

@@ -30,9 +30,6 @@ final class ResultsTest extends TestCase
     #[DataProvider('cases')]
     public function the_answer_has_types(array $case): void
     {
-        if (!Contract::has('results')) {
-            self::markTestSkipped('The contract of contract.lock.json has no such cases yet.');
-        }
         $run = static fn() => Shapes::with(
             Fixtures::DSL,
             static fn() => Queries::run($case['query'], new RecordingDataset($case['answer'])),

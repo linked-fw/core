@@ -152,8 +152,7 @@ final class ShapeReader
 
         return self::with($inherited, [
             'id' => $shapeId . '.' . $inherited->label,
-            // What core does: without a number of its own to replace, the property stays as it is.
-            'maxCount' => $inherited->statesMaxCount ? 0 : $inherited->maxCount,
+            'maxCount' => 0,
         ]);
     }
 
@@ -228,6 +227,8 @@ final class ShapeReader
             $given->maxLength,
             $given->pattern === null ? null : self::pattern($given->pattern, $given->patternFlags ?? ''),
             ($given->patternFlags ?? '') === '' ? null : JavaScriptPattern::flags($given->patternFlags),
+            $given->languageIn,
+            $given->uniqueLang,
             $given->order,
             self::iriOf($given->group),
             $given->displayRank,
@@ -235,7 +236,6 @@ final class ShapeReader
             $given->deactivated ?? $inherited?->deactivated,
             $given->sortBy === null ? null : PropertyPath::from($given->sortBy),
             LiteralType::ofDatatype($datatype) ?? $type->literalType ?? $inherited->literalType ?? LiteralType::Any,
-            $list === null && ($given->maxCount ?? $type->maxCount) !== null,
             $type->enum,
         );
         Overrides::check($shape, $parent, $where);

@@ -13,6 +13,7 @@ use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Model\SelectQuery;
 use Linked\Model\Value;
+use Linked\Query\Ids;
 use Linked\QueryFeature;
 use Linked\Wire;
 
@@ -102,7 +103,7 @@ final class SelectEncoder
     {
         return [
             'subject' => $query->subject === null ? null : self::subject($query->subject),
-            'subjects' => $query->subjects === [] ? null : array_map(static fn(NodeId $node) => $node->id, $query->subjects),
+            'subjects' => $query->subjects === [] ? null : array_map(Ids::text(...), $query->subjects),
             'where' => $query->where === null ? null : ExpressionEncoder::condition($query->where, $query->shape),
             'minusEntries' => $query->minus === [] ? null : array_map(static fn(mixed $entry) => self::minus($entry, $query->shape), $query->minus),
             'nullSubject' => $query->isForNobody ? true : null,
@@ -124,7 +125,7 @@ final class SelectEncoder
     {
         return array_map(static function (Value $key) use ($query): JsonObject {
             if (!$key instanceof Path) {
-                return new JsonObject(['value' => ExpressionEncoder::value($key, null), 'direction' => $query->direction]);
+                return new JsonObject(['value' => ExpressionEncoder::value($key, $query->shape), 'direction' => $query->direction]);
             }
             $filter = SelectionEncoder::filter($key, $query->shape, isOrder: true);
 

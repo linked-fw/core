@@ -22,7 +22,9 @@ use Linked\Model\Value;
 use Linked\NodeDescription;
 use Linked\NodeReference;
 use Linked\Ontology\Xsd;
+use Linked\Result\Row;
 use Linked\Shape;
+use Linked\Shapes;
 
 /**
  * Reads the array that a mutation is given.
@@ -137,10 +139,11 @@ final class MutationData
 
             return self::nested($item, $class === null ? null : $property->shape($class), $property);
         }
+        self::refuseOther($item, $property);
         $value = $item instanceof Operand ? $item->toValue() : Values::of($item, $name);
         $read = match (true) {
             $value instanceof Path => $value->labels(),
-            $value instanceof ContextId => $value->label,
+            $value instanceof ContextId => $value->property?->label,
             default => null,
         };
         if ($read !== null) {
@@ -157,6 +160,26 @@ final class MutationData
         $value = Values::usable($value, $name);
 
         return $property->datatype === Xsd::date->value ? Days::in($value) : $value;
+    }
+
+    /** A row or a context is of a shape. When that has nothing to do with the shape of the values, the node is another than was meant. */
+    private static function refuseOther(mixed $item, PropertyShape $property): void
+    {
+        $expected = $property->namedShape();
+        $shape = match (true) {
+            $item instanceof Row => Shapes::tryByIri($item->shapeIri()),
+            $item instanceof ContextNode => $item->toShape(),
+            default => null,
+        };
+        if ($expected !== null && $shape !== null && !$shape->isSameOrSubShapeOf($expected) && !$expected->isSameOrSubShapeOf($shape)) {
+            throw new QueryException(\sprintf(
+                'The values of %s are of shape %s, and this node is a %s. If it is both, give the node without its shape: %s.',
+                $property->describe(),
+                $expected->name,
+                $shape->name,
+                $item instanceof Row ? 'new Node($row->iri())' : \sprintf('QueryContext::get($name, %s::class)', $expected->name),
+            ));
+        }
     }
 
     /** @param array<array-key, mixed> $data */

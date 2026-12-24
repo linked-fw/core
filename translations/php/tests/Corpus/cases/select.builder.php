@@ -19,7 +19,7 @@ return [
     'fieldset' => fn() => Select::of(Person::class)->select(FieldSet::for(Person::class, ['name', 'friends.name'])),
     'replaced' => fn() => Person::select(fn($p) => $p->name)->select(fn($p) => $p->hobby),
     // In core the last where() replaces the first; here it adds, so this is the query that results.
-    'where-replaced' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->hobby->equals('Chess')),
+    'where-replaced' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa'))->where(fn($p) => $p->hobby->equals('Chess')),
     'everything' => fn() => Person::select(fn($p) => $p->name)
         ->from('urn:graph:a')
         ->minus(Employee::class)
@@ -28,4 +28,14 @@ return [
         ->forAll([entity('p1'), entity('p2')])
         ->offset(5)
         ->limit(10),
+    'where-three' => fn() => Person::select(fn($p) => $p->name)
+        ->where(fn($p) => $p->name->equals('Moa'))
+        ->where(fn($p) => $p->hobby->equals('Chess'))
+        ->where(fn($p) => $p->birthDate->isDefined()),
+    'where-or' => fn() => Person::select(fn($p) => $p->name)
+        ->where(fn($p) => $p->name->equals('Moa'))
+        ->where(fn($p) => $p->hobby->equals('Chess')->or($p->hobby->equals('Go'))),
+    'where-quantifier' => fn() => Person::select(fn($p) => $p->name)
+        ->where(fn($p) => $p->name->equals('Semmy'))
+        ->where(fn($p) => $p->friends->some(fn($f) => $f->name->equals('Jinx'))),
 ];

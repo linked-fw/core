@@ -67,11 +67,11 @@ final class DeclarationTest extends TestCase
     }
 
     #[Test]
-    public function disallow_needs_a_number_to_replace(): void
+    public function what_is_disallowed_takes_no_value(): void
     {
         $maxCount = static fn(string $label) => Shapes::of(DeclaredClosed::class)->property($label)?->maxCount;
 
-        self::assertSame([0, 0, null], [$maxCount('integer'), $maxCount('boolean'), $maxCount('tags')]);
+        self::assertSame([0, 0, 0], [$maxCount('integer'), $maxCount('boolean'), $maxCount('tags')]);
     }
 
     #[Test]

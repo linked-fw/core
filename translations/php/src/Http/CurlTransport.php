@@ -41,7 +41,11 @@ final class CurlTransport implements Transport
             \CURLOPT_POST => true,
             \CURLOPT_POSTFIELDS => $body,
             // Without a wait for "100 Continue" before a long body.
-            \CURLOPT_HTTPHEADER => ['Expect:', ...array_map(static fn(string $name, string $value) => $name . ': ' . $value, array_keys($headers), $headers)],
+            \CURLOPT_HTTPHEADER => ['Expect:', ...array_map(// curl leaves out a header that ends after the colon.
+                static fn(string $name, string $value) => $value === '' ? $name . ';' : $name . ': ' . $value,
+                array_keys($headers),
+                $headers
+            )],
             \CURLOPT_FOLLOWLOCATION => false,
             \CURLOPT_SSL_VERIFYPEER => true,
             \CURLOPT_SSL_VERIFYHOST => 2,

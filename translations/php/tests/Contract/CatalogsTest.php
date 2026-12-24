@@ -68,9 +68,6 @@ final class CatalogsTest extends TestCase
     #[DataProvider('cases')]
     public function queriesUseTheShapesOfTheirCatalog(array $case): void
     {
-        if ($case === []) {
-            self::markTestSkipped('The contract of contract.lock.json has no such cases yet.');
-        }
         foreach ($case['catalogs'] ?? [] as $name => $shapes) {
             $this->catalogs[$name] = ShapeCatalog::from($shapes, $name);
         }
@@ -192,7 +189,6 @@ final class CatalogsTest extends TestCase
     /** @return array<string, string>|null */
     private static function properties(?NodeShape $shape): ?array
     {
-        // As the cases have them: of a label that is there twice, the property of the topmost shape.
-        return $shape === null ? null : array_column($shape->propertiesOfLineage(), 'id', 'label');
+        return $shape === null ? null : array_column($shape->allProperties(), 'id', 'label');
     }
 }

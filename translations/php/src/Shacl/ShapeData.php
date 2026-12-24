@@ -13,6 +13,7 @@ use Linked\Node;
 use Linked\NodeDescription;
 use Linked\Query\MutationData;
 use Linked\Query\Validator;
+use Linked\RdfList;
 use Linked\Shape;
 use Linked\Shapes;
 use Linked\Text\JavaScriptPattern;
@@ -181,6 +182,10 @@ final readonly class ShapeData
             'minLength' => $property->minLength,
             'maxLength' => $property->maxLength,
             'pattern' => self::text($property->pattern),
+            // SHACL has these only.
+            'flags' => self::text(implode('', array_filter(['i', 'm', 's'], static fn(string $flag) => str_contains($property->patternFlags ?? '', $flag)))),
+            'languageIn' => $property->languageIn === null ? null : RdfList::of($property->languageIn, $iri . '.languageIn'),
+            'uniqueLang' => $property->uniqueLang,
             'hasValue' => $property->hasValue,
             'defaultValue' => $property->defaultValue,
             'valueShape' => self::node($property->valueShapeIri()),
@@ -195,8 +200,7 @@ final readonly class ShapeData
         $steps = $path->steps;
 
         return match ($path->operator) {
-            // A name stays as it is written, also with its prefix.
-            PathOperator::Iri, PathOperator::Name => new Node($path->term),
+            PathOperator::Iri, PathOperator::Name => new Node($path->toIri()),
             PathOperator::Sequence => \count($steps) === 1 ? self::path($steps[0]) : self::pathList($steps),
             PathOperator::Alternative => \count($steps) === 1 ? self::path($steps[0]) : PathNode::node(['alternativePath' => self::pathList($steps)]),
             PathOperator::Inverse => PathNode::node(['inversePath' => self::path($steps[0])]),
@@ -231,7 +235,7 @@ final readonly class ShapeData
     {
         return array_map(static function (Meta\PropertyShape $property) use ($shape): array {
             $iri = self::constraintIri($shape, $property);
-            $predicate = new Node($property->path->term ?? '');
+            $predicate = new Node($property->path?->toIri() ?? '');
 
             return [
                 '__id' => $iri,

@@ -141,7 +141,7 @@ final class ContextsTest extends TestCase
             $query->exec(new RemoteDataset($this->server->url()));
             self::fail('It was sent.');
         } catch (QueryException $error) {
-            self::assertStringContainsString('the property "name" of the context "user"', $error->getMessage());
+            self::assertStringContainsString('reads "name" of the query context "user"', $error->getMessage());
             self::assertStringContainsString('Read the value first', $error->getMessage());
         }
         self::assertSame([], $this->server->requests());

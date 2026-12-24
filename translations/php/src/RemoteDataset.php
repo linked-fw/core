@@ -19,6 +19,7 @@ use Linked\Query\Query;
 use Linked\Query\Triples;
 use Linked\Query\Update;
 use Linked\Query\Upsert;
+use Linked\Result\Values;
 use Linked\Text\Printable;
 
 /**
@@ -37,6 +38,8 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
     private const ALWAYS_SENT = [QueryFeature::Ask, QueryFeature::GroupBy, QueryFeature::Min, QueryFeature::Max];
 
     private const PACKAGE = '@_linked/server';
+
+    private const NOTHING = 'an empty body';
 
     /** Statuses with which a ping says that there is no data server. */
     private const NOT_THERE = [404, 501, 502, 503, 504];
@@ -139,13 +142,18 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
             throw new QueryException(\sprintf('RemoteDataset does not answer a %s read: the data server\'s readQuery has none.', $query->isAboutTerms() ? 'terms' : 'triples'));
         }
 
-        // Null says that there is no such node; an empty body says nothing.
-        return $this->call('readQuery', $query->toJsonWithNodes(), needsBody: true);
+        return $this->call('readQuery', $query->toJsonWithNodes());
     }
 
     public function createQuery(Create $query): mixed
     {
-        return $this->call('createQuery', $query->toJsonWithNodes());
+        $answer = $this->call('createQuery', $query->toJsonWithNodes());
+        $chosen = $query->chosenId();
+        if ($chosen !== null && \is_array($answer) && \is_string($answer['id'] ?? null)) {
+            Values::asked([$chosen], new Node($answer['id']), 'id');
+        }
+
+        return $answer;
     }
 
     public function updateQuery(Update|Upsert $query): mixed
@@ -188,7 +196,9 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
 
     public function commit(string $transaction): void
     {
-        $this->call('commit', self::text($transaction), needsBody: true);
+        if ($this->call('commit', self::text($transaction)) !== null) {
+            throw new RemoteDatasetException(\sprintf('RemoteDataset: the data server at %s answered commit with something else than null, so it is not known whether it was committed', $this->url), $this->url, 200, outcomeUnknown: true);
+        }
     }
 
     public function rollback(string $transaction): void
@@ -214,10 +224,9 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
     }
 
     /**
-     * @param string|null $argument  as JSON
-     * @param bool        $needsBody whether an empty body is no answer
+     * @param string|null $argument as JSON
      */
-    private function call(string $method, ?string $argument = null, bool $needsBody = false): mixed
+    private function call(string $method, ?string $argument = null): mixed
     {
         if ($this->url === '') {
             throw new RemoteDatasetUnreachableException(\sprintf('RemoteDataset: no data server url is set (the configured url is empty); cannot %s', $method), '', 0);
@@ -244,9 +253,11 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
         // A failure without a word of the data server is that of something between, which may have passed the query on.
         $isUnknown = $isWrite && (\in_array($response->status, self::BETWEEN, true) || $response->status < 300 || $response->status >= 500 && $code === null && $detail === null);
         if ($response->status >= 200 && $response->status < 300) {
-            if ($problem === null || $response->body === '' && $method !== 'ping' && !$needsBody) {
+            if ($problem === null) {
                 return $answer;
             }
+            // Core says so of a ping.
+            $problem = $method === 'ping' && $problem === self::NOTHING ? 'a body that is not JSON' : $problem;
             $message = \sprintf('RemoteDataset: the data server at %s answered %s with %s', $this->url, $method, $problem);
 
             throw $method === 'ping'
@@ -323,8 +334,8 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
             if (\in_array(strtolower($name), self::OF_THE_CONNECTION, true)) {
                 throw new QueryException(\sprintf('The header %s for a data server is not one to choose: it follows from the address and the query. The request was not sent.', $name));
             }
-            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/D', $name) !== 1 || preg_match('/[\r\n\0]/', $value) === 1) {
-                throw new QueryException('A header for a data server has a name or a value that HTTP does not allow. The request was not sent.');
+            if (preg_match('/^[A-Za-z0-9!#$%&\'*+.^_`|~-]+$/D', $name) !== 1 || preg_match('/[^\t\x20-\x7E]/', $value) === 1 || trim($value) !== $value) {
+                throw new QueryException('A header for a data server has a name or a value that HTTP does not allow, or that would arrive as another: letters outside ASCII, or spaces around it. The request was not sent.');
             }
             $checked[$name] = $value;
         }
@@ -336,7 +347,7 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
     private static function decode(string $body): array
     {
         if ($body === '') {
-            return [null, 'a body that is not JSON'];
+            return [null, self::NOTHING];
         }
         try {
             return [JsonReader::read($body), null];

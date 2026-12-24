@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Linked\Shacl\ShapeTurtle;
 
 use function Linked\Tests\Corpus\extendedShape;
+use function Linked\Tests\Corpus\sparseShape;
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\FieldNotes\Blank;
@@ -20,6 +21,7 @@ use Linked\Tests\Fixtures\FieldNotes\Specimen;
 use Linked\Tests\Fixtures\FieldNotes\SubTopic;
 use Linked\Tests\Fixtures\FieldNotes\Topic;
 use Linked\Tests\Fixtures\FieldNotes\Trail;
+use Linked\Tests\Fixtures\FieldNotes\Translated;
 use Linked\Tests\Fixtures\Inventory\Crate;
 use Linked\Tests\Fixtures\Inventory\Part;
 use Linked\Tests\Fixtures\People\Dog;
@@ -51,4 +53,6 @@ return [
     'Resealed' => fn() => ShapeTurtle::of([Resealed::class], ['field' => 'https://example.org/field/']),
     'Reopened' => fn() => ShapeTurtle::of([Reopened::class], ['field' => 'https://example.org/field/']),
     'Blank' => fn() => ShapeTurtle::of([Blank::class], ['field' => 'https://example.org/field/']),
+    'Sparse' => fn() => ShapeTurtle::of([sparseShape()], ['field' => 'https://example.org/field/']),
+    'Translated' => fn() => ShapeTurtle::of([Translated::class], ['field' => 'https://example.org/field/']),
 ];

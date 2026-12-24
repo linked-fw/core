@@ -74,7 +74,7 @@ final class Days
     {
         return match (true) {
             $value instanceof Path => $value->last()?->datatype === Xsd::date->value,
-            $value instanceof ContextId => $value->datatype === Xsd::date->value,
+            $value instanceof ContextId => $value->property?->datatype === Xsd::date->value,
             $value instanceof Operation => \in_array($value->name, ['min', 'max', 'IF', 'COALESCE'], true) && array_filter($value->arguments, self::isDay(...)) !== [],
             default => false,
         };

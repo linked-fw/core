@@ -50,15 +50,15 @@ final class Many extends NodePath
     {
         $method = $this->method('equals');
 
-        $path = $this->usablePath($method);
         $member = Path::ofMember();
-        $condition = new Operation('=', [$member, Values::node($node, $method, $this->queryPath->last())]);
+        $met = new Operation('=', [$member, Values::node($node, $method, $this->queryPath->last())]);
+        OuterPaths::refuseIn($met, $member, $method);
 
-        return new QuantifierCondition(new Quantifier($path, $this->queryShape, $condition, outer: OuterPaths::find($condition, $member, $method)));
+        return $this->someMeet($met, $method);
     }
 
     /**
-     * Only those that meet a condition; for what is selected or sorted by.
+     * Only those that meet a condition, for what is selected, sorted by, or asked with `some`, `every`, `none` and `equals`.
      *
      * @param \Closure(One<TShape>): Condition $condition
      *
@@ -81,27 +81,29 @@ final class Many extends NodePath
     /** How many there are. */
     public function size(): NumberExpression
     {
-        Values::refuseLostFilter($this->queryPath, $this->method('size'));
-
         return new NumberExpression(new Count($this->queryPath));
     }
 
     private function quantifier(string $name, \Closure $condition, bool $negated): QuantifierCondition
     {
         $method = $this->method($name);
-        $path = $this->usablePath($method);
         $member = Path::ofMember();
         $met = Callbacks::condition($condition, new One($member, $this->queryShape), $method);
-        $outer = OuterPaths::find($met, $member, $method);
+        OuterPaths::refuseIn($met, $member, $method);
 
-        return new QuantifierCondition(new Quantifier($path, $this->queryShape, $name === 'every' ? Conditions::not($met) : $met, $negated, $outer));
+        return $this->someMeet($name === 'every' ? Conditions::not($met) : $met, $method, $negated);
     }
 
-    private function usablePath(string $method): Path
+    /** A filter right before it is a part of what the nodes have to meet; an earlier one has no place. */
+    private function someMeet(\Linked\Model\Condition $condition, string $method, bool $isNegated = false): QuantifierCondition
     {
-        $path = Values::usable($this->queryPath, $method);
-        \assert($path instanceof Path);
+        $path = $this->queryPath;
+        if ($path->filter?->index === \count($path->segments) - 1) {
+            $condition = Conditions::and($path->filter->condition, $condition);
+            $path = $path->unfiltered();
+        }
+        Values::usable($path, $method);
 
-        return $path;
+        return new QuantifierCondition(new Quantifier($path, $this->queryShape, $condition, $isNegated));
     }
 }

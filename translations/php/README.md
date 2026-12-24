@@ -254,17 +254,17 @@ A `string` gives the shape no datatype, as in core, so that both store the same 
 
 What the attribute says wins over the type. Its options are core's: `required`, `minCount`, `maxCount`, `minLength`,
 `maxLength`, `pattern`, `minInclusive`, `maxInclusive`, `minExclusive`, `maxExclusive`, `in`, `nodeKind`, `class`, `hasValue`,
-`equals`, `disjoint`, `lessThan`, `lessThanOrEquals`, `defaultValue`, and those for display. `list: true` makes the value one ordered
+`equals`, `disjoint`, `lessThan`, `lessThanOrEquals`, `defaultValue`, `languageIn`, `uniqueLang`, and those for display. `list: true` makes the value one ordered
 `rdf:List`, and `contains: true` makes the values part of the node. Every shape also has `label` and `type`.
 
 A `path` is a term, a full IRI, or a property path: `'^<' . Shop::NS . 'author>'` is the way back from an author to the
-books. A prefixed name (`'shop:title'`) works in queries but is stored as it stands when you
-[sync](#the-shapes-themselves-list-print-sync), so do not use one in a `path`.
+books. A prefixed name (`'shop:title'`) works too. When you [sync](#the-shapes-themselves-list-print-sync), it is stored as the
+IRI it stands for, so its prefix has to be known by then.
 
 A shape may extend another and redeclare a property with narrower constraints. The path, the cardinality, `shape`, `class`,
 `datatype`, `nodeKind`, `list` and `contains` are inherited; everything else, like `pattern`, `maxLength`, `in` and the ranges,
-holds only where it is written, so repeat it. `#[DisallowProperty]` forbids an inherited property, if the nearest
-declaration of it says how many values there may be at most.
+holds only where it is written, so repeat it. `#[DisallowProperty]` forbids an inherited property: it takes no value on this
+shape.
 
 A `pattern` is a regular expression with the meaning it has in JavaScript, because every program that uses the shape has
 to agree on it: `\s` includes the no-break space, `$` is only the very end, `\d` and `\w` are ASCII, and an emoji counts as
@@ -356,7 +356,13 @@ $titles->where(fn($b) => $b->chapters->none(fn($c) => $c->pages->gt(100)));
 
 A property of the outer node cannot stand inside a condition on related nodes: the JSON has no way to say it, and a store would
 read `$b->chapters->some(fn($c) => $c->title->equals($b->title))` as chapters whose title is *their own* title. Such a query is
-refused, a select at the latest when it is sent.
+refused.
+
+A filter goes right before `some()`, `every()`, `none()`, `equals()` or `size()`, and only the values that pass it count:
+
+```php
+$titles->where(fn($b) => $b->chapters->where(fn($c) => $c->pages->gt(20))->some(fn($c) => $c->title->contains('Harbour')));
+```
 
 `every()` also holds for a node that has none of them. To ask for one, add `->and($b->chapters->size()->gt(0))`.
 
@@ -385,6 +391,7 @@ $titles->where(fn($b) => $b->price->lt(5))->count();
 $titles->where(fn($b) => $b->price->lt(5))->exists();
 
 Book::select(fn($b) => ['title' => $b->title, 'chapters' => $b->chapters->size()]);
+Book::select(fn($b) => ['long' => $b->chapters->where(fn($c) => $c->pages->gt(20))->size()]);   // only some of them
 ```
 
 `count()` and `exists()` send the query and give a number and a boolean. To have them as a query, for its JSON or to send
@@ -579,11 +586,15 @@ Customer::deleteAll()->exec();
 Shape::delete('https://bookshop.example/data/old')->exec();   // whatever it is
 ```
 
-After `add` or `remove`, the row of the answer does not know which values there are now: reading that property throws. Read the
-node again.
+After `add` or `remove`, the answer has what was given and not which values there are now. `$row->change('wishes')->added` and
+`->removed` have those; reading `$row->wishes` throws. Read the node again to see what is in the store.
 
 An update, an upsert and a delete are told once which nodes they are for: a second `for()` or `forAll()`, or a `where()`
-beside one, is an error, since forgetting either could change far more than was meant.
+beside a node, is an error, since forgetting either could change far more than was meant. Every query on the way stays as it
+was: `where()` gives a new one.
+
+A relation does not take a row of a shape that has nothing to do with it: `Book::update(['author' => $customer])` is refused.
+If the node is both, give it without its shape: `new Node($customer->iri())`.
 
 ### Transactions
 
@@ -603,7 +614,11 @@ It is committed when the function returns and rolled back when it throws. `Linke
   Inside the function of `transaction()` that is a warning, once; after `begin()` nothing can tell.
 - Over several stores each has its own, and one may fail to commit after another has: the exception says so.
 - A store that has no transactions carries out each query at once, and nothing can be rolled back there. That is a warning
-  (`E_USER_WARNING`), and `$transaction->warnings()` has it too.
+  (`E_USER_WARNING`), and `$transaction->warnings()` has it too. When it is rolled back after a write there, its state is
+  `TransactionState::Failed`, not `RolledBack`: the write is still in the store.
+- A transaction inside another is independent of it. `$transaction->begin()` is refused; a second `LinkedStorage::transaction()`
+  or `begin()` inside the function of the first gives a warning. What the inner one commits stays when the outer one is rolled
+  back, and it does not see what that wrote.
 - When the connection breaks during the commit, nobody knows whether it was done. Then `$transaction->state()` is
   `TransactionState::Unknown`: read the data again before you repeat anything.
 
@@ -660,7 +675,10 @@ $server = new RemoteDataset('https://data.bookshop.example', token: 'secret', tr
 ```
 
 It verifies TLS and follows no redirects. With `headers:`, a function, the headers of the user who is signed in go along with
-each query. It cannot set those of the connection, like `Host`. The token and these headers are left out of every message and
+each query. It is called for each request, by whoever runs the query and in the same fiber. So look the user up inside the
+function, `headers: fn() => $session->headers()`, and do not keep one user in it: a worker has one dataset for all of them. It
+cannot set the headers of the connection, like `Host`, and a value that would arrive as another one is refused: letters outside
+ASCII, or spaces around it. The token and these headers are left out of every message and
 dump, but for values under eight characters, which are part of too many words.
 
 Each query is sent once, on a connection of its own: a client that keeps connections open sends a request again when one of them
@@ -773,10 +791,10 @@ sets a context for the whole process: in a worker the user of one request would 
 `QueryContext::clear()` is called. Where requests run at the same time in one process, in fibers or coroutines, pass the node
 itself instead of a context.
 
-A property of a context (`QueryContext::get('customer')->name`) can be compared with once the context has a value and a
-shape, in a dataset that reads it there. A data server cannot, so `RemoteDataset` refuses such a query: read the value first,
-with a query of its own, and compare with that. Elsewhere, do this only when the query is for the same shape as the context: the JSON does not say what shape it has,
-and core, which reads it, looks the property up on the shape that is queried.
+A property of a context can be compared with and selected, once it is known what the context is:
+`QueryContext::get('customer', Customer::class)->name`. A property further on, like the name of a friend of it, cannot. A data
+server does not know the contexts of who asks, so `RemoteDataset` refuses such a query: read the value first, with a query of
+its own, and use it.
 
 ## Shape catalogs
 
@@ -813,7 +831,9 @@ echo Select::of($task)->select(fn($t) => $t->title)->toJson();
 A query stays with the catalog of its shape: relations, superclasses and data are looked up there, and what the catalog
 lacks is unknown, also when a class is registered for it. In core a catalog is made active for a function
 (`withShapeCatalog`); here it is a value, so it cannot show up in another request that runs at the same time.
-`$catalog->get(Book::class)` is the catalog's version of a shape that has a class. Queries go to the default store.
+`$catalog->get(Book::class)` is the catalog's version of a shape that has a class. A query goes to the store that was named for
+its IRI, `LinkedStorage::setDatasetForShapes($store, ['https://acme.example/shape/Task'])`, or for the nearest shape that it
+extends, and else to the default store.
 
 ## Graphs and triples
 

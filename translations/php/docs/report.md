@@ -1,5 +1,5 @@
 ---
-summary: Core's query DSL, shapes, ontologies, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.4.
+summary: Core's query DSL, shapes, ontologies, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.5.
 packages: [core]
 ---
 
@@ -162,8 +162,9 @@ Book.genre must be one of <https://bookshop.example/ont/Fiction>, <https://books
 
 What it writes is the same as what core writes, byte for byte:
 
-- **Queries:** 1006 of the 1007 queries of the wire contract; the last one has no counterpart in PHP. Of the 167 queries that core refuses, 165 are refused here too, and 2 are written in the form that the contract asks for.
-- **Shapes:** all 175 cases about the registry, Turtle, hashes and syncs.
+- **Queries:** 1050 of the 1051 queries of the wire contract, version 1.10.5; the last one has no counterpart in PHP. Of the 193 queries that core refuses, 191 are refused here too, and 2 are written in the form that the contract asks for.
+- **Shapes:** all 179 cases about the registry, Turtle, hashes and syncs.
+- **The rest:** all cases about answers, the data server, routing, the configuration file, prefixes, catalogs and the sync of shapes as whole graphs, but for the few that PHP cannot express. In three of them this library says something else on purpose; they are listed under "Where cases differ".
 
 Nothing outside the folder changes, except for one new workflow.
 
@@ -183,9 +184,10 @@ PHP 8.2 or later; no dependencies.
 
 ### Where it differs from core
 
-- **It refuses where core loses something without a word**: a target and a filter on one update or delete, a filter that core drops, a node or a count in a place where core writes `{}` or only its path, a step after `inTransaction()`. All of them are listed under "Refused here only".
+- **It refuses where core loses something without a word**: a node in a place where core writes `{}`, two fields with one name, a text compared with a number. All of them are listed under "Refused here only".
 - **It writes a few queries that core's builder cannot.** They are listed under "Beyond core"; core reads each of them and writes the same JSON again.
 - **`exec()` waits for the answer**, as PHP does. There are no live queries.
+- **After a rollback, a transaction that already wrote to a store without transactions has `failed`**, where core says that it was rolled back.
 - **A shape catalog is a value**, where core makes one active for as long as a function runs. So one cannot leak into another request of the same process.
 
 ### Not in this package yet
@@ -198,15 +200,13 @@ PHP 8.2 or later; no dependencies.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `Tests: 1978, Assertions: 4201, Skipped: 10`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
+- PHPUnit: `OK (2505 tests, 7900 assertions)`, with `1050 cases produce the same JSON, 191 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `179 cases give the same`. No test is skipped.
 
-The same tests against the next version of the contract (commit `01516a5`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2378 of the 2384 tests pass. The other six wait for the update of the pin: the digest, the rows of `FEATURES.md` for the new features, the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run, how two cases with dates and one about a built-in shape are read by the tests.
-
-A run against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
+An earlier run, with contract 1.10.4, against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
 
 The five queries of the example were read by core, which wrote the same JSON again.
 
-Cases that are not in the contract were written in TypeScript and in PHP and compared:
+Cases that are not in the contract were written in TypeScript and in PHP and compared. All but the last were compared with core as it was before 1.10.5:
 
 - 307 queries and shapes made for a review, with shapes that no fixture has: 226 give the same, 51 are refused by both, 23 are beyond core and 6 are refused here only. One differs, because core then kept only the last of two `where()`.
 - 128 queries on contexts, casts, filters and the arguments of every kind of method: nothing but equal results, queries beyond core and refusals from the list below.
@@ -214,6 +214,7 @@ Cases that are not in the contract were written in TypeScript and in PHP and com
 - 96 more on boolean properties alone, casts and counts in computed values, filters before a count and steps in a transaction: equal results, refusals, or queries from the list beyond core.
 - 106 more on contexts that change while a query is written, on properties of which only the node kind is known, on `having()` and on casts before an empty selection: the same.
 - 410,000 generated patterns, half of the later 200,000 with the flag `u`, each against texts, in Node and in PHP: what is stored is always the same, and what matches is the same but for the differences under "Limits".
+- About 100 with core as it is now, on counts, casts, filters, contexts, boolean properties and steps in a transaction: equal results, refusals of both, or queries from the lists below.
 
 ### What a data server does not take
 
@@ -237,7 +238,16 @@ An answer, a configuration file and a catalog are input from outside: their dept
 
 `select.size/label`. Core has a second way to name a count, `.as('name')`, whose name does not reach the JSON. In PHP a name is the key of the array, and does.
 
-Of the next version of the contract: the names that core's generator gives to terms (nothing here generates an enum), registering an ontology without a name or a namespace, a catalog that is made active, and reading the JSON of a query.
+Of the other layers: the names that core's generator gives to terms (nothing here generates an enum), registering an ontology without a name or a namespace, a catalog that is made active, and reading the JSON of a query.
+
+### Where cases differ
+
+The tests name each of these, and check what PHP says instead.
+
+| Case | Core | Here | Why |
+| --- | --- | --- | --- |
+| `routing.transactions/unsupported` | `rolledBack` | `failed` | The write is still in the store |
+| `store.contexts/unset-where`, `store.contexts/unset-grouped` | `null` | an empty list | The type of the answer is a list |
 
 ### Beyond core
 
@@ -245,12 +255,12 @@ Core's builder fails on these or has no way to say them. Core's own reader takes
 
 | Query | What core's builder does |
 | --- | --- |
-| A path that is filtered, then goes through a cast; casts one after the other | fails with a `TypeError` |
+| A path that is filtered, then goes through a cast; casts one after the other | fails, or writes no field |
 | A relation, or the node itself, compared with another path of the same node or with a relation of a context: `bestFriend.equals(firstPet)` | fails, "circular structure" |
-| A property as it is as an argument of a computed value, of `Expr`, or of a comparison with many literals: `Expr.concat(p.name, 'x')`, `nickNames.equals(p.name)`; the same with a property of a context | fails, "Invalid expression input" |
+| A property as it is as an argument of a computed value, or of `Expr`: `Expr.concat(p.name, 'x')`; the same with a property of a context | fails, "Invalid expression input" |
 | Methods on the literal in its own filter: `name.where(n => n.strlen()…)`, and comparing it with another property there | has no such method, or fails |
-| `Expr.not` and `.not()` of `some`, `every` and `none`; a condition on related nodes inside another one, in either order | fails, or has no such method |
-| A count in arithmetic, a count compared with a count (`friends.count() > pets.count()`), and `isDefined()` on it | has no such method |
+| `Expr.not` of `some`, `every` and `none`; a condition on related nodes as the second in `and()` or `or()` | fails |
+| A count in arithmetic (`friends.size() + 1`), and `isDefined()` on it | has no such method |
 | `having()` with every method and operator, also on a minimum, and on keys that are relations or many literals | has `equals` and the like only |
 | `equals()` with a literal on a relation that may hold literals (`IriOrLiteral`), one or many | refuses it |
 | Field sets nested in nested field sets, as arrays; paths as names with dots, `$type` among them; a component of fields that is a function | refuses it |
@@ -259,52 +269,32 @@ Core's builder fails on these or has no way to say them. Core's own reader takes
 
 ### Refused here only
 
-Core writes something for each of these, but not what was asked. The message says what to write instead. Two of them are in cases of the contract, `where.quantifiers/outer-path` and `select.inline-filter/count`, so `toJson()` writes those as core does, and they are refused when they are sent.
+Core writes something for each of these, but not what was asked, or something that finds nothing. The message says what to write instead. What core refuses as well is not listed.
 
 | Query | What core writes |
 | --- | --- |
-| `for()`, `forAll()` or nodes to delete together with `where()`, in either order; two of them, on an update, upsert or delete | only the last |
-| A filtered path in a condition, or before `preloadFor()` | the path without its filter |
 | A filter, a name, a count, a computed value or a selection in fields nested under a relation | the path, or a filter on the wrong step |
 | Two computed fields, or one path with and without a filter, put together with `add()` or `merge()` | the first |
 | A relation or a node as the argument of a computed value, `Expr.concat(p.bestFriend, 'x')` | `{}` |
-| A count as an argument, `m.count.gt(p.scores.size())` | the path, which compares with the values |
-| A count of what a filter leaves, `friends.where(…).size()`, or of what comes after it | the count without the filter |
-| Arithmetic with a count that goes through a cast, `pets.as(Dog).size().plus(1)` | the path without its cast |
-| A step after `inTransaction()`, or `toCount()` and the like | the query without its transaction (only `groupBy()` keeps it) |
 | An empty name for a field | the field without a name |
-| `oneOf()` and `notOneOf()` on a count | the same on the related nodes |
-| A property of a context as a field or a sort key | the property of the nodes that are selected |
-| Methods on a relation of a context, and the number of its values | the same on the nodes that are selected |
-| `orderBy()` on a sub-select by a property further on, or by a filtered one | the last name of the path |
 | `oneOf(['x'])` on a relation, and `having()` with a literal on a key that is one | a literal, which no node is; core's `equals('x')` is refused too |
-| A context without a value in `forAll()`, or in `remove` when the query is written as JSON | `null`; in `forAll()` its id, when it has a value by then |
-| A property of the outer node in `some`, `every`, `none`, or in the condition, the fields or the order of related nodes | the property of the related node |
-| The outer node in `oneOf()` inside such a condition | the related node itself |
 | Two different fields with one name, of which one was given it | both |
 | A field that is called `id` | it; its value takes the place of the IRI of the row |
+| A row or a context of a shape that has nothing to do with that of the relation it is given to | the node |
+| A second `for()` or `forAll()` on one update, upsert or delete | only the last |
 | A literal of another kind than the property it is compared with | it, and nothing is found |
-| A negative `limit` or `offset` | the number, which a store refuses |
 | The time of change of a graph record | it, although its own check refuses it when it is sent |
 
 ### Findings about core and the contract
 
-- **SPEC section 32** says that the packages of a sync go in the order of registration. Core sorts them by name, and so does PHP.
-- **`@disallowProperty` has no effect on a property whose nearest declaration states no `maxCount`.** The contract settles it so since 1.10.2, and PHP does the same. A PHP type of one value states a `maxCount` of 1.
-- **Prefixed paths are stored as they are written.** `path: 'ex:name'` becomes `sh:path <ex:name>` in the store and in Turtle, and `sh:targetObjectsOf <ex:name>` in a constraint, which match no data. PHP writes the same; the README tells people to write full IRIs in shapes that they sync.
 - **Case `fixtures.counts/count-by-context-subject`**: its JSON has the id of a context that core's fixture file sets. Neither `ts` nor a note says so; the PHP case sets it.
-- **SPEC section 15** says that `.from()` takes "a string or {id}". Core takes strings only.
 - **`FieldSet.merge` and `add` lose fields.** All computed fields count as the same path, so `merge([{a: strlen(name)}, {b: strlen(hobby)}])` keeps `a` only. No case shows it.
-- **A filter disappears without a word** when the filtered path is used in a condition: `friends.where(…).some(…)` writes only the `some`.
-- **A count in `oneOf`** loses the count, and a filter in a nested field set gets the wrong `whereIndex`.
 - **A node in a computed value** (`Expr.concat(p.bestFriend, 'x')`) is written as `{}`.
-- **A filter followed by a cast** fails with "Cannot read properties of null (reading 'getLeastSpecificShape')".
-- **A computed field inside a sub-select** ends up in the row around it, and so does the node itself under a name. Here reading such a field throws.
+- **A create with an id of one's own is answered with another one** in most cases of `routing` that make one, where the answers are made up. `RemoteDataset` refuses such an answer, because it would be about another node. For other datasets it has to be let through, or those cases would fail.
 - **Names of variables clash** when core lowers a query: `a1`, `a2` stand for a step of a path and for a computed field at the same time, in `select.combinations/report` and `expr.aggregates/subselect` among others, so the answers are wrong.
 - **`select.preload/field-min`** answers with a bare number under the name of the relation.
 - **An update of all nodes** answers with a node without an IRI. Here it is `null`.
 - **Shapes registered at run time** (`registerRuntimeShapes`) do not work in nested data or in paths through relations; in a catalog they do.
-- **`catalogs.contents/built-in-given`** gives `NodeShape.type` as `Shape.type`, which comes from how the case is written, not from core.
 
 ### Decisions
 
@@ -396,11 +386,11 @@ Core writes something for each of these, but not what was asked. The message say
 | 84 | Answers | `$count` of a change of many nodes that the server does not count | 0, and the README says so | `null` | The contract has it so |
 | 85 | Transactions | Warnings where a framework makes exceptions of them | Shown once, never thrown out of a transaction; `warnings()` has them each time | Let them be thrown | Half of the work would be done, and only the first time |
 | 86 | Example | Its servers | `server.php` in its folder, with fixed answers | Docker and a real store | One command, and nothing to install |
-| 87 | Answers | A property after `add` and `remove`, which core answers with `null` | Reading it throws and says to read the node again; `toArray()` has the `null` | `null` | It would read as "no friends" |
+| 87 | Answers | A property after `add` and `remove`, which core answers with what was added and removed | `$row->change('friends')->added`; reading `$row->friends` throws and says to read the node again | The two lists as the value | It would be a value of another type than the property has |
 | 88 | Fields | A field that is called `id` | Refused, unless it is the node itself | Overwrite the IRI of the row | The row stands for its node, and the next query would change another one |
 | 89 | Conditions | A literal of another kind than the property, `$m->count->equals('7')` | Refused, also in data | Send it | A store finds nothing then, and says nothing |
-| 90 | Transactions | The state after a failure in a store without transactions | `RolledBack`, as the contract has it, with a message that says what stays | A state of its own | The bytes and the states are those of the contract |
-| 91 | Data server | An empty body | No answer for a commit and for a read; no value for other writes | Always no value | It would pass for "committed" and for "no such node" |
+| 90 | Transactions | The state after a rollback, when a store without transactions kept a write | `Failed`; `RolledBack` only when nothing was written there | `RolledBack`, as in core | It would say that the write is gone |
+| 91 | Data server | An empty body | An error for every request; after a write the outcome is unknown | No value | It would pass for "committed" and for "no such node" |
 | 92 | Transactions | A query without the transaction, inside the function of `transaction()` | Sent, with a warning once; not when it names a dataset | Refuse it, or take it in | It may be meant, for a log that has to stay; PHP can tell where it runs, also in a fiber |
 | 93 | Data server | Redirects of a client of the application | Turned off in that of Symfony; for others the README says so | Refuse unknown clients | PSR-18 has no way to ask |
 | 94 | Conditions | An empty text as an IRI | Refused, also to delete or change | Send it | It is a value that is missing |
@@ -409,6 +399,16 @@ Core writes something for each of these, but not what was asked. The message say
 | 97 | Transactions | A fiber that is dropped, or a commit while a query has no answer | Dropped in a query: rolled back. Dropped in the commit: unknown; so is a commit that an HTTP client gave up with any exception. The commit is refused until every query has its answer | Leave it to who writes the fibers | The rest would be committed without that query, and nobody told |
 | 98 | Transactions | A rollback that does not arrive | The state is `RolledBack`, and every message says which store did not confirm it | A state of its own | The states are those of the contract |
 | 99 | Shapes | A pattern from data | At most 5000 characters, and groups 100 deep | No limit | PCRE reads no more than about that, and a shape can come from a store |
+| 100 | Transactions | A step after `inTransaction()` | Keeps the id, also `groupBy()`, `toCount()` and `toAsk()` | Refuse it | Core keeps it since contract 1.10.5 |
+| 101 | Changes | `forAll()` or `all()`, and then `where()` | The filter: those of all nodes that meet it. The other order is refused | Refuse both | It says one thing only |
+| 102 | Routing | What a store is named for | The IRI of a shape, given as a class or as the IRI | The class | A shape of a catalog has no class, and goes to the same store |
+| 103 | Contexts | Properties of a context | Compared, counted and selected, one step far; a data server refuses them | Only with a value, as before | The JSON names the shape they are read as |
+| 104 | Data server | The headers of the user | Asked for each request, in the fiber that runs the query; tested with two users at once | Kept with the dataset | A worker has one dataset for all users |
+| 105 | Data server | A header value with letters outside ASCII, control characters or spaces around it | Refused, and nothing is sent | Encode or trim it | The server would read another value |
+| 106 | Data server | A commit that is answered with something else than `null` | The outcome is unknown | Take it for done | Something else than the data server may have said it |
+| 107 | Data server | A create with an id, answered with another id | A `ResultException`, from `RemoteDataset` only | Check it for every dataset | Cases of the contract answer so in a dataset of the tests |
+| 108 | Transactions | One inside the function of another | Independent, with a warning on the outer one | Refuse it | A library that is called may need its own, and nothing is lost |
+| 109 | Data | A row of a shape that is neither above nor below that of the relation | Refused; `new Node($row->iri())` is let through | Send it | It is nearly always the wrong variable |
 
 ### Limits
 
@@ -421,5 +421,5 @@ Core writes something for each of these, but not what was asked. The message say
 - PHPStan does not know the properties of a shape from a catalog or of one that is looked up by its IRI.
 - A relation to a shape that is kept in another store gives the IRIs of its nodes only; no query goes to two stores for one row. A property of those nodes is `null` then, also one that is required; the README shows the second query.
 - `exit()` inside the function of a transaction sends no rollback: PHP runs no `finally` then. The transaction expires in the store.
-- Patterns still differ from JavaScript in this: what a group matched in an earlier round of a repetition stays known; a value is not checked when the pattern has a lookbehind whose length varies, which PCRE cannot run; more steps than `pcre.backtrack_limit` are an error; letters that are newer than the Unicode version of PCRE have no upper case for the flag `i`. With the flag `u`, Node also finds an empty match inside an emoji, and `\p{…}` takes general categories, scripts and ten other properties; any other is refused when the shape is read.
+- Patterns still differ from JavaScript in this: what a group matched in an earlier round of a repetition stays known; a value is not checked when the pattern has a lookbehind whose length varies, which PCRE cannot run; more steps than `pcre.backtrack_limit` are an error; letters that are newer than the Unicode version of PCRE have no upper case for the flag `i`. With the flag `u`, Node also finds an empty match inside an emoji, and `\p{…}` takes general categories, scripts and ten other properties; any other is refused when the shape is read, and so is the flag `v`.
 - PHP's `count()` and string interpolation of a property give PHP's own `TypeError` and `Error`, without advice.

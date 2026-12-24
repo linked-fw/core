@@ -42,14 +42,12 @@ final class LiteralSet implements Operand, Selectable
         $method = 'equals() on ' . $this->describe();
         Values::refuseOtherKind($this->type, $value, $method);
 
-        return new BooleanExpression(new Operation('=', Days::together([Values::usable($this->path, $method), Values::besideComputed($value, $method)])));
+        return new BooleanExpression(new Operation('=', Days::together([Values::usable($this->path, $method), Values::besideProperty($value, $method)])));
     }
 
     /** How many there are. */
     public function size(): NumberExpression
     {
-        Values::refuseLostFilter($this->path, 'count() on ' . $this->describe());
-
         return new NumberExpression(new Count($this->path));
     }
 

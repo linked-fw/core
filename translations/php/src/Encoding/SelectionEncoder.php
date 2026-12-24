@@ -39,13 +39,10 @@ final class SelectionEncoder
     private static function field(Field $field, NodeShape $shape): mixed
     {
         if ($field instanceof ComputedField) {
-            // Casts are left out of computed values, so a reader cannot tell which shape was meant.
-            return JsonObject::ofPresent(['value' => ExpressionEncoder::value($field->value, null), 'customKey' => $field->name]);
+            return JsonObject::ofPresent(['value' => ExpressionEncoder::value($field->value, $shape), 'customKey' => $field->name]);
         }
         \assert($field instanceof PathField);
         $path = ExpressionEncoder::path($field->path, $shape);
-        // A count is one of all values: the filter of its path is not written.
-        $filter = $field->isCount ? [] : self::filter($field->path, $shape);
         $selection = $field->selection;
         $fields = $selection === null || $selection->fields === [] ? null : self::fields($selection->fields, $selection->shape);
         $orderBy = array_map(static fn(array $key) => new JsonObject([$key[0] => $key[1]]), $selection->orderBy ?? []);
@@ -53,7 +50,7 @@ final class SelectionEncoder
             'shape' => $fields === null ? null : self::shapeToName($field->path, $selection),
             'aggregation' => $field->isCount ? 'count' : null,
             'customKey' => $field->name,
-            ...$filter,
+            ...self::filter($field->path, $shape),
             'limit' => $selection?->limit,
             'offset' => $selection?->offset,
             'orderBy' => $orderBy === [] ? null : $orderBy,

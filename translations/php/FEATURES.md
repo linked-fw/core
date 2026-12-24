@@ -1,6 +1,6 @@
 # What this library can express
 
-Every feature of the wire contract, version 1.10.4, and how it reads in PHP. `done` means that every case of
+Every feature of the wire contract, version 1.10.5, and how it reads in PHP. `done` means that every case of
 the feature gives the same text, byte for byte, or is refused where core refuses it.
 
 ## Shapes and queries
@@ -31,19 +31,19 @@ in `and()` and `or()`.
 | shape.owned-refusals | done | refused with a `ShapeException` | [refused](tests/Corpus/refused/shape.owned-refusals.php) |
 | select.fields | done | `Person::select(fn($p) => [$p->name, $p->friends->name])` | [cases](tests/Corpus/cases/select.fields.php) |
 | select.object | done | `Person::select(fn($p) => ['title' => $p->name])` | [cases](tests/Corpus/cases/select.object.php) |
-| select.subselect | done | `$p->friends->select(fn($f) => [$f->name])` | [cases](tests/Corpus/cases/select.subselect.php) |
+| select.subselect | done | `$p->friends->select(fn($f) => [$f->name])` | [cases](tests/Corpus/cases/select.subselect.php), [refused](tests/Corpus/refused/select.subselect.php) |
 | select.class-relation | done | `$a->topics->as(Topic::class)->name` | [cases](tests/Corpus/cases/select.class-relation.php), [refused](tests/Corpus/refused/select.class-relation.php) |
 | select.all | done | `Person::selectAll()`, `$p->friends->selectAll()` | [cases](tests/Corpus/cases/select.all.php) |
 | select.inline-filter | done | `$p->friends->where(fn($f) => $f->name->equals('Moa'))->name` | [cases](tests/Corpus/cases/select.inline-filter.php), [refused](tests/Corpus/refused/select.inline-filter.php) |
 | select.size | done | `$p->friends->size()` | [cases](tests/Corpus/cases/select.size.php) |
-| select.nested-paging | done | `$p->friends->select(fn($f) => $f->name)->orderBy(fn($f) => $f->name)->limit(3)` | [cases](tests/Corpus/cases/select.nested-paging.php) |
+| select.nested-paging | done | `$p->friends->select(fn($f) => $f->name)->orderBy(fn($f) => $f->name)->limit(3)` | [cases](tests/Corpus/cases/select.nested-paging.php), [refused](tests/Corpus/refused/select.nested-paging.php) |
 | select.cast | done | `$p->pets->as(Dog::class)->guardDogLevel` | [cases](tests/Corpus/cases/select.cast.php) |
 | select.type | done | `$p->type()` | [cases](tests/Corpus/cases/select.type.php) |
 | select.preload | done | `$p->friends->preloadFor(PersonCard::class)`, `->preload('friends', PersonCard::class)` | [cases](tests/Corpus/cases/select.preload.php) |
 | select.target | done | `->for($node)`, `->forAll([$a, $b])`, `->one()` | [cases](tests/Corpus/cases/select.target.php), [refused](tests/Corpus/refused/select.target.php) |
-| select.paging | done | `->limit(10)->offset(20)` | [cases](tests/Corpus/cases/select.paging.php) |
+| select.paging | done | `->limit(10)->offset(20)` | [cases](tests/Corpus/cases/select.paging.php), [refused](tests/Corpus/refused/select.paging.php) |
 | select.sort | done | `->orderBy(fn($p) => $p->name, 'DESC')`, `->orderBy(fn($p) => [$p->hobby->lcase(), $p->name])` | [cases](tests/Corpus/cases/select.sort.php), [refused](tests/Corpus/refused/select.sort.php) |
-| select.minus | done | `->minus(Employee::class)`, `->minus(fn($p) => $p->hobby->equals('Chess'))` | [cases](tests/Corpus/cases/select.minus.php) |
+| select.minus | done | `->minus(Employee::class)`, `->minus(fn($p) => $p->hobby->equals('Chess'))` | [cases](tests/Corpus/cases/select.minus.php), [refused](tests/Corpus/refused/select.minus.php) |
 | select.graphs | done | `->from('urn:graph:a', Graphs::default)` | [cases](tests/Corpus/cases/select.graphs.php), [refused](tests/Corpus/refused/select.graphs.php) |
 | select.builder | done | `Select::of(Person::class)->select(…)`, `Select::of(Shapes::byIri($iri))` | [cases](tests/Corpus/cases/select.builder.php), [refused](tests/Corpus/refused/select.builder.php) |
 | select.combinations | done | any of these together | [cases](tests/Corpus/cases/select.combinations.php) |
@@ -60,9 +60,9 @@ in `and()` and `or()`.
 | where.cast | done | `$p->pets->as(Dog::class)->some(fn($d) => $d->guardDogLevel->gt(2))` | [cases](tests/Corpus/cases/where.cast.php) |
 | where.existence | done | `$p->hobby->isDefined()`, `->isNotDefined()` | [cases](tests/Corpus/cases/where.existence.php) |
 | where.terms | done | `$p->isIri()`, `$p->bestFriend->isBlank()`, `$p->str()->startsWith('https://')` | [cases](tests/Corpus/cases/where.terms.php) |
-| where.size | done | `$p->friends->size()->gt(2)` | [cases](tests/Corpus/cases/where.size.php) |
+| where.size | done | `$p->friends->size()->gt(2)` | [cases](tests/Corpus/cases/where.size.php), [refused](tests/Corpus/refused/where.size.php) |
 | where.special-labels | done | `$p->label`, `$p->type`, `$m->count` | [cases](tests/Corpus/cases/where.special-labels.php) |
-| context | done | `QueryContext::get('user', Person::class)`, set with `QueryContext::set('user', $node)`, or for one request with `QueryContext::with('user', $node, Person::class, $run)` | [cases](tests/Corpus/cases/context.php) |
+| context | done | `QueryContext::get('user', Person::class)`, set with `QueryContext::set('user', $node)`, or for one request with `QueryContext::with('user', $node, Person::class, $run)` | [cases](tests/Corpus/cases/context.php), [refused](tests/Corpus/refused/context.php) |
 | expr.arithmetic | done | `$m->count->plus(1)->times(2)`, `->round()`, `->power(3)` | [cases](tests/Corpus/cases/expr.arithmetic.php), [refused](tests/Corpus/refused/expr.arithmetic.php) |
 | expr.compare | done | `['isMoa' => $p->name->equals('Moa')]` | [cases](tests/Corpus/cases/expr.compare.php) |
 | expr.string | done | `$p->name->concat('!')`, `->substr(1, 3)`, `->matches('^S', 'i')`, `->ucase()`, `->strlen()` | [cases](tests/Corpus/cases/expr.string.php), [refused](tests/Corpus/refused/expr.string.php) |
@@ -84,7 +84,7 @@ in `and()` and `or()`.
 | update | done | `Person::update(['hobby' => null])->for($node)` | [cases](tests/Corpus/cases/update.php), [refused](tests/Corpus/refused/update.php) |
 | update.set-change | done | `['friends' => ['add' => $a, 'remove' => [$b]]]` | [cases](tests/Corpus/cases/update.set-change.php), [refused](tests/Corpus/refused/update.set-change.php) |
 | update.expression | done | `Dog::update(fn($d) => ['guardDogLevel' => $d->guardDogLevel->plus(1)])` | [cases](tests/Corpus/cases/update.expression.php) |
-| update.bulk | done | `Person::update([…])->where(fn($p) => $p->hobby->equals('Chess'))`, `->forAll()` | [cases](tests/Corpus/cases/update.bulk.php) |
+| update.bulk | done | `Person::update([…])->where(fn($p) => $p->hobby->equals('Chess'))`, `->forAll()` | [cases](tests/Corpus/cases/update.bulk.php), [refused](tests/Corpus/refused/update.bulk.php) |
 | upsert | done | `Person::upsert(['name' => 'Moa'])->for($node)` | [cases](tests/Corpus/cases/upsert.php), [refused](tests/Corpus/refused/upsert.php) |
 | delete | done | `Person::delete([$a, $b])`, `Person::deleteWhere(fn($p) => …)`, `Person::deleteAll()` | [cases](tests/Corpus/cases/delete.php), [refused](tests/Corpus/refused/delete.php) |
 | delete.shapeless | done | `Shape::delete($node)` | [cases](tests/Corpus/cases/delete.shapeless.php), [refused](tests/Corpus/refused/delete.shapeless.php) |
@@ -128,57 +128,70 @@ The tests are `tests/Corpus/shapes/<feature>.php`, run by `tests/Corpus/ShapesLa
 | shape-sync.orphans | done | `ShapeSync::all(orphans: OrphanScope::OwnedNamespaces)` | [cases](tests/Corpus/shapes/shape-sync.orphans.php) |
 | shape-sync.failures | done | exceptions, those of the dataset as they are | [cases](tests/Corpus/shapes/shape-sync.failures.php) |
 
-## Vocabularies, stores, answers, configuration, syncs and catalogs
+## Vocabularies, answers, stores, routing, configuration, syncs and catalogs
 
-These have no cases in version 1.10.4 of the contract; its next version has them, and the tests are ready for them.
+`done` means that every case gives what core gives. The few that differ on purpose are in [the report](docs/report.md).
+`todo` are the features of `syncOntologies` in core, which writes ontologies to a store.
 
-| What | In PHP | Tests |
-| --- | --- | --- |
-| The name of a term that is no identifier | nothing generates an enum from Turtle; a name with a character that PHP does not have gets `_`, and `class` is `class_` | [Ontologies](tests/Contract/OntologiesTest.php) |
-| Registering ontologies | `Package::register(…)->registerOntologies([Shop::class])`, `Package::getRegisteredOntologies()`, `Package::suggestedPrefixes()` | [Ontologies](tests/Contract/OntologiesTest.php) |
-| The prefix map | `Prefix::load(['shop' => Shop::NS])`, `Prefix::add('shop', Shop::NS)` | [Ontologies](tests/Contract/OntologiesTest.php) |
-| From a prefixed name to an IRI | `Prefix::toFull('shop:Book')` | [Ontologies](tests/Contract/OntologiesTest.php) |
-| From an IRI to a prefixed name | `Prefix::toPrefixed($iri)`, `Prefix::toPrefixedIfPossible($iri)` | [Ontologies](tests/Contract/OntologiesTest.php) |
-| Selected fields | `->exec()` gives rows: `$row->id`, `$row->title` | [Answers](tests/Contract/ResultsTest.php) |
-| The keys of a row | `$row->name`, `$row->{'other label'}` | [Answers](tests/Contract/ResultsTest.php) |
-| Paths and sub-selects | `$row->author->name`, `$row->chapters[0]->title` | [Answers](tests/Contract/ResultsTest.php) |
-| One row, some rows, none | a list of rows; with `for()` and `one()` a row or `null` | [Answers](tests/Contract/ResultsTest.php) |
-| Grouped rows | rows without an `id` | [Answers](tests/Contract/ResultsTest.php) |
-| The smallest and the largest value of a node | `$row->low`, `null` without values; of a decimal a `float` | [Answers](tests/Contract/ResultsTest.php) |
-| Count and ask | `->count()` is an `int`, `->exists()` a `bool` | [Answers](tests/Contract/ResultsTest.php) |
-| What a write answers | a row of a create, an update and an upsert; a `DeleteResult` | [Answers](tests/Contract/ResultsTest.php) |
-| Answers in another form that are read as well | as in core | [Answers](tests/Contract/ResultsTest.php) |
-| Answers that do not fit the query | a `ResultException` that names the field | [Answers](tests/Contract/ResultsTest.php) |
-| Every query and the request it makes | `new RemoteDataset($url)` | [A data server](tests/Contract/StoreTest.php) |
-| Grouping, `min` and `max` | sent; the refusal of a server is a `RemoteDatasetException` with its words | [A data server](tests/Contract/StoreTest.php) |
-| Queries of whole graphs | a `GraphQueryException` when the server refuses one | [A data server](tests/Contract/StoreTest.php) |
-| Url and token | `new RemoteDataset($url, $token)`, `RemoteDataset::fromOptions(['url' => …])` | [A data server](tests/Contract/StoreTest.php) |
-| `init` asks the server whether it is there | `$dataset->init()`, `$dataset->info()` | [A data server](tests/Contract/StoreTest.php) |
-| What becomes of an answer | exceptions below `RemoteDatasetException` | [A data server](tests/Contract/StoreTest.php) |
-| Transactions | `LinkedStorage::transaction(…)` | [A data server](tests/Contract/StoreTest.php) |
-| The token of the signed-in user | `new RemoteDataset($url, headers: fn($method, $url) => […])` | [A data server](tests/Contract/StoreTest.php) |
-| The store of a shape | `LinkedStorage::setDefaultDataset($a)`, `LinkedStorage::setDatasetForShapes($b, [Customer::class])` | [Routing](tests/Contract/RoutingTest.php) |
-| Queries without a shape | `Shape::exists($node)`, `Shape::delete($node)->exec($dataset)` | [Routing](tests/Contract/RoutingTest.php) |
-| What a store must list before it is sent | `Dataset::supports()`; a `QueryException` before anything is sent | [Routing](tests/Contract/RoutingTest.php) |
-| Ask, and stores that do not know it | as in core | [Routing](tests/Contract/RoutingTest.php) |
-| Answers to a count | as in core | [Routing](tests/Contract/RoutingTest.php) |
-| Triples and terms from several stores | `Triples::toNode($node)->exec()` | [Routing](tests/Contract/RoutingTest.php) |
-| Queries of whole graphs | a `GraphDataset` | [Routing](tests/Contract/RoutingTest.php) |
-| Transactions | `LinkedStorage::transaction(fn($transaction) => …->exec($transaction))`, `LinkedStorage::begin()` | [Routing](tests/Contract/RoutingTest.php) |
-| The file that names the stores | `DatasetsConfig::fromFile($path)->loadStores()` | [Configuration](tests/Contract/ConfigTest.php) |
-| Variables of the environment in a text | the environment, or `DatasetsConfig::parse($json, ['NAME' => …])` | [Configuration](tests/Contract/ConfigTest.php) |
-| A file that is refused | a `DatasetsConfigException` | [Configuration](tests/Contract/ConfigTest.php) |
-| Where ontologies and shapes go: `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH` | `LINKED_SHAPE_GRAPH` and `LINKED_ONTOLOGY_GRAPH`, or `GraphTargets::set(new GraphTargets(shapeGraph: 'https://…'))`. Nothing uses the second one yet | [Configuration](tests/Contract/ConfigTest.php) |
-| Shapes, each package in a graph of its own | `ShapeGraphs::sync($dataset, dropOrphans: true)` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
-| The graph of the app, with the shapes made for `contains` | `ShapeGraphs::sync($dataset, appGraph: 'https://…', appPackage: 'my-app')` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
-| One shared graph | `LINKED_SHAPE_GRAPH=https://…` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
-| The default graph: the shape sync of the layer `shapes` | `LINKED_SHAPE_GRAPH=default`; a dataset that is no `GraphDataset` gets it too | [Syncs](tests/Contract/ShapeGraphsTest.php) |
-| What goes wrong | exceptions, those of the dataset as they are | [Syncs](tests/Contract/ShapeGraphsTest.php) |
-| Shapes along the routing | `ShapeGraphs::syncRouted()` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
-| What a catalog holds | `ShapeCatalog::from($shapes)->get($iri)`; there is no scope to register in | [Catalogs](tests/Contract/CatalogsTest.php) |
-| Queries made in a catalog | `Select::of($catalog->get($iri))` | [Catalogs](tests/Contract/CatalogsTest.php) |
-| A query keeps the catalog it was made in | a catalog is a value; none is active | [Catalogs](tests/Contract/CatalogsTest.php) |
-| Reading JSON with a catalog | nothing here reads the JSON of a query | [Catalogs](tests/Contract/CatalogsTest.php) |
-| The store of a query made in a catalog | the default store | [Catalogs](tests/Contract/CatalogsTest.php) |
-
-Not here yet: writing ontologies to a store (`syncOntologies` in core).
+| Feature | Status | In PHP | Tests |
+| --- | --- | --- | --- |
+| ontologies.names | done | nothing generates an enum from Turtle; a name with a character that PHP does not have gets `_`, and `class` is `class_` | [Ontologies](tests/Contract/OntologiesTest.php) |
+| ontologies.register | done | `Package::register(…)->registerOntologies([Shop::class])`, `Package::getRegisteredOntologies()`, `Package::suggestedPrefixes()` | [Ontologies](tests/Contract/OntologiesTest.php) |
+| prefixes.load | done | `Prefix::load(['shop' => Shop::NS])`, `Prefix::add('shop', Shop::NS)` | [Ontologies](tests/Contract/OntologiesTest.php) |
+| prefixes.expand | done | `Prefix::toFull('shop:Book')` | [Ontologies](tests/Contract/OntologiesTest.php) |
+| prefixes.compact | done | `Prefix::toPrefixed($iri)`, `Prefix::toPrefixedIfPossible($iri)` | [Ontologies](tests/Contract/OntologiesTest.php) |
+| results.fields | done | `->exec()` gives rows: `$row->id`, `$row->title` | [Answers](tests/Contract/ResultsTest.php) |
+| results.labels | done | `$row->name`, `$row->{'other label'}` | [Answers](tests/Contract/ResultsTest.php) |
+| results.nested | done | `$row->author->name`, `$row->chapters[0]->title` | [Answers](tests/Contract/ResultsTest.php) |
+| results.conditions | done | as in core; what a missing value means is in the [README](README.md) | [Answers](tests/Contract/ResultsTest.php) |
+| results.rows | done | a list of rows; with `for()` and `one()` a row or `null` | [Answers](tests/Contract/ResultsTest.php) |
+| results.grouped | done | rows without an `id` | [Answers](tests/Contract/ResultsTest.php) |
+| results.min-max | done | `$row->low`, `null` without values; of a decimal a `float` | [Answers](tests/Contract/ResultsTest.php) |
+| results.scalars | done | `->count()` is an `int`, `->exists()` a `bool` | [Answers](tests/Contract/ResultsTest.php) |
+| results.writes | done | a row of a create, an update and an upsert; a `DeleteResult` | [Answers](tests/Contract/ResultsTest.php) |
+| results.lenient | done | as in core | [Answers](tests/Contract/ResultsTest.php) |
+| results.misfits | done | a `ResultException` that names the field | [Answers](tests/Contract/ResultsTest.php) |
+| store.methods | done | `new RemoteDataset($url)` | [A data server](tests/Contract/StoreTest.php) |
+| store.features | done | sent; the refusal of a server is a `RemoteDatasetException` with its words | [A data server](tests/Contract/StoreTest.php) |
+| store.graphs | done | a `GraphQueryException` when the server refuses one | [A data server](tests/Contract/StoreTest.php) |
+| store.contexts | done | `QueryContext::set('user', $node)`: `RemoteDataset` puts in the node when it sends | [A data server](tests/Contract/StoreTest.php) |
+| store.config | done | `new RemoteDataset($url, $token)`, `RemoteDataset::fromOptions(['url' => …])` | [A data server](tests/Contract/StoreTest.php) |
+| store.ping | done | `$dataset->init()`, `$dataset->info()` | [A data server](tests/Contract/StoreTest.php) |
+| store.answers | done | exceptions below `RemoteDatasetException` | [A data server](tests/Contract/StoreTest.php) |
+| store.transactions | done | `LinkedStorage::transaction(…)` | [A data server](tests/Contract/StoreTest.php) |
+| store.user-token | done | `new RemoteDataset($url, headers: fn($method, $url) => […])` | [A data server](tests/Contract/StoreTest.php) |
+| routing.shapes | done | `LinkedStorage::setDefaultDataset($a)`, `LinkedStorage::setDatasetForShapes($b, [Customer::class])` | [Routing](tests/Contract/RoutingTest.php) |
+| routing.shapeless | done | `Shape::exists($node)`, `Shape::delete($node)->exec($dataset)` | [Routing](tests/Contract/RoutingTest.php) |
+| routing.features | done | `Dataset::supports()`; a `QueryException` before anything is sent | [Routing](tests/Contract/RoutingTest.php) |
+| routing.ask | done | as in core | [Routing](tests/Contract/RoutingTest.php) |
+| routing.count | done | as in core | [Routing](tests/Contract/RoutingTest.php) |
+| routing.triples | done | `Triples::toNode($node)->exec()` | [Routing](tests/Contract/RoutingTest.php) |
+| routing.graphs | done | a `GraphDataset` | [Routing](tests/Contract/RoutingTest.php) |
+| routing.transactions | done | `LinkedStorage::transaction(fn($transaction) => …->exec($transaction))`, `LinkedStorage::begin()` | [Routing](tests/Contract/RoutingTest.php) |
+| config.file | done | `DatasetsConfig::fromFile($path)->loadStores()` | [Configuration](tests/Contract/ConfigTest.php) |
+| config.variables | done | the environment, or `DatasetsConfig::parse($json, ['NAME' => …])` | [Configuration](tests/Contract/ConfigTest.php) |
+| config.refused | done | a `DatasetsConfigException` | [Configuration](tests/Contract/ConfigTest.php) |
+| config.graph-targets | done | `LINKED_SHAPE_GRAPH` and `LINKED_ONTOLOGY_GRAPH`, or `GraphTargets::set(new GraphTargets(shapeGraph: 'https://…'))`. Nothing uses the second one yet | [Configuration](tests/Contract/ConfigTest.php) |
+| turtle.data | todo | not here yet: writing ontologies to a store |  |
+| turtle.blank-nodes | todo | not here yet: writing ontologies to a store |  |
+| turtle.other | todo | not here yet: writing ontologies to a store |  |
+| turtle.refused | todo | not here yet: writing ontologies to a store |  |
+| ontology-sync.package | todo | not here yet: writing ontologies to a store |  |
+| ontology-sync.orphans | todo | not here yet: writing ontologies to a store |  |
+| ontology-sync.shared | todo | not here yet: writing ontologies to a store |  |
+| ontology-sync.default | todo | not here yet: writing ontologies to a store |  |
+| ontology-sync.other-modes | todo | not here yet: writing ontologies to a store |  |
+| ontology-sync.probe | todo | not here yet: writing ontologies to a store |  |
+| ontology-sync.failures | todo | not here yet: writing ontologies to a store |  |
+| shape-graphs.package | done | `ShapeGraphs::sync($dataset, dropOrphans: true)` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| shape-graphs.app | done | `ShapeGraphs::sync($dataset, appGraph: 'https://…', appPackage: 'my-app')` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| shape-graphs.shared | done | `LINKED_SHAPE_GRAPH=https://…` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| shape-graphs.default | done | `LINKED_SHAPE_GRAPH=default`; a dataset that is no `GraphDataset` gets it too | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| shape-graphs.failures | done | exceptions, those of the dataset as they are | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| routed-sync.ontologies | todo | not here yet: writing ontologies to a store |  |
+| routed-sync.shapes | done | `ShapeGraphs::syncRouted()` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| catalogs.contents | done | `ShapeCatalog::from($shapes)->get($iri)`; there is no scope to register in | [Catalogs](tests/Contract/CatalogsTest.php) |
+| catalogs.queries | done | `Select::of($catalog->get($iri))` | [Catalogs](tests/Contract/CatalogsTest.php) |
+| catalogs.kept | done | a catalog is a value; none is active | [Catalogs](tests/Contract/CatalogsTest.php) |
+| catalogs.decode | done | nothing here reads the JSON of a query | [Catalogs](tests/Contract/CatalogsTest.php) |
+| catalogs.routing | done | that of the shape with the same IRI, or of the nearest one it extends | [Catalogs](tests/Contract/CatalogsTest.php) |

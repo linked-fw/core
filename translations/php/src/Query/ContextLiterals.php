@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Model\ContextId;
+use Linked\Model\Count;
 use Linked\Model\Operation;
 use Linked\Model\Value;
 use Linked\NodeReference;
@@ -23,6 +24,12 @@ final class ContextLiterals implements Operand
         return new BooleanExpression(new Operation('=', Days::together([$this->context, Values::besideComputed($value, 'equals() on ' . $this->describe())])));
     }
 
+    /** How many there are, in a condition. */
+    public function size(): NumberExpression
+    {
+        return new NumberExpression(new Count($this->context));
+    }
+
     /** @internal */
     public function toValue(): Value
     {
@@ -31,6 +38,6 @@ final class ContextLiterals implements Operand
 
     protected function describe(): string
     {
-        return \sprintf('the property "%s" of the context "%s" (many literals)', $this->context->label, $this->context->name);
+        return \sprintf('the property "%s" of the context "%s" (many literals)', $this->context->property?->label, $this->context->name);
     }
 }

@@ -35,7 +35,7 @@ final class RegistryTest extends TestCase
         self::assertSame(
             [
                 'Article', 'Blank', 'Clash', 'Entry', 'HalfSealed', 'IndexCard', 'Notice', 'Patterns', 'PressReleaseShape',
-                'Reopened', 'Resealed', 'Restated', 'Route', 'Sealed', 'Section', 'Specimen', 'SubTopic', 'Topic', 'Trail', 'Unsealed',
+                'Reopened', 'Resealed', 'Restated', 'Route', 'Sealed', 'Section', 'Specimen', 'SubTopic', 'Topic', 'Trail', 'Translated', 'Unsealed',
             ],
             array_map(static fn(string $class) => substr($class, \strlen('Linked\Tests\Fixtures\FieldNotes\\')), $found),
         );

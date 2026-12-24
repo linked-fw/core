@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked;
 
 use Linked\Exception\QueryException;
+use Linked\Exception\ShapeException;
 use Linked\Exception\TransactionEndedException;
 use Linked\Meta\NodeShape;
 use Linked\Query\AskQuery;
@@ -25,7 +26,7 @@ final class LinkedStorage
 {
     private static ?Dataset $default = null;
 
-    /** @var array<class-string<Shape>, Dataset> */
+    /** @var array<string, Dataset> by the IRI of the shape */
     private static array $pinned = [];
 
     /** @var list<array{Transaction, \WeakReference<\Fiber<mixed, mixed, mixed, mixed>>|null}> those whose function runs, each with the fiber it does so in */
@@ -48,27 +49,27 @@ final class LinkedStorage
     }
 
     /**
-     * The dataset for these shapes and those that extend them.
+     * The dataset for these shapes and those that extend them, also for those with the same IRI in a
+     * {@see ShapeCatalog}. A shape that only a catalog has is given by its IRI.
      *
-     * @param list<class-string<Shape>> $shapes
+     * @param list<class-string<Shape>|string> $shapes
      */
     public static function setDatasetForShapes(Dataset $dataset, array $shapes): void
     {
         // All are read before any is set, so that a class that is no shape is refused as a whole.
-        $classes = array_map(static fn(string $shape) => Shapes::of($shape)->class ?? $shape, $shapes);
-        foreach ($classes as $class) {
-            self::$pinned[$class] = $dataset;
+        foreach (array_map(self::iri(...), $shapes) as $iri) {
+            self::$pinned[$iri] = $dataset;
         }
     }
 
     /**
      * Takes back {@see setDatasetForShapes()} for one shape.
      *
-     * @param class-string<Shape> $shape
+     * @param class-string<Shape>|string $shape
      */
     public static function unsetDatasetForShape(string $shape): void
     {
-        unset(self::$pinned[$shape]);
+        unset(self::$pinned[self::iri($shape)]);
     }
 
     /** @return list<Dataset> each once, the default first */
@@ -104,10 +105,13 @@ final class LinkedStorage
 
     /**
      * Opens a transaction, to end with `commit()` or `rollback()`. Queries run in it with `exec($transaction)`.
-     * {@see transaction()} ends it by itself.
+     * {@see transaction()} ends it by itself. One that is open already does not hold it: of that there is a warning,
+     * inside the function of `transaction()`.
      */
     public static function begin(): Transaction
     {
+        self::noticeInside();
+
         return new Transaction();
     }
 
@@ -122,6 +126,7 @@ final class LinkedStorage
      */
     public static function transaction(\Closure $run): mixed
     {
+        self::noticeInside();
         $transaction = new Transaction();
         /** @var \Fiber<mixed, mixed, mixed, mixed>|null $fiber */
         $fiber = \Fiber::getCurrent();
@@ -145,6 +150,28 @@ final class LinkedStorage
         }
     }
 
+    /** A transaction is opened while the function of another runs. */
+    private static function noticeInside(): void
+    {
+        $around = self::around();
+        if ($around !== []) {
+            end($around)->noticeInside();
+        }
+    }
+
+    /** @return list<Transaction> those whose function runs now, in this fiber */
+    private static function around(): array
+    {
+        $around = [];
+        foreach (self::$running as [$transaction, $fiber]) {
+            if ($fiber?->get() === \Fiber::getCurrent()) {
+                $around[] = $transaction;
+            }
+        }
+
+        return $around;
+    }
+
     /**
      * Sends a query to the dataset it belongs to, and gives the answer as decoded JSON.
      *
@@ -152,10 +179,8 @@ final class LinkedStorage
      */
     public static function send(Query $query): mixed
     {
-        foreach (self::$running as [$transaction, $fiber]) {
-            if ($fiber?->get() === \Fiber::getCurrent()) {
-                $transaction->noticeOutside($query);
-            }
+        foreach (self::around() as $transaction) {
+            $transaction->noticeOutside($query);
         }
         if ($query->shape() === null) {
             if ($query instanceof Triples) {
@@ -196,13 +221,23 @@ final class LinkedStorage
     private static function datasetOf(NodeShape $shape): ?Dataset
     {
         foreach ($shape->lineage() as $ancestor) {
-            // That of a catalog has no class, and no dataset of its own.
-            if ($ancestor->class !== null && isset(self::$pinned[$ancestor->class])) {
-                return self::$pinned[$ancestor->class];
+            $dataset = self::$pinned[$ancestor->id] ?? self::$pinned[$shape->catalog?->missingParent($ancestor->id) ?? ''] ?? null;
+            if ($dataset !== null) {
+                return $dataset;
             }
         }
 
         return self::$default;
+    }
+
+    /** @param class-string<Shape>|string $shape */
+    private static function iri(string $shape): string
+    {
+        return match (true) {
+            is_a($shape, Shape::class, true) => Shapes::of($shape)->id,
+            str_contains($shape, ':') => $shape,
+            default => throw new ShapeException(\sprintf('"%s" is no shape class, and no IRI of a shape.', $shape)),
+        };
     }
 
     /** Whether any dataset has the node; asks one after the other until one has. */

@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Linked\Result;
 
 use Linked\Meta\NodeShape;
-use Linked\Model\NodeData;
 use Linked\Model\NodeId;
 use Linked\Model\SelectQuery;
-use Linked\Model\SetChange;
+use Linked\Query\Ids;
 use Linked\Shape;
 
 /**
@@ -22,7 +21,7 @@ final class RowReader
     public static function select(SelectQuery $query, mixed $answer): Row|array|null
     {
         $shape = RowShape::of($query->shape, [...($query->fields ?? []), ...$query->preloads]);
-        $asked = array_map(static fn(NodeId $node) => $node->id, $query->subject instanceof NodeId ? [$query->subject] : $query->subjects);
+        $asked = array_map(Ids::text(...), $query->subject instanceof NodeId ? [$query->subject] : $query->subjects);
         $read = static function (mixed $row) use ($shape, $asked): Row {
             $row = $shape->read($row);
             $asked === [] || Values::asked($asked, $row, 'id');
@@ -49,10 +48,9 @@ final class RowReader
      *
      * @return Row<TShape>
      */
-    public static function written(NodeShape $shape, mixed $answer, ?string $asked, NodeData $data): Row
+    public static function written(NodeShape $shape, mixed $answer, ?string $asked): Row
     {
-        $changed = array_filter($data->values, static fn(array $value) => $value[1] instanceof SetChange);
-        $row = self::ofWritten($shape, $answer, '', array_values(array_map(static fn(array $value) => $value[0]->label, $changed)));
+        $row = self::ofWritten($shape, $answer, '');
         $asked === null || Values::asked([$asked], $row, 'id');
 
         /** @var Row<TShape> */
@@ -61,10 +59,8 @@ final class RowReader
 
     /**
      * The node of a mutation, or one that was made with it. It has what the answer has, under the names of the shape.
-     *
-     * @param list<string> $changed the properties that values were added to or removed from
      */
-    public static function ofWritten(NodeShape $shape, mixed $answer, string $where, array $changed = []): Row
+    public static function ofWritten(NodeShape $shape, mixed $answer, string $where): Row
     {
         $row = RowShape::of($shape, [])->read($answer, $where);
         \assert(\is_array($answer));
@@ -77,7 +73,7 @@ final class RowReader
             }
         }
 
-        return new Row($shape->name, $values, $names, array_values(array_filter($changed, static fn(string $label) => ($values[$label] ?? null) === null)));
+        return new Row($shape->name, $shape->id, $values, $names);
     }
 
     /** @return list<mixed> */

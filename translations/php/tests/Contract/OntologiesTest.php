@@ -56,9 +56,6 @@ final class OntologiesTest extends TestCase
     protected function setUp(): void
     {
         $this->prefixes = Prefix::toMap();
-        if (!Contract::has('ontologies')) {
-            self::markTestSkipped('The contract of contract.lock.json has no such cases yet.');
-        }
     }
 
     protected function tearDown(): void
@@ -153,7 +150,7 @@ final class OntologiesTest extends TestCase
     public static function registrations(): iterable
     {
         foreach (Contract::provide('ontologies') as $id => $case) {
-            if (!Contract::has('ontologies') || isset($case[0]['register']) && !isset(self::IMPOSSIBLE[$id])) {
+            if (isset($case[0]['register']) && !isset(self::IMPOSSIBLE[$id])) {
                 yield $id => $case;
             }
         }
@@ -163,7 +160,7 @@ final class OntologiesTest extends TestCase
     public static function prefixes(): iterable
     {
         foreach (Contract::provide('ontologies') as $id => $case) {
-            if (!Contract::has('ontologies') || isset($case[0]['prefixes'])) {
+            if (isset($case[0]['prefixes'])) {
                 yield $id => $case;
             }
         }

@@ -8,7 +8,11 @@ use Linked\Exception\QueryException;
 use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\TransactionEndedException;
 use Linked\Exception\UnresolvedContextException;
+use Linked\Query\Create;
+use Linked\Query\Delete;
 use Linked\Query\Query;
+use Linked\Query\Update;
+use Linked\Query\Upsert;
 use Linked\Text\Printable;
 
 /**
@@ -37,6 +41,12 @@ final class Transaction
     private array $warnings = [];
 
     private bool $hasNoticed = false;
+
+    /** Whether it was ended by a rollback, whatever that could undo. */
+    private bool $isRolledBack = false;
+
+    /** @var array<int, string> the datasets without transactions that it wrote to, or may have */
+    private array $kept = [];
 
     /** How many of its queries have no answer yet: with fibers there can be some when another part goes on. */
     private int $waiting = 0;
@@ -79,17 +89,18 @@ final class Transaction
         $committed = [];
         foreach ($open as [$dataset, $id]) {
             // What it is when the commit is given up half way, by a fiber that is dropped.
-            $this->state = $committed === [] ? TransactionState::Unknown : TransactionState::Failed;
+            $this->state = $committed === [] && $this->kept === [] ? TransactionState::Unknown : TransactionState::Failed;
             try {
                 $dataset->commit($id);
             } catch (\Throwable $error) {
                 $this->failure = $error;
                 $isUnknown = $error instanceof RemoteDatasetException && $error->outcomeUnknown;
                 $this->state = match (true) {
-                    $committed !== [] => TransactionState::Failed,
+                    $committed !== [] || $this->kept !== [] => TransactionState::Failed,
                     $isUnknown => TransactionState::Unknown,
                     default => TransactionState::RolledBack,
                 };
+                $this->isRolledBack = $committed === [] && !$isUnknown;
                 $this->rollbackIn(\array_slice($open, \count($committed) + ($isUnknown ? 1 : 0)));
 
                 throw $committed === [] ? $error : new QueryException(\sprintf(
@@ -106,15 +117,17 @@ final class Transaction
         $this->state = TransactionState::Committed;
     }
 
-    /** Undoes everything. A second time does nothing, so a `catch` can always do it. */
+    /**
+     * Undoes everything, but for what was written to a dataset without transactions: the state is then `Failed`.
+     * A second time does nothing, so a `catch` can always do it.
+     */
     public function rollback(): void
     {
-        if ($this->state === TransactionState::RolledBack) {
+        if ($this->isRolledBack) {
             return;
         }
         $this->refuseEnded('roll it back');
-        $this->state = TransactionState::RolledBack;
-        $this->rollbackIn($this->open());
+        $this->undo();
     }
 
     public function begin(): never
@@ -132,7 +145,7 @@ final class Transaction
         try {
             $dataset = LinkedStorage::datasetFor($query);
             $id = $this->reach($dataset);
-            $answer = Dispatch::to($dataset, $id === null ? $query : $query->inTransaction($id));
+            $answer = $id === null ? $this->sendAtOnce($dataset, $query) : Dispatch::to($dataset, $query->inTransaction($id));
             $isSettled = true;
 
             return $answer;
@@ -150,10 +163,35 @@ final class Transaction
             // Also when it runs in a fiber that is dropped, where no `catch` is reached.
             if (!$isSettled && $this->state === TransactionState::Open) {
                 $this->failure ??= new QueryException('a query was given up before its answer');
-                $this->state = TransactionState::RolledBack;
-                $this->rollbackIn($this->open());
+                $this->undo();
             }
         }
+    }
+
+    /** To a dataset without transactions, which keeps what is written to it. */
+    private function sendAtOnce(Dataset $dataset, Query $query): mixed
+    {
+        $before = $this->kept;
+        if ($query instanceof Create || $query instanceof Update || $query instanceof Upsert || $query instanceof Delete) {
+            // Before it is sent, for a fiber that is dropped while it waits.
+            $this->kept[spl_object_id($dataset)] = Dispatch::nameOf($dataset);
+        }
+        try {
+            return Dispatch::to($dataset, $query);
+        } catch (\Throwable $error) {
+            if (!$error instanceof RemoteDatasetException || !$error->outcomeUnknown) {
+                $this->kept = $before;
+            }
+
+            throw $error;
+        }
+    }
+
+    private function undo(): void
+    {
+        $this->isRolledBack = true;
+        $this->state = $this->kept === [] ? TransactionState::RolledBack : TransactionState::Failed;
+        $this->rollbackIn($this->open());
     }
 
     /** The id of the transaction in a dataset, opened when this is the first query that goes there. */
@@ -225,10 +263,8 @@ final class Transaction
     /** What a rollback did: nothing, where a dataset has no transactions, and nothing yet where it did not arrive. */
     private function undone(): string
     {
-        $kept = array_filter($this->reached, static fn(array $reached) => $reached[1] === null);
-
         return match (true) {
-            $kept !== [] => \sprintf('ended without a commit, and what it wrote to %s stays', implode(', ', array_map(static fn(array $reached) => Dispatch::nameOf($reached[0]), $kept))),
+            $this->kept !== [] => \sprintf('ended without a commit, and what it wrote to %s stays', implode(', ', $this->kept)),
             $this->notRolledBack !== [] => \sprintf('ended without a commit, and %s did not confirm the rollback: it is undone there when it expires', implode(', ', $this->notRolledBack)),
             default => 'was rolled back',
         };
@@ -253,7 +289,7 @@ final class Transaction
         return match (true) {
             $this->state === TransactionState::Open => 'is open',
             $this->state === TransactionState::Committed => 'was committed',
-            $this->state === TransactionState::Failed => 'failed to commit in every dataset',
+            $this->state === TransactionState::Failed && !$this->isRolledBack => 'failed to commit in every dataset',
             $this->state === TransactionState::Unknown => 'ended without an answer to its commit, so it is not known whether it was committed',
             $this->failure !== null => \sprintf('%s after a failure (%s)', $this->undone(), $this->failure->getMessage()),
             default => $this->undone(),
@@ -266,6 +302,14 @@ final class Transaction
         if ($this->state === TransactionState::Open && !$this->hasNoticed) {
             $this->hasNoticed = true;
             $this->warn(\sprintf('A query%s ran outside the transaction that is open around it: it does not see what the transaction wrote, and is not rolled back with it. Send it with ->exec($transaction).', $query->shape() === null ? '' : ' on ' . $query->shape()->name));
+        }
+    }
+
+    /** @internal another transaction was opened while the function of this one ran */
+    public function noticeInside(): void
+    {
+        if ($this->state === TransactionState::Open) {
+            $this->warn('A transaction was opened inside the function of another. The two are independent: it does not see what the outer one wrote, and what it commits stays when the outer one is rolled back. Run the queries in the outer one, ->exec($transaction), if they belong together.');
         }
     }
 }

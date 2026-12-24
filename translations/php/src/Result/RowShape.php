@@ -28,13 +28,10 @@ final class RowShape
     /** @var array<array-key, array{self, bool}> the rows below this one, and whether there can be several */
     private array $rows = [];
 
-    /** @var array<array-key, true> fields of a nested selection that core does not answer there: a computed one, and the node itself */
-    private array $uncertain = [];
-
     /** @var array<array-key, string> */
     private array $names = [];
 
-    private function __construct(private readonly NodeShape $shape, private readonly bool $isNested = false) {}
+    private function __construct(private readonly NodeShape $shape) {}
 
     /** @param list<Field> $fields */
     public static function of(NodeShape $shape, array $fields): self
@@ -94,21 +91,16 @@ final class RowShape
     private function fill(array $answer, string $where, array $values): Row
     {
         foreach ($this->values as $key => $read) {
-            if (!isset($this->uncertain[$key]) || \array_key_exists($key, $answer)) {
-                $values[$key] = $read($answer[$key] ?? null, $where . $key);
-            }
+            $values[$key] = $read($answer[$key] ?? null, $where . $key);
         }
         foreach ($this->rows as $key => [$row, $isMany]) {
-            if (isset($this->uncertain[$key]) && !\array_key_exists($key, $answer)) {
-                continue;
-            }
             $given = $answer[$key] ?? null;
             $values[$key] = $isMany
                 ? array_map(static fn(mixed $one) => $row->read($one, $where . $key . '.'), Property::list($given, $where . $key))
                 : ($given === null ? null : $row->read($given, $where . $key . '.'));
         }
 
-        return new Row($this->shape->name, $values, $this->names);
+        return new Row($this->shape->name, $this->shape->id, $values, $this->names);
     }
 
     /** @param list<Field> $fields */
@@ -116,11 +108,7 @@ final class RowShape
     {
         foreach ($fields as $field) {
             if ($field instanceof ComputedField) {
-                $key = $this->nameOf($field) ?? self::COMPUTED;
-                $this->values[$key] = Property::computed($field);
-                if ($this->isNested) {
-                    $this->uncertain[$key] = true;
-                }
+                $this->values[$this->nameOf($field) ?? self::COMPUTED] = Property::computed($field);
             } elseif ($field instanceof PathField) {
                 $this->add($field, $field->path->segments);
             }
@@ -168,9 +156,6 @@ final class RowShape
     {
         $key = $this->nameOf($field);
         if ($key !== null && $key !== 'id') {
-            if ($this->isNested) {
-                $this->uncertain[$key] = true;
-            }
             $this->rows[$key] = [new self($this->shape), false];
         }
     }
@@ -179,7 +164,7 @@ final class RowShape
     {
         unset($this->values[$relation->label]);
         $this->rename($relation);
-        [$row] = $this->rows[$relation->label] ??= [new self($shape ?? $relation->valueNodeShape(), isNested: true), $relation->isMany()];
+        [$row] = $this->rows[$relation->label] ??= [new self($shape ?? $relation->valueNodeShape()), $relation->isMany()];
 
         return $row;
     }

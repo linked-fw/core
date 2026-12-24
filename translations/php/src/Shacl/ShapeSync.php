@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Linked\Shacl;
 
 use Linked\Dataset;
+use Linked\Exception\LinkedException;
 use Linked\Exception\RemoteDatasetException;
+use Linked\Exception\ResultException;
 use Linked\Exception\ShapeException;
 use Linked\Meta;
 use Linked\Ontology\Graphs;
 use Linked\RemoteDataset;
-use Linked\Result\Row;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -97,8 +98,14 @@ final class ShapeSync
     /** The delete takes along all that the shape owns, so nothing is left of what was removed from it. */
     private static function write(Meta\NodeShape $shape, ?Dataset $dataset): void
     {
-        $data = ShapeData::of($shape)->complete();
-        $create = NodeShape::create([...$data, 'shapeHash' => ShapeHash::ofData($data, $shape->id)])->withId($shape->id);
+        try {
+            $data = ShapeData::of($shape)->complete();
+            $create = NodeShape::create([...$data, 'shapeHash' => ShapeHash::ofData($data, $shape->id)])->withId($shape->id);
+            // Written before the delete is sent, so that what cannot be written leaves the store as it is.
+            $create->toJson();
+        } catch (LinkedException $error) {
+            throw new ShapeException(\sprintf('%s cannot be stored, and the store is as it was: %s', $shape->name, $error->getMessage()), previous: $error);
+        }
         self::deleteKeepingIncoming($shape->id, $dataset);
         $create->send($dataset);
     }
@@ -156,7 +163,11 @@ final class ShapeSync
                 $namespaces[self::namespace($shape->id)] = true;
             }
         }
-        $iris = array_map(static fn(Row $row) => $row->iri(), NodeShape::select()->from(Graphs::default)->exec($dataset));
+        // `null` is an answer without rows.
+        $rows = NodeShape::select()->from(Graphs::default)->send($dataset) ?? [];
+        $iris = array_map(static fn(mixed $row): string => \is_array($row) && \is_string($row['id'] ?? null)
+            ? $row['id']
+            : throw new ResultException('The shapes in the store cannot be read: a row has no `id`.'), \is_array($rows) ? $rows : [$rows]);
 
         return array_values(array_filter(
             $iris,

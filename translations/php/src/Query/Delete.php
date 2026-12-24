@@ -91,15 +91,17 @@ class Delete extends Query
 
     /**
      * Every node that meets a condition, written like {@see Select::where()}. With several calls, all have to hold.
+     * After {@see all()} it is those of all nodes.
      *
      * @param \Closure(One<TShape>): Condition $condition
      */
     public function where(\Closure $condition): static
     {
         $this->refuseWithoutShape('where()');
-        $this->refuseBoth($this->ids !== [] || $this->isAll);
+        $this->refuseBoth($this->ids !== []);
         $next = clone $this;
-        $next->where = Conditions::and($this->where, OuterPaths::refuse(Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()')));
+        $next->isAll = false;
+        $next->where = Conditions::and($this->where, Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()'));
 
         return $next;
     }
@@ -169,7 +171,7 @@ class Delete extends Query
     private function refuseBoth(bool $hasOther): void
     {
         if ($hasOther) {
-            throw new QueryException('A delete is either of the nodes it is given (or all of them), or of those that meet a where(); not both.');
+            throw new QueryException('A delete is either of the nodes it is given (or all of them), or of those that meet a where(); not both. For one node, if it meets a condition: where(fn ($p) => $p->equals($node)->and(…)).');
         }
     }
 

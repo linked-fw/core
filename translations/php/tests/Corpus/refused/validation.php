@@ -39,4 +39,12 @@ return [
     'in' => fn() => Article::update(['status' => 'lost'])->for(entity('a1')),
     'in-node' => fn() => Article::update(['license' => field('GPL')])->for(entity('a1')),
     'added-value' => fn() => Person::update(['nickNames' => ['add' => [entity('p1')]]])->for(entity('p1')),
+    'deep' => function () {
+        $person = ['isRealPerson' => 'true'];
+        for ($level = 0; $level < 11; ++$level) {
+            $person = ['bestFriend' => $person];
+        }
+
+        return Person::create($person);
+    },
 ];

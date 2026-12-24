@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Linked\Query;
 
-use Linked\Exception\QueryException;
 use Linked\Model\Count;
 use Linked\Model\Operation;
 use Linked\Model\Value;
@@ -75,12 +74,11 @@ trait ComparesTerms
     /** @param iterable<TValue> $values */
     private function membership(string $operation, string $method, iterable $values): Operation
     {
-        if ($this->toValue() instanceof Count) {
-            throw new QueryException(\sprintf('A count has no %s(): core would compare the values, not how many there are. Compare it with each number: ->equals(1)->or(…).', $method));
-        }
-
         $values = iterator_to_array($values, false);
-        array_walk($values, fn(mixed $value) => Values::refuseCast($value, $this->method($method)));
+        if (!$this->toValue() instanceof Count) {
+            // In a list, core takes a count only beside a count.
+            array_walk($values, fn(mixed $value) => $value instanceof Operand ? Values::of($value, $this->method($method)) : null);
+        }
 
         return $this->operation($operation, $method, ...$values);
     }
@@ -97,20 +95,15 @@ trait ComparesTerms
     {
         $method = $this->method($method);
         $value = Values::usable($this->toValue(), $method);
-        if ($value instanceof Count && $value->path->isCast && !\in_array($operation, self::COMPARISONS, true)) {
-            throw new QueryException(\sprintf('%s: how many values there are behind as() can be compared, not computed with.', $method));
-        }
         $operands = [$value];
         foreach ($arguments as $argument) {
             if (\in_array($operation, self::COMPARISONS, true)) {
                 $this->refuseOtherKind($argument, $method);
             }
-            // Core can compute with a count only as the first value, so what follows one is written as it is meant.
-            $isCount = $argument instanceof Operand && $argument->toValue() instanceof Count && Values::startsFromCount($value);
-            if ($isCount) {
-                Values::refuseCast($argument, $method);
-            }
-            $operands[] = $isCount ? $argument->toValue() : $this->operand($argument, $method);
+            // Of one that starts from a count, core has only the comparisons; what follows it is written as it is meant.
+            $operands[] = Values::startsFromCount($value) && $argument instanceof Operand && $argument->toValue() instanceof Count
+                ? Values::besideProperty($argument, $method)
+                : $this->operand($argument, $method);
         }
 
         return new Operation($operation, Days::together($operands));

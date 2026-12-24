@@ -94,7 +94,7 @@ final class JavaScriptPattern
         $characters = preg_split('//u', $source, -1, \PREG_SPLIT_NO_EMPTY);
         $this->characters = $characters === false ? throw new ShapeException('A pattern is not valid UTF-8.') : $characters;
         $this->findGroups();
-        $this->expression = '/(*UTF)(*NO_JIT)' . $this->alternatives($flags) . '/' . (str_contains($flags, 'i') ? 'i' : '');
+        $this->expression = '/(*UTF)(*NO_JIT)' . (str_contains($flags, 'y') ? '\A(?:' : '(?:') . $this->alternatives($flags) . ')/' . (str_contains($flags, 'i') ? 'i' : '');
         if ($this->position < \count($this->characters)) {
             throw $this->error('a ")" closes nothing');
         }
@@ -103,7 +103,7 @@ final class JavaScriptPattern
         }
     }
 
-    /** @param string $flags of `i`, `m`, `s` */
+    /** @param string $flags of JavaScript; `d` and `g` do not change what matches */
     public static function of(string $pattern, string $flags = ''): self
     {
         return self::$parsed[$flags . '/' . $pattern] ??= new self($pattern, $flags);
@@ -112,9 +112,9 @@ final class JavaScriptPattern
     /** The flags in the order of JavaScript (`RegExp.flags`). */
     public static function flags(string $flags): string
     {
-        $sorted = implode('', array_filter(['i', 'm', 's', 'u'], static fn(string $flag) => str_contains($flags, $flag)));
+        $sorted = implode('', array_filter(['d', 'g', 'i', 'm', 's', 'u', 'y'], static fn(string $flag) => str_contains($flags, $flag)));
 
-        return \strlen($sorted) === \strlen($flags) ? $sorted : throw new ShapeException(\sprintf('The flags of a pattern are i, m, s and u, each once; not "%s".', $flags));
+        return \strlen($sorted) === \strlen($flags) ? $sorted : throw new ShapeException(\sprintf('The flags of a pattern are d, g, i, m, s, u and y, each once; not "%s".', $flags));
     }
 
     /**

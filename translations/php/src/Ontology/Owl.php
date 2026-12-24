@@ -12,6 +12,7 @@ enum Owl: string implements Term
     public const NS = 'http://www.w3.org/2002/07/owl#';
 
     case ObjectProperty = self::NS . 'ObjectProperty';
+    case DatatypeProperty = self::NS . 'DatatypeProperty';
     case DataProperty = self::NS . 'DataProperty';
     case equivalentClass = self::NS . 'equivalentClass';
 }

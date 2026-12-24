@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Linked\Query;
 
-use Linked\Exception\QueryException;
 use Linked\Meta\NodeShape;
 use Linked\Meta\RootShape;
 use Linked\Model\Field;
@@ -57,7 +56,7 @@ abstract class NodePath implements Operand, Selectable
      */
     public function as(string|NodeShape $shape): static
     {
-        return new static($this->queryPath->cast(), Members::beside($this->queryShape, $shape));
+        return new static($this->queryPath, Members::beside($this->queryShape, $shape));
     }
 
     /**
@@ -101,10 +100,6 @@ abstract class NodePath implements Operand, Selectable
      */
     public function preloadFor(Select|FieldSet|string $component): SubSelect
     {
-        if ($this->queryPath->filter !== null) {
-            throw new QueryException(\sprintf('%s would forget the where() before it. Select of the filtered nodes instead: ->select(…).', $this->method('preloadFor')));
-        }
-
         return new SubSelect($this->queryPath, Fields::ofComponent($component));
     }
 

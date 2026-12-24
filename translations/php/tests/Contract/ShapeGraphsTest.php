@@ -67,14 +67,11 @@ final class ShapeGraphsTest extends TestCase
         }
     }
 
-    /** @param SyncCase|array{} $case */
+    /** @param SyncCase $case */
     #[Test]
     #[DataProvider('cases')]
     public function it_sends_what_core_sends(array $case): void
     {
-        if ($case === []) {
-            self::markTestSkipped('The contract of contract.lock.json has no such cases yet.');
-        }
         GraphTargets::set(new GraphTargets(shapeGraph: $case['targets']['shapeGraph'] ?? ''));
         $stores = [];
         foreach ($case['stores'] as $name => $store) {

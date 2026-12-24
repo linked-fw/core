@@ -12,4 +12,6 @@ return [
     'none' => fn() => Person::delete([]),
     'no-mode' => fn() => Delete::of(Person::class),
     'into' => fn() => Person::delete(entity('p1'))->into('urn:graph:a'),
+    'where-after-ids' => fn() => Person::delete([entity('p1')])->where(fn($p) => $p->name->equals('Moa')),
+    'all-after-where' => fn() => Delete::of(Person::class)->where(fn($p) => $p->name->equals('Moa'))->all(),
 ];

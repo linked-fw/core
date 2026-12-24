@@ -30,14 +30,11 @@ final class ConfigTest extends TestCase
         }
     }
 
-    /** @param ConfigCase|array{} $case */
+    /** @param ConfigCase $case */
     #[Test]
     #[DataProvider('files')]
     public function theFileIsReadLikeCoreReadsIt(array $case): void
     {
-        if ($case === []) {
-            self::markTestSkipped('The contract of contract.lock.json has no such cases yet.');
-        }
         // An empty object is no empty list, so it is read again as it stands.
         $json = self::fileOf($case);
         if (isset($case['error'])) {
@@ -60,14 +57,11 @@ final class ConfigTest extends TestCase
         }
     }
 
-    /** @param array{env: array<string, string>, result?: array<string, string>, error?: array{message: string}}|array{} $case */
+    /** @param array{env: array<string, string>, result?: array<string, string>, error?: array{message: string}} $case */
     #[Test]
     #[DataProvider('targets')]
     public function theEnvironmentSaysWhichGraphsShapesGoTo(array $case): void
     {
-        if ($case === []) {
-            self::markTestSkipped('The contract of contract.lock.json has no such cases yet.');
-        }
         if (isset($case['error'])) {
             $this->expectException(ShapeException::class);
             $this->expectExceptionMessageMatches('/^' . preg_quote($case['error']['message'], '/') . '$/D');

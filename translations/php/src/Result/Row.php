@@ -24,13 +24,12 @@ final readonly class Row implements NodeReference, \JsonSerializable
      *
      * @param array<array-key, mixed>  $values
      * @param array<array-key, string> $names  other names for some of them: that of the PHP property, or the one the query gave
-     * @param list<string>             $unsaid fields of which the answer does not say what they have now
      */
     public function __construct(
         private string $shape,
+        private string $shapeIri,
         private array $values,
         private array $names = [],
-        private array $unsaid = [],
     ) {}
 
     /** The IRI of the node. The rows of a grouped select have none, and so stand for no node. */
@@ -41,11 +40,17 @@ final readonly class Row implements NodeReference, \JsonSerializable
         return \is_string($id) ? $id : throw new ResultException(\sprintf('This row of %s is a group, and stands for no node.', $this->shape), 'id');
     }
 
+    /** @internal the IRI of the shape it was asked for as; the node may be of a shape below that too */
+    public function shapeIri(): string
+    {
+        return $this->shapeIri;
+    }
+
     public function __get(string $name): mixed
     {
         $key = $this->key($name);
-        if (\in_array($key, $this->unsaid, true)) {
-            throw new ResultException(\sprintf('Values were added to or removed from "%s" of this %s, and the answer does not say which it has now. Read the node again.', $name, $this->shape), $name);
+        if (($this->values[$key] ?? null) instanceof Change) {
+            throw new ResultException(\sprintf('Values were added to or removed from "%s" of this %s, and the answer does not say which it has now. Read the node again; ->change(\'%1$s\') has the added and the removed ones.', $name, $this->shape), $name);
         }
         if (\array_key_exists($key, $this->values)) {
             return $this->values[$key];
@@ -59,10 +64,20 @@ final readonly class Row implements NodeReference, \JsonSerializable
         ), $name);
     }
 
+    /** What an update with `add` or `remove` was given for a property. */
+    public function change(string $name): Change
+    {
+        $change = $this->values[$this->key($name)] ?? null;
+
+        return $change instanceof Change ? $change : throw new ResultException(\sprintf('Nothing was added to or removed from "%s" of this %s.', $name, $this->shape), $name);
+    }
+
     /** Whether it was selected and has a value. */
     public function __isset(string $name): bool
     {
-        return isset($this->values[$this->key($name)]);
+        $value = $this->values[$this->key($name)] ?? null;
+
+        return $value !== null && !$value instanceof Change;
     }
 
     /** @return array<array-key, mixed> the fields by the names the answer has them under, with rows as arrays in turn */
@@ -95,6 +110,7 @@ final readonly class Row implements NodeReference, \JsonSerializable
     {
         return match (true) {
             $value instanceof self => $value->toArray(),
+            $value instanceof Change => array_map(self::plain(...), get_object_vars($value)),
             \is_array($value) => array_map(self::plain(...), $value),
             default => $value,
         };

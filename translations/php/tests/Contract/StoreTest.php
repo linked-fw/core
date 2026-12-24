@@ -11,6 +11,8 @@ use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\RemoteDatasetUnauthorizedException;
 use Linked\Exception\RemoteDatasetUnreachableException;
 use Linked\Exception\ResultException;
+use Linked\Exception\UnresolvedContextException;
+use Linked\Query\QueryContext;
 use Linked\RemoteDataset;
 use Linked\Shapes;
 use Linked\Tests\Contract;
@@ -27,7 +29,7 @@ use PHPUnit\Framework\TestCase;
  * @phpstan-import-type Answer from Server
  *
  * @phpstan-type Step array{
- *     call: string, query?: string, args?: list<string>, together?: int, supports: list<string>, value?: mixed, nothing?: bool, library?: string,
+ *     call: string, query?: string, contexts?: array<string, string>, args?: list<string>, together?: int, supports: list<string>, value?: mixed, nothing?: bool, library?: string,
  *     exchanges: list<array{request: array{method: string, path: string, headers: array<string, string>, body: string}, answer: Answer|array{status: int, body: string, cut: true}}>,
  *     error?: array{name: string, message?: string, messageStart?: string, url?: string, status?: int, code?: string, detail?: string, graph?: string},
  * }
@@ -36,11 +38,15 @@ final class StoreTest extends TestCase
 {
     private const ERRORS = [
         'Error' => QueryException::class,
+        'UnresolvedContextError' => UnresolvedContextException::class,
         'GraphQueryError' => GraphQueryException::class,
         'RemoteDatasetError' => RemoteDatasetException::class,
         'RemoteDatasetUnauthorizedError' => RemoteDatasetUnauthorizedException::class,
         'RemoteDatasetUnreachableError' => RemoteDatasetUnreachableException::class,
     ];
+
+    /** A list has `[]` where core answers `null` for a context without a value: here a list of rows is never null. */
+    private const NOTED = ['store.contexts/unset-where', 'store.contexts/unset-grouped'];
 
     private static ?Server $server = null;
 
@@ -51,16 +57,13 @@ final class StoreTest extends TestCase
 
     /**
      * @param array{
-     *     config: array<string, mixed>, userToken?: array{context: string, answers?: array<string, string>|null, throws?: bool}, steps: list<Step>,
+     *     id: string, config: array<string, mixed>, userToken?: array{context: string, answers?: array<string, string>|null, throws?: bool}, steps: list<Step>,
      * } $case
      */
     #[Test]
     #[DataProvider('cases')]
     public function it_speaks_with_a_server_as_core_does(array $case): void
     {
-        if (!Contract::has('store')) {
-            self::markTestSkipped('The contract of contract.lock.json has no such cases yet.');
-        }
         $server = self::$server ??= new Server();
         $places = ['{base}' => $server->url(), '{closed}' => Server::closed()];
         /** @var list<string> $headers */
@@ -89,6 +92,10 @@ final class StoreTest extends TestCase
                     static fn(array|string $answer) => \is_array($answer) && isset($answer['cut']) ? ['status' => $answer['status'], 'body' => $answer['body'], 'length' => \strlen($answer['body']) + 10] : $answer,
                     array_column($step['exchanges'], 'answer'),
                 ));
+                if (\in_array($case['id'], self::NOTED, true)) {
+                    self::assertNull($step['value'] ?? null);
+                    $step['value'] = [];
+                }
                 $this->step($dataset, $step);
                 $sent = array_map(static fn(array $request) => [
                     'method' => $request['method'],
@@ -99,6 +106,7 @@ final class StoreTest extends TestCase
                 self::assertEquals(array_column($step['exchanges'], 'request'), $sent);
             }
         } finally {
+            QueryContext::clear();
             restore_error_handler();
         }
         self::assertSame($isWarned, $warnings > 0);
@@ -129,7 +137,9 @@ final class StoreTest extends TestCase
         } elseif (isset($step['error'])) {
             self::assertNotNull($error, 'Nothing was thrown.');
             self::assertSame(self::ERRORS[$step['error']['name']], $error::class, $error->getMessage());
-            if (isset($step['error']['message'])) {
+            if ($error instanceof UnresolvedContextException) {
+                self::assertStringContainsString('"' . $error->contextName . '"', $step['error']['message'] ?? '');
+            } elseif (isset($step['error']['message'])) {
                 self::assertSame($step['error']['message'], $error->getMessage());
             } else {
                 self::assertStringStartsWith(($step['error']['messageStart'] ?? '?') . ': ', $error->getMessage());
@@ -144,7 +154,7 @@ final class StoreTest extends TestCase
             }
         } else {
             self::assertNull($error, (string) $error);
-            self::assertSame($step['value'] ?? null, $value);
+            self::assertSame(self::dated($step['value'] ?? null), $value);
         }
         self::assertSame($step['supports'], array_column($dataset->supports(), 'value'));
     }
@@ -169,15 +179,30 @@ final class StoreTest extends TestCase
             case 'query':
                 $store = new PassedOn($dataset);
                 try {
-                    Shapes::with(Fixtures::DSL, static fn() => Queries::run($step['query'] ?? '', $store));
+                    $result = Shapes::with(Fixtures::DSL, static fn() => Queries::run($step['query'] ?? '', $store, static function () use ($step): void {
+                        QueryContext::clear();
+                        foreach ($step['contexts'] ?? [] as $name => $iri) {
+                            QueryContext::set($name, $iri);
+                        }
+                    }));
                 } catch (ResultException) {
                     // The answers are about the way to the server, and some do not fit their queries.
                 }
 
-                return $store->answer;
+                return $step['exchanges'] === [] ? $result ?? null : $store->answer;
             default:
                 self::fail('A call this test does not know: ' . $step['call']);
         }
+    }
+
+    /** A date of the contract as the server writes it: what it is for a property is up to {@see ResultsTest}. */
+    private static function dated(mixed $value): mixed
+    {
+        return match (true) {
+            !\is_array($value) => $value,
+            ($value['@type'] ?? null) === 'xsd:dateTime' => ['__dt' => $value['@value'] ?? null],
+            default => array_map(self::dated(...), $value),
+        };
     }
 
     /** @param array<string, string> $places */

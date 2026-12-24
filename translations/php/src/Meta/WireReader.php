@@ -111,6 +111,8 @@ final readonly class WireReader
             $property->whole('maxLength'),
             $property->text('pattern'),
             $property->text('patternFlags'),
+            $property->texts('languageIn'),
+            $property->flag('uniqueLang'),
             $property->number('order'),
             $property->reference('group'),
             $property->number('displayRank'),
@@ -192,6 +194,14 @@ final readonly class WireReader
         $items = $this->items($key);
 
         return $items === null ? null : array_map(fn(mixed $item) => self::literalOrNode($item) ?? throw $this->wrong($key, 'a list of literals and {id}'), $items);
+    }
+
+    /** @return list<string>|null */
+    private function texts(string $key): ?array
+    {
+        $items = $this->items($key);
+
+        return $items === null ? null : array_map(fn(mixed $item) => \is_string($item) ? $item : throw $this->wrong($key, 'a list of texts'), $items);
     }
 
     private function value(string $key): string|int|float|bool|Node|null

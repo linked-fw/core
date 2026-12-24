@@ -62,7 +62,7 @@ final class Upsert extends Query
      */
     public function exec(Dataset|Transaction|null $to = null): Row
     {
-        return RowReader::written($this->shape, $this->send($to), $this->target instanceof NodeId ? $this->target->id : null, $this->requireData());
+        return RowReader::written($this->shape, $this->send($to), $this->target instanceof NodeId ? $this->target->id : null);
     }
 
     public function shape(): NodeShape

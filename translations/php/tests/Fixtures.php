@@ -63,6 +63,7 @@ final class Fixtures
         FieldNotes\Resealed::class,
         FieldNotes\Reopened::class,
         FieldNotes\Blank::class,
+        FieldNotes\Translated::class,
     ];
 
     /** @return class-string<Shape> a fixture by the name the contract has for it */

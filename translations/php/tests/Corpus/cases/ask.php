@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Linked\Dataset;
 use Linked\Query\AskQuery;
+use Linked\Query\QueryContext;
 use Linked\Shape;
 
 use function Linked\Tests\Corpus\entity;
@@ -29,4 +30,5 @@ return [
     'shapeless' => fn() => fn(Dataset|Transaction|null $dataset) => Shape::exists(entity('p1'), $dataset),
     'shapeless-builder' => fn() => AskQuery::forNode(entity('p1')),
     'shapeless-graphs' => fn() => AskQuery::forNode(entity('p1'))->from('urn:graph:a', 'urn:graph:b'),
+    'context-where' => fn() => Person::select()->where(fn($p) => $p->bestFriend->equals(QueryContext::get('user')))->toAsk(),
 ];

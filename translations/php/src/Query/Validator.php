@@ -71,6 +71,12 @@ final class Validator
 
             return;
         }
+        $isAdded = !$value instanceof SetChange || ($value->add ?? []) !== [];
+        if ($property->maxCount === 0 && $isAdded && !($value instanceof ListValue && $value->items === [])) {
+            $this->violations[] = \sprintf('%s takes no value on this shape: its `maxCount` is 0.', $property->describe());
+
+            return;
+        }
         if ($value instanceof SetChange) {
             // How many there will be depends on what is there.
             foreach ($value->add ?? [] as $item) {

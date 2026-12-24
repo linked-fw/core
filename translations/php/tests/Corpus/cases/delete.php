@@ -22,4 +22,6 @@ return [
     'where-builder' => fn() => Delete::of(Person::class)->where(fn($p) => $p->name->strlen()->gt(3)),
     'where-quantifier' => fn() => Person::deleteWhere(fn($p) => $p->friends->none(fn($f) => $f->name->isDefined())),
     'builder-ids' => fn() => Delete::of(Person::class, entity('p1')),
+    'where-twice' => fn() => Delete::of(Person::class)->where(fn($p) => $p->name->equals('Moa'))->where(fn($p) => $p->hobby->equals('Go')),
+    'where-after-all' => fn() => Delete::of(Person::class)->all()->where(fn($p) => $p->name->equals('Moa')),
 ];

@@ -390,7 +390,39 @@ final class RemoteDatasetTest extends TestCase
         yield 'the host' => [['host' => 'other.example'], 'host for a data server is not one to choose'];
         yield 'the length' => [['Content-Length' => '3'], 'Content-Length for a data server is not one to choose'];
         yield 'the encoding' => [['Transfer-Encoding' => 'chunked'], 'Transfer-Encoding for a data server is not one to choose'];
+        yield 'letters outside ASCII' => [['X-User' => 'Zoë'], 'letters outside ASCII'];
+        yield 'a control character' => [['X-User' => "a\x01b"], 'HTTP does not allow'];
+        yield 'spaces around it' => [['X-User' => ' moa'], 'spaces around it'];
         yield 'a wrong name' => [['X User' => 'moa'], 'HTTP does not allow'];
+    }
+
+    #[Test]
+    public function a_write_is_answered_with_the_node_it_was_for(): void
+    {
+        $dataset = new RemoteDataset($this->server->url());
+        foreach ([
+            '{"id":"urn:b"}' => [Person::create(['name' => 'Moa'])->withId('urn:a'), Person::update(['name' => 'Moa'])->for('urn:a'), Person::upsert(['name' => 'Moa'])->for('urn:a')],
+            '{"deleted":[{"id":"urn:b"}],"count":1}' => [Person::delete('urn:a')],
+        ] as $answer => $writes) {
+            foreach ($writes as $write) {
+                $this->server->answer(['status' => 200, 'body' => $answer]);
+                try {
+                    $write->exec($dataset);
+                    self::fail('It was taken for urn:a.');
+                } catch (ResultException $error) {
+                    self::assertStringContainsString('asked for', $error->getMessage());
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function a_header_may_be_empty(): void
+    {
+        $this->server->answer(['status' => 200, 'body' => '1']);
+        Person::count(new RemoteDataset($this->server->url(), headers: static fn() => ['X-User' => '']));
+
+        self::assertSame('', $this->server->requests()[0]['headers']['x-user'] ?? null);
     }
 
     #[Test]

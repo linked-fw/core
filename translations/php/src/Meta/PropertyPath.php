@@ -6,6 +6,7 @@ namespace Linked\Meta;
 
 use Linked\Attribute\Property;
 use Linked\Exception\ShapeException;
+use Linked\Exception\UnknownPrefixException;
 use Linked\NodeReference;
 use Linked\Prefix;
 
@@ -126,6 +127,16 @@ final readonly class PropertyPath
             $this->operator->takesList() => [$this->operator->value => array_map(static fn(self $s) => $s->toValue(), $this->steps)],
             default => [$this->operator->value => $this->steps[0]->toValue()],
         };
+    }
+
+    /**
+     * The IRI of a single property, by the prefixes the application has now.
+     *
+     * @throws UnknownPrefixException
+     */
+    public function toIri(): string
+    {
+        return $this->operator === PathOperator::Name ? Prefix::toFull($this->term) : $this->term;
     }
 
     /** Whether both say the same path, however their IRIs are written. */

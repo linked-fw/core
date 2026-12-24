@@ -77,22 +77,32 @@ final class Property
 
     /**
      * What a mutation answers of a property, which is what it was given.
-     *
-     * @return mixed null too for values that were added and removed: core does not say which the node has then
      */
     public static function written(PropertyShape $property, mixed $value, string $field): mixed
     {
-        if (\is_array($value) && !array_is_list($value) && !isset($value['id']) && !isset($value['__dt'])) {
-            return isset($value['updatedTo']) ? self::written($property, $value['updatedTo'], $field) : null;
+        if (\is_array($value) && (isset($value['added']) || isset($value['removed']))) {
+            $items = static fn(string $key): array => array_map(
+                static fn(mixed $item) => self::writtenOne($property, $item, $field),
+                self::list($value[$key] ?? null, $field),
+            );
+
+            return new Change($items('added'), $items('removed'));
         }
         if ($value !== null && $property->list === null && $property->isRelation()) {
-            $shape = $property->valueNodeShape();
-            $one = static fn(mixed $item) => \is_array($item) && \count($item) > 1 ? RowReader::ofWritten($shape, $item, $field . '.') : self::value($property)($item, $field);
-
-            return array_is_list((array) $value) ? array_map($one, self::list($value, $field)) : $one($value);
+            return array_is_list((array) $value)
+                ? array_map(static fn(mixed $item) => self::writtenOne($property, $item, $field), self::list($value, $field))
+                : self::writtenOne($property, $value, $field);
         }
 
         return $value === null ? null : self::reader($property)($value, $field);
+    }
+
+    /** One of the values given to a property: of a node that was described, all of it. */
+    private static function writtenOne(PropertyShape $property, mixed $value, string $field): mixed
+    {
+        return $property->isRelation() && \is_array($value) && \count($value) > 1
+            ? RowReader::ofWritten($property->valueNodeShape(), $value, $field . '.')
+            : self::value($property)($value, $field);
     }
 
     /** @return \Closure(mixed, string): mixed */

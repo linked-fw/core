@@ -157,8 +157,7 @@ abstract class LiteralExpression implements Operand, Selectable
         return match (true) {
             $this->isComputed => new ComputedField($this->value, $this->type()),
             $this->value instanceof Path => new PathField($this->value),
-            $this->value instanceof ContextId => throw new QueryException(\sprintf('A property of the context "%s" cannot be selected as it is: core would read it off every node instead. Compute with it, or read it with a query for that node.', $this->value->name)),
-            $this->value instanceof Count => new PathField($this->value->path, isCount: true),
+            $this->value instanceof Count => new PathField($this->value->path instanceof Path ? $this->value->path : throw new QueryException('The number of values of a context cannot be selected or sorted by: it is the same for every node. Read it with a query for the context.'), isCount: true),
             default => new ComputedField($this->value, $this->type()),
         };
     }
@@ -197,7 +196,7 @@ abstract class LiteralExpression implements Operand, Selectable
 
     protected function operand(mixed $value, string $method): Value
     {
-        return $this->isProperty() ? Values::of($value, $method) : Values::besideComputed($value, $method);
+        return $this->isProperty() ? Values::besideProperty($value, $method) : Values::besideComputed($value, $method);
     }
 
     /** Another value of the same type. */

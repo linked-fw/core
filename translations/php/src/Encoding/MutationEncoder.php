@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Linked\Encoding;
 
-use Linked\Exception\UnresolvedContextException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Cleared;
@@ -15,7 +14,7 @@ use Linked\Model\NodeData;
 use Linked\Model\NodeId;
 use Linked\Model\SetChange;
 use Linked\Model\Value;
-use Linked\Query\QueryContext;
+use Linked\Query\Ids;
 use Linked\Wire;
 
 /**
@@ -27,23 +26,23 @@ final class MutationEncoder
 {
     public static function create(NodeData $data): JsonObject
     {
-        return self::envelope('create', $data->shape, ['data' => self::node($data)]);
+        return self::envelope('create', $data->shape, ['data' => self::node($data, $data->shape)]);
     }
 
     /** @param 'update'|'upsert' $operation */
     public static function updateOne(string $operation, NodeData $data, NodeId|ContextId $target): JsonObject
     {
-        return self::envelope($operation, $data->shape, ['mode' => 'for', 'data' => self::node($data), 'targetId' => SelectEncoder::subject($target)]);
+        return self::envelope($operation, $data->shape, ['mode' => 'for', 'data' => self::node($data, $data->shape), 'targetId' => SelectEncoder::subject($target)]);
     }
 
     public static function updateWhere(NodeData $data, Condition $where): JsonObject
     {
-        return self::envelope('update', $data->shape, ['mode' => 'where', 'data' => self::node($data), 'where' => ExpressionEncoder::condition($where, $data->shape)]);
+        return self::envelope('update', $data->shape, ['mode' => 'where', 'data' => self::node($data, $data->shape), 'where' => ExpressionEncoder::condition($where, $data->shape)]);
     }
 
     public static function updateAll(NodeData $data): JsonObject
     {
-        return self::envelope('update', $data->shape, ['mode' => 'forAll', 'data' => self::node($data)]);
+        return self::envelope('update', $data->shape, ['mode' => 'forAll', 'data' => self::node($data, $data->shape)]);
     }
 
     /** @param list<NodeId|ContextId> $ids */
@@ -52,7 +51,7 @@ final class MutationEncoder
         // On the root shape: nodes of whatever type.
         return self::envelope('delete', $shape->isRoot() ? null : $shape, [
             'mode' => $shape->isRoot() ? 'shapeless' : 'ids',
-            'ids' => array_map(static fn(NodeId|ContextId $id) => $id instanceof NodeId ? $id->id : ExpressionEncoder::value($id, null), $ids),
+            'ids' => array_map(static fn(NodeId|ContextId $id) => $id instanceof NodeId ? $id->id : ExpressionEncoder::value($id, $shape), $ids),
             'keepIncoming' => $keepsIncoming ?: null,
         ]);
     }
@@ -73,7 +72,8 @@ final class MutationEncoder
         return JsonObject::ofPresent(['v' => Wire::VERSION, 'op' => $operation, 'shape' => $shape?->id, ...$rest]);
     }
 
-    private static function node(NodeData $node): JsonObject
+    /** @param NodeShape $start the shape of the node that is changed, where the paths start */
+    private static function node(NodeData $node, NodeShape $start): JsonObject
     {
         $members = [];
         if ($node->id !== null) {
@@ -83,7 +83,7 @@ final class MutationEncoder
             $members['__shape'] = $node->shape->id;
         }
         foreach ($node->values as [$property, $value]) {
-            $members[$property->label] = self::value($value);
+            $members[$property->label] = self::value($value, $start);
         }
 
         return new JsonObject($members);
@@ -94,34 +94,27 @@ final class MutationEncoder
      *
      * @return list<mixed>
      */
-    private static function values(array $values): array
+    private static function values(array $values, NodeShape $start): array
     {
         $result = [];
         foreach ($values as $value) {
-            $result[] = self::value($value);
+            $result[] = self::value($value, $start);
         }
 
         return $result;
     }
 
-    private static function value(Value|NodeData|ListValue|SetChange|Cleared $value): mixed
+    private static function value(Value|NodeData|ListValue|SetChange|Cleared $value, NodeShape $start): mixed
     {
         return match (true) {
-            $value instanceof NodeData => self::node($value),
-            $value instanceof ListValue => new JsonObject(['@list' => self::values($value->items)]),
+            $value instanceof NodeData => self::node($value, $start),
+            $value instanceof ListValue => new JsonObject(['@list' => self::values($value->items, $start)]),
             $value instanceof Cleared => new JsonObject(['@unset' => true]),
             $value instanceof SetChange => JsonObject::ofPresent([
-                '@add' => $value->add === null ? null : self::values($value->add),
-                '@remove' => $value->remove === null ? null : array_map(self::removed(...), $value->remove),
+                '@add' => $value->add === null ? null : self::values($value->add, $start),
+                '@remove' => $value->remove === null ? null : array_map(Ids::text(...), $value->remove),
             ]),
-            // Casts are left out of computed values here too.
-            default => ExpressionEncoder::value($value, null),
+            default => ExpressionEncoder::value($value, $start),
         };
-    }
-
-    /** The wire takes only ids here, so a context is what it is by now, not when the query was made. */
-    private static function removed(NodeId|ContextId $node): string
-    {
-        return $node instanceof NodeId ? $node->id : QueryContext::idOf($node->name) ?? throw new UnresolvedContextException($node->name, '`remove`');
     }
 }

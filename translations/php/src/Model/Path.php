@@ -13,13 +13,11 @@ final readonly class Path implements Value
 
     /**
      * @param list<PropertyShape> $segments
-     * @param bool                $isCast   whether nodes on the way are read as another shape than the property says
      * @param object|null         $member   for a path from a member in a condition on related values: which member
      */
     public function __construct(
         public array $segments = [],
         public ?Filter $filter = null,
-        public bool $isCast = false,
         public ?object $member = null,
     ) {
         $this->depth = $filter === null ? 0 : Depth::above($filter->condition);
@@ -33,19 +31,19 @@ final readonly class Path implements Value
 
     public function to(PropertyShape $property): self
     {
-        return new self([...$this->segments, $property], $this->filter, $this->isCast, $this->member);
+        return new self([...$this->segments, $property], $this->filter, $this->member);
     }
 
     /** The same path, keeping only the values that meet a condition at its last segment. */
     public function filtered(Condition $condition): self
     {
-        return new self($this->segments, new Filter(\count($this->segments) - 1, $condition), $this->isCast, $this->member);
+        return new self($this->segments, new Filter(\count($this->segments) - 1, $condition), $this->member);
     }
 
-    /** The same path, to nodes that are read as another shape. */
-    public function cast(): self
+    /** The same path without its filter. */
+    public function unfiltered(): self
     {
-        return new self($this->segments, $this->filter, true, $this->member);
+        return new self($this->segments, member: $this->member);
     }
 
     /** Whether it may lead to more than one value. */

@@ -51,8 +51,8 @@ final class Contexts
     {
         if (\is_string($property)) {
             throw new QueryException(\sprintf(
-                'This query compares with the property "%s" of the context "%s", which a data server cannot read. It was not sent. Read the value first, with a query for the node of the context, and compare with that.',
-                $property,
+                'RemoteDataset: this query reads "%s" of the query context "%s", which the data server cannot do: its contexts are its own. Read the value first and use it in the query.',
+                preg_replace('/^as\([^)]*\)\./', '', $property),
                 $context,
             ));
         }

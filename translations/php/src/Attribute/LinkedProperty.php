@@ -24,7 +24,9 @@ final readonly class LinkedProperty extends PropertyOptions
      * @param bool|null                                                      $contains         the values belong to this node, and go with it (a sync adds the rule that they have one owner, if the shape has a `targetClass`)
      * @param string|NodeReference|null                                      $datatype         the datatype of the values, when the PHP type does not tell: `Xsd::date`
      * @param string|null                                                    $pattern          a regular expression with the meaning it has in JavaScript, which is also what a store checks: no delimiters, nothing escaped for them
-     * @param string|null                                                    $patternFlags     `i`, `m`, `s` and `u`, as in JavaScript
+     * @param string|null                                                    $patternFlags     those of JavaScript, but `v`; a store gets `i`, `m` and `s`
+     * @param list<string>|null                                              $languageIn       the languages a text may have, such as `nl` and `en-GB`; for the store, as nothing here has a language
+     * @param bool|null                                                      $uniqueLang       no two texts have the same language; for the store as well
      * @param list<scalar|NodeReference|\BackedEnum>|null                    $in               the values allowed, in order
      * @param string|NodeReference|non-empty-list<string|NodeReference>|null $nodeKind         what the values are: `Shacl::IRI`, `Shacl::BlankNode`, `Shacl::Literal`, one of the combined kinds, or a list of two
      * @param bool                                                           $list             the value is one ordered list (`rdf:List`), which this property holds as an array
@@ -53,6 +55,8 @@ final readonly class LinkedProperty extends PropertyOptions
         ?int $maxLength = null,
         ?string $pattern = null,
         ?string $patternFlags = null,
+        ?array $languageIn = null,
+        ?bool $uniqueLang = null,
         int|float|null $minInclusive = null,
         int|float|null $maxInclusive = null,
         int|float|null $minExclusive = null,
@@ -90,6 +94,8 @@ final readonly class LinkedProperty extends PropertyOptions
             maxLength: $maxLength,
             pattern: $pattern,
             patternFlags: $patternFlags,
+            languageIn: $languageIn,
+            uniqueLang: $uniqueLang,
             minInclusive: $minInclusive,
             maxInclusive: $maxInclusive,
             minExclusive: $minExclusive,

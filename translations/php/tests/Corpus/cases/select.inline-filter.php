@@ -35,4 +35,11 @@ return [
     'member-itself' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->equals(entity('p2')))->name),
     'member-one-of' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->oneOf([entity('p2'), entity('p3')]))->name),
     'count' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->size()),
+    'count-named' => fn() => Person::select(fn($p) => ['all' => $p->friends->size(), 'moas' => $p->friends->where(fn($f) => $f->name->equals('Moa'))->size()]),
+    'count-second-segment' => fn() => Person::select(fn($p) => $p->bestFriend->friends->where(fn($f) => $f->name->equals('Moa'))->size()),
+    'count-first-segment' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->name->equals('Moa'))->friends->size()),
+    'count-subselect' => fn() => Person::select(
+        fn($p) => $p->friends->select(fn($f) => ['name' => $f->name, 'moas' => $f->friends->where(fn($g) => $g->name->equals('Moa'))->size()]),
+    ),
+    'boolean-property' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->isRealPerson->and($f->name->equals('Moa')))->name),
 ];

@@ -33,6 +33,9 @@ final class ShapeCatalog implements \Countable
     /** @var array<string, NodeShape> by the IRI of the property */
     private array $declaring = [];
 
+    /** @var array<string, string> what a shape extends that the catalog has not, by the IRI of the shape */
+    private array $missing = [];
+
     /** @param array<string, array<array-key, mixed>> $wires by IRI */
     private function __construct(public readonly string $name, array $wires)
     {
@@ -122,6 +125,12 @@ final class ShapeCatalog implements \Countable
         return $this->declaring[$property->id] ?? null;
     }
 
+    /** @internal the IRI of the shape that one of the catalog extends, when the catalog does not have that */
+    public function missingParent(string $iri): ?string
+    {
+        return $this->missing[$iri] ?? null;
+    }
+
     /** @return array{name: string, shapes: list<string>} */
     public function __debugInfo(): array
     {
@@ -154,6 +163,9 @@ final class ShapeCatalog implements \Countable
         }
         $extended = WireReader::extended($wires[$iri], $iri);
         $parent = $extended === null ? null : $this->add($extended, $wires, [...$below, $iri => true]);
+        if ($extended !== null && $parent === null) {
+            $this->missing[$iri] = $extended;
+        }
         $shape = WireReader::read($wires[$iri], $parent ?? Shapes::of(Shape::class), $this);
         foreach ($shape->properties as $property) {
             $this->declaring[$property->id] ??= $shape;

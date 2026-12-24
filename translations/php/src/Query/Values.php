@@ -74,14 +74,22 @@ final class Values
         return $value instanceof Count || $value instanceof Operation && $value->arguments !== [] && self::startsFromCount($value->arguments[0]);
     }
 
-    /** Core loses the count of a value that something else is compared or computed with. */
+    /** A count goes beside a property or another count only: {@see besideProperty()}. */
     private static function argument(Value $value, string $method): Value
     {
         return $value instanceof Count ? throw new QueryException(\sprintf(
-            '%s does not take a count. Start from the count instead: $p->%s->size(), then its method.',
+            '%s does not take a count: a property or another count does, alone or as the first of a computation. Start from one of those, such as $p->%s->size() with its own methods.',
             $method,
-            $value->path->labels(),
+            $value->path instanceof Path ? $value->path->labels() : $value->path->property?->label,
         )) : self::usable($value, $method);
+    }
+
+    /** What a property or a count is computed or compared with. */
+    public static function besideProperty(mixed $value, string $method): Value
+    {
+        $count = $value instanceof Operand ? $value->toValue() : null;
+
+        return $count instanceof Count ? self::usable($count, $method) : self::of($value, $method);
     }
 
     /**
@@ -90,23 +98,12 @@ final class Values
      */
     public static function besideComputed(mixed $value, string $method): Value
     {
-        if ($value instanceof NodePath || $value instanceof ContextNodes || $value instanceof ContextNode && $value->toContext()->label !== null) {
+        if ($value instanceof NodePath || $value instanceof ContextNodes || $value instanceof ContextNode && $value->toContext()->property !== null) {
             throw new QueryException(\sprintf('%s takes no node of a query as it is. For its IRI, write ->str().', $method));
         }
-        self::refuseCast($value, $method);
         $id = $value instanceof ContextNode ? $value->toContext()->id : null;
 
         return $id === null ? self::of($value, $method) : new NodeId($id);
-    }
-
-    /** A property as it is, behind a cast: core does not write that, and in a computed field the cast would be lost. */
-    public static function refuseCast(mixed $value, string $method): void
-    {
-        $path = $value instanceof Operand ? $value->toValue() : null;
-        $path = $path instanceof Count ? $path->path : $path;
-        if ($path instanceof Path && $path->isCast) {
-            throw new QueryException(\sprintf('%s does not take "%s" as it is, because it is read through as(). Start from that property instead, or give a value computed from it, like its ->str().', $method, $path->labels()));
-        }
     }
 
     /** What is joined or chosen by is a condition; a boolean property alone is none to core. */
@@ -114,15 +111,7 @@ final class Values
     {
         $value = $condition instanceof Operand ? $condition->toValue() : null;
         if ($value instanceof Path || $value instanceof ContextId) {
-            throw new QueryException(\sprintf('%s: "%s" alone is no condition. Write ->equals(true).', $method, $value instanceof Path ? $value->labels() : $value->label));
-        }
-    }
-
-    /** Core counts all that a path leads to, and shows that in no case but the filter right before the count. */
-    public static function refuseLostFilter(Path $path, string $method): void
-    {
-        if ($path->filter !== null && $path->filter->index < \count($path->segments) - 1) {
-            throw new QueryException(\sprintf('%s would forget the where() on the way to it. Count inside a selection of the filtered nodes: ->select(fn ($x) => […->size()]).', $method));
+            throw new QueryException(\sprintf('%s: "%s" alone is no condition. Write ->equals(true).', $method, $value instanceof Path ? $value->labels() : $value->property->label ?? $value->name));
         }
     }
 
@@ -138,7 +127,7 @@ final class Values
         $path = $value instanceof Count ? $value->path : $value;
         if ($path instanceof Path && $path->filter !== null) {
             throw new QueryException(\sprintf(
-                '%s cannot work on the filtered path "%s": where() inside a path is for what is selected or sorted by. Use some() with both conditions.',
+                '%s cannot work on the filtered path "%s": where() inside a path is for what is selected or sorted by, and goes right before some(), every(), none() or equals(). Put the condition there.',
                 $method,
                 $path->labels(),
             ));

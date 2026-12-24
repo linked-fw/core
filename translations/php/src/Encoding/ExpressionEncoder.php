@@ -33,20 +33,18 @@ final class ExpressionEncoder
     /**
      * A path as it reads from a shape. A cast is only visible where the path takes a property that the
      * shape it has reached does not have, and then under the name of the shape that declares it.
-     *
-     * @param NodeShape|null $from null leaves casts out
      */
-    public static function path(Path $path, ?NodeShape $from): string
+    public static function path(Path $path, NodeShape $from): string
     {
         $labels = [];
         $current = $from;
         foreach ($path->segments as $segment) {
-            if ($current !== null && $current->property($segment->label)?->id !== $segment->id) {
+            if ($current->property($segment->label)?->id !== $segment->id) {
                 $current = $segment->declaringShape();
                 $labels[] = 'as(' . $current->name . ')';
             }
             $labels[] = $segment->label;
-            if ($current !== null && $segment->valueShape !== null) {
+            if ($segment->valueShape !== null) {
                 $current = $segment->valueNodeShape();
             }
         }
@@ -54,13 +52,13 @@ final class ExpressionEncoder
         return implode('.', $labels);
     }
 
-    /** @param NodeShape|null $from the shape that paths start at; null leaves casts out of them */
-    public static function value(Value $value, ?NodeShape $from): mixed
+    /** @param NodeShape $from the shape that paths start at */
+    public static function value(Value $value, NodeShape $from): mixed
     {
         return match (true) {
             $value instanceof Literal => self::literal($value->value),
             $value instanceof NodeId => new JsonObject(['@id' => $value->id]),
-            $value instanceof ContextId => JsonObject::ofPresent(['@ctx' => $value->name, '@path' => $value->label]),
+            $value instanceof ContextId => JsonObject::ofPresent(['@ctx' => $value->name, '@path' => $value->property === null ? null : self::path(new Path([$value->property]), $from)]),
             $value instanceof Path => new JsonObject(['@path' => self::path($value, $from)]),
             $value instanceof Count => ['count', self::value($value->path, $from)],
             $value instanceof Operation => [$value->name, ...self::values($value->arguments, $from)],
@@ -73,7 +71,7 @@ final class ExpressionEncoder
      *
      * @return list<mixed>
      */
-    private static function values(array $values, ?NodeShape $from): array
+    private static function values(array $values, NodeShape $from): array
     {
         $result = [];
         foreach ($values as $value) {
@@ -92,7 +90,8 @@ final class ExpressionEncoder
     {
         return match (true) {
             $condition instanceof Operation => self::operation($condition, $from),
-            $condition instanceof Value => self::value($condition, $from),
+            // A boolean property alone: a whole condition only where `not` was taken off it.
+            $condition instanceof Value => self::isAlone($condition) ? ['and', self::value($condition, $from)] : self::value($condition, $from),
             $condition instanceof Quantifier => self::quantifier($condition, $from),
             $condition instanceof Chain => self::chain($condition, $from),
             default => throw new \LogicException('Unknown condition ' . $condition::class),
@@ -106,6 +105,10 @@ final class ExpressionEncoder
         $arguments = $operation->arguments;
         $path = ($arguments[0] ?? null) instanceof Path ? self::path($arguments[0], $from) : null;
         $values = static fn(): array => self::values(\array_slice($arguments, 1), $from);
+        if (\in_array($name, ['and', 'or', 'not'], true) && array_filter($arguments, self::isAlone(...)) !== []) {
+            // A boolean property has no object form, and makes what it is a part of take the other.
+            return self::value($operation, $from);
+        }
 
         return match (true) {
             $name === 'and' => self::both(self::condition($arguments[0], $from), self::condition($arguments[1], $from)),
@@ -116,6 +119,11 @@ final class ExpressionEncoder
             $path !== null && \in_array($name, self::COMPARISONS, true) => new JsonObject([$path => new JsonObject([$name => $values()[0]])]),
             default => self::value($operation, $from),
         };
+    }
+
+    private static function isAlone(Value $value): bool
+    {
+        return $value instanceof Path || $value instanceof ContextId;
     }
 
     /** Two conditions on different paths share one object. */

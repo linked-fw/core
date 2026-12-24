@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked\Tests\Query;
 
 use Linked\Exception\QueryException;
+use Linked\Exception\UnresolvedContextException;
 use Linked\Node;
 use Linked\Query\Condition;
 use Linked\Query\ContextNode;
@@ -12,6 +13,7 @@ use Linked\Query\Expr;
 use Linked\Query\Query;
 use Linked\Query\QueryContext;
 use Linked\Query\Upsert;
+use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\People\Person;
 use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -40,7 +42,8 @@ final class ContextTest extends TestCase
         self::assertStringContainsString($known, $query->toJson());
 
         if ($unknown === null) {
-            $this->expectException(QueryException::class);
+            $this->expectException(UnresolvedContextException::class);
+            $write(QueryContext::get('user', Person::class))->toJson();
         }
         $query = $write(QueryContext::get('user', Person::class));
         QueryContext::set('user', new Node('urn:first'));
@@ -60,7 +63,7 @@ final class ContextTest extends TestCase
         yield 'delete' => [static fn(ContextNode $user) => Person::delete($user), '"ids":[' . $name . ']', '"ids":[' . $name . ']'];
         yield 'data' => [static fn(ContextNode $user) => Person::create(['bestFriend' => $user]), '"bestFriend":' . $name, '"bestFriend":' . $name];
         yield 'condition' => [static fn(ContextNode $user) => $select->where(fn($p) => $p->bestFriend->equals($user)), '{"bestFriend":' . $name . '}', '{"bestFriend":' . $name . '}'];
-        yield 'its property' => [static fn(ContextNode $user) => $select->where(fn($p) => $p->name->equals(QueryContext::get('user', Person::class)->name)), '{"name":{"@ctx":"user","@path":"name"}}', null];
+        yield 'its property' => [static fn(ContextNode $user) => $select->where(fn($p) => $p->name->equals(QueryContext::get('user', Person::class)->name)), '{"name":{"@ctx":"user","@path":"name"}}', '{"name":{"@ctx":"user","@path":"name"}}'];
         yield 'argument' => [static fn(ContextNode $user) => Person::select(static fn($p) => ['x' => Expr::concat($user, 'x')]), '["CONCAT",{"@id":"urn:first"},"x"]', '["CONCAT",' . $name . ',"x"]'];
     }
 
@@ -100,6 +103,9 @@ final class ContextTest extends TestCase
         self::assertSame('"where":["in",{"@ctx":"user"},{"@id":"urn:a"}]}', $where($user->oneOf([new Node('urn:a')])));
         self::assertSame('"where":["BOUND",{"@ctx":"user"}]}', $where($user->isDefined()));
         self::assertSame('"where":["=",{"@ctx":"user","@path":"bestFriend"},{"@id":"urn:a"}]}', $where($user->bestFriend->equals(new Node('urn:a'))));
+        self::assertSame('"where":["=",["count",{"@ctx":"user","@path":"nickNames"}],2]}', $where($user->nickNames->size()->equals(2)));
+        self::assertSame('"where":[">",["count",{"@ctx":"user","@path":"friends"}],1]}', $where($user->friends->size()->gt(1)));
+        self::assertSame('"where":["=",["count",{"@path":"friends"}],["count",{"@ctx":"user","@path":"friends"}]]}', strstr(Person::select(fn($p) => $p->name)->where(static fn($p) => $p->friends->size()->equals($user->friends->size()))->toJson(), '"where"'));
         self::assertSame('"where":["=",{"@ctx":"user","@path":"nickNames"},"Mo"]}', $where($user->nickNames->equals('Mo')));
     }
 
@@ -133,16 +139,16 @@ final class ContextTest extends TestCase
     }
 
     #[Test]
-    public function a_property_needs_a_value_when_it_is_read_and_not_after(): void
+    public function a_property_is_read_as_the_shape_that_was_named(): void
     {
         $user = QueryContext::get('user', Person::class);
-        QueryContext::set('user', 'urn:first');
-        $query = Person::select(fn($p) => $p->name)->where(static fn($p) => $p->name->equals($user->bestFriend->name));
-        QueryContext::clear();
 
-        self::assertStringEndsWith('"where":{"name":{"@ctx":"user","@path":"name"}}}', $query->toJson());
+        self::assertStringEndsWith('"where":{"title":{"@ctx":"user","@path":"as(Person).name"}}}', Article::select(fn($a) => $a->title)->where(static fn($a) => $a->title->equals($user->name))->toJson());
+        self::assertStringContainsString('"fields":[{"value":{"@ctx":"user","@path":"name"}}]', Person::select(static fn($p) => $user->name)->toJson());
+        self::assertStringContainsString('"fields":[{"value":{"@ctx":"user"},"customKey":"me"}]', Person::select(static fn($p) => ['me' => $user])->toJson());
         $this->expectException(QueryException::class);
-        $this->expectExceptionMessage('To read "name" off the context "user", it has to have a value');
-        $user->name->equals('Moa');
+        $this->expectExceptionMessage('say what it is');
+        // @phpstan-ignore property.notFound (what PHP says to those who do not analyse)
+        QueryContext::get('user')->name;
     }
 }

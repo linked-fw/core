@@ -190,6 +190,79 @@ final class TransactionTest extends TestCase
     }
 
     #[Test]
+    public function what_a_dataset_without_transactions_keeps_is_not_rolled_back(): void
+    {
+        $server = new Server();
+        LinkedStorage::setDefaultDataset(new RemoteDataset($server->url()));
+        $server->answer(['status' => 200, 'body' => '{"ok":true}'], ['status' => 200, 'body' => '[]'], ['status' => 400, 'body' => '{"error":"no"}'], self::MADE);
+        $transaction = LinkedStorage::begin();
+        @Person::select(fn($p) => $p->name)->exec($transaction);
+        $transaction->rollback();
+        self::assertSame(TransactionState::RolledBack, $transaction->state());
+
+        $transaction = LinkedStorage::begin();
+        try {
+            Person::create(['name' => 'Moa'])->exec($transaction);
+        } catch (RemoteDatasetException) {
+        }
+        self::assertSame(TransactionState::RolledBack, $transaction->state());
+
+        $transaction = LinkedStorage::begin();
+        Person::create(['name' => 'Moa'])->exec($transaction);
+        $transaction->rollback();
+        $transaction->rollback();
+        self::assertSame(TransactionState::Failed, $transaction->state());
+        $this->expectException(TransactionEndedException::class);
+        $this->expectExceptionMessage('ended without a commit, and what it wrote to');
+        $transaction->commit();
+    }
+
+    #[Test]
+    public function a_commit_is_answered_with_null(): void
+    {
+        $server = new Server();
+        LinkedStorage::setDefaultDataset(new RemoteDataset($server->url()));
+        foreach (['true', '{"error":"gone"}', '"t-1"', ''] as $answer) {
+            $server->answer(self::PING, self::BEGUN, self::MADE, ['status' => 200, 'body' => $answer]);
+            LinkedStorage::setDefaultDataset(new RemoteDataset($server->url()));
+            $transaction = LinkedStorage::begin();
+            Person::create(['name' => 'Moa'])->exec($transaction);
+            try {
+                $transaction->commit();
+                self::fail('It was committed.');
+            } catch (RemoteDatasetException $error) {
+                self::assertTrue($error->outcomeUnknown);
+            }
+            self::assertSame(TransactionState::Unknown, $transaction->state());
+        }
+    }
+
+    #[Test]
+    public function a_transaction_inside_another_is_independent_with_a_warning(): void
+    {
+        LinkedStorage::setDefaultDataset($dataset = new RecordingDataset());
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+        try {
+            LinkedStorage::transaction(static function (Transaction $outer): void {
+                Person::create(['name' => 'Moa'])->exec($outer);
+                LinkedStorage::transaction(static fn(Transaction $inner) => Person::create(['name' => 'Quinn'])->exec($inner));
+                $outer->rollback();
+            });
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame(['begin t1', 'begin t2', 'commit t2', 'rollback t1'], $dataset->transactions);
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('The two are independent', $warnings[0]);
+    }
+
+    #[Test]
     public function a_commit_that_is_refused_is_rolled_back(): void
     {
         $server = new Server();

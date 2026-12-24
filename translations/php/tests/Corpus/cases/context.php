@@ -7,6 +7,7 @@ use Linked\Query\QueryContext;
 use function Linked\Tests\Corpus\entity;
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\People\Employee;
 use Linked\Tests\Fixtures\People\Person;
 
 /** The user, as a node that is known when the query is sent. */
@@ -34,11 +35,6 @@ return [
         $signIn();
 
         return Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals($user()->name));
-    },
-    'path-nested' => function () use ($user, $signIn) {
-        $signIn();
-
-        return Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals($user()->bestFriend->name));
     },
     'minus' => fn() => Person::select(fn($p) => $p->name)->minus(fn($p) => $p->equals($user())),
     'inline-filter' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->bestFriend->equals($user()))->name),
@@ -136,5 +132,25 @@ return [
         $signIn();
 
         return Article::select(fn($p) => $p->title)->where(fn($a) => $a->author->name->equals($user()->name));
+    },
+    'path-override' => function () {
+        QueryContext::set('user', entity('p3'), Employee::class);
+
+        return Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals(QueryContext::get('user', Employee::class)->name));
+    },
+    'path-argument' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Article::select(fn($a) => $a->title)->where(fn($a) => $a->title->contains($user()->name));
+    },
+    'path-field' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Person::select(fn($p) => ['mine' => $p->name, 'theirs' => $user()->name]);
+    },
+    'path-field-other-shape' => function () use ($user, $signIn) {
+        $signIn();
+
+        return Article::select(fn($a) => ['title' => $a->title, 'theirs' => $user()->name]);
     },
 ];

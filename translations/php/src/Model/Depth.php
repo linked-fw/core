@@ -40,7 +40,7 @@ final class Depth
         return match (true) {
             $part instanceof Operation, $part instanceof Quantifier, $part instanceof Chain,
             $part instanceof Path, $part instanceof Selection, $part instanceof NodeData => $part->depth,
-            $part instanceof Count => $part->path->depth,
+            $part instanceof Count => self::of($part->path),
             $part instanceof ComputedField => self::of($part->value),
             $part instanceof PathField => max($part->path->depth, self::of($part->selection)),
             $part instanceof ListValue => self::deepest($part->items),

@@ -246,7 +246,7 @@ final class QueriesTest extends TestCase
     public function boolean_properties_alone_join_as_in_core(): void
     {
         self::assertStringEndsWith(
-            '"where":{"and":[{"@path":"isRealPerson"},{"@path":"bestFriend.isRealPerson"}]}}',
+            '"where":["and",{"@path":"isRealPerson"},{"@path":"bestFriend.isRealPerson"}]}',
             Person::select(fn($p) => $p->name)->where(static fn($p) => $p->isRealPerson->and($p->bestFriend->isRealPerson))->toJson(),
         );
     }
@@ -416,7 +416,7 @@ final class QueriesTest extends TestCase
     }
 
     #[Test]
-    public function a_property_of_the_outer_node_is_refused_where_nodes_are_changed(): void
+    public function a_property_of_the_outer_node_is_refused_in_every_condition(): void
     {
         $conditions = self::conditions(
             static fn($p) => $p->friends->some(static fn($f) => $f->name->equals($p->bestFriend->name)),
@@ -426,13 +426,12 @@ final class QueriesTest extends TestCase
             static fn($p) => $p->name->equals('Moa')->or($p->friends->some(static fn($f) => $p->friends->size()->gt(2))),
         );
         foreach ($conditions as $condition) {
-            self::assertStringContainsString('"friends.', Person::select(fn($p) => $p->name)->where($condition)->toJson());
-            foreach ([Person::deleteWhere(...), Person::update(['name' => 'Moa'])->where(...)] as $change) {
+            foreach ([Person::select(fn($p) => $p->name)->where(...), Person::select(fn($p) => $p->name)->minus(...), Person::deleteWhere(...), Person::update(['name' => 'Moa'])->where(...)] as $change) {
                 try {
                     $change($condition);
                     self::fail('Nothing was thrown.');
                 } catch (QueryException $error) {
-                    self::assertStringContainsString('other nodes would be changed', $error->getMessage());
+                    self::assertStringContainsString('of the node outside it', $error->getMessage());
                 }
             }
         }
@@ -516,14 +515,13 @@ final class QueriesTest extends TestCase
     }
 
     #[Test]
-    public function only_a_context_without_a_value_takes_back_that_a_query_is_for_nobody(): void
+    public function a_target_takes_back_that_a_query_is_for_nobody(): void
     {
         $nobody = Person::select(fn($p) => $p->name)->for(null);
 
-        self::assertStringEndsWith('"subject":{"@ctx":"nobody"},"one":true}', $nobody->for('urn:a')->for(QueryContext::get('nobody'))->toJson());
-        self::assertStringEndsWith('"subject":"urn:a","one":true}', $nobody->for(QueryContext::get('nobody'))->for('urn:a')->toJson());
-        self::assertStringEndsWith('"subject":"urn:a","one":true,"nullSubject":true}', $nobody->for('urn:a')->toJson());
-        self::assertStringEndsWith('"subjects":["urn:a"],"nullSubject":true}', $nobody->forAll(['urn:a'])->toJson());
+        self::assertStringEndsWith('"subject":{"@ctx":"nobody"},"one":true}', $nobody->for(QueryContext::get('nobody'))->toJson());
+        self::assertStringEndsWith('"subject":"urn:a","one":true}', $nobody->for('urn:a')->toJson());
+        self::assertStringEndsWith('"subjects":["urn:a"]}', $nobody->forAll(['urn:a'])->toJson());
         self::assertStringEndsWith('"one":true,"nullSubject":true}', $nobody->for(QueryContext::get('nobody'))->for(null)->toJson());
     }
 }

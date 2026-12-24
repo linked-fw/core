@@ -48,4 +48,8 @@ return [
     'boolean-property' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->isRealPerson->and($p->name->equals('Moa'))),
     'boolean-property-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->isRealPerson->not()),
     'boolean-property-or' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->isRealPerson->or($p->name->equals('Moa'))),
+    'boolean-property-nested' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->isRealPerson->and($p->name->equals('Semmy'))->or($p->hobby->equals('Chess')->and($p->name->equals('Jinx'))),
+    ),
+    'boolean-property-not-and' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa')->and($p->isRealPerson->not())),
 ];

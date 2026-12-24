@@ -19,6 +19,7 @@ final readonly class PropertyShape
      * @param string                          $member     the name of the PHP property
      * @param class-string<Shape>|string|null $valueShape its class, or its IRI for a property of a catalog
      * @param list<scalar|Node>|null          $in
+     * @param list<string>|null               $languageIn
      */
     public function __construct(
         public string $id,
@@ -50,6 +51,8 @@ final readonly class PropertyShape
         public ?int $maxLength = null,
         public ?string $pattern = null,
         public ?string $patternFlags = null,
+        public ?array $languageIn = null,
+        public ?bool $uniqueLang = null,
         public int|float|null $order = null,
         public ?string $group = null,
         public int|float|null $displayRank = null,
@@ -58,8 +61,6 @@ final readonly class PropertyShape
         public ?PropertyPath $sortBy = null,
         /** What kind of literal queries take the value for. */
         public LiteralType $literalType = LiteralType::Any,
-        /** Whether the declaration itself says how many values at most, by its type or its options. */
-        public bool $statesMaxCount = false,
         /** @var class-string<\BackedEnum>|null the enum its PHP type names */
         public ?string $enum = null,
         /** Where its shapes are; null for the registered ones. */
@@ -193,6 +194,8 @@ final readonly class PropertyShape
             'maxLength' => $this->maxLength,
             'pattern' => $this->pattern,
             'patternFlags' => $this->patternFlags,
+            'languageIn' => $this->languageIn,
+            'uniqueLang' => $this->uniqueLang,
             'order' => $this->order,
             'group' => self::reference($this->group),
             'displayRank' => $this->displayRank,

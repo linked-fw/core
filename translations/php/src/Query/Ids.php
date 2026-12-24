@@ -54,25 +54,23 @@ final class Ids
         };
     }
 
-    /** The node of a context, where the wire has no form for one without a value. */
-    public static function needed(ContextId $context, string $method): NodeId
+    /** The IRI of a node, where the wire has no form for a context: what that has by now. */
+    public static function text(NodeId|ContextId $node): string
     {
-        $id = $context->id ?? QueryContext::idOf($context->name);
-
-        return $id !== null ? new NodeId($id) : throw new UnresolvedContextException($context->name, $method);
+        return $node instanceof NodeId ? $node->id : QueryContext::idOf($node->name) ?? throw new UnresolvedContextException($node->name);
     }
 
     /**
      * @param iterable<mixed> $nodes
      *
-     * @return list<NodeId>
+     * @return list<NodeId|ContextId>
      */
     public static function each(iterable $nodes, string $method): array
     {
         $ids = [];
         foreach ($nodes as $node) {
             $ids[] = match (true) {
-                $node instanceof ContextNode => self::needed(self::context($node), $method),
+                $node instanceof ContextNode => self::of($node),
                 $node instanceof NodeReference, \is_string($node) => self::named($node),
                 default => throw new QueryException(\sprintf(
                     '%s takes nodes: new Node(\'https://…\') or a string; it got %s.',
@@ -99,7 +97,7 @@ final class Ids
     private static function context(ContextNode $node): ContextId
     {
         $context = $node->toContext();
-        if ($context->label !== null) {
+        if ($context->property !== null) {
             throw new QueryException(\sprintf('A query can be for the context "%s", not for a property of it.', $context->name));
         }
 

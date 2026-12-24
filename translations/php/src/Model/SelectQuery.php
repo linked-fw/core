@@ -20,7 +20,7 @@ final class SelectQuery
     public ?int $offset = null;
     public NodeId|ContextId|null $subject = null;
 
-    /** @var list<NodeId> */
+    /** @var list<NodeId|ContextId> a context had no value when it was given */
     public array $subjects = [];
 
     public bool $isOne = false;

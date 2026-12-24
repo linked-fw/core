@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Linked\Tests\Result;
 
+use Linked\Exception\QueryException;
 use Linked\Exception\ResultException;
 use Linked\Node;
 use Linked\Query\Expr;
 use Linked\Query\Query;
+use Linked\Query\QueryContext;
 use Linked\Result\Row;
 use Linked\Testing\RecordingDataset;
+use Linked\Tests\Fixtures\People\Dog;
+use Linked\Tests\Fixtures\People\Employee;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -94,6 +98,31 @@ final class AnswersTest extends TestCase
     }
 
     #[Test]
+    public function a_relation_takes_no_row_of_another_shape(): void
+    {
+        $dog = Dog::select(fn($d) => $d->guardDogLevel)->exec(new RecordingDataset('[{"id":"urn:rex","guardDogLevel":1}]'))[0];
+        $person = Person::select(fn($p) => $p->name)->exec(new RecordingDataset('[{"id":"urn:moa","name":"Moa"}]'))[0];
+        // A shape above or below may well be what the node is.
+        self::assertStringContainsString('urn:rex', Person::create(['pets' => [$dog]])->toJson());
+        self::assertStringContainsString('urn:moa', Employee::create(['bestFriend' => $person])->toJson());
+        self::assertStringContainsString('urn:rex', Person::create(['bestFriend' => new Node($dog->iri())])->toJson());
+
+        foreach ([
+            fn() => Person::create(['bestFriend' => $dog]),
+            fn() => Person::update(['friends' => ['add' => $dog]]),
+            fn() => Person::create(['friends' => [$person, $dog]]),
+            fn() => Person::create(['bestFriend' => QueryContext::get('pet', Dog::class)]),
+        ] as $number => $write) {
+            try {
+                $write();
+                self::fail("Number $number was made.");
+            } catch (QueryException $error) {
+                self::assertStringContainsString('are of shape Person, and this node is a Dog', $error->getMessage());
+            }
+        }
+    }
+
+    #[Test]
     public function a_group_stands_for_no_node(): void
     {
         $group = Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->groupBy('hobby')->exec(new RecordingDataset('[{"hobby":"Chess","n":1}]'))[0];
@@ -106,10 +135,16 @@ final class AnswersTest extends TestCase
     #[Test]
     public function a_property_that_was_added_to_is_not_null(): void
     {
-        $row = Person::update(['name' => 'Moa', 'friends' => ['add' => new Node('urn:b')]])->for('urn:a')->exec(new RecordingDataset('{"id":"urn:a","name":"Moa","friends":null}'));
+        $row = Person::update(['name' => 'Moa', 'friends' => ['add' => [new Node('urn:b'), ['name' => 'Jinx']]]])
+            ->for('urn:a')->exec(new RecordingDataset('{"id":"urn:a","name":"Moa","friends":{"added":[{"id":"urn:b"},{"id":"urn:c","name":"Jinx"}],"removed":[]}}'));
 
         self::assertSame('Moa', $row?->name);
         self::assertFalse(isset($row->friends));
+        $change = $row->change('friends');
+        self::assertInstanceOf(Row::class, $change->added[1]);
+        self::assertSame('Jinx', $change->added[1]->name);
+        self::assertSame([], $change->removed);
+        self::assertSame(['added' => [['id' => 'urn:b'], ['id' => 'urn:c', 'name' => 'Jinx']], 'removed' => []], $row->toArray()['friends']);
         $this->expectException(ResultException::class);
         $this->expectExceptionMessage('Read the node again');
         self::assertSame([], $row->friends);

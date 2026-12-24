@@ -21,4 +21,5 @@ return [
         ->minus(Employee::class)
         ->minus(fn($p) => $p->hobby->equals('Chess'))
         ->minus(fn($p) => $p->friends),
+    'size' => fn() => Person::select(fn($p) => $p->name)->minus(fn($p) => $p->friends->size()->gt(1)),
 ];

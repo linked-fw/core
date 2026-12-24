@@ -17,6 +17,7 @@ use Linked\Shacl\PropertyShape;
 use Linked\Shape;
 
 use function Linked\Tests\Corpus\extendedShape;
+use function Linked\Tests\Corpus\sparseShape;
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\FieldNotes\Blank;
@@ -32,6 +33,7 @@ use Linked\Tests\Fixtures\FieldNotes\Specimen;
 use Linked\Tests\Fixtures\FieldNotes\SubTopic;
 use Linked\Tests\Fixtures\FieldNotes\Topic;
 use Linked\Tests\Fixtures\FieldNotes\Trail;
+use Linked\Tests\Fixtures\FieldNotes\Translated;
 use Linked\Tests\Fixtures\Inventory\Crate;
 use Linked\Tests\Fixtures\Inventory\Part;
 
@@ -66,4 +68,6 @@ return [
     'Resealed' => fn() => Resealed::class,
     'Reopened' => fn() => Reopened::class,
     'Blank' => fn() => Blank::class,
+    'Sparse' => fn() => sparseShape(),
+    'Translated' => fn() => Translated::class,
 ];

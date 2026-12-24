@@ -7,7 +7,7 @@ namespace Linked\Tests\Fixtures\FieldNotes;
 use Linked\Attribute\DisallowProperty;
 use Linked\Attribute\LinkedShape;
 
-/** Only the property that states a `maxCount` itself is really closed. */
+/** None of these takes a value, whatever a parent states about it. */
 #[LinkedShape(targetClass: 'field:Sealed')]
 class Sealed extends HalfSealed
 {

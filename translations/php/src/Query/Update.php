@@ -79,14 +79,16 @@ class Update extends Query
 
     /**
      * Every node that meets a condition, written like {@see Select::where()}. With several calls, all have to hold.
+     * After {@see forAll()} it is those of all nodes.
      *
      * @param \Closure(One<TShape>): Condition $condition
      */
     public function where(\Closure $condition): static
     {
-        $this->refuseBoth($this->target !== null || $this->isForAll);
+        $this->refuseBoth($this->target !== null);
         $next = clone $this;
-        $next->where = Conditions::and($this->where, OuterPaths::refuse(Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()')));
+        $next->isForAll = false;
+        $next->where = Conditions::and($this->where, Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()'));
 
         return $next;
     }
@@ -102,7 +104,7 @@ class Update extends Query
         $answer = $this->send($to);
 
         // @phpstan-ignore return.type (the queries on graphs have an exec() of their own)
-        return $this->target === null ? null : RowReader::written($this->shape, $answer, $this->target instanceof NodeId ? $this->target->id : null, $this->requireData());
+        return $this->target === null ? null : RowReader::written($this->shape, $answer, $this->target instanceof NodeId ? $this->target->id : null);
     }
 
     public function shape(): ?NodeShape
@@ -139,7 +141,7 @@ class Update extends Query
     private function refuseBoth(bool $hasOther): void
     {
         if ($hasOther) {
-            throw new QueryException('An update is either for the nodes named with for() or forAll(), or for those that meet a where(); not both. For one node under a condition, look first whether it meets it.');
+            throw new QueryException('An update is either for the nodes named with for() or forAll(), or for those that meet a where(); not both. For one node, if it meets a condition: where(fn ($p) => $p->equals($node)->and(…)).');
         }
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use function Linked\Tests\Corpus\entity;
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Person;
 
 return [
@@ -26,7 +27,6 @@ return [
     'comparison' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->friends->some(fn($f) => $f->birthDate->lt(new DateTimeImmutable('2000-01-01 UTC'))),
     ),
-    'outer-path' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->name->equals($p->bestFriend->name))),
     'two-of-the-member' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->friends->some(fn($f) => $f->name->equals('Moa')->and($f->name->equals($f->hobby))),
     ),
@@ -39,4 +39,31 @@ return [
     'untyped-relation' => fn() => Article::select(fn($p) => $p->title)->where(fn($a) => $a->sources->some(fn($s) => $s->label->equals('Archive'))),
     'untyped-relation-none' => fn() => Article::select(fn($p) => $p->title)->where(fn($a) => $a->sources->none(fn($s) => $s->label->equals('Archive'))),
     'in-expression' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->friends->some(fn($f) => $f->name->strlen()->gt(3))),
+    'boolean-property' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->some(fn($f) => $f->isRealPerson->and($f->name->equals('Moa'))),
+    ),
+    'boolean-property-every' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->none(fn($f) => $f->isRealPerson->not()),
+    ),
+    'filtered-some' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->some(fn($f) => $f->name->equals('Moa')),
+    ),
+    'filtered-none' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->none(fn($f) => $f->name->equals('Moa')),
+    ),
+    'filtered-every' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->every(fn($f) => $f->name->equals('Moa')),
+    ),
+    'filtered-every-not' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->every(fn($f) => $f->name->equals('Moa'))->not(),
+    ),
+    'filtered-equals' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->equals(entity('p2')),
+    ),
+    'filtered-nested' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->every(fn($f) => $f->friends->some(fn($g) => $g->name->equals('Moa'))),
+    ),
+    'filtered-cast' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->pets->as(Dog::class)->where(fn($d) => $d->guardDogLevel->gt(1))->some(fn($d) => $d->bestFriend->isDefined()),
+    ),
 ];

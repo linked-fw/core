@@ -22,7 +22,7 @@ use Linked\Text\CodeUnits;
 final class ShapeHash
 {
     /** Version of the text that is hashed. */
-    private const VERSION = 5;
+    private const VERSION = 6;
 
     /** The properties of nodes whose items are written without their shape: it is always the same. */
     private const OF_KNOWN_SHAPE = ['properties', 'generatedShapes'];

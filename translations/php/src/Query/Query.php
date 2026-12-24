@@ -50,7 +50,7 @@ abstract class Query implements \IteratorAggregate, \JsonSerializable
         ]);
     }
 
-    /** The query as part of a transaction that is open in the dataset. This comes last: a finished query is sent in one. */
+    /** The query as part of a transaction that is open in the dataset. What is made from it is part of that too. */
     final public function inTransaction(string $id): static
     {
         if ($id === '') {
@@ -139,8 +139,6 @@ abstract class Query implements \IteratorAggregate, \JsonSerializable
      */
     final public function send(Dataset|Transaction|null $to): mixed
     {
-        $this->refuseWrongAnswer();
-
         return match (true) {
             $to instanceof Transaction => $to->send($this),
             $to instanceof Dataset => Dispatch::to($to, $this),
@@ -149,29 +147,17 @@ abstract class Query implements \IteratorAggregate, \JsonSerializable
     }
 
     /**
-     * Throws for a query of which the JSON does not say what it asks.
+     * Another query, in the transaction that this one is in.
      *
-     * @internal
+     * @template T of self
+     *
+     * @param T $query
+     *
+     * @return T
      */
-    protected function refuseWrongAnswer(): void {}
-
-    /** Another query, in the transaction that this one is in. */
     final protected function sharingTransaction(self $query): self
     {
         return $this->transaction === null ? $query : $query->inTransaction($this->transaction);
-    }
-
-    /** A step or a query made from this one would run outside the transaction in core. */
-    final protected function refuseInTransaction(): void
-    {
-        if ($this->transaction !== null) {
-            throw new QueryException(\sprintf('This query is in transaction "%s", and that comes last: finish the query first, then ->inTransaction(…).', $this->transaction));
-        }
-    }
-
-    public function __clone()
-    {
-        $this->refuseInTransaction();
     }
 
     protected function insteadOfLoop(): string

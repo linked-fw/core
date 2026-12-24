@@ -22,7 +22,9 @@ final readonly class LiteralProperty extends PropertyOptions
      * @param bool|null                                                $required         there must be a value; short for `minCount: 1`
      * @param string|NodeReference|null                                $datatype         the datatype of the values, when the PHP type does not tell: `Xsd::date`
      * @param string|null                                              $pattern          a regular expression with the meaning it has in JavaScript, which is also what a store checks: no delimiters, nothing escaped for them
-     * @param string|null                                              $patternFlags     `i`, `m`, `s` and `u`, as in JavaScript
+     * @param string|null                                              $patternFlags     those of JavaScript, but `v`; a store gets `i`, `m` and `s`
+     * @param list<string>|null                                        $languageIn       the languages a text may have, such as `nl` and `en-GB`; for the store, as nothing here has a language
+     * @param bool|null                                                $uniqueLang       no two texts have the same language; for the store as well
      * @param list<scalar|NodeReference|\BackedEnum>|null              $in               the values allowed, in order
      * @param bool                                                     $list             the value is one ordered list (`rdf:List`), which this property holds as an array
      * @param string|NodeReference|null                                $equals           the property whose values must be the same
@@ -47,6 +49,8 @@ final readonly class LiteralProperty extends PropertyOptions
         ?int $maxLength = null,
         ?string $pattern = null,
         ?string $patternFlags = null,
+        ?array $languageIn = null,
+        ?bool $uniqueLang = null,
         int|float|null $minInclusive = null,
         int|float|null $maxInclusive = null,
         int|float|null $minExclusive = null,
@@ -80,6 +84,8 @@ final readonly class LiteralProperty extends PropertyOptions
             maxLength: $maxLength,
             pattern: $pattern,
             patternFlags: $patternFlags,
+            languageIn: $languageIn,
+            uniqueLang: $uniqueLang,
             minInclusive: $minInclusive,
             maxInclusive: $maxInclusive,
             minExclusive: $minExclusive,

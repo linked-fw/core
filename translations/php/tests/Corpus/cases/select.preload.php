@@ -18,4 +18,5 @@ return [
         ->preload('bestFriend', PersonCard::class)
         ->select(fn($p) => $p->name),
     'builder-alone' => fn() => Select::of(Person::class)->preload('bestFriend', PersonCard::class),
+    'filtered' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->preloadFor(PersonCard::class)),
 ];

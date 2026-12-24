@@ -78,6 +78,75 @@ function extendedShape(): NodeDescription
     ]);
 }
 
+/**
+ * The other shape that the contract gives as data: with empty texts and lists, `false` and 0.
+ *
+ * @return NodeDescription<NodeShape>
+ */
+function sparseShape(): NodeDescription
+{
+    $iri = 'https://linked.cm/shape/field-notes/Sparse';
+
+    return NodeShape::node([
+        'id' => $iri,
+        'targetClass' => field('Sparse'),
+        'description' => '',
+        'dependent' => false,
+        'sharedTargetClass' => false,
+        'closed' => false,
+        'ignoredProperties' => [],
+        'name' => '',
+        'targetSubjectsOf' => [],
+        'deactivated' => false,
+        'message' => [],
+        'andShapes' => RdfList::of([]),
+        'xoneShapes' => RdfList::of([]),
+        'properties' => [
+            [
+                'id' => $iri . '.texts',
+                'path' => field('texts'),
+                'label' => 'texts',
+                'name' => '',
+                'description' => '',
+                'defaultValue' => '',
+                'hasValue' => '',
+                'pattern' => '',
+                'flags' => '',
+                'in' => [''],
+                'languageIn' => RdfList::of([''], base: $iri . '.texts.languageIn'),
+                'message' => [''],
+            ],
+            ['id' => $iri . '.lists', 'path' => field('lists'), 'label' => 'lists', 'in' => [], 'languageIn' => RdfList::of([]), 'message' => [], 'properties' => []],
+            [
+                'id' => $iri . '.marks',
+                'path' => field('marks'),
+                'label' => 'marks',
+                'displayHidden' => false,
+                'contains' => false,
+                'uniqueLang' => false,
+                'deactivated' => false,
+                'defaultValue' => false,
+                'hasValue' => false,
+            ],
+            [
+                'id' => $iri . '.counts',
+                'path' => field('counts'),
+                'label' => 'counts',
+                'minCount' => 0,
+                'maxCount' => 0,
+                'order' => 0,
+                'displayRank' => 0,
+                'minLength' => 0,
+                'maxLength' => 0,
+                'minInclusive' => 0,
+                'maxInclusive' => 0,
+                'qualifiedMinCount' => 0,
+                'defaultValue' => 0,
+            ],
+        ],
+    ]);
+}
+
 /** @return Known<Person> a shape found by its IRI, of which the test knows the class */
 function personByIri(): Known
 {

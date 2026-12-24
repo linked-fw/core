@@ -28,13 +28,20 @@ final class Queries
         return $cases;
     }
 
-    /** Runs the query of a case, and gives its answer. */
-    public static function run(string $id, Dataset|Transaction|null $to): mixed
+    /**
+     * Runs the query of a case, and gives its answer.
+     *
+     * @param (\Closure(): void)|null $between runs after the query is made, and before it is sent
+     */
+    public static function run(string $id, Dataset|Transaction|null $to, ?\Closure $between = null): mixed
     {
         static $cases = null;
         $cases ??= self::written('cases');
         \assert(\is_array($cases) && ($cases[$id] ?? null) instanceof \Closure);
         $query = $cases[$id]();
+        if ($between !== null) {
+            $between();
+        }
 
         return match (true) {
             // As it is: the contract sends some that are not real.

@@ -12,12 +12,6 @@ final class Contract
         return getenv('LINKED_CONTRACT_DIR') ?: \dirname(__DIR__, 2) . '/contract';
     }
 
-    /** Whether the contract has cases of this layer. */
-    public static function has(string $layer): bool
-    {
-        return is_dir(self::directory() . '/cases/' . $layer);
-    }
-
     /** @return list<array<mixed>> the cases of a layer */
     public static function cases(string $layer): array
     {
@@ -35,9 +29,6 @@ final class Contract
     /** @return iterable<string, array{array<mixed>}> what a test takes, by the id of the case */
     public static function provide(string $layer): iterable
     {
-        if (!self::has($layer)) {
-            yield 'of a later contract' => [[]];
-        }
         foreach (self::cases($layer) as $case) {
             yield (\is_string($case['id'] ?? null) ? $case['id'] : throw new \UnexpectedValueException('A case has no id.')) => [$case];
         }
