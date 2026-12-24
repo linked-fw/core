@@ -25,7 +25,7 @@ final class Terms {
     /** The term of a string, number, boolean, date, node reference or expression. */
     static Term of(Object value) {
         if (value == null) {
-            throw new IllegalArgumentException("null is no value to compare with; use isNull() or isNotNull().");
+            throw new IllegalArgumentException("null is no value to compare with; use isNotDefined() or isDefined().");
         }
         if (value instanceof Expression expression) {
             return expression.term();
@@ -54,7 +54,9 @@ final class Terms {
             return new Term.Context(context.name(), null);
         }
         throw new IllegalArgumentException(
-                node == null ? "null is no node to compare with; use isNull()." : "Not a reference to a node: " + node);
+                node == null
+                        ? "null is no node to compare with; use isNotDefined()."
+                        : "Not a reference to a node: " + node);
     }
 
     static Term of(Condition condition) {

@@ -76,7 +76,7 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
             "java.time.LocalDateTime",
             "A date with a time needs its offset. Declare Instant, OffsetDateTime or ZonedDateTime.",
             "java.time.LocalTime",
-            "Declare a String with datatype = XSD.TIME.",
+            "Declare a String with datatype = Xsd.time.",
             "java.util.Date",
             "Declare Instant or LocalDate.",
             "java.net.URI",

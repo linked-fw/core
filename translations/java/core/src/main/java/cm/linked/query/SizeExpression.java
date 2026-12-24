@@ -22,7 +22,7 @@ public final class SizeExpression extends Selection.Item {
     }
 
     /** Whether there are more or fewer. */
-    public BooleanExpression ne(Number count) {
+    public BooleanExpression neq(Number count) {
         return compare("!=", count);
     }
 
@@ -32,7 +32,7 @@ public final class SizeExpression extends Selection.Item {
     }
 
     /** Whether there are so many or more. */
-    public BooleanExpression ge(Number count) {
+    public BooleanExpression gte(Number count) {
         return compare(">=", count);
     }
 
@@ -42,7 +42,7 @@ public final class SizeExpression extends Selection.Item {
     }
 
     /** Whether there are so many or fewer. */
-    public BooleanExpression le(Number count) {
+    public BooleanExpression lte(Number count) {
         return compare("<=", count);
     }
 

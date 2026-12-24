@@ -1,7 +1,7 @@
 package cm.linked.shape;
 
 import cm.linked.Ref;
-import cm.linked.graph.Graphs;
+import cm.linked.ontology.Graphs;
 import cm.linked.query.Dataset;
 import cm.linked.query.Query;
 import cm.linked.shacl.NodeShape_;
@@ -191,7 +191,8 @@ public final class ShapeSync {
     private Map<String, String> storedHashes(List<ShapeDefinition> shapes) {
         List<Ref> iris = shapes.stream().map(shape -> Ref.of(shape.id())).toList();
         Map<String, String> hashes = new HashMap<>();
-        for (Map<?, ?> row : rows(NodeShape_.select("shapeHash").forIds(iris).from(Graphs.DEFAULT))) {
+        for (Map<?, ?> row :
+                rows(NodeShape_.select(n -> n.shapeHash).forIds(iris).from(Graphs.default_))) {
             if (row.get("id") instanceof String id && row.get("shapeHash") instanceof String hash) {
                 hashes.put(id, hash);
             }
@@ -210,7 +211,7 @@ public final class ShapeSync {
                 .map(shape -> namespace(shape.id()))
                 .collect(Collectors.toSet());
         List<String> found = new ArrayList<>();
-        for (Map<?, ?> row : rows(NodeShape_.select().from(Graphs.DEFAULT))) {
+        for (Map<?, ?> row : rows(NodeShape_.select().from(Graphs.default_))) {
             if (row.get("id") instanceof String iri
                     && !known.contains(iri)
                     && (orphans == OrphanScope.ALL || own.contains(namespace(iri)))) {

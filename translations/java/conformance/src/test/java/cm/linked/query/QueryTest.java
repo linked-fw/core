@@ -82,28 +82,28 @@ class QueryTest {
     @Test
     void tellsConditionsOfBothOrdersApartFromTheOperator() {
         String and = Person_.select()
-                .where(p -> p.name.eq("a").and(p.friends().any(f -> f.name.eq("b"))))
+                .where(p -> p.name.eq("a").and(p.friends().some(f -> f.name.eq("b"))))
                 .toJson();
         String or = Person_.select()
-                .where(p -> p.name.eq("a").or(p.friends().any(f -> f.name.eq("b"))))
+                .where(p -> p.name.eq("a").or(p.friends().some(f -> f.name.eq("b"))))
                 .toJson();
         assertNotEquals(and, or);
         assertEquals(
                 Person_.select()
                         .where(p -> p.friends()
-                                .any(f -> f.name.eq("b"))
+                                .some(f -> f.name.eq("b"))
                                 .and(p.hobby.eq("c"))
                                 .and(p.name.eq("a")))
                         .toJson(),
                 Person_.select()
                         .where(p -> p.name.eq("a")
-                                .and(p.friends().any(f -> f.name.eq("b")).and(p.hobby.eq("c"))))
+                                .and(p.friends().some(f -> f.name.eq("b")).and(p.hobby.eq("c"))))
                         .toJson());
     }
 
     @Test
     void saysWhatIsWrong() {
-        assertTrue(message(IllegalArgumentException.class, () -> Person_.select("nme"))
+        assertTrue(message(IllegalArgumentException.class, () -> Person_.select(FieldSet.of(Person_.SHAPE, "nme")))
                 .contains("nme"));
         assertTrue(
                 message(IllegalArgumentException.class, () -> Person_.select().limit(-1))
@@ -121,8 +121,8 @@ class QueryTest {
     @Test
     void addsASecondWhere() {
         Function<Person_.Node, BooleanExpression> name = p -> p.name.eq("a");
-        Function<Person_.Node, BooleanExpression> either = p -> p.hobby.eq("b").or(p.hobby.isNull());
-        Function<Person_.Node, SetCondition> set = p -> p.friends().any(f -> f.name.eq("c"));
+        Function<Person_.Node, BooleanExpression> either = p -> p.hobby.eq("b").or(p.hobby.isNotDefined());
+        Function<Person_.Node, SetCondition> set = p -> p.friends().some(f -> f.name.eq("c"));
         Function<Person_.Node, SetCondition> none = p -> p.pets().none(x -> x.isBlank());
         assertAdds(name, either, p -> name.apply(p).and(either.apply(p)));
         assertAdds(name, set, p -> name.apply(p).and(set.apply(p)));
@@ -157,13 +157,13 @@ class QueryTest {
     @Test
     void comparesGroupKeysByTheirPath() {
         String friends = Person_.select(
-                        p -> fields(p.friends().as("f"), Linked.count().as("n")))
+                        p -> fields(p.friends().as("f"), Expr.count().as("n")))
                 .groupBy("f")
                 .having("f", f -> f.eq(Ref.of("urn:p1")))
                 .toJson();
         assertTrue(friends.endsWith("\"having\":{\"friends\":{\"@id\":\"urn:p1\"}}}"), friends);
         String types = Person_.select(
-                        p -> fields(p.rdfType().as("t"), Linked.count().as("n")))
+                        p -> fields(p.rdfType().as("t"), Expr.count().as("n")))
                 .groupBy("t")
                 .having("t", t -> t.eq(Ref.of("urn:T")))
                 .toJson();
@@ -191,7 +191,7 @@ class QueryTest {
     @Test
     void comparesAPropertyOfAnyKindWithALiteral() {
         String json = Article_.select()
-                .where(a -> a.sources().any(s -> s.asValue().eq("Interview")))
+                .where(a -> a.sources().some(s -> s.asValue().eq("Interview")))
                 .toJson();
         assertTrue(json.endsWith("\"where\":{\"sources.as(Shape).some\":{\"\":\"Interview\"}}}"), json);
     }
@@ -216,16 +216,16 @@ class QueryTest {
     @Test
     void refusesWhatWouldBeLost() {
         assertTrue(message(IllegalArgumentException.class, () -> Person_.select()
-                        .minus(p -> p.friends().filter(f -> f.name.eq("Moa")).name))
-                .contains("any("));
+                        .minus(p -> p.friends().where(f -> f.name.eq("Moa")).name))
+                .contains("some("));
         for (Function<Person_.NodeSet, Condition> lost : List.<Function<Person_.NodeSet, Condition>>of(
-                moas -> moas.any(f -> f.hobby.eq("Go")),
-                moas -> moas.has(Ref.of("urn:p1")),
+                moas -> moas.some(f -> f.hobby.eq("Go")),
+                moas -> moas.eq(Ref.of("urn:p1")),
                 moas -> moas.size().gt(1),
-                moas -> moas.hobby.has("Go"),
+                moas -> moas.hobby.eq("Go"),
                 moas -> moas.hobby.max().eq("Go"))) {
             assertTrue(message(IllegalArgumentException.class, () -> Person_.select()
-                            .where(p -> lost.apply(p.friends().filter(f -> f.name.eq("Moa")))))
+                            .where(p -> lost.apply(p.friends().where(f -> f.name.eq("Moa")))))
                     .contains("would be lost"));
         }
         assertTrue(message(
@@ -233,8 +233,8 @@ class QueryTest {
                         () -> Person_.select(
                                 p -> p.friends().select(f -> f.name).orderBy(f -> f.bestFriend().name)))
                 .contains("its own properties only"));
-        FieldSet length = FieldSet.of(Person_.SHAPE, p -> p.name.length().as("length"));
-        FieldSet upper = FieldSet.of(Person_.SHAPE, p -> p.name.upper().as("upper"));
+        FieldSet length = FieldSet.of(Person_.SHAPE, p -> p.name.strlen().as("length"));
+        FieldSet upper = FieldSet.of(Person_.SHAPE, p -> p.name.ucase().as("upper"));
         assertTrue(message(IllegalArgumentException.class, () -> FieldSet.merge(length, upper))
                 .contains("one computed field at most"));
         assertTrue(message(IllegalArgumentException.class, () -> length.add(upper))
@@ -256,7 +256,7 @@ class QueryTest {
         assertEquals(
                 start + "\"fields\":[{\"remarks\":{\"aggregation\":\"count\"}},"
                         + "{\"subtitle\":{\"where\":{\"\":\"x\"},\"whereIndex\":0}}]}",
-                Notice_.select(n -> fields(n.remarks.size(), n.subtitle.filter(s -> s.eq("x"))))
+                Notice_.select(n -> fields(n.remarks.size(), n.subtitle.where(s -> s.eq("x"))))
                         .toJson());
         assertEquals(
                 start + "\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"digits\"],"

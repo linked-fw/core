@@ -29,12 +29,12 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
     }
 
     /** Whether this is one of these nodes: references, or paths such as {@code p.firstPet()}. */
-    public final BooleanExpression in(NodeOperand... nodes) {
-        return in(Checks.each("The nodes", nodes));
+    public final BooleanExpression oneOf(NodeOperand... nodes) {
+        return oneOf(Checks.each("The nodes", nodes));
     }
 
     /** Whether this is one of these nodes: references, or paths such as {@code p.firstPet()}. */
-    public final BooleanExpression in(Collection<? extends NodeOperand> nodes) {
+    public final BooleanExpression oneOf(Collection<? extends NodeOperand> nodes) {
         return new BooleanExpression(new Term.In(
                 false,
                 route.term(),
@@ -42,12 +42,12 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
     }
 
     /** Whether this is none of these nodes: references, or paths such as {@code p.firstPet()}. */
-    public final BooleanExpression notIn(NodeOperand... nodes) {
-        return notIn(Checks.each("The nodes", nodes));
+    public final BooleanExpression notOneOf(NodeOperand... nodes) {
+        return notOneOf(Checks.each("The nodes", nodes));
     }
 
     /** Whether this is none of these nodes: references, or paths such as {@code p.firstPet()}. */
-    public final BooleanExpression notIn(Collection<? extends NodeOperand> nodes) {
+    public final BooleanExpression notOneOf(Collection<? extends NodeOperand> nodes) {
         return new BooleanExpression(new Term.In(
                 true,
                 route.term(),
@@ -55,7 +55,7 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
     }
 
     /**
-     * This as a value of any type, for a property that holds literals as well as nodes: {@code a.sources().any(s ->
+     * This as a value of any type, for a property that holds literals as well as nodes: {@code a.sources().some(s ->
      * s.asValue().eq("Interview"))}.
      */
     public final AnyExpression asValue() {
@@ -63,12 +63,12 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
     }
 
     /** Whether there is such a node. */
-    public final BooleanExpression isNotNull() {
+    public final BooleanExpression isDefined() {
         return new BooleanExpression(call("BOUND"));
     }
 
     /** Whether there is no such node. */
-    public final BooleanExpression isNull() {
+    public final BooleanExpression isNotDefined() {
         return new BooleanExpression(new Term.Not(call("BOUND")));
     }
 
@@ -110,23 +110,13 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
                 Fields.nested(Checks.<N, Selection>call(selection, self(Route.start(route.shape)), "The selection")));
     }
 
-    /** Several things to read of the node: {@code p.bestFriend().select(f -> f.name, f -> f.hobby)}. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    public final SubSelect<N> select(
-            Function<? super N, ? extends Selection> first,
-            Function<? super N, ? extends Selection> second,
-            Function<? super N, ? extends Selection>... more) {
-        return select(Fields.each(first, second, more));
-    }
-
     /** Every property of the node's shape. */
     public final SubSelect<N> selectAll() {
         return new SubSelect<>(route, this::self, FieldSet.labels(route.shape));
     }
 
     /** What a component needs of the node: the selection of a query, or a {@link FieldSet}. */
-    public final Selection.Item preload(Fragment component) {
+    public final Selection.Item preloadFor(Fragment component) {
         return SubSelect.preload(route, component);
     }
 

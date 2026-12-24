@@ -155,7 +155,7 @@ final class ShapeReader {
             throw new DeclarationException(
                     type,
                     "A shape is an interface with a method for each property: interface " + type.getSimpleName()
-                            + " extends Shape { @Property(path = \"…\") String name(); }");
+                            + " extends Shape { @LiteralProperty(path = \"…\") String name(); }");
         }
         if (!type.getTypeParameters().isEmpty()) {
             throw new DeclarationException(type, "A shape cannot have type parameters.");
@@ -235,8 +235,7 @@ final class ShapeReader {
 
     /** Refuses a property with a body, which would be left out of the shape without a word. */
     private static void checkNoProperty(ExecutableElement method) throws DeclarationException {
-        if (Annotations.find(method, Annotations.PROPERTY) != null
-                || Annotations.find(method, Annotations.DISALLOWED) != null) {
+        if (Annotations.property(method) != null || Annotations.find(method, Annotations.DISALLOWED) != null) {
             throw new DeclarationException(
                     method,
                     "A property is a method without a body, and not static or private: " + method.getReturnType() + " "
@@ -247,11 +246,13 @@ final class ShapeReader {
     private PropertyModel property(ExecutableElement method, PropertyModel inherited, PropertyDefinition narrowed)
             throws DeclarationException {
         String member = method.getSimpleName().toString();
-        Annotations.Values values = Annotations.find(method, Annotations.PROPERTY);
+        Annotations.Values values = Annotations.property(method);
         boolean disallowed = Annotations.find(method, Annotations.DISALLOWED) != null;
         if (values == null && !disallowed) {
             throw new DeclarationException(
-                    method, "Method " + member + "() of a shape needs @Property(path = \"…\"), or a body.");
+                    method,
+                    "Method " + member
+                            + "() of a shape needs @LiteralProperty(path = …) or @ObjectProperty(path = …), or a body.");
         }
         if (values != null && disallowed) {
             throw new DeclarationException(method, "A property is either declared or @Disallowed, not both.");
@@ -274,6 +275,7 @@ final class ShapeReader {
             label = inherited.label();
         }
         ValueType type = ValueType.of(method, method.getReturnType());
+        type = checkAnnotation(method, type);
         if (values.flag("anyShape")) {
             type = type.ofAnyShape(method, elements.getTypeElement(ValueType.SHAPE));
         }
@@ -288,6 +290,25 @@ final class ShapeReader {
         String text = label == null ? member : label;
         List<Option> options = new PropertyOptions(method, type, narrowed, this).read(values);
         return new PropertyModel(method, member, text, type, options, doc(method, values));
+    }
+
+    /** Checks that the annotation is the one for the type, and has {@code Object} mean what it says. */
+    private static ValueType checkAnnotation(ExecutableElement method, ValueType type) throws DeclarationException {
+        if (Annotations.find(method, Annotations.LITERAL_PROPERTY) != null) {
+            if (type.kind() == ValueType.Kind.NODE) {
+                throw new DeclarationException(
+                        method, "The type of this property is a shape, so it leads to nodes: use @ObjectProperty.");
+            }
+            return type.ofLiterals();
+        }
+        if (Annotations.find(method, Annotations.OBJECT_PROPERTY) != null && type.kind() != ValueType.Kind.NODE) {
+            throw new DeclarationException(
+                    method,
+                    type.kind() == ValueType.Kind.ANY
+                            ? "Object can be a literal too: declare Shape, or use @LinkedProperty."
+                            : "The type of this property is a literal: use @LiteralProperty.");
+        }
+        return type;
     }
 
     private String doc(ExecutableElement method, Annotations.Values values) {

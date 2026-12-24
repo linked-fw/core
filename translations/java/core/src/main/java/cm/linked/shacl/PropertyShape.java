@@ -1,9 +1,13 @@
 package cm.linked.shacl;
 
-import cm.linked.XSD;
+import cm.linked.ontology.LinkedCore;
+import cm.linked.ontology.Shacl;
+import cm.linked.ontology.Xsd;
+import cm.linked.shape.LinkedProperty;
 import cm.linked.shape.LinkedShape;
+import cm.linked.shape.LiteralProperty;
 import cm.linked.shape.NodeKind;
-import cm.linked.shape.Property;
+import cm.linked.shape.ObjectProperty;
 import cm.linked.shape.RdfListCell;
 import cm.linked.shape.Shape;
 import java.util.List;
@@ -11,160 +15,160 @@ import java.util.Set;
 
 /** A property of a shape, as data. */
 @LinkedShape(
-        targetClass = "http://www.w3.org/ns/shacl#PropertyShape",
+        targetClass = Shacl.PropertyShape,
         description =
                 "Represents a SHACL PropertyShape; specifies rules for one property of a NodeShape (path, datatype, cardinality). (validation rule, property constraint)")
 public interface PropertyShape extends Shape {
 
     /** The path from the node to the values. */
-    @Property(path = "http://www.w3.org/ns/shacl#path", nodeKind = NodeKind.BLANK_NODE_OR_IRI)
+    @ObjectProperty(path = Shacl.path, nodeKind = NodeKind.BLANK_NODE_OR_IRI)
     Shape path();
 
     /** The shape of the values. */
-    @Property(path = "http://www.w3.org/ns/shacl#node")
+    @ObjectProperty(path = Shacl.node)
     NodeShape valueShape();
 
     /** What the values can be. */
-    @Property(path = "http://www.w3.org/ns/shacl#nodeKind", anyShape = true)
+    @ObjectProperty(path = Shacl.nodeKind, anyShape = true)
     Shape nodeKind();
 
     /** The datatype of the values. */
-    @Property(path = "http://www.w3.org/ns/shacl#datatype", anyShape = true)
+    @ObjectProperty(path = Shacl.datatype, anyShape = true)
     Shape datatype();
 
     /** The greatest number of values. */
-    @Property(path = "http://www.w3.org/ns/shacl#maxCount")
+    @LiteralProperty(path = Shacl.maxCount)
     Integer maxCount();
 
     /** The least number of values. */
-    @Property(path = "http://www.w3.org/ns/shacl#minCount")
+    @LiteralProperty(path = Shacl.minCount)
     Integer minCount();
 
     /** The name for people. */
-    @Property(path = "http://www.w3.org/ns/shacl#name")
+    @LiteralProperty(path = Shacl.name)
     String name();
 
     /** What the property means. */
-    @Property(path = "http://www.w3.org/ns/shacl#description")
+    @LiteralProperty(path = Shacl.description)
     String description();
 
     /** The class of the values. The JSON calls it {@code class}, which is a reserved word in Java. */
-    @Property(label = "class", path = "http://www.w3.org/ns/shacl#class", anyShape = true)
+    @ObjectProperty(label = "class", path = Shacl.class_, anyShape = true)
     Shape valueClass();
 
     /** The allowed values, in order. */
-    @Property(path = "http://www.w3.org/ns/shacl#in")
+    @LinkedProperty(path = Shacl.in)
     List<Object> in();
 
     /** A property with the same values. */
-    @Property(path = "http://www.w3.org/ns/shacl#equals", anyShape = true)
+    @ObjectProperty(path = Shacl.equals, anyShape = true)
     Shape equalsConstraint();
 
     /** A property that shares no value with this one. */
-    @Property(path = "http://www.w3.org/ns/shacl#disjoint", anyShape = true)
+    @ObjectProperty(path = Shacl.disjoint, anyShape = true)
     Shape disjoint();
 
     /** A property whose values are all greater. */
-    @Property(path = "http://www.w3.org/ns/shacl#lessThan", anyShape = true)
+    @ObjectProperty(path = Shacl.lessThan, anyShape = true)
     Shape lessThan();
 
     /** A property whose values are all greater or the same. */
-    @Property(path = "http://www.w3.org/ns/shacl#lessThanOrEquals", anyShape = true)
+    @ObjectProperty(path = Shacl.lessThanOrEquals, anyShape = true)
     Shape lessThanOrEquals();
 
     /** A value that must be among the values. */
-    @Property(path = "http://www.w3.org/ns/shacl#hasValue")
+    @LinkedProperty(path = Shacl.hasValue)
     Object hasValue();
 
     /** The value to assume when there is none. */
-    @Property(path = "http://www.w3.org/ns/shacl#defaultValue")
+    @LinkedProperty(path = Shacl.defaultValue)
     Object defaultValue();
 
     /** The least value. */
-    @Property(path = "http://www.w3.org/ns/shacl#minInclusive", nodeKind = NodeKind.LITERAL)
+    @LiteralProperty(path = Shacl.minInclusive, nodeKind = NodeKind.LITERAL)
     Object minInclusive();
 
     /** The greatest value. */
-    @Property(path = "http://www.w3.org/ns/shacl#maxInclusive", nodeKind = NodeKind.LITERAL)
+    @LiteralProperty(path = Shacl.maxInclusive, nodeKind = NodeKind.LITERAL)
     Object maxInclusive();
 
     /** The number that values must exceed. */
-    @Property(path = "http://www.w3.org/ns/shacl#minExclusive", nodeKind = NodeKind.LITERAL)
+    @LiteralProperty(path = Shacl.minExclusive, nodeKind = NodeKind.LITERAL)
     Object minExclusive();
 
     /** The number that values must stay below. */
-    @Property(path = "http://www.w3.org/ns/shacl#maxExclusive", nodeKind = NodeKind.LITERAL)
+    @LiteralProperty(path = Shacl.maxExclusive, nodeKind = NodeKind.LITERAL)
     Object maxExclusive();
 
     /** The least length of a value. */
-    @Property(path = "http://www.w3.org/ns/shacl#minLength")
+    @LiteralProperty(path = Shacl.minLength)
     Integer minLength();
 
     /** The greatest length of a value. */
-    @Property(path = "http://www.w3.org/ns/shacl#maxLength")
+    @LiteralProperty(path = Shacl.maxLength)
     Integer maxLength();
 
     /** The regular expression that values match. */
-    @Property(path = "http://www.w3.org/ns/shacl#pattern", datatype = XSD.STRING)
+    @LiteralProperty(path = Shacl.pattern, datatype = Xsd.string)
     String pattern();
 
     /** The position among the properties when shown. */
-    @Property(path = "http://www.w3.org/ns/shacl#order")
+    @LiteralProperty(path = Shacl.order)
     Integer order();
 
     /** The group the property is shown in. */
-    @Property(path = "http://www.w3.org/ns/shacl#group")
+    @ObjectProperty(path = Shacl.group)
     PropertyGroup group();
 
     /** How important the property is for a short display. */
-    @Property(path = "https://linked.cm/ont/core/displayRank")
+    @LiteralProperty(path = LinkedCore.displayRank)
     Integer displayRank();
 
     /** Whether displays leave the property out. */
-    @Property(path = "https://linked.cm/ont/core/displayHidden")
+    @LiteralProperty(path = LinkedCore.displayHidden)
     Boolean displayHidden();
 
     /** Whether the values are part of the node. */
-    @Property(path = "https://linked.cm/ont/core/contains")
+    @LiteralProperty(path = LinkedCore.contains)
     Boolean contains();
 
     /** The shape that {@link #qualifiedMaxCount()} counts values of. */
-    @Property(path = "http://www.w3.org/ns/shacl#qualifiedValueShape", nodeKind = NodeKind.BLANK_NODE_OR_IRI)
+    @ObjectProperty(path = Shacl.qualifiedValueShape, nodeKind = NodeKind.BLANK_NODE_OR_IRI)
     NodeShape qualifiedValueShape();
 
     /** The greatest number of values with {@link #qualifiedValueShape()}. */
-    @Property(path = "http://www.w3.org/ns/shacl#qualifiedMaxCount")
+    @LiteralProperty(path = Shacl.qualifiedMaxCount)
     Integer qualifiedMaxCount();
 
     /** Whether the values are not checked. */
-    @Property(path = "http://www.w3.org/ns/shacl#deactivated")
+    @LiteralProperty(path = Shacl.deactivated)
     Boolean deactivated();
 
     /** What to say about values that do not fit. */
-    @Property(path = "http://www.w3.org/ns/shacl#message")
+    @LiteralProperty(path = Shacl.message)
     Set<String> message();
 
     /** How bad it is when a value does not fit. */
-    @Property(path = "http://www.w3.org/ns/shacl#severity", anyShape = true)
+    @ObjectProperty(path = Shacl.severity, anyShape = true)
     Shape severity();
 
     /** The flags of {@link #pattern()}. */
-    @Property(path = "http://www.w3.org/ns/shacl#flags", datatype = XSD.STRING)
+    @LiteralProperty(path = Shacl.flags, datatype = Xsd.string)
     String flags();
 
     /** A list of the languages a value may be in. */
-    @Property(path = "http://www.w3.org/ns/shacl#languageIn", owned = true)
+    @ObjectProperty(path = Shacl.languageIn, contains = true)
     RdfListCell languageIn();
 
     /** Whether each language has at most one value. */
-    @Property(path = "http://www.w3.org/ns/shacl#uniqueLang")
+    @LiteralProperty(path = Shacl.uniqueLang)
     Boolean uniqueLang();
 
     /** The least number of values with {@link #qualifiedValueShape()}. */
-    @Property(path = "http://www.w3.org/ns/shacl#qualifiedMinCount")
+    @LiteralProperty(path = Shacl.qualifiedMinCount)
     Integer qualifiedMinCount();
 
     /** The shapes of properties of the values. */
-    @Property(path = "http://www.w3.org/ns/shacl#property", owned = true)
+    @ObjectProperty(path = Shacl.property, contains = true)
     Set<PropertyShape> properties();
 }

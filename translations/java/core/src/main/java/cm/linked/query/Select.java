@@ -46,21 +46,6 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
         return with(query.withFields(Checks.given(selected, "The selection").toFields()));
     }
 
-    /** Selects several properties, in place of what was selected: {@code select(p -> p.name, p -> p.hobby)}. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    public final Select<N> select(
-            Function<? super N, ? extends Selection> first,
-            Function<? super N, ? extends Selection> second,
-            Function<? super N, ? extends Selection>... more) {
-        return select(Fields.each(first, second, more));
-    }
-
-    /** Selects properties by label, in place of what was selected. */
-    public Select<N> select(String... paths) {
-        return select(FieldSet.of(query.shape(), paths));
-    }
-
     /** Selects the fields of a set, in place of what was selected. */
     public Select<N> select(FieldSet fields) {
         return with(query.withFields(Checks.given(fields, "The fields").toFields()));
@@ -104,7 +89,7 @@ public final class Select<N extends NodePath<N>> implements Query, Fragment {
             if (route == null || route.filter != null) {
                 throw new IllegalArgumentException("minus takes a condition, or plain paths: a filter is "
                         + "lost here and a computed value has no form. Write the filter as a condition, such as "
-                        + "p.friends().any(f -> …).");
+                        + "p.friends().some(f -> …).");
             }
             paths.add(route.selectable());
         }

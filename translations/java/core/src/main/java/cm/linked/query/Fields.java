@@ -9,7 +9,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 /** Several selections as one, made with {@link Linked#fields}. */
 public final class Fields extends Selection {
@@ -18,22 +17,6 @@ public final class Fields extends Selection {
 
     Fields(Selection... items) {
         this.items = Collections.unmodifiableList(new ArrayList<>(Arrays.asList(items)));
-    }
-
-    /** What several callbacks select, as one. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    static <N> Function<N, Selection> each(
-            Function<? super N, ? extends Selection> first,
-            Function<? super N, ? extends Selection> second,
-            Function<? super N, ? extends Selection>... more) {
-        List<Function<? super N, ? extends Selection>> all = new ArrayList<>();
-        all.add(first);
-        all.add(second);
-        all.addAll(Arrays.asList(Checks.given(more, "The selections")));
-        return node -> new Fields(all.stream()
-                .map(selection -> Checks.<N, Selection>call(selection, node, "The selection"))
-                .toArray(Selection[]::new));
     }
 
     List<Selection> items() {

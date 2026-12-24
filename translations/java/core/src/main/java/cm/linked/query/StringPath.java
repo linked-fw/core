@@ -12,7 +12,7 @@ public final class StringPath extends StringExpression {
     }
 
     /** The value, when it meets a condition. */
-    public StringPath filter(Function<StringExpression, ? extends Condition> condition) {
+    public StringPath where(Function<StringExpression, ? extends Condition> condition) {
         return new StringPath(route.filteredValue(StringExpression::new, condition));
     }
 }

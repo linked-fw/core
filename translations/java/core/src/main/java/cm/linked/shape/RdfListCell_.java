@@ -47,7 +47,7 @@ public final class RdfListCell_ {
                         .path("http://www.w3.org/1999/02/22-rdf-syntax-ns#rest")
                         .valueShape(() -> cm.linked.shape.RdfListCell_.SHAPE.definition())
                         .single()
-                        .owned())
+                        .contains())
                 .build();
     }
 
@@ -61,21 +61,6 @@ public final class RdfListCell_ {
     /** Selects one property, or several with {@code fields(…)}. */
     public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
-    }
-
-    /** Selects several properties: {@code select(p -> p.…, p -> p.…)}. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    public static Select<Node> select(
-            Function<? super Node, ? extends Selection> first,
-            Function<? super Node, ? extends Selection> second,
-            Function<? super Node, ? extends Selection>... more) {
-        return SHAPE.select(first, second, more);
-    }
-
-    /** Selects properties by label: {@code select("name", "friends.name")}. */
-    public static Select<Node> select(String... paths) {
-        return SHAPE.select(paths);
     }
 
     /** Selects the fields of a set. */

@@ -31,10 +31,10 @@ class DynamicShapeTest {
                 Person_.select(p -> Linked.fields(
                                 p.name,
                                 p.bestFriend().birthDate.year().as("born"),
-                                p.friends().filter(f -> f.name.eq("Moa")).nickNames,
+                                p.friends().where(f -> f.name.eq("Moa")).nickNames,
                                 p.pets().as(Dog_.SHAPE).guardDogLevel))
                         .where(p ->
-                                p.friends().any(f -> f.isRealPerson.eq(true)).and(p.birthDate.gt(IN_2000)))
+                                p.friends().some(f -> f.isRealPerson.eq(true)).and(p.birthDate.gt(IN_2000)))
                         .orderBy(p -> p.name),
                 PERSON.select(p -> Linked.fields(
                                 p.string("name"),
@@ -43,11 +43,11 @@ class DynamicShapeTest {
                                         .year()
                                         .as("born"),
                                 p.nodes("friends")
-                                        .filter(f -> f.string("name").eq("Moa"))
+                                        .where(f -> f.string("name").eq("Moa"))
                                         .strings("nickNames"),
                                 p.nodes("pets").as(Dog_.SHAPE).guardDogLevel))
                         .where(p -> p.nodes("friends")
-                                .any(f -> f.bool("isRealPerson").eq(true))
+                                .some(f -> f.bool("isRealPerson").eq(true))
                                 .and(p.dateTime("birthDate").gt(IN_2000)))
                         .orderBy(p -> p.string("name")));
         same(

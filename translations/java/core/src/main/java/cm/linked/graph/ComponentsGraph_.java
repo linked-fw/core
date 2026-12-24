@@ -78,21 +78,6 @@ public final class ComponentsGraph_ {
         return SHAPE.select(selection);
     }
 
-    /** Selects several properties: {@code select(p -> p.…, p -> p.…)}. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    public static Select<Node> select(
-            Function<? super Node, ? extends Selection> first,
-            Function<? super Node, ? extends Selection> second,
-            Function<? super Node, ? extends Selection>... more) {
-        return SHAPE.select(first, second, more);
-    }
-
-    /** Selects properties by label: {@code select("name", "friends.name")}. */
-    public static Select<Node> select(String... paths) {
-        return SHAPE.select(paths);
-    }
-
     /** Selects the fields of a set. */
     public static Select<Node> select(FieldSet fields) {
         return SHAPE.select(fields);

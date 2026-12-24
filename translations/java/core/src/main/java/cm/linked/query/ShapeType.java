@@ -66,21 +66,6 @@ public final class ShapeType<N extends NodePath<N>, S extends NodeSetPath<N, S>,
         return select().select(selection);
     }
 
-    /** Selects several properties: {@code select(p -> p.name, p -> p.hobby)}. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    public final Select<N> select(
-            Function<? super N, ? extends Selection> first,
-            Function<? super N, ? extends Selection> second,
-            Function<? super N, ? extends Selection>... more) {
-        return select().select(first, second, more);
-    }
-
-    /** Selects properties by label: {@code select("name", "friends.name")}. */
-    public Select<N> select(String... paths) {
-        return select().select(paths);
-    }
-
     /** Selects the fields of a set. */
     public Select<N> select(FieldSet fields) {
         return select().select(fields);

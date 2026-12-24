@@ -1,7 +1,7 @@
 package cm.linked.shape;
 
 import cm.linked.Iri;
-import cm.linked.XSD;
+import cm.linked.ontology.Xsd;
 import cm.linked.query.RdfList;
 import cm.linked.shacl.NodeShape_;
 import cm.linked.wire.CreatedData;
@@ -46,10 +46,10 @@ public final class ShapeTurtle {
             "sh",
             "http://www.w3.org/ns/shacl#",
             "xsd",
-            XSD.NAMESPACE);
+            Xsd.NAMESPACE);
     private static final Pattern PREFIX = Pattern.compile("[A-Za-z](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?");
     private static final Pattern LOCAL_NAME = Pattern.compile("(?:[A-Za-z0-9_:](?:[A-Za-z0-9_:.-]*[A-Za-z0-9_:-])?)?");
-    private static final Set<String> NUMBERS = Set.of(XSD.INTEGER, XSD.LONG, XSD.DECIMAL, XSD.FLOAT, XSD.DOUBLE);
+    private static final Set<String> NUMBERS = Set.of(Xsd.integer, Xsd.long_, Xsd.decimal, Xsd.float_, Xsd.double_);
 
     private final Map<String, String> namespaces;
 
@@ -271,12 +271,12 @@ public final class ShapeTurtle {
                 double number = Json.toDouble((Number) value);
                 String own = NUMBERS.contains(datatype == null ? "" : datatype)
                         ? datatype
-                        : number == Math.rint(number) ? XSD.INTEGER : XSD.DOUBLE;
+                        : number == Math.rint(number) ? Xsd.integer : Xsd.double_;
                 return "\"" + Json.write(value) + "\"^^" + iri(own);
             } else if (value instanceof Boolean) {
-                return "\"" + value + "\"^^" + iri(XSD.BOOLEAN);
+                return "\"" + value + "\"^^" + iri(Xsd.boolean_);
             } else if (value instanceof Instant instant) {
-                return "\"" + Encoder.date(instant) + "\"^^" + iri(XSD.DATE_TIME);
+                return "\"" + Encoder.date(instant) + "\"^^" + iri(Xsd.dateTime);
             }
             return "\"" + escaped((String) value) + "\"";
         }

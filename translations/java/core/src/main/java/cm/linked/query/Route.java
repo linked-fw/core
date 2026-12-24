@@ -118,7 +118,7 @@ public final class Route {
         if (filter != null) {
             throw new IllegalArgumentException(
                     "The filter on '" + path.labels() + "' would be lost: only a path that is "
-                            + "selected or sorted by keeps one. Put it in the condition: any(x -> filter.and(condition)).");
+                            + "selected or sorted by keeps one. Put it in the condition: some(x -> filter.and(condition)).");
         }
     }
 

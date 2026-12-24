@@ -12,8 +12,8 @@ final class ModelNames {
 
     /** Methods without parameters that the base classes of paths have, and every object. */
     private static final Set<String> PATH_METHODS = Set.of(
-            "isNotNull",
-            "isNull",
+            "isDefined",
+            "isNotDefined",
             "str",
             "isIri",
             "isBlank",
@@ -99,7 +99,7 @@ final class ModelNames {
             throw new DeclarationException(
                     own.method(),
                     "'" + other.member() + "' and '" + property.member() + "' both need a method " + name
-                            + " in the generated model. Rename the method of one; with @Property(label = \"…\") it "
+                            + " in the generated model. Rename the method of one; with label = \"…\" it "
                             + "keeps its name in queries.");
         }
     }

@@ -195,7 +195,7 @@ class ShapesTest {
                 "valueShape",
                 property.valueShape() == null ? null : iri(property.valueShape().id()));
         add(facts, "class", iri(property.valueClass()));
-        add(facts, "contains", flag(property.owned()));
+        add(facts, "contains", flag(property.contains()));
         add(facts, "list", flag(property.list()));
         add(
                 facts,

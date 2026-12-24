@@ -14,10 +14,10 @@ import cm.linked.graph.ComponentsGraph_;
 import cm.linked.graph.DraftGraph_;
 import cm.linked.graph.GraphContent;
 import cm.linked.graph.GraphPatch;
-import cm.linked.graph.Graphs;
 import cm.linked.graph.NamedGraph_;
 import cm.linked.graph.OntologyGraph_;
 import cm.linked.graph.ShapesGraph_;
+import cm.linked.ontology.Graphs;
 import cm.linked.query.Ask;
 import cm.linked.query.Condition;
 import cm.linked.query.Context;
@@ -89,7 +89,7 @@ final class RawCases {
                 .query("nobody", () -> Person_.select().forId((String) null).count())
                 .query("one", () -> Person_.select().one().count())
                 .query("graphs", () -> Person_.select().from("urn:graph:a").count())
-                .query("graphs-on-count", () -> Person_.count().from("urn:graph:a", Graphs.DEFAULT))
+                .query("graphs-on-count", () -> Person_.count().from("urn:graph:a", Graphs.default_))
                 .query("everything", () -> Person_.select()
                         .from("urn:graph:a")
                         .minus(Employee_.SHAPE)
@@ -130,7 +130,7 @@ final class RawCases {
                         .where(p -> p.name.eq("Moa"))
                         .exists())
                 .query("quantifier", () -> Person_.select()
-                        .where(p -> p.friends().any(f -> f.name.eq("Moa")))
+                        .where(p -> p.friends().some(f -> f.name.eq("Moa")))
                         .exists())
                 .query("shapeless", () -> Shape_.exists(entity("p1")))
                 .query("shapeless-builder", () -> Ask.node(entity("p1")))
@@ -144,9 +144,9 @@ final class RawCases {
                 .query("where", names(p -> p.bestFriend().eq(USER)))
                 .query("where-set", names(p -> p.bestFriend().eq(P3)))
                 .query("where-subject", names(p -> p.eq(USER)))
-                .query("where-set-relation", names(p -> p.friends().has(USER)))
-                .query("where-some", names(p -> p.friends().any(f -> f.eq(USER))))
-                .query("one-of", names(p -> p.bestFriend().in(USER, entity("p2"))))
+                .query("where-set-relation", names(p -> p.friends().eq(USER)))
+                .query("where-some", names(p -> p.friends().some(f -> f.eq(USER))))
+                .query("one-of", names(p -> p.bestFriend().oneOf(USER, entity("p2"))))
                 .query("path", names(p -> p.name.eq(P3.as(Person_.SHAPE).name)))
                 .query("path-other-shape", () -> Article_.select(a -> a.title)
                         .where(a -> a.author().name.eq(P3.as(Person_.SHAPE).name)))
@@ -155,7 +155,7 @@ final class RawCases {
                 .query(
                         "inline-filter",
                         () -> Person_.select(
-                                p -> p.friends().filter(f -> f.bestFriend().eq(USER)).name))
+                                p -> p.friends().where(f -> f.bestFriend().eq(USER)).name))
                 .query("update-target", () -> Person_.update(p -> p.hobby("Chess"))
                         .forId(USER))
                 .query("update-target-set", () -> Person_.update(p -> p.hobby("Chess"))
@@ -349,8 +349,8 @@ final class RawCases {
                 .query("records", () -> NamedGraph_.select(g -> fields(g.name(), g.contentHash, g.modified)))
                 .sent("exec", () -> DraftGraph_.delete("urn:graph:d"))
                 .refused("relative", () -> DraftGraph_.delete("d"))
-                .refused("portable", () -> DraftGraph_.delete(Graphs.DEFAULT))
-                .refused("registry", () -> NamedGraph_.update(Graphs.REGISTRY, g -> g))
+                .refused("portable", () -> DraftGraph_.delete(Graphs.default_))
+                .refused("registry", () -> NamedGraph_.update(Graphs.registry, g -> g))
                 .doesNotCompile("upsert", GRAPH_ONLY, "DraftGraph_.upsert(g -> g)", "cannot find symbol")
                 .doesNotCompile("delete-all", GRAPH_ONLY, "DraftGraph_.deleteAll()", "cannot find symbol")
                 .doesNotCompile("delete-where", GRAPH_ONLY, "DraftGraph_.deleteWhere(g -> null)", "cannot find symbol");

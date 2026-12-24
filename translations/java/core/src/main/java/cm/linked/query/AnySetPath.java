@@ -13,7 +13,7 @@ public final class AnySetPath extends Selection.Item {
     }
 
     /** Whether this value, or that of an expression, is in the set. */
-    public BooleanExpression has(Object value) {
+    public BooleanExpression eq(Object value) {
         return new BooleanExpression(new Term.Binary("=", route.term(), Terms.of(value)));
     }
 

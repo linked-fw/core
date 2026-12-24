@@ -7,7 +7,7 @@ import cm.linked.wire.Term;
 
 /**
  * Finds paths in a condition that start at another node than the condition is about, such as one of {@code p} in {@code
- * p.friends().any(f -> …)}. The JSON writes them by their labels alone, so they are read from the member.
+ * p.friends().some(f -> …)}. The JSON writes them by their labels alone, so they are read from the member.
  */
 final class Scopes {
 

@@ -13,7 +13,9 @@ final class Annotations {
 
     static final String LINKED_SHAPE = "cm.linked.shape.LinkedShape";
     static final String LINKED_PACKAGE = "cm.linked.shape.LinkedPackage";
-    static final String PROPERTY = "cm.linked.shape.Property";
+    static final String LITERAL_PROPERTY = "cm.linked.shape.LiteralProperty";
+    static final String OBJECT_PROPERTY = "cm.linked.shape.ObjectProperty";
+    static final String LINKED_PROPERTY = "cm.linked.shape.LinkedProperty";
     static final String MODEL_OF = "cm.linked.shape.ModelOf";
     static final String DISALLOWED = "cm.linked.shape.Disallowed";
 
@@ -29,6 +31,17 @@ final class Annotations {
                         .forEach((method, value) ->
                                 given.put(method.getSimpleName().toString(), plain(value)));
                 return new Values(given);
+            }
+        }
+        return null;
+    }
+
+    /** The values of the annotation that declares a property, or {@code null} when there is none. */
+    static Values property(Element method) {
+        for (String annotation : List.of(LITERAL_PROPERTY, OBJECT_PROPERTY, LINKED_PROPERTY)) {
+            Values values = find(method, annotation);
+            if (values != null) {
+                return values;
             }
         }
         return null;

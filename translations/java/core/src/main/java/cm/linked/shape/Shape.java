@@ -1,5 +1,7 @@
 package cm.linked.shape;
 
+import cm.linked.ontology.Rdf;
+import cm.linked.ontology.Rdfs;
 import java.util.Set;
 
 /**
@@ -14,10 +16,10 @@ public interface Shape {
     PackageInfo PACKAGE = new PackageInfo("@_linked/core");
 
     /** The label of the node. */
-    @Property(path = "http://www.w3.org/2000/01/rdf-schema#label")
+    @LiteralProperty(path = Rdfs.label)
     String label();
 
     /** The classes of the node, as nodes with properties of their own. */
-    @Property(path = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
+    @ObjectProperty(path = Rdf.type)
     Set<Shape> type();
 }

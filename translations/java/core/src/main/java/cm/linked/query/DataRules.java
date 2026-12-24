@@ -1,7 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
-import cm.linked.XSD;
+import cm.linked.ontology.Xsd;
 import cm.linked.query.InvalidDataException.Problem;
 import cm.linked.shape.NodeKind;
 import cm.linked.shape.PropertyDefinition;
@@ -242,14 +242,14 @@ final class DataRules {
 
     private static boolean fitsDatatype(PropertyDefinition property, Object value) {
         return switch (property.datatype()) {
-            case XSD.STRING -> value instanceof String;
-            case XSD.BOOLEAN -> value instanceof Boolean;
-            case XSD.INTEGER, XSD.LONG -> value instanceof Number number
+            case Xsd.string -> value instanceof String;
+            case Xsd.boolean_ -> value instanceof Boolean;
+            case Xsd.integer, Xsd.long_ -> value instanceof Number number
                     && finite(number)
                     && Math.rint(number.doubleValue()) == number.doubleValue();
-            case XSD.DECIMAL, XSD.FLOAT, XSD.DOUBLE -> value instanceof Number number && finite(number);
-            case XSD.DATE, XSD.DATE_TIME -> value instanceof Temporal;
-            case XSD.TIME -> value instanceof String text && TIME.matcher(text).matches();
+            case Xsd.decimal, Xsd.float_, Xsd.double_ -> value instanceof Number number && finite(number);
+            case Xsd.date, Xsd.dateTime -> value instanceof Temporal;
+            case Xsd.time -> value instanceof String text && TIME.matcher(text).matches();
             default -> true;
         };
     }
@@ -260,11 +260,11 @@ final class DataRules {
 
     private static String expected(String datatype) {
         return switch (datatype) {
-            case XSD.STRING -> "a string";
-            case XSD.BOOLEAN -> "a boolean";
-            case XSD.INTEGER, XSD.LONG -> "a whole number";
-            case XSD.DATE, XSD.DATE_TIME -> "a date";
-            case XSD.TIME -> "a time such as \"14:30:00\" or \"14:30:00Z\"";
+            case Xsd.string -> "a string";
+            case Xsd.boolean_ -> "a boolean";
+            case Xsd.integer, Xsd.long_ -> "a whole number";
+            case Xsd.date, Xsd.dateTime -> "a date";
+            case Xsd.time -> "a time such as \"14:30:00\" or \"14:30:00Z\"";
             default -> "a finite number";
         };
     }

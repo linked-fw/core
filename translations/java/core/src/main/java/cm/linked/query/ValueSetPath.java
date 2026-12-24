@@ -22,12 +22,12 @@ public abstract class ValueSetPath<V, O extends Expression, E extends LiteralExp
     abstract E wrap(Term computed);
 
     /** Whether this value is in the set. */
-    public final BooleanExpression has(V value) {
+    public final BooleanExpression eq(V value) {
         return new BooleanExpression(new Term.Binary("=", route.term(), Terms.of(value)));
     }
 
     /** Whether the value of an expression is in the set. */
-    public final BooleanExpression has(O value) {
+    public final BooleanExpression eq(O value) {
         return new BooleanExpression(new Term.Binary("=", route.term(), Terms.of(value)));
     }
 

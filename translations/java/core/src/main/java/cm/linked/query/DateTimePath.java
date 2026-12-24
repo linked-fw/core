@@ -15,7 +15,7 @@ public final class DateTimePath<T extends Temporal> extends DateTimeExpression<T
     }
 
     /** The value, when it meets a condition. */
-    public DateTimePath<T> filter(Function<DateTimeExpression<T>, ? extends Condition> condition) {
+    public DateTimePath<T> where(Function<DateTimeExpression<T>, ? extends Condition> condition) {
         return new DateTimePath<>(route.filteredValue(DateTimeExpression<T>::new, condition));
     }
 }

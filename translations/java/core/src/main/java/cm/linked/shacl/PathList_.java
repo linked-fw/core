@@ -56,7 +56,7 @@ public final class PathList_ {
                         .valueShape(() -> cm.linked.shacl.PathList_.SHAPE.definition())
                         .single()
                         .nodeKind(NodeKind.BLANK_NODE_OR_IRI)
-                        .owned())
+                        .contains())
                 .build();
     }
 
@@ -70,21 +70,6 @@ public final class PathList_ {
     /** Selects one property, or several with {@code fields(…)}. */
     public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
-    }
-
-    /** Selects several properties: {@code select(p -> p.…, p -> p.…)}. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    public static Select<Node> select(
-            Function<? super Node, ? extends Selection> first,
-            Function<? super Node, ? extends Selection> second,
-            Function<? super Node, ? extends Selection>... more) {
-        return SHAPE.select(first, second, more);
-    }
-
-    /** Selects properties by label: {@code select("name", "friends.name")}. */
-    public static Select<Node> select(String... paths) {
-        return SHAPE.select(paths);
     }
 
     /** Selects the fields of a set. */

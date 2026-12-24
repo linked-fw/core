@@ -30,8 +30,12 @@ public final class ShapeProcessor extends AbstractProcessor {
 
     private static final String SERVICES = "META-INF/services/cm.linked.shape.ShapeProvider";
 
-    private static final Set<String> OWN =
-            Set.of(Annotations.LINKED_SHAPE, Annotations.PROPERTY, Annotations.DISALLOWED);
+    private static final Set<String> OWN = Set.of(
+            Annotations.LINKED_SHAPE,
+            Annotations.LITERAL_PROPERTY,
+            Annotations.OBJECT_PROPERTY,
+            Annotations.LINKED_PROPERTY,
+            Annotations.DISALLOWED);
 
     private ShapeReader reader;
     private final Map<String, TypeElement> shapesByIri = new HashMap<>();

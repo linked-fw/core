@@ -12,7 +12,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `shape.iri` | done | `@LinkedPackage(name = "@acme/crm", baseUri = "…")` in `package-info.java`; `@LinkedShape(name = "…")` | `ShapeCases`, `ShapesTest` |
 | `shape.options` | done | `@LinkedShape(targetClass = "…", description = "…", closed = true, dependent = true)` | `ShapesTest` |
 | `shape.cardinality` | done | `String name()`, `Set<String> tags()`, `required = true`, `minCount = 1`, `maxCount = 3` | `ShapesTest`, `ProcessorTest` |
-| `shape.literal` | done | from the Java type; `datatype = XSD.TIME` for another one | `ShapesTest`, `ProcessorTest` |
+| `shape.literal` | done | from the Java type; `datatype = Xsd.time` for another one | `ShapesTest`, `ProcessorTest` |
 | `shape.relation` | done | `Person author()`, `Set<Shape> topics()` with `valueClass = "…"`, `Shape license()` | `ShapesTest` |
 | `shape.node-kind` | done | `nodeKind = {NodeKind.IRI, NodeKind.LITERAL}`; `Object` or `Set<Object>` without a datatype | `ShapesTest` |
 | `shape.owned` | done | `owned = true` | `ShapesTest` |
@@ -28,31 +28,31 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `select.subselect` | done | `p.friends().select(f -> fields(f.name, f.hobby))` | `SelectCases` |
 | `select.class-relation` | done | `a.topics().label`, `a.topics().as(Topic_.SHAPE).name` | `SelectCases` |
 | `select.all` | done | `Person_.selectAll()`, `p.friends().selectAll()` | `SelectCases` |
-| `select.inline-filter` | done | `p.friends().filter(f -> f.name.eq("Moa")).name` | `SelectCases` |
+| `select.inline-filter` | done | `p.friends().where(f -> f.name.eq("Moa")).name` | `SelectCases` |
 | `select.size` | done | `p.friends().size().as("n")` | `SelectCases` |
-| `select.nested-paging` | done | `p.friends().select(…).orderBy("name", DESC).limit(5)` | `SelectCases` |
+| `select.nested-paging` | done | `p.friends().select(…).orderBy(f -> f.name, DESC).limit(5)` | `SelectCases` |
 | `select.cast` | done | `p.pets().as(Dog_.SHAPE).guardDogLevel` | `SelectCases` |
 | `select.type` | done | `p.rdfType()` | `SelectCases` |
-| `select.preload` | done | `p.bestFriend().preload(card)`, `select.preload("bestFriend", card)` | `SelectCases` |
+| `select.preload` | done | `p.bestFriend().preloadFor(card)`, `select.preload("bestFriend", card)` | `SelectCases` |
 | `select.target` | done | `.forId("ex:p1")`, `.forIds(…)`, `.forAll()`, `.one()` | `SelectCases` |
 | `select.paging` | done | `.limit(10).offset(20)` | `SelectCases` |
 | `select.sort` | done | `.orderBy(p -> fields(p.hobby, p.name), DESC)` | `SelectCases` |
 | `select.minus` | done | `.minus(Employee_.SHAPE)`, `.minus(p -> p.hobby)`, `.minus(p -> p.hobby.eq("Chess"))` | `SelectCases` |
-| `select.graphs` | done | `.from("urn:graph:a", Graphs.DEFAULT)` | `SelectCases` |
+| `select.graphs` | done | `.from("urn:graph:a", Graphs.default_)` | `SelectCases` |
 | `select.builder` | done | `Person_.select("name", "friends.name")`, `DynamicShape.of(iri).select(p -> p.string("name"))` | `SelectCases`, `DynamicShapeTest` |
 | `select.combinations` | done | all of these together | `SelectCases` |
 | `select.list-refusals` | done | the path of a list has no operations, so they do not compile | `SelectCases` |
 | `transactions` | done | `.inTransaction("t-1")` | `RawCases` |
 | `where.equals` | done | `p.name.eq("Semmy")`, `p.bestFriend().eq(ref)` | `WhereCases` |
-| `where.implicit-some` | done | `p.friends().name.has("Moa")` | `WhereCases` |
+| `where.implicit-some` | done | `p.friends().name.eq("Moa")` | `WhereCases` |
 | `where.compare` | done | `eq`, `ne`, `lt`, `le`, `gt`, `ge` | `WhereCases` |
-| `where.one-of` | done | `p.hobby.in("Chess", "Go")`, `notIn` | `WhereCases` |
+| `where.one-of` | done | `p.hobby.oneOf("Chess", "Go")`, `notIn` | `WhereCases` |
 | `where.logic` | done | `a.and(b).or(c)`, `a.not()`, `not(a)` | `WhereCases` |
-| `where.quantifiers` | done | `p.friends().any(f -> …)`, `all`, `none` | `WhereCases` |
-| `where.quantifier-nesting` | done | `p.friends().any(f -> f.friends().all(g -> …))` | `WhereCases` |
-| `where.quantifier-logic` | done | `p.friends().any(…).and(p.name.eq("Semmy"))`, in either order | `WhereCases` |
-| `where.cast` | done | `p.pets().as(Dog_.SHAPE).any(d -> d.guardDogLevel.gt(2))` | `WhereCases` |
-| `where.existence` | done | `p.hobby.isNotNull()`, `isNull()` | `WhereCases` |
+| `where.quantifiers` | done | `p.friends().some(f -> …)`, `all`, `none` | `WhereCases` |
+| `where.quantifier-nesting` | done | `p.friends().some(f -> f.friends().every(g -> …))` | `WhereCases` |
+| `where.quantifier-logic` | done | `p.friends().some(…).and(p.name.eq("Semmy"))`, in either order | `WhereCases` |
+| `where.cast` | done | `p.pets().as(Dog_.SHAPE).some(d -> d.guardDogLevel.gt(2))` | `WhereCases` |
+| `where.existence` | done | `p.hobby.isDefined()`, `isNotDefined()` | `WhereCases` |
 | `where.terms` | done | `p.isIri()`, `p.isBlank()`, `p.str()` | `WhereCases` |
 | `where.size` | done | `p.friends().size().gt(2)` | `WhereCases` |
 | `where.special-labels` | done | properties called `label`, `type` or `count` | `WhereCases` |
@@ -61,13 +61,13 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `expr.compare` | done | `p.name.eq("Moa").as("isMoa")` | `ExpressionCases` |
 | `expr.string` | done | `concat`, `contains`, `substr`, `replaceAll`, `likeRegex`, `upper`, `lower`, `length`, … | `ExpressionCases` |
 | `expr.date` | done | `year()`, `month()`, `day()`, `hour()`, `minute()`, `second()`, `timezone()`, `tz()` | `ExpressionCases` |
-| `expr.null` | done | `p.hobby.coalesce("none")` | `ExpressionCases` |
+| `expr.null` | done | `p.hobby.defaultTo("none")` | `ExpressionCases` |
 | `expr.type` | done | `str`, `iri`, `isLiteral`, `isNumeric`, `lang`, `datatype` | `ExpressionCases` |
 | `expr.hash` | done | `md5`, `sha256`, `sha512` | `ExpressionCases` |
-| `expr.functions` | done | `now()`, `concat(…)`, `coalesce(…)`, `ifThenElse(…)`, `count()`, `not(…)` | `ExpressionCases` |
+| `expr.functions` | done | `now()`, `concat(…)`, `firstDefined(…)`, `ifThen(…)`, `count()`, `not(…)` | `ExpressionCases` |
 | `expr.aggregates` | done | `m.scores.max()`, `min()`, `countDistinct()` | `ExpressionCases` |
-| `expr.fields` | done | `p.name.length().as("len")` | `ExpressionCases` |
-| `expr.where` | done | `p.name.length().gt(5)` | `ExpressionCases` |
+| `expr.fields` | done | `p.name.strlen().as("len")` | `ExpressionCases` |
+| `expr.where` | done | `p.name.strlen().gt(5)` | `ExpressionCases` |
 | `values.numbers` | done | any `Number`, checked against the datatype | `ValueCases`, `JsonTest` |
 | `values.strings` | done | `String` | `ValueCases`, `JsonTest` |
 | `values.dates` | done | `Instant`, `OffsetDateTime`, `ZonedDateTime`, `LocalDate` | `ValueCases` |

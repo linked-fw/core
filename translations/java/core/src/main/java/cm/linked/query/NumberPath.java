@@ -12,7 +12,7 @@ public final class NumberPath extends NumberExpression {
     }
 
     /** The value, when it meets a condition. */
-    public NumberPath filter(Function<NumberExpression, ? extends Condition> condition) {
+    public NumberPath where(Function<NumberExpression, ? extends Condition> condition) {
         return new NumberPath(route.filteredValue(NumberExpression::new, condition));
     }
 }

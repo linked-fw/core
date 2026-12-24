@@ -1,20 +1,14 @@
 package cm.linked.conformance;
 
 import static cm.linked.conformance.Nodes.entity;
-import static cm.linked.query.Linked.coalesce;
-import static cm.linked.query.Linked.concat;
-import static cm.linked.query.Linked.count;
 import static cm.linked.query.Linked.fields;
-import static cm.linked.query.Linked.ifThenElse;
-import static cm.linked.query.Linked.not;
-import static cm.linked.query.Linked.now;
-import static cm.linked.query.Linked.val;
 
 import cm.linked.fixtures.notes.Article_;
 import cm.linked.fixtures.people.Dog_;
 import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.query.Condition;
+import cm.linked.query.Expr;
 import cm.linked.query.Query;
 import cm.linked.query.Selection;
 import java.util.function.Function;
@@ -103,7 +97,7 @@ final class ExpressionCases {
                 .query(
                         "nested-path",
                         () -> Article_.select(
-                                a -> a.wordCount.plus(a.author().name.length()).as("x")))
+                                a -> a.wordCount.plus(a.author().name.strlen()).as("x")))
                 .refused("power-zero", metric(m -> m.count.power(0)))
                 .doesNotCompile(
                         "power-fraction",
@@ -119,13 +113,13 @@ final class ExpressionCases {
                         "node-equals",
                         () -> Person_.select(
                                 p -> p.bestFriend().eq(entity("p3")).as("isBest")))
-                .query("neq", metric(m -> m.count.ne(1)))
+                .query("neq", metric(m -> m.count.neq(1)))
                 .query("gt", metric(m -> m.count.gt(1)))
-                .query("gte", metric(m -> m.count.ge(1)))
+                .query("gte", metric(m -> m.count.gte(1)))
                 .query("lt", metric(m -> m.count.lt(1)))
-                .query("lte", metric(m -> m.count.le(1)))
-                .query("one-of", person(p -> p.hobby.in("Chess", "Go")))
-                .query("not-one-of", person(p -> p.hobby.notIn("Chess")))
+                .query("lte", metric(m -> m.count.lte(1)))
+                .query("one-of", person(p -> p.hobby.oneOf("Chess", "Go")))
+                .query("not-one-of", person(p -> p.hobby.notOneOf("Chess")))
                 .query("and-or-not", person(p -> p.name.eq("Moa")
                         .and(p.hobby.eq("Go").or(p.isRealPerson.eq(true)))
                         .not()))
@@ -140,31 +134,31 @@ final class ExpressionCases {
         cases.query("year", person(p -> p.birthDate.year()))
                 .query("month", person(p -> p.birthDate.month()))
                 .query("day", person(p -> p.birthDate.day()))
-                .query("hours", person(p -> p.birthDate.hour()))
-                .query("minutes", person(p -> p.birthDate.minute()))
-                .query("seconds", person(p -> p.birthDate.second()))
+                .query("hours", person(p -> p.birthDate.hours()))
+                .query("minutes", person(p -> p.birthDate.minutes()))
+                .query("seconds", person(p -> p.birthDate.seconds()))
                 .query("timezone", person(p -> p.birthDate.timezone()))
                 .query("tz", person(p -> p.birthDate.tz()))
                 .query("date-property", metric(m -> m.joinedOn.year()))
-                .query("where", people(p -> p.birthDate.year().ge(2000)));
+                .query("where", people(p -> p.birthDate.year().gte(2000)));
     }
 
     private static void computedFields(Cases cases) {
-        cases.query("unnamed", () -> Person_.select(p -> p.name.length()))
-                .query("unnamed-list", () -> Person_.select(p -> fields(p.name, p.name.length(), p.hobby.upper())))
+        cases.query("unnamed", () -> Person_.select(p -> p.name.strlen()))
+                .query("unnamed-list", () -> Person_.select(p -> fields(p.name, p.name.strlen(), p.hobby.ucase())))
                 .query(
                         "named",
                         () -> Person_.select(
-                                p -> fields(p.name.as("name"), p.name.length().as("len"))))
-                .query("nested-path", person(p -> p.bestFriend().name.upper()))
+                                p -> fields(p.name.as("name"), p.name.strlen().as("len"))))
+                .query("nested-path", person(p -> p.bestFriend().name.ucase()))
                 .query(
                         "subselect",
                         () -> Person_.select(p -> p.friends()
                                 .select(f -> fields(
-                                        f.name.as("name"), f.name.length().as("len")))))
+                                        f.name.as("name"), f.name.strlen().as("len")))))
                 .query(
                         "subselect-list",
-                        () -> Person_.select(p -> p.friends().select(f -> fields(f.name, f.name.length()))))
+                        () -> Person_.select(p -> p.friends().select(f -> fields(f.name, f.name.strlen()))))
                 .query(
                         "subselect-deep",
                         () -> Person_.select(p -> p.friends().select(f -> f.bestFriend()
@@ -177,31 +171,36 @@ final class ExpressionCases {
     }
 
     private static void functions(Cases cases) {
-        cases.query("now", () -> Person_.select(p -> fields(p.name.as("name"), now().as("at"))))
-                .query("now-where", people(p -> p.birthDate.lt(now())))
+        cases.query(
+                        "now",
+                        () -> Person_.select(
+                                p -> fields(p.name.as("name"), Expr.now().as("at"))))
+                .query("now-where", people(p -> p.birthDate.lt(Expr.now())))
                 .query(
                         "concat",
-                        person(p ->
-                                concat(p.name.str(), " & ", p.bestFriend().name.upper())))
-                .query("first-defined", person(p -> coalesce(p.hobby.str(), p.name.str(), val("Unknown"))))
-                .query("if-then", person(p -> ifThenElse(p.name.eq("Moa"), "yes", "no")))
+                        person(p -> Expr.concat(
+                                p.name.str(), " & ", p.bestFriend().name.ucase())))
+                .query(
+                        "first-defined",
+                        person(p -> Expr.firstDefined(p.hobby.str(), p.name.str(), Expr.val("Unknown"))))
+                .query("if-then", person(p -> Expr.ifThen(p.name.eq("Moa"), "yes", "no")))
                 .query(
                         "if-then-nested",
-                        metric(m -> ifThenElse(m.count.gt(10), m.count.minus(10), ifThenElse(m.count.gt(5), 1, 0))))
-                .query("if-then-where", people(p -> ifThenElse(p.name.eq("Quinn"), val("quinn"), p.hobby.str())
+                        metric(m -> Expr.ifThen(m.count.gt(10), m.count.minus(10), Expr.ifThen(m.count.gt(5), 1, 0))))
+                .query("if-then-where", people(p -> Expr.ifThen(p.name.eq("Quinn"), Expr.val("quinn"), p.hobby.str())
                         .eq("quinn")))
-                .query("not", person(p -> not(p.name.eq("Moa"))))
-                .query("count", () -> Person_.select(p -> count().as("n")))
+                .query("not", person(p -> Expr.not(p.name.eq("Moa"))))
+                .query("count", () -> Person_.select(p -> Expr.count().as("n")))
                 .doesNotCompile(
                         "concat-one",
                         "concat takes two values or more",
-                        "Person_.select(p -> concat(p.name.str()))",
-                        "method concat in class Linked cannot be applied to given types")
+                        "Person_.select(p -> Expr.concat(p.name.str()))",
+                        "method concat in class Expr cannot be applied to given types")
                 .doesNotCompile(
                         "first-defined-one",
                         "coalesce takes two values or more",
-                        "Person_.select(p -> coalesce(p.name.str()))",
-                        "method coalesce in class Linked cannot be applied to given types");
+                        "Person_.select(p -> Expr.firstDefined(p.name.str()))",
+                        "method firstDefined in class Expr cannot be applied to given types");
     }
 
     private static void hash(Cases cases) {
@@ -211,16 +210,16 @@ final class ExpressionCases {
     }
 
     private static void absent(Cases cases) {
-        cases.query("defined", person(p -> p.hobby.isNotNull()))
-                .query("not-defined", person(p -> p.hobby.isNull()))
+        cases.query("defined", person(p -> p.hobby.isDefined()))
+                .query("not-defined", person(p -> p.hobby.isNotDefined()))
                 .query(
                         "relation-defined",
                         () -> Person_.select(p -> fields(
-                                p.bestFriend().isNotNull().as("x"),
-                                p.bestFriend().isNull().as("y"))))
-                .query("default", person(p -> p.hobby.coalesce("none")))
-                .query("default-path", person(p -> p.hobby.coalesce(p.name)))
-                .query("default-where", people(p -> p.hobby.coalesce("none").eq("none")));
+                                p.bestFriend().isDefined().as("x"),
+                                p.bestFriend().isNotDefined().as("y"))))
+                .query("default", person(p -> p.hobby.defaultTo("none")))
+                .query("default-path", person(p -> p.hobby.defaultTo(p.name)))
+                .query("default-where", people(p -> p.hobby.defaultTo("none").eq("none")));
     }
 
     private static void string(Cases cases) {
@@ -232,19 +231,19 @@ final class ExpressionCases {
                 .query("contains-path", people(p -> p.name.contains(p.hobby)))
                 .query("substr", person(p -> p.name.substr(2)))
                 .query("substr-length", person(p -> p.name.substr(2, 3)))
-                .query("before", person(p -> p.name.substringBefore(" ")))
-                .query("after", person(p -> p.name.substringAfter(" ")))
-                .query("replace", person(p -> p.name.replaceAll("a", "b")))
-                .query("replace-flags", person(p -> p.name.replaceAll("^A", "b", "i")))
-                .query("replace-empty-flags", person(p -> p.name.replaceAll("a", "b", "")))
-                .query("matches", people(p -> p.name.likeRegex("^S.*y$")))
-                .query("matches-flags", people(p -> p.name.likeRegex("^s", "ims")))
-                .query("ucase", person(p -> p.name.upper()))
-                .query("lcase", person(p -> p.name.lower()))
-                .query("strlen", person(p -> p.name.length()))
+                .query("before", person(p -> p.name.before(" ")))
+                .query("after", person(p -> p.name.after(" ")))
+                .query("replace", person(p -> p.name.replace("a", "b")))
+                .query("replace-flags", person(p -> p.name.replace("^A", "b", "i")))
+                .query("replace-empty-flags", person(p -> p.name.replace("a", "b", "")))
+                .query("matches", people(p -> p.name.matches("^S.*y$")))
+                .query("matches-flags", people(p -> p.name.matches("^s", "ims")))
+                .query("ucase", person(p -> p.name.ucase()))
+                .query("lcase", person(p -> p.name.lcase()))
+                .query("strlen", person(p -> p.name.strlen()))
                 .query("encode-for-uri", person(p -> p.name.encodeForUri()))
-                .refused("bad-flag", people(p -> p.name.likeRegex("a", "g")))
-                .refused("bad-replace-flag", person(p -> p.name.replaceAll("a", "b", "x")));
+                .refused("bad-flag", people(p -> p.name.matches("a", "g")))
+                .refused("bad-replace-flag", person(p -> p.name.replace("a", "b", "x")));
     }
 
     private static void type(Cases cases) {
@@ -274,18 +273,18 @@ final class ExpressionCases {
     }
 
     private static void where(Cases cases) {
-        cases.query("length", people(p -> p.name.length().gt(5)))
-                .query("equals", people(p -> p.name.lower().eq("moa")))
-                .query("right-side", people(p -> p.name.eq(p.hobby.upper())))
+        cases.query("length", people(p -> p.name.strlen().gt(5)))
+                .query("equals", people(p -> p.name.lcase().eq("moa")))
+                .query("right-side", people(p -> p.name.eq(p.hobby.ucase())))
                 .query(
                         "and-two",
-                        people(p -> p.name.length().gt(5).and(p.name.length().lt(20))))
+                        people(p -> p.name.strlen().gt(5).and(p.name.strlen().lt(20))))
                 .query("and-mixed", people(p -> p.name.eq("Bob")
-                        .and(p.name.length().gt(3))))
-                .query("or-mixed", people(p -> p.name.length().gt(3).or(p.name.eq("Bob"))))
-                .query("chain", people(p -> p.name.substr(1, 1).upper().eq("S")))
-                .query("nested", people(p -> p.bestFriend().name.length().gt(3)))
+                        .and(p.name.strlen().gt(3))))
+                .query("or-mixed", people(p -> p.name.strlen().gt(3).or(p.name.eq("Bob"))))
+                .query("chain", people(p -> p.name.substr(1, 1).ucase().eq("S")))
+                .query("nested", people(p -> p.bestFriend().name.strlen().gt(3)))
                 .query("not", people(p -> p.name.contains("x").not()))
-                .query("compare-computed", people(p -> p.name.length().gt(p.hobby.length())));
+                .query("compare-computed", people(p -> p.name.strlen().gt(p.hobby.strlen())));
     }
 }

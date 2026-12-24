@@ -2,7 +2,7 @@ package cm.linked.query;
 
 import cm.linked.graph.GraphContent;
 import cm.linked.graph.GraphPatch;
-import cm.linked.graph.Graphs;
+import cm.linked.ontology.Graphs;
 import cm.linked.wire.Json;
 import java.util.LinkedHashMap;
 import java.util.List;

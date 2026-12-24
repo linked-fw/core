@@ -38,7 +38,7 @@ final class FieldSetCases {
                                 p -> p.friends().select(f -> f.name).as("friends")))
                 .fields(
                         "computed",
-                        () -> FieldSet.of(Person_.SHAPE, p -> p.name.length().as("len")))
+                        () -> FieldSet.of(Person_.SHAPE, p -> p.name.strlen().as("len")))
                 .fields("cast", () -> FieldSet.of(Person_.SHAPE, p -> p.pets().as(Dog_.SHAPE).guardDogLevel))
                 .fieldsRefused("unknown-label", () -> person("nope"))
                 .fieldsRefused("unknown-nested", () -> person("friends.nope"))

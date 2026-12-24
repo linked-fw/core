@@ -3,8 +3,7 @@ package cm.linked.fixtures.notes;
 import static cm.linked.fixtures.notes.Field.NS;
 
 import cm.linked.shape.LinkedShape;
-import cm.linked.shape.NodeKind;
-import cm.linked.shape.Property;
+import cm.linked.shape.LiteralProperty;
 import cm.linked.shape.Shape;
 import java.util.Set;
 
@@ -12,12 +11,12 @@ import java.util.Set;
 @LinkedShape(targetClass = NS + "Blank", description = "")
 public interface Blank extends Shape {
 
-    @Property(path = NS + "defaults", nodeKind = NodeKind.LITERAL, defaultValue = "")
+    @LiteralProperty(path = NS + "defaults", defaultValue = "")
     Set<Object> defaults();
 
-    @Property(path = NS + "has", nodeKind = NodeKind.LITERAL, hasValue = "")
+    @LiteralProperty(path = NS + "has", hasValue = "")
     Set<Object> has();
 
-    @Property(path = NS + "texts", nodeKind = NodeKind.LITERAL, name = "", description = "")
+    @LiteralProperty(path = NS + "texts", name = "", description = "")
     Set<Object> texts();
 }

@@ -54,7 +54,7 @@ public final class NodeShape_ {
                 .property(PropertyDefinition.relation("properties")
                         .path("http://www.w3.org/ns/shacl#property")
                         .valueShape(() -> cm.linked.shacl.PropertyShape_.SHAPE.definition())
-                        .owned())
+                        .contains())
                 .property(PropertyDefinition.literal("description")
                         .path("http://www.w3.org/2000/01/rdf-schema#comment")
                         .single())
@@ -97,7 +97,7 @@ public final class NodeShape_ {
                 .property(PropertyDefinition.relation("generatedShapes")
                         .path("https://linked.cm/ont/core/generatedShape")
                         .valueShape(() -> cm.linked.shacl.NodeShape_.SHAPE.definition())
-                        .owned())
+                        .contains())
                 .property(PropertyDefinition.literal("shapeHash")
                         .path("https://linked.cm/ont/core/shapeHash")
                         .single()
@@ -151,21 +151,6 @@ public final class NodeShape_ {
     /** Selects one property, or several with {@code fields(…)}. */
     public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
-    }
-
-    /** Selects several properties: {@code select(p -> p.…, p -> p.…)}. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    public static Select<Node> select(
-            Function<? super Node, ? extends Selection> first,
-            Function<? super Node, ? extends Selection> second,
-            Function<? super Node, ? extends Selection>... more) {
-        return SHAPE.select(first, second, more);
-    }
-
-    /** Selects properties by label: {@code select("name", "friends.name")}. */
-    public static Select<Node> select(String... paths) {
-        return SHAPE.select(paths);
     }
 
     /** Selects the fields of a set. */

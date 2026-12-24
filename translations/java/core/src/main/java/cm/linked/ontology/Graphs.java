@@ -1,4 +1,4 @@
-package cm.linked.graph;
+package cm.linked.ontology;
 
 import java.util.Set;
 
@@ -8,21 +8,21 @@ public final class Graphs {
     private static final String BASE = "https://linked.cm/pkg/core/graph/";
 
     /** The graph that data goes to when nothing says otherwise. */
-    public static final String DEFAULT = BASE + "default";
+    public static final String default_ = BASE + "default";
 
     /** All graphs together. */
-    public static final String UNION = BASE + "union";
+    public static final String union = BASE + "union";
 
     /** The ontology graphs of all packages together. */
-    public static final String ALL_ONTOLOGIES = BASE + "all-ontologies";
+    public static final String allOntologies = BASE + "all-ontologies";
 
     /** The shapes graphs of all packages together. */
-    public static final String ALL_SHAPES = BASE + "all-shapes";
+    public static final String allShapes = BASE + "all-shapes";
 
     /** The records of all graphs. */
-    public static final String REGISTRY = BASE + "registry";
+    public static final String registry = BASE + "registry";
 
-    private static final Set<String> READ_ONLY = Set.of(DEFAULT, UNION, ALL_ONTOLOGIES, ALL_SHAPES, REGISTRY);
+    private static final Set<String> READ_ONLY = Set.of(default_, union, allOntologies, allShapes, registry);
 
     private Graphs() {}
 

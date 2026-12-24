@@ -29,7 +29,7 @@ class BuildTest {
             package acme.wards;
             import cm.linked.shape.*;
             @LinkedShape public interface Ward extends Shape {
-                @Property(path = "https://acme.example/code") String code();
+                @LiteralProperty(path = "https://acme.example/code") String code();
             }
             """;
 
@@ -38,7 +38,7 @@ class BuildTest {
             package acme.wards;
             import cm.linked.shape.*;
             @LinkedShape public interface Patient extends Shape {
-                @Property(path = "https://acme.example/ward") Ward ward();
+                @ObjectProperty(path = "https://acme.example/ward") Ward ward();
             }
             """;
 
@@ -129,7 +129,7 @@ class BuildTest {
     @Test
     void forgetsAnInterfaceThatIsNoShapeAnyMore() throws Exception {
         build(WARD, NURSE);
-        build(WARD.replace("@LinkedShape", "").replaceAll("@Property\\(.*?\\)", ""));
+        build(WARD.replace("@LinkedShape", "").replaceAll("@\\w+Property\\(.*?\\)", ""));
         assertEquals(List.of("acme.wards.Nurse_$Provider"), providers());
         build(NURSE.replace("@LinkedShape", "@LinkedShape(discovered = false)"));
         assertEquals(List.of(), providers());

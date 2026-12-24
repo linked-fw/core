@@ -16,7 +16,7 @@ import cm.linked.fixtures.people.Employee_;
 import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.PathNode_;
 import cm.linked.fixtures.people.Person_;
-import cm.linked.graph.Graphs;
+import cm.linked.ontology.Graphs;
 import cm.linked.query.DynamicShape;
 import cm.linked.query.Exclusion;
 import cm.linked.query.FieldSet;
@@ -85,14 +85,14 @@ final class SelectCases {
                 .query("cast", people(p -> p.pets().as(Dog_.SHAPE).selectAll()))
                 .query(
                         "filtered",
-                        people(p -> p.friends().filter(f -> f.name.eq("Moa")).selectAll()))
+                        people(p -> p.friends().where(f -> f.name.eq("Moa")).selectAll()))
                 .query("no-properties", () -> Part_.selectAll());
     }
 
     private static void dynamic(Cases cases) {
-        cases.query("labels", () -> Person_.select("name", "friends"))
+        cases.query("labels", () -> Person_.select(FieldSet.of(Person_.SHAPE, "name", "friends")))
                 .query("shape-iri", () -> DynamicShape.of("https://linked.cm/shape/core/Person")
-                        .select("name"))
+                        .select(p -> p.string("name")))
                 .query("iri-callback", () -> DynamicShape.of("https://linked.cm/shape/core/Person")
                         .select(p -> p.string("name"))
                         .where(p -> p.string("name").eq("Moa")))
@@ -108,8 +108,8 @@ final class SelectCases {
                         .offset(5)
                         .limit(10))
                 .refused("unknown-shape", () -> DynamicShape.of("https://example.org/shape/Unknown")
-                        .select("name"))
-                .refused("unknown-label", () -> Person_.select("nope"))
+                        .select(p -> p.string("name")))
+                .refused("unknown-label", () -> Person_.select(FieldSet.of(Person_.SHAPE, "nope")))
                 .doesNotCompile(
                         "unknown-property",
                         "the model has a member for every property, and no other",
@@ -144,10 +144,10 @@ final class SelectCases {
                         .as(Dog_.SHAPE)
                         .select(d -> d.guardDogLevel.as("level"))
                         .as("dogs")))
-                .query("filter", people(p -> p.pets().as(Dog_.SHAPE).filter(d -> d.guardDogLevel.gt(2)).guardDogLevel))
+                .query("filter", people(p -> p.pets().as(Dog_.SHAPE).where(d -> d.guardDogLevel.gt(2)).guardDogLevel))
                 .query("filter-then-subselect", people(p -> p.pets()
                         .as(Dog_.SHAPE)
-                        .filter(d -> d.guardDogLevel.gt(2))
+                        .where(d -> d.guardDogLevel.gt(2))
                         .select(d -> d.guardDogLevel)))
                 .query(
                         "two-casts",
@@ -166,14 +166,14 @@ final class SelectCases {
                 .query("subselect-root", () -> Article_.select(a -> a.topics().select(t -> t.label)))
                 .query(
                         "filter",
-                        () -> Article_.select(a -> a.topics().as(Topic_.SHAPE).filter(t -> t.name.eq("Birds")).name))
+                        () -> Article_.select(a -> a.topics().as(Topic_.SHAPE).where(t -> t.name.eq("Birds")).name))
                 .query("quantifier", () -> Article_.select(a -> a.title)
-                        .where(a -> a.topics().as(Topic_.SHAPE).any(t -> t.name.eq("Birds"))))
+                        .where(a -> a.topics().as(Topic_.SHAPE).some(t -> t.name.eq("Birds"))))
                 .query("nested-quantifier", () -> Article_.select(a -> a.title)
-                        .where(a ->
-                                a.topics().as(Topic_.SHAPE).any(t -> t.broader().all(b -> b.name.eq("Nature")))))
+                        .where(a -> a.topics().as(Topic_.SHAPE).some(t -> t.broader()
+                                .every(b -> b.name.eq("Nature")))))
                 .query("equals", () -> Article_.select(a -> a.title)
-                        .where(a -> a.topics().has(field("Topic1"))))
+                        .where(a -> a.topics().eq(field("Topic1"))))
                 .query("sort", () -> Article_.select(a -> a.title)
                         .orderBy(a -> a.topics().as(Topic_.SHAPE).name))
                 .doesNotCompile(
@@ -202,22 +202,22 @@ final class SelectCases {
                         .one())
                 .query("minus-chain", () -> names().minus(Employee_.SHAPE).minus(p -> p.hobby.eq("Chess")))
                 .query("minus-mixed", namesWithout(p -> fields(p.hobby, p.bestFriend().name)))
-                .query("computed-named", people(p -> p.name.length().as("nameLen")))
-                .query("computed-nested", people(p -> p.bestFriend().name.upper()))
-                .query("computed-in-list", people(p -> fields(p.name, p.name.length())))
+                .query("computed-named", people(p -> p.name.strlen().as("nameLen")))
+                .query("computed-nested", people(p -> p.bestFriend().name.ucase()))
+                .query("computed-in-list", people(p -> fields(p.name, p.name.strlen())))
                 .query("named-where-computed", () -> named().where(
-                                p -> p.name.length().gt(5)))
+                                p -> p.name.strlen().gt(5)))
                 .query("named-where-arithmetic", () -> named().where(
-                                p -> p.name.length().plus(10).lt(100)))
+                                p -> p.name.strlen().plus(10).lt(100)))
                 .query("named-where-range", () -> named().where(
-                                p -> p.name.length().gt(5).and(p.name.length().lt(20))))
+                                p -> p.name.strlen().gt(5).and(p.name.strlen().lt(20))))
                 .query("named-where-mixed", () -> named().where(
-                                p -> p.name.eq("Bob").and(p.name.length().gt(3))))
+                                p -> p.name.eq("Bob").and(p.name.strlen().gt(3))))
                 .query("named-where-nested", () -> named().where(
-                                p -> p.bestFriend().name.length().gt(3)))
+                                p -> p.bestFriend().name.strlen().gt(3)))
                 .query("computed-field-and-where", () -> Person_.select(
-                                p -> fields(p.name.as("name"), p.name.length().as("nameLen")))
-                        .where(p -> p.name.length().gt(2)))
+                                p -> fields(p.name.as("name"), p.name.strlen().as("nameLen")))
+                        .where(p -> p.name.strlen().gt(2)))
                 .query("report", SelectCases::report);
     }
 
@@ -235,20 +235,20 @@ final class SelectCases {
                                         p.name.as("name"), p.friends().size().as("friends")))
                                 .as("author"),
                         a.sections()
-                                .filter(s -> s.position.gt(0))
+                                .where(s -> s.position.gt(0))
                                 .select(s -> fields(s.heading, s.subsections().select(sub -> sub.heading)))
-                                .orderBy("position")
+                                .orderBy(s -> s.position)
                                 .limit(20)
                                 .as("sections"),
                         a.topics().as(Topic_.SHAPE).select(t -> t.name).as("topics"),
                         a.keywords.as("keywords"),
                         a.rating.max().as("best")))
                 .where(a -> a.status
-                        .in("draft", "published")
+                        .oneOf("draft", "published")
                         .and(a.author().name.eq("Moa"))
                         .and(a.title.contains("delta")))
                 .minus(a -> a.published.eq(false))
-                .orderBy(a -> fields(a.publishedOn, a.title.lower()), Order.DESC)
+                .orderBy(a -> fields(a.publishedOn, a.title.lcase()), Order.DESC)
                 .limit(10)
                 .offset(20)
                 .from("urn:graph:a", "urn:graph:b");
@@ -315,11 +315,7 @@ final class SelectCases {
                                 "https://data.example.org/graph/a",
                                 "https://data.example.org/graph/b"))
                 .query("portable", () -> names().from(
-                                Graphs.DEFAULT,
-                                Graphs.UNION,
-                                Graphs.ALL_ONTOLOGIES,
-                                Graphs.ALL_SHAPES,
-                                Graphs.REGISTRY))
+                                Graphs.default_, Graphs.union, Graphs.allOntologies, Graphs.allShapes, Graphs.registry))
                 .query("urn", () -> names().from("urn:graph:a"))
                 .query("last", () -> names().from("urn:graph:a")
                         .where(p -> p.name.eq("Moa"))
@@ -332,46 +328,46 @@ final class SelectCases {
     }
 
     private static void inlineFilter(Cases cases) {
-        cases.query("relation", people(p -> p.friends().filter(f -> f.name.eq("Moa"))))
-                .query("then-path", people(p -> p.friends().filter(f -> f.name.eq("Moa")).name))
-                .query("second-segment", people(p -> p.bestFriend().friends().filter(f -> f.name.eq("Moa")).hobby))
+        cases.query("relation", people(p -> p.friends().where(f -> f.name.eq("Moa"))))
+                .query("then-path", people(p -> p.friends().where(f -> f.name.eq("Moa")).name))
+                .query("second-segment", people(p -> p.bestFriend().friends().where(f -> f.name.eq("Moa")).hobby))
                 .query(
                         "first-of-three",
-                        people(p -> p.friends().filter(f -> f.name.eq("Moa")).bestFriend().hobby))
+                        people(p -> p.friends().where(f -> f.name.eq("Moa")).bestFriend().hobby))
                 .query(
                         "subselect",
-                        people(p -> p.friends().filter(f -> f.hobby.eq("Chess")).select(f -> fields(f.name, f.hobby))))
+                        people(p -> p.friends().where(f -> f.hobby.eq("Chess")).select(f -> fields(f.name, f.hobby))))
                 .query("nested-subselects", people(p -> p.friends()
-                        .filter(f -> f.name.eq("Moa"))
+                        .where(f -> f.name.eq("Moa"))
                         .select(f -> fields(
                                 f.name,
-                                f.friends().filter(g -> g.name.eq("Jinx")).select(g -> g.hobby.as("hobby"))))))
+                                f.friends().where(g -> g.name.eq("Jinx")).select(g -> g.hobby.as("hobby"))))))
                 .query(
                         "named",
-                        people(p -> p.friends().filter(f -> f.name.eq("Moa")).as("moas")))
+                        people(p -> p.friends().where(f -> f.name.eq("Moa")).as("moas")))
                 .query("and", people(p -> p.friends()
-                        .filter(f -> f.name.eq("Moa").and(f.hobby.eq("Jogging")))))
+                        .where(f -> f.name.eq("Moa").and(f.hobby.eq("Jogging")))))
                 .query(
                         "expression",
-                        people(p -> p.friends().filter(f -> f.name.length().gt(3)).name))
+                        people(p -> p.friends().where(f -> f.name.strlen().gt(3)).name))
                 .query(
                         "quantifier",
-                        people(p -> p.friends().filter(f -> f.friends().any(g -> g.name.eq("Moa"))).name))
-                .query("literal", people(p -> p.hobby.filter(h -> h.eq("Jogging"))))
-                .query("literal-nested", people(p -> p.bestFriend().hobby.filter(h -> h.eq("Jogging"))))
-                .query("member-itself", people(p -> p.friends().filter(f -> f.eq(entity("p2"))).name))
-                .query("member-one-of", people(p -> p.friends().filter(f -> f.in(entity("p2"), entity("p3"))).name))
+                        people(p -> p.friends().where(f -> f.friends().some(g -> g.name.eq("Moa"))).name))
+                .query("literal", people(p -> p.hobby.where(h -> h.eq("Jogging"))))
+                .query("literal-nested", people(p -> p.bestFriend().hobby.where(h -> h.eq("Jogging"))))
+                .query("member-itself", people(p -> p.friends().where(f -> f.eq(entity("p2"))).name))
+                .query("member-one-of", people(p -> p.friends().where(f -> f.oneOf(entity("p2"), entity("p3"))).name))
                 .query(
                         "count",
-                        people(p -> p.friends().filter(f -> f.hobby.eq("Chess")).size()))
+                        people(p -> p.friends().where(f -> f.hobby.eq("Chess")).size()))
                 .refused("twice", people(p -> p.friends()
-                        .filter(f -> f.name.eq("Moa"))
+                        .where(f -> f.name.eq("Moa"))
                         .friends()
-                        .filter(f -> f.name.eq("Jinx"))))
+                        .where(f -> f.name.eq("Jinx"))))
                 .doesNotCompile(
                         "not-a-condition",
                         "a property is not a condition",
-                        "Person_.select(p -> p.friends().filter(f -> f.name))",
+                        "Person_.select(p -> p.friends().where(f -> f.name))",
                         "StringPath cannot be converted to Condition");
     }
 
@@ -385,7 +381,7 @@ final class SelectCases {
                 .doesNotCompile(
                         "one-of",
                         reason,
-                        "Article_.select(a -> a.title).where(a -> a.keywords.in(\"x\"))",
+                        "Article_.select(a -> a.title).where(a -> a.keywords.oneOf(\"x\"))",
                         "cannot find symbol")
                 .doesNotCompile(
                         "count-distinct",
@@ -397,7 +393,7 @@ final class SelectCases {
                 .doesNotCompile(
                         "where",
                         reason,
-                        "Article_.select(a -> a.contributors.filter(c -> c.isIri()))",
+                        "Article_.select(a -> a.contributors.where(c -> c.isIri()))",
                         "cannot find symbol")
                 .doesNotCompile(
                         "as", reason, "Article_.select(a -> a.contributors.as(Person_.SHAPE))", "cannot be converted");
@@ -407,7 +403,7 @@ final class SelectCases {
         cases.query("shape", () -> names().minus(Employee_.SHAPE))
                 .query("condition", namesWithout(p -> p.hobby.eq("Chess")))
                 .query("condition-and", namesWithout(p -> p.hobby.eq("Chess").and(p.name.eq("Moa"))))
-                .query("condition-quantifier", namesWithout(p -> p.friends().any(f -> f.name.eq("Moa"))))
+                .query("condition-quantifier", namesWithout(p -> p.friends().some(f -> f.name.eq("Moa"))))
                 .query("condition-term", namesWithout(p -> p.isBlank()))
                 .query("property", namesWithout(p -> p.hobby))
                 .query("properties", namesWithout(p -> fields(p.hobby, p.nickNames)))
@@ -429,11 +425,13 @@ final class SelectCases {
                         people(p -> p.friends().select(f -> f.name).limit(3).offset(6)))
                 .query(
                         "order-label",
-                        people(p -> p.friends().select(f -> f.name).orderBy("name")))
+                        people(p -> p.friends().select(f -> f.name).orderBy(f -> f.name)))
                 .query(
                         "order-direction",
-                        people(p -> p.friends().select(f -> f.name).orderBy("hobby", Order.DESC)))
-                .query("order-list", people(p -> p.friends().select(f -> f.name).orderBy(Order.DESC, "hobby", "name")))
+                        people(p -> p.friends().select(f -> f.name).orderBy(f -> f.hobby, Order.DESC)))
+                .query(
+                        "order-list",
+                        people(p -> p.friends().select(f -> f.name).orderBy(f -> fields(f.hobby, f.name), Order.DESC)))
                 .query(
                         "order-callback",
                         people(p -> p.friends().select(f -> f.name).orderBy(f -> f.birthDate, Order.DESC)))
@@ -441,17 +439,20 @@ final class SelectCases {
                         "order-callback-list",
                         people(p -> p.friends().select(f -> f.name).orderBy(f -> fields(f.hobby, f.name))))
                 .query("everything", people(p -> p.friends()
-                        .filter(f -> f.hobby.eq("Chess"))
+                        .where(f -> f.hobby.eq("Chess"))
                         .select(f ->
                                 fields(f.name.as("name"), f.friends().size().as("friends")))
-                        .orderBy("name", Order.DESC)
+                        .orderBy(f -> f.name, Order.DESC)
                         .limit(5)
                         .offset(10)
                         .as("top")))
                 .query("two-levels", people(p -> p.friends()
                         .select(f -> fields(
                                 f.name,
-                                f.friends().select(g -> g.name).orderBy("name").limit(2)))
+                                f.friends()
+                                        .select(g -> g.name)
+                                        .orderBy(q -> q.name)
+                                        .limit(2)))
                         .limit(4)))
                 .query("zero", people(p -> p.friends().select(f -> f.name).limit(0)));
     }
@@ -488,17 +489,17 @@ final class SelectCases {
     }
 
     private static void preload(Cases cases) {
-        cases.query("field", people(p -> fields(p.hobby, p.bestFriend().preload(PERSON_CARD))))
+        cases.query("field", people(p -> fields(p.hobby, p.bestFriend().preloadFor(PERSON_CARD))))
                 .query("field-min", people(p -> p.bestFriend()
-                        .preload(Person_.select(f -> f.nickNames.min().as("first")))))
-                .query("field-set", people(p -> p.friends().preload(PERSON_CARD)))
+                        .preloadFor(Person_.select(f -> f.nickNames.min().as("first")))))
+                .query("field-set", people(p -> p.friends().preloadFor(PERSON_CARD)))
                 .query("fieldset-component", people(p -> p.bestFriend()
-                        .preload(FieldSet.of(Person_.SHAPE, "name", "hobby"))))
+                        .preloadFor(FieldSet.of(Person_.SHAPE, "name", "hobby"))))
                 .query("builder", () -> names().preload("bestFriend", PERSON_CARD))
                 .query("builder-two", () -> Person_.select()
                         .preload("friends", PERSON_CARD)
                         .preload("bestFriend", PERSON_CARD)
-                        .select("name"))
+                        .select(FieldSet.of(Person_.SHAPE, "name")))
                 .query("builder-alone", () -> Person_.select().preload("bestFriend", PERSON_CARD));
     }
 
@@ -528,19 +529,19 @@ final class SelectCases {
                 .query("subject", namesBy(p -> p))
                 .query("subject-last", namesBy(p -> fields(p.name, p)))
                 .query("old-name", () -> names().orderBy(p -> p.name, Order.DESC))
-                .query("expression", () -> names().orderBy(p -> p.hobby.length(), Order.DESC))
-                .query("expression-and-path", namesBy(p -> fields(p.hobby.lower(), p.name)))
-                .query("filtered", namesBy(p -> p.friends().filter(f -> f.name.eq("Anna")).hobby))
+                .query("expression", () -> names().orderBy(p -> p.hobby.strlen(), Order.DESC))
+                .query("expression-and-path", namesBy(p -> fields(p.hobby.lcase(), p.name)))
+                .query("filtered", namesBy(p -> p.friends().where(f -> f.name.eq("Anna")).hobby))
                 .query("filtered-second", () -> names().orderBy(
-                                p -> p.bestFriend().friends().filter(f -> f.name.eq("Anna")).hobby, Order.DESC))
+                                p -> p.bestFriend().friends().where(f -> f.name.eq("Anna")).hobby, Order.DESC))
                 .query(
                         "filtered-and",
-                        namesBy(p -> p.friends().filter(f -> f.name.eq("Anna").and(f.hobby.eq("Chess"))).birthDate))
+                        namesBy(p -> p.friends().where(f -> f.name.eq("Anna").and(f.hobby.eq("Chess"))).birthDate))
                 .query(
                         "filtered-cast",
-                        namesBy(p -> p.pets().as(Dog_.SHAPE).filter(d -> d.guardDogLevel.gt(1)).guardDogLevel))
+                        namesBy(p -> p.pets().as(Dog_.SHAPE).where(d -> d.guardDogLevel.gt(1)).guardDogLevel))
                 .query("filtered-class-relation", () -> Article_.select(a -> a.title)
-                        .orderBy(a -> a.topics().as(Topic_.SHAPE).filter(t -> t.name.eq("Birds")).name))
+                        .orderBy(a -> a.topics().as(Topic_.SHAPE).where(t -> t.name.eq("Birds")).name))
                 .query("cast", namesBy(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel))
                 .query("replaced", () -> names().orderBy(p -> p.hobby).orderBy(p -> p.name))
                 .refused("aggregate", namesBy(p -> p.friends().size()))
@@ -629,18 +630,18 @@ final class SelectCases {
                         "nested",
                         people(p -> fields(p.bestFriend().rdfType(), p.friends().rdfType())))
                 .query("subselect", people(p -> p.friends().select(f -> fields(f.name, f.rdfType()))))
-                .query("label", () -> Person_.select("name", "$type"))
-                .query("where", () -> names().where(p -> p.rdfType().has(field("Topic"))))
+                .query("label", () -> Person_.select(FieldSet.of(Person_.SHAPE, "name", "$type")))
+                .query("where", () -> names().where(p -> p.rdfType().eq(field("Topic"))))
                 .query("where-both", () -> names().where(
-                                p -> p.rdfType().has(field("A")).and(p.rdfType().has(field("B")))))
+                                p -> p.rdfType().eq(field("A")).and(p.rdfType().eq(field("B")))))
                 .query("where-not", () -> names().where(
-                                p -> p.rdfType().has(field("Topic")).not()))
-                .query("where-some", () -> names().where(p -> p.rdfType().any(t -> t.in(field("A"), field("B")))))
+                                p -> p.rdfType().eq(field("Topic")).not()))
+                .query("where-some", () -> names().where(p -> p.rdfType().some(t -> t.oneOf(field("A"), field("B")))))
                 .query("where-none", () -> names().where(p -> p.rdfType().none(t -> t.eq(field("Topic")))))
                 .query("where-nested", () -> names().where(
-                                p -> p.friends().rdfType().has(field("Topic"))))
+                                p -> p.friends().rdfType().eq(field("Topic"))))
                 .query("where-in-quantifier", () -> names().where(p ->
-                        p.friends().any(f -> f.rdfType().has(field("Topic")).and(f.name.eq("Moa")))))
+                        p.friends().some(f -> f.rdfType().eq(field("Topic")).and(f.name.eq("Moa")))))
                 .query("sort", namesBy(p -> p.bestFriend().rdfType()));
     }
 }

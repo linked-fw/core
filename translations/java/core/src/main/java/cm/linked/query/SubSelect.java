@@ -3,13 +3,12 @@ package cm.linked.query;
 import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.SelectModel.SortKey;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
 /**
  * What is read of each node a relation leads to, with its own order and paging: {@code p.friends().select(f ->
- * f.name).orderBy("name").limit(3)}.
+ * f.name).orderBy(f -> f.name).limit(3)}.
  *
  * @param <N> the generated model of the nodes
  */
@@ -45,25 +44,6 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
     /** Skips so many nodes for each subject. */
     public SubSelect<N> offset(long count) {
         return with(selection.limit(), Checks.count(count, "The offset"), selection.sort());
-    }
-
-    /** Sorts by properties, by label, smallest first. */
-    public SubSelect<N> orderBy(String... labels) {
-        return orderBy(Order.ASC, labels);
-    }
-
-    /** Sorts by a property, by label. */
-    public SubSelect<N> orderBy(String label, Order order) {
-        return orderBy(order, label);
-    }
-
-    /** Sorts by properties, by label, all in one direction. */
-    public SubSelect<N> orderBy(Order order, String... labels) {
-        List<SortKey> keys = new ArrayList<>();
-        for (Field field : FieldSet.paths(route.shape, labels)) {
-            keys.add(new SortKey(field.path(), null, null, order.name()));
-        }
-        return sorted(keys);
     }
 
     /** Sorts by a property, or several with {@link Linked#fields}, smallest first. */

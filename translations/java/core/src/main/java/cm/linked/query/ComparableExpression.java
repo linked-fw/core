@@ -31,12 +31,12 @@ public abstract class ComparableExpression<V, O extends Expression, E extends Co
     }
 
     /** Whether the value is this one or greater. */
-    public final BooleanExpression ge(V value) {
+    public final BooleanExpression gte(V value) {
         return new BooleanExpression(binary(">=", Terms.of(value)));
     }
 
     /** Whether the value is that of another expression or greater. */
-    public final BooleanExpression ge(O other) {
+    public final BooleanExpression gte(O other) {
         return new BooleanExpression(binary(">=", Terms.of(other)));
     }
 
@@ -51,12 +51,12 @@ public abstract class ComparableExpression<V, O extends Expression, E extends Co
     }
 
     /** Whether the value is this one or less. */
-    public final BooleanExpression le(V value) {
+    public final BooleanExpression lte(V value) {
         return new BooleanExpression(binary("<=", Terms.of(value)));
     }
 
     /** Whether the value is that of another expression or less. */
-    public final BooleanExpression le(O other) {
+    public final BooleanExpression lte(O other) {
         return new BooleanExpression(binary("<=", Terms.of(other)));
     }
 }

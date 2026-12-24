@@ -3,11 +3,11 @@ package cm.linked.fixtures.notes;
 import static cm.linked.fixtures.notes.Field.NS;
 
 import cm.linked.shape.LinkedShape;
-import cm.linked.shape.Property;
+import cm.linked.shape.LiteralProperty;
 
 @LinkedShape
 public interface SubTopic extends Topic {
 
-    @Property(path = NS + "scope")
+    @LiteralProperty(path = NS + "scope")
     String scope();
 }

@@ -2,10 +2,6 @@ package cm.linked.conformance;
 
 import static cm.linked.conformance.Nodes.entity;
 import static cm.linked.fixtures.notes.Field.field;
-import static cm.linked.query.Linked.count;
-import static cm.linked.query.Linked.ifThenElse;
-import static cm.linked.query.Linked.now;
-import static cm.linked.query.Linked.val;
 
 import cm.linked.Ref;
 import cm.linked.fixtures.notes.Article_;
@@ -16,6 +12,7 @@ import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.query.Delete;
 import cm.linked.query.DynamicShape;
+import cm.linked.query.Expr;
 import cm.linked.query.Query;
 import cm.linked.query.RdfList;
 import cm.linked.query.UpdateTarget;
@@ -87,7 +84,7 @@ final class MutationCases {
                 .query("with-prefixed-id", create(p -> p.name("Moa").withId("ex:moa")))
                 .query("undefined", create(p -> p.name("Moa").unsetHobby()))
                 .query("null", create(p -> p.name("Moa").set("hobby", null)))
-                .query("expression", create(p -> p.name("Moa").birthDate(now())))
+                .query("expression", create(p -> p.name("Moa").birthDate(Expr.now())))
                 .query("inherited", () -> Employee_.create(e -> e.name("Moa").department("Sales")))
                 .query(
                         "constrained",
@@ -223,9 +220,9 @@ final class MutationCases {
                 .query("where-and", () -> archived()
                         .where(p -> p.hobby.eq("Chess").and(p.isRealPerson.eq(false))))
                 .query("where-quantifier", () -> Person_.update(p -> p.hobby("Social"))
-                        .where(p -> p.friends().any(f -> f.name.eq("Moa"))))
+                        .where(p -> p.friends().some(f -> f.name.eq("Moa"))))
                 .query("where-computed", () -> archived()
-                        .where(p -> p.name.length().gt(3)))
+                        .where(p -> p.name.strlen().gt(3)))
                 // No second target can follow in Java, so these are the queries that replacing results in.
                 .query("one-after-one", () -> chess().forId(entity("p2")))
                 .query("all-after-one", () -> chess().forAll())
@@ -239,23 +236,23 @@ final class MutationCases {
     private static void expressions(Cases cases) {
         cases.query("callback", () -> Dog_.update((d, dog) -> d.guardDogLevel(dog.guardDogLevel.plus(1)))
                         .forId(entity("d1")))
-                .query("mixed", () -> Person_.update((d, p) -> d.name("Bob").hobby(p.hobby.upper()))
+                .query("mixed", () -> Person_.update((d, p) -> d.name("Bob").hobby(p.hobby.ucase()))
                         .forId(entity("p1")))
                 .query("nested-path", () -> Person_.update(
-                                (d, p) -> d.hobby(p.bestFriend().name.upper()))
+                                (d, p) -> d.hobby(p.bestFriend().name.ucase()))
                         .forId(entity("p1")))
                 .query("two-fields", () -> Person_.update(
-                                (d, p) -> d.name(p.bestFriend().name.upper())
-                                        .hobby(p.bestFriend().hobby.lower()))
+                                (d, p) -> d.name(p.bestFriend().name.ucase())
+                                        .hobby(p.bestFriend().hobby.lcase()))
                         .forId(entity("p1")))
-                .query("now", update(p -> p.birthDate(now())))
-                .query("if-then", metric((d, m) -> d.count(ifThenElse(m.count.gt(10), val(10), m.count.plus(1)))))
+                .query("now", update(p -> p.birthDate(Expr.now())))
+                .query("if-then", metric((d, m) -> d.count(Expr.ifThen(m.count.gt(10), Expr.val(10), m.count.plus(1)))))
                 .query("for-all", () -> Metric_.update((d, m) -> d.count(m.count.plus(1)))
                         .forAll())
                 .query("where", () -> Metric_.update((d, m) -> d.count(m.count.plus(1)))
                         .where(m -> m.count.lt(10)))
                 .query("dates", metric((d, m) -> d.count(m.joinedOn.year())))
-                .query("aggregate", metric((d, m) -> d.count(count())));
+                .query("aggregate", metric((d, m) -> d.count(Expr.count())));
     }
 
     private static void setChanges(Cases cases) {
@@ -342,10 +339,10 @@ final class MutationCases {
                 .query("where", () -> Person_.deleteWhere(p -> p.hobby.eq("Chess")))
                 .query(
                         "where-builder",
-                        () -> Person_.SHAPE.deleteWhere(p -> p.name.length().gt(3)))
+                        () -> Person_.SHAPE.deleteWhere(p -> p.name.strlen().gt(3)))
                 .query(
                         "where-quantifier",
-                        () -> Person_.deleteWhere(p -> p.friends().none(f -> f.name.isNotNull())))
+                        () -> Person_.deleteWhere(p -> p.friends().none(f -> f.name.isDefined())))
                 .query("builder-ids", () -> Person_.SHAPE.delete(List.of(entity("p1"))))
                 .refused("none", () -> Person_.delete(List.of()))
                 .doesNotCompile(

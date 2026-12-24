@@ -22,10 +22,12 @@ class ReadmeTest {
             """
             package com.acme.crm;
 
+            import static cm.linked.query.Expr.*;
             import static cm.linked.query.Linked.*;
             import static cm.linked.query.Order.*;
 
             import cm.linked.*;
+            import cm.linked.ontology.*;
             import cm.linked.query.*;
             import cm.linked.shape.*;
             import java.time.*;

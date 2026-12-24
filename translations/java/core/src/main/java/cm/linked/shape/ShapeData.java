@@ -89,7 +89,7 @@ final class ShapeData {
                 data,
                 "valueShape",
                 property.valueShape() == null ? null : ref(property.valueShape().id()));
-        data = put(data, "contains", property.owned() ? true : null);
+        data = put(data, "contains", property.contains() ? true : null);
         data = put(data, "flags", property.flags());
         if (property.languageIn() != null) {
             data = data.set(
@@ -114,7 +114,7 @@ final class ShapeData {
     private static List<PropertyDefinition> ownedOnce(ShapeDefinition shape) {
         return shape.properties().stream()
                 .filter(property -> shape.targetClass() != null
-                        && property.owned()
+                        && property.contains()
                         && property.path() instanceof PathExpression.Step)
                 .toList();
     }

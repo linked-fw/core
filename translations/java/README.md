@@ -5,7 +5,7 @@ Declare the shapes of your data as interfaces, and write queries that the compil
 
 ```java
 Person_.select(p -> fields(p.name, p.friends().name))
-        .where(p -> p.name.eq("Semmy").and(p.friends().any(f -> f.name.eq("Moa"))))
+        .where(p -> p.name.eq("Semmy").and(p.friends().some(f -> f.name.eq("Moa"))))
         .orderBy(p -> p.name)
         .limit(10)
         .toJson();
@@ -54,19 +54,19 @@ A shape is an interface, and a property is a method. The Java type gives the dat
 @LinkedShape(targetClass = "https://acme.example/Person")
 public interface Person extends Shape {
 
-    @Property(path = "https://acme.example/name", required = true, maxLength = 80)
+    @LiteralProperty(path = "https://acme.example/name", required = true, maxLength = 80)
     String name();
 
-    @Property(path = "https://acme.example/hobby")
+    @LiteralProperty(path = "https://acme.example/hobby")
     String hobby();
 
-    @Property(path = "https://acme.example/birthDate")
+    @LiteralProperty(path = "https://acme.example/birthDate")
     LocalDate birthDate();
 
-    @Property(path = "https://acme.example/bestFriend")
+    @ObjectProperty(path = "https://acme.example/bestFriend")
     Person bestFriend();
 
-    @Property(path = "https://acme.example/friend")
+    @ObjectProperty(path = "https://acme.example/friend")
     Set<Person> friends();
 }
 ```
@@ -75,11 +75,11 @@ public interface Person extends Shape {
 @LinkedShape(targetClass = "https://acme.example/Employee")
 public interface Employee extends Person {
 
-    @Property(path = "https://acme.example/department")
+    @LiteralProperty(path = "https://acme.example/department")
     String department();
 
     // Narrows the inherited relation. Repeat pattern, lengths, ranges and in: those are not inherited.
-    @Property(path = "https://acme.example/bestFriend")
+    @ObjectProperty(path = "https://acme.example/bestFriend")
     @Override
     Employee bestFriend();
 }
@@ -108,10 +108,9 @@ Person_.select(p -> fields(
         p.name,
         p.birthDate.year().as("born"),
         p.friends().size().as("friendCount"),
-        p.friends().filter(f -> f.hobby.eq("Chess")).select(f -> f.name).orderBy("name", DESC).limit(5).as("players"),
+        p.friends().where(f -> f.hobby.eq("Chess")).select(f -> f.name).orderBy(f -> f.name, DESC).limit(5).as("players"),
         p.friends().as(Employee_.SHAPE).department));
-Person_.select(p -> p.name, p -> p.bestFriend().name);
-Person_.select("name", "bestFriend.name");
+Person_.select(p -> fields(p.name, p.bestFriend().name));
 Person_.selectAll();
 ```
 
@@ -131,9 +130,9 @@ of ids that can be empty.
 
 ```java
 Person_.select(p -> p.name)
-        .where(p -> p.hobby.in("Chess", "Go").or(p.hobby.isNull()))
+        .where(p -> p.hobby.oneOf("Chess", "Go").or(p.hobby.isNotDefined()))
         .minus(Employee_.SHAPE);
-Person_.select().where(p -> p.friends().all(f -> f.birthDate.lt(LocalDate.of(2000, 1, 1)))).count();
+Person_.select().where(p -> p.friends().every(f -> f.birthDate.lt(LocalDate.of(2000, 1, 1)))).count();
 ```
 
 A second `where` adds to the first, here and on updates and deletes; in `@_linked/core` it replaces it.
@@ -165,7 +164,7 @@ reads the present values.
 ```java
 Person_.create(p -> p.name("Moa").bestFriend(f -> f.name("Jinx")).friends(ref("https://acme.example/semmy")));
 Person_.update(p -> p.addFriends(ref("https://acme.example/moa")).unsetHobby()).forId("https://acme.example/semmy");
-Person_.update((p, old) -> p.name(old.name.upper())).where(p -> p.hobby.eq("Chess"));
+Person_.update((p, old) -> p.name(old.name.ucase())).where(p -> p.hobby.eq("Chess"));
 Person_.deleteWhere(p -> p.name.eq("Moa"));
 ```
 
@@ -195,13 +194,13 @@ DynamicShape.of("https://linked.cm/shape/acme-crm/Person")
 | `p.friends.name`, `p.name()` | `p.friends().name`, `p.name` | A relation is a method, a literal or a list a field. |
 | `p.name == "Moa"`, `p.name.equals("Moa")` | `p.name.eq("Moa")` | Java compares the path itself; the first two give a `boolean`, which is no condition. |
 | `a && b`, `!a` | `a.and(b)`, `a.not()` or `not(a)` | The same. |
-| `.where(p -> val(true))`, `p.active.and(p.friends().any(…))` | `p.active.eq(true).and(…)` | A boolean alone has no form in the JSON there. |
+| `.where(p -> val(true))`, `p.active.and(p.friends().some(…))` | `p.active.eq(true).and(…)` | A boolean alone has no form in the JSON there. |
 | `p.name.eq("Dr. " + p.hobby)` | `p.name.eq(concat("Dr. ", p.hobby))` | A query cannot read a value while it is built. |
-| `p.friends().name.eq("Moa")` | `p.friends().any(f -> f.name.eq("Moa"))`, `p.friends().name.has("Moa")` | Of several, say how many must match. |
+| `p.friends().name.eq("Moa")` | `p.friends().some(f -> f.name.eq("Moa"))`, `p.friends().name.eq("Moa")` | Of several, say how many must match. |
 | `p.friends().filter(…).size().gt(2)` | `any`, `all` or `none` with the condition | Only what is selected or sorted by keeps a filter. |
 | `Person_.select().where(p -> p.eq(ref))` | `Person_.select().forId(ref)` | `forId` gives one node, `forIds` several. |
 | `forId("moa")` | `forId("https://acme.example/moa")` | An id is an IRI, or a prefixed name of a registered prefix. |
-| `p.friends().any(f -> f.name.eq(p.name))` | no form | **Inside `any`, `all`, `none` and `filter` every path starts at the member**: this compares the friend's name with itself. A select sends it like that, as the TypeScript library does; an update or delete refuses it. |
+| `p.friends().some(f -> f.name.eq(p.name))` | no form | **Inside `any`, `all`, `none` and `filter` every path starts at the member**: this compares the friend's name with itself. A select sends it like that, as the TypeScript library does; an update or delete refuses it. |
 
 **Patterns** mean what they mean in JavaScript, with one difference to know: a reference to a group that took no part
 matches nothing here, and the empty text there. So data for `^(a)?b\1$` may not be `"b"`, which JavaScript accepts.

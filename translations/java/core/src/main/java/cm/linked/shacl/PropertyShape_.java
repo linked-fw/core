@@ -115,19 +115,19 @@ public final class PropertyShape_ {
                 .property(PropertyDefinition.untyped("defaultValue")
                         .path("http://www.w3.org/ns/shacl#defaultValue")
                         .single())
-                .property(PropertyDefinition.untyped("minInclusive")
+                .property(PropertyDefinition.literal("minInclusive")
                         .path("http://www.w3.org/ns/shacl#minInclusive")
                         .single()
                         .nodeKind(NodeKind.LITERAL))
-                .property(PropertyDefinition.untyped("maxInclusive")
+                .property(PropertyDefinition.literal("maxInclusive")
                         .path("http://www.w3.org/ns/shacl#maxInclusive")
                         .single()
                         .nodeKind(NodeKind.LITERAL))
-                .property(PropertyDefinition.untyped("minExclusive")
+                .property(PropertyDefinition.literal("minExclusive")
                         .path("http://www.w3.org/ns/shacl#minExclusive")
                         .single()
                         .nodeKind(NodeKind.LITERAL))
-                .property(PropertyDefinition.untyped("maxExclusive")
+                .property(PropertyDefinition.literal("maxExclusive")
                         .path("http://www.w3.org/ns/shacl#maxExclusive")
                         .single()
                         .nodeKind(NodeKind.LITERAL))
@@ -190,7 +190,7 @@ public final class PropertyShape_ {
                         .path("http://www.w3.org/ns/shacl#languageIn")
                         .valueShape(() -> cm.linked.shape.RdfListCell_.SHAPE.definition())
                         .single()
-                        .owned())
+                        .contains())
                 .property(PropertyDefinition.literal("uniqueLang")
                         .path("http://www.w3.org/ns/shacl#uniqueLang")
                         .single()
@@ -202,7 +202,7 @@ public final class PropertyShape_ {
                 .property(PropertyDefinition.relation("properties")
                         .path("http://www.w3.org/ns/shacl#property")
                         .valueShape(() -> cm.linked.shacl.PropertyShape_.SHAPE.definition())
-                        .owned())
+                        .contains())
                 .build();
     }
 
@@ -216,21 +216,6 @@ public final class PropertyShape_ {
     /** Selects one property, or several with {@code fields(…)}. */
     public static Select<Node> select(Function<? super Node, ? extends Selection> selection) {
         return SHAPE.select(selection);
-    }
-
-    /** Selects several properties: {@code select(p -> p.…, p -> p.…)}. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    public static Select<Node> select(
-            Function<? super Node, ? extends Selection> first,
-            Function<? super Node, ? extends Selection> second,
-            Function<? super Node, ? extends Selection>... more) {
-        return SHAPE.select(first, second, more);
-    }
-
-    /** Selects properties by label: {@code select("name", "friends.name")}. */
-    public static Select<Node> select(String... paths) {
-        return SHAPE.select(paths);
     }
 
     /** Selects the fields of a set. */

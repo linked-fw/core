@@ -2,21 +2,22 @@ package cm.linked.fixtures.notes;
 
 import static cm.linked.fixtures.notes.Field.NS;
 
-import cm.linked.XSD;
+import cm.linked.ontology.Xsd;
 import cm.linked.shape.LinkedShape;
-import cm.linked.shape.Property;
+import cm.linked.shape.LiteralProperty;
+import cm.linked.shape.ObjectProperty;
 import cm.linked.shape.Shape;
 import java.util.Set;
 
 @LinkedShape(targetClass = NS + "Section", dependent = true)
 public interface Section extends Shape {
 
-    @Property(path = NS + "heading", datatype = XSD.STRING, required = true)
+    @LiteralProperty(path = NS + "heading", datatype = Xsd.string, required = true)
     String heading();
 
-    @Property(path = NS + "position")
+    @LiteralProperty(path = NS + "position")
     Integer position();
 
-    @Property(path = NS + "subsection", owned = true)
+    @ObjectProperty(path = NS + "subsection", contains = true)
     Set<Section> subsections();
 }

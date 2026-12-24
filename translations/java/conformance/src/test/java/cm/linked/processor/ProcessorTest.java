@@ -19,7 +19,7 @@ class ProcessorTest {
     private static final String START =
             """
             package acme.crm;
-            import cm.linked.*;
+            import cm.linked.ontology.*;
             import cm.linked.shape.*;
             import java.util.*;
             import java.time.*;
@@ -49,10 +49,10 @@ class ProcessorTest {
         Result result = compile(
                 shape(
                         """
-                @Property(path = "https://acme.example/name") String name();
-                @Property(path = "https://acme.example/born") LocalDate born();
-                @Property(path = "https://acme.example/parts") Set<Thing> parts();
-                @Property(path = "https://acme.example/tags") List<String> tags();
+                @LiteralProperty(path = "https://acme.example/name") String name();
+                @LiteralProperty(path = "https://acme.example/born") LocalDate born();
+                @ObjectProperty(path = "https://acme.example/parts") Set<Thing> parts();
+                @LiteralProperty(path = "https://acme.example/tags") List<String> tags();
                 """));
         assertEquals(List.of(), result.problems());
         assertEquals(
@@ -70,11 +70,11 @@ class ProcessorTest {
         Result result = compile(
                 """
                 @LinkedShape interface Person extends Shape {
-                    @Property(path = "https://acme.example/employer") Company employer();
+                    @ObjectProperty(path = "https://acme.example/employer") Company employer();
                 }
                 @LinkedShape interface Company extends Shape {
-                    @Property(path = "https://acme.example/staff") Set<Person> staff();
-                    @Property(path = "https://acme.example/parent") Company parent();
+                    @ObjectProperty(path = "https://acme.example/staff") Set<Person> staff();
+                    @ObjectProperty(path = "https://acme.example/parent") Company parent();
                 }
                 """);
         assertEquals(List.of(), result.problems());
@@ -86,18 +86,18 @@ class ProcessorTest {
         Result result = compile(
                 shape(
                         """
-                @Property(path = "https://acme.example/a") Set<Thing> size();
-                @Property(path = "https://acme.example/b") Thing select();
-                @Property(path = "https://acme.example/c") String str();
-                @Property(path = "https://acme.example/d", label = "class") String clazz();
-                @Property(path = "https://acme.example/e") Set<Thing> selectAll();
-                @Property(path = "https://acme.example/f") Integer eq();
-                @Property(path = "https://acme.example/g") Thing rdfType();
-                @Property(path = "https://acme.example/h") Thing unset();
-                @Property(path = "https://acme.example/l") String forceUnset();
-                @Property(path = "https://acme.example/i", label = "toString") Thing text();
-                @Property(path = "https://acme.example/j", label = "hashCode") Set<Thing> hash();
-                @Property(path = "https://acme.example/k", label = "getClass") Thing kind();
+                @ObjectProperty(path = "https://acme.example/a") Set<Thing> size();
+                @ObjectProperty(path = "https://acme.example/b") Thing select();
+                @LiteralProperty(path = "https://acme.example/c") String str();
+                @LiteralProperty(path = "https://acme.example/d", label = "class") String clazz();
+                @ObjectProperty(path = "https://acme.example/e") Set<Thing> selectAll();
+                @LiteralProperty(path = "https://acme.example/f") Integer eq();
+                @ObjectProperty(path = "https://acme.example/g") Thing rdfType();
+                @ObjectProperty(path = "https://acme.example/h") Thing unset();
+                @LiteralProperty(path = "https://acme.example/l") String forceUnset();
+                @ObjectProperty(path = "https://acme.example/i", label = "toString") Thing text();
+                @ObjectProperty(path = "https://acme.example/j", label = "hashCode") Set<Thing> hash();
+                @ObjectProperty(path = "https://acme.example/k", label = "getClass") Thing kind();
                 """));
         assertEquals(List.of(), result.problems());
         assertTrue(result.generated().get("acme.crm.Thing_").contains("\"hashCode\""));
@@ -130,9 +130,9 @@ class ProcessorTest {
             shapes.append(
                     """
                     @LinkedShape interface %s extends Shape {
-                        @Property(path = "https://acme.example/a") Set<%s> others();
-                        @Property(path = "https://acme.example/b") String text();
-                        @Property(path = "https://acme.example/c") Set<Node> nodes();
+                        @ObjectProperty(path = "https://acme.example/a") Set<%s> others();
+                        @LiteralProperty(path = "https://acme.example/b") String text();
+                        @ObjectProperty(path = "https://acme.example/c") Set<Node> nodes();
                     }
                     """
                             .formatted(name, name));
@@ -146,10 +146,10 @@ class ProcessorTest {
                 """
                 interface Shapes {
                     @LinkedShape interface Order extends Shape {
-                        @Property(path = "https://acme.example/line", owned = true) Set<Line> lines();
+                        @ObjectProperty(path = "https://acme.example/line", contains = true) Set<Line> lines();
                     }
                     @LinkedShape interface Line extends Shape {
-                        @Property(path = "https://acme.example/amount") int amount();
+                        @LiteralProperty(path = "https://acme.example/amount") int amount();
                     }
                 }
                 """);
@@ -173,7 +173,7 @@ class ProcessorTest {
     void allowsMethodsWithABody() {
         assertEquals(
                 List.of(),
-                compile(shape("@Property(path = \"https://acme.example/n\") String name();"
+                compile(shape("@LiteralProperty(path = \"https://acme.example/n\") String name();"
                                 + " default String shout() { return name() + \"!\"; }"))
                         .problems());
     }
@@ -183,7 +183,7 @@ class ProcessorTest {
         List<Problem> errors = compile(
                         """
                         @LinkedShape interface A extends Shape { String name(); }
-                        @LinkedShape interface B extends Shape { @Property(path = "nope") String name(); }
+                        @LinkedShape interface B extends Shape { @LiteralProperty(path = "nope") String name(); }
                         """)
                 .errors();
         assertEquals(List.of(6L, 7L), errors.stream().map(Problem::line).toList());
@@ -195,9 +195,9 @@ class ProcessorTest {
         String shapes =
                 """
                 @LinkedShape interface Old extends Shape {
-                    @Property(path = "https://acme.example/n") Set<String> notes();
-                    @Property(path = "https://acme.example/m", maxCount = 3) Set<String> marks();
-                    @Property(path = "https://acme.example/o") String one();
+                    @LiteralProperty(path = "https://acme.example/n") Set<String> notes();
+                    @LiteralProperty(path = "https://acme.example/m", maxCount = 3) Set<String> marks();
+                    @LiteralProperty(path = "https://acme.example/o") String one();
                 }
                 @LinkedShape interface New extends Old {
                     @Override @Disallowed %s Set<String> notes();
@@ -219,10 +219,10 @@ class ProcessorTest {
         Result result = compile(
                 """
                 @LinkedShape interface Old extends Shape {
-                    @Property(path = "https://acme.example/n", deactivated = true) String note();
+                    @LiteralProperty(path = "https://acme.example/n", deactivated = true) String note();
                 }
                 @LinkedShape interface New extends Old {
-                    @Override @Property(path = "https://acme.example/n", deactivated = false) String note();
+                    @Override @LiteralProperty(path = "https://acme.example/n", deactivated = false) String note();
                 }
                 """);
         assertEquals(List.of(), result.problems());
@@ -235,25 +235,27 @@ class ProcessorTest {
             quoteCharacter = '\0',
             textBlock =
                     """
-                    String name();                                                          | needs @Property(path = "…")
-                    @Property(path = "https://a.example/n") String name(int x);             | without parameters
-                    @Property(path = "nope") String name();                                 | full IRI or a prefixed name
-                    @Property(path = "https://a.example/n") Optional<String> name();        | Declare the value itself
-                    @Property(path = "https://a.example/n") LocalDateTime at();             | Declare Instant, OffsetDateTime or ZonedDateTime
-                    @Property(path = "https://a.example/n") Set tags();                     | Say what is in it: Set<String>
-                    @Property(path = "https://a.example/n") Thread worker();                | Annotate it with @LinkedShape
-                    @Property(path = "https://a.example/n") DayOfWeek day();                | An enum has no IRI
-                    @Property(path = "https://a.example/n") List<Thing> parts();            | members of a list have no shape
-                    @Property(path = "https://a.example/n") Set<Set<String>> tags();        | collection of collections
-                    @Property(path = "https://a.example/n", maxCount = 1) Set<String> a();  | declare it without the Set
-                    @Property(path = "https://a.example/n", maxCount = 3) String a();       | declare a Set
-                    @Property(path = "https://a.example/n", maxCount = 0) String a();       | @Disallowed
-                    @Property(path = "https://a.example/n", required = true, minCount = 1) String a(); | give one of them
-                    @Property(path = "https://a.example/n", datatype = XSD.INTEGER) String a(); | not of the declared type
-                    @Property(path = "https://a.example/n", datatype = "xsd:string") String a(); | takes a full IRI
-                    @Property(path = "https://a.example/n", valueClass = "https://a.example/C") String a(); | valueClass is for relations
-                    @Property(path = "https://a.example/n", in = {"1", "x"}) Integer a();   | "x" is none
-                    @Property(path = "https://a.example/n", pattern = "(") String a();      | pattern
+                    String name();                                                          | needs @LiteralProperty(path = …)
+                    @LiteralProperty(path = "https://a.example/n") String name(int x);             | without parameters
+                    @LiteralProperty(path = "nope") String name();                                 | full IRI or a prefixed name
+                    @LiteralProperty(path = "https://a.example/n") Optional<String> name();        | Declare the value itself
+                    @ObjectProperty(path = "https://a.example/n") LocalDateTime at();             | Declare Instant, OffsetDateTime or ZonedDateTime
+                    @ObjectProperty(path = "https://a.example/n") Set tags();                     | Say what is in it: Set<String>
+                    @ObjectProperty(path = "https://a.example/n") Thread worker();                | Annotate it with @LinkedShape
+                    @ObjectProperty(path = "https://a.example/n") DayOfWeek day();                | An enum has no IRI
+                    @ObjectProperty(path = "https://a.example/n") List<Thing> parts();            | members of a list have no shape
+                    @ObjectProperty(path = "https://a.example/n") Set<Set<String>> tags();        | collection of collections
+                    @LiteralProperty(path = "https://a.example/n", maxCount = 1) Set<String> a();  | declare it without the Set
+                    @LiteralProperty(path = "https://a.example/n", maxCount = 3) String a();       | declare a Set
+                    @LiteralProperty(path = "https://a.example/n", maxCount = 0) String a();       | @Disallowed
+                    @LiteralProperty(path = "https://a.example/n", required = true, minCount = 1) String a(); | give one of them
+                    @LiteralProperty(path = "https://a.example/n", datatype = Xsd.integer) String a(); | not of the declared type
+                    @LiteralProperty(path = "https://a.example/n", datatype = "xsd:string") String a(); | takes a full IRI
+                    @LiteralProperty(path = "https://a.example/n", in = {"1", "x"}) Integer a();   | "x" is none
+                    @LiteralProperty(path = "https://a.example/n", pattern = "(") String a();      | pattern
+                    @LiteralProperty(path = "https://a.example/n") Set<Thing> a();                | use @ObjectProperty
+                    @ObjectProperty(path = "https://a.example/n") Set<String> a();                | use @LiteralProperty
+                    @ObjectProperty(path = "https://a.example/n") Object a();                     | use @LinkedProperty
                     @Disallowed String a();                                                 | inherits no such property
                     """)
     void explains(String member, String message) {
@@ -274,24 +276,28 @@ class ProcessorTest {
         List<Problem> errors = compile(
                         """
                         @LinkedShape interface Thing extends Shape {
-                            @Property(path = "https://a.example/1") %s();
-                            @Property(path = "https://a.example/2") %s();
+                            %s(path = "https://a.example/1") %s();
+                            %s(path = "https://a.example/2") %s();
                         }
                         """
-                                .formatted(one, other))
+                                .formatted(annotation(one), one, annotation(other), other))
                 .errors();
         assertEquals(1, errors.size(), errors::toString);
         assertTrue(errors.get(0).message().contains("both need a method " + method + " in"), errors::toString);
         assertEquals(8, errors.get(0).line());
     }
 
+    private static String annotation(String member) {
+        return member.startsWith("String") ? "@LiteralProperty" : "@ObjectProperty";
+    }
+
     /** They would be left out of the shape. */
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "@Property(path = \"https://a.example/n\") default String name() { return null; }",
-                "@Property(path = \"https://a.example/n\") static String name() { return null; }",
-                "@Property(path = \"https://a.example/n\") private String name() { return null; }",
+                "@LiteralProperty(path = \"https://a.example/n\") default String name() { return null; }",
+                "@ObjectProperty(path = \"https://a.example/n\") static String name() { return null; }",
+                "@ObjectProperty(path = \"https://a.example/n\") private String name() { return null; }",
                 "@Disallowed default String name() { return null; }"
             })
     void refusesAPropertyWithABody(String member) {
@@ -330,10 +336,10 @@ class ProcessorTest {
         assertTrue(errorOf("@LinkedShape interface Thing<T> extends Shape {}").contains("type parameters"));
         assertTrue(errorOf("@LinkedShape(targetClass = \"Thing\") interface Thing extends Shape {}")
                 .contains("targetClass takes a full IRI"));
-        assertTrue(errorOf(shape("@Property(path = \"https://a.example/n\") String a();"
-                        + " @Property(path = \"https://a.example/m\", label = \"a\") String b();"))
+        assertTrue(errorOf(shape("@LiteralProperty(path = \"https://a.example/n\") String a();"
+                        + " @LiteralProperty(path = \"https://a.example/m\", label = \"a\") String b();"))
                 .contains("label 'a' too"));
-        assertTrue(errorOf("interface Plain { @Property(path = \"https://a.example/n\") String a(); }")
+        assertTrue(errorOf("interface Plain { @LiteralProperty(path = \"https://a.example/n\") String a(); }")
                 .contains("only means something in an interface with @LinkedShape"));
         assertTrue(Compiler.compile(Map.of(
                         "lost.Thing",

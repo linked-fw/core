@@ -2,7 +2,7 @@ package cm.linked.processor;
 
 import cm.linked.Iri;
 import cm.linked.Ref;
-import cm.linked.XSD;
+import cm.linked.ontology.Xsd;
 import cm.linked.processor.PropertyModel.Option;
 import cm.linked.processor.ValueType.Kind;
 import cm.linked.processor.ValueType.Many;
@@ -25,8 +25,8 @@ import javax.lang.model.element.TypeElement;
 final class PropertyOptions {
 
     private static final Set<String> NO_STRINGS =
-            Set.of(XSD.BOOLEAN, XSD.INTEGER, XSD.LONG, XSD.DECIMAL, XSD.FLOAT, XSD.DOUBLE, XSD.DATE, XSD.DATE_TIME);
-    private static final Set<String> NO_NUMBERS = Set.of(XSD.STRING, XSD.BOOLEAN, XSD.DATE, XSD.DATE_TIME, XSD.TIME);
+            Set.of(Xsd.boolean_, Xsd.integer, Xsd.long_, Xsd.decimal, Xsd.float_, Xsd.double_, Xsd.date, Xsd.dateTime);
+    private static final Set<String> NO_NUMBERS = Set.of(Xsd.string, Xsd.boolean_, Xsd.date, Xsd.dateTime, Xsd.time);
 
     private final Element method;
     private final ValueType type;
@@ -67,7 +67,7 @@ final class PropertyOptions {
         if (given.flag("required") && given.count("minCount") != null) {
             throw new DeclarationException(method, "required is short for minCount = 1; give one of them.");
         }
-        if (inherited != null && inherited.owned() && given.denies("owned")) {
+        if (inherited != null && inherited.contains() && given.denies("contains")) {
             throw new DeclarationException(method, "The inherited property owns its values, so this one does too.");
         }
         String datatype = given.text("datatype");
@@ -76,13 +76,10 @@ final class PropertyOptions {
             checkDatatype(datatype);
         }
         for (String iri :
-                List.of("valueClass", "equalTo", "disjoint", "lessThan", "lessThanOrEquals", "sortBy", "group")) {
+                List.of("valueClass", "equals", "disjoint", "lessThan", "lessThanOrEquals", "sortBy", "group")) {
             if (given.text(iri) != null) {
                 checkIri(method, iri, given.text(iri));
             }
-        }
-        if (given.text("valueClass") != null && type.kind() != Kind.NODE) {
-            throw new DeclarationException(method, "valueClass is for relations: declare Shape or Set<Shape>.");
         }
     }
 
@@ -91,8 +88,8 @@ final class PropertyOptions {
                 switch (type.kind()) {
                     case STRING -> !NO_STRINGS.contains(datatype);
                     case NUMBER -> !NO_NUMBERS.contains(datatype);
-                    case BOOLEAN -> datatype.equals(XSD.BOOLEAN);
-                    case DATE -> datatype.equals(XSD.DATE) || datatype.equals(XSD.DATE_TIME);
+                    case BOOLEAN -> datatype.equals(Xsd.boolean_);
+                    case DATE -> datatype.equals(Xsd.date) || datatype.equals(Xsd.dateTime);
                     case NODE -> false;
                     case ANY, LITERAL -> true;
                 };
@@ -149,7 +146,7 @@ final class PropertyOptions {
         count("minCount", given, Builder::minCount);
         count("maxCount", given, Builder::maxCount);
         text("valueClass", given, Builder::valueClass);
-        flag("owned", given, Builder::owned);
+        flag("contains", given, Builder::contains);
         String pattern = (String) given.given().get("pattern");
         String flags = given.text("patternFlags") == null ? "" : given.text("patternFlags");
         if (pattern != null) {
@@ -181,7 +178,7 @@ final class PropertyOptions {
         }
         value("hasValue", given, Builder::hasValue);
         value("defaultValue", given, Builder::defaultValue);
-        text("equalTo", given, Builder::equalTo);
+        text("equals", "equalTo", given, Builder::equalTo);
         text("disjoint", given, Builder::disjoint);
         text("lessThan", given, Builder::lessThan);
         text("lessThanOrEquals", given, Builder::lessThanOrEquals);
@@ -258,9 +255,13 @@ final class PropertyOptions {
     }
 
     private void text(String name, Annotations.Values given, BiConsumer<Builder, String> set) {
+        text(name, name, given, set);
+    }
+
+    private void text(String name, String setter, Annotations.Values given, BiConsumer<Builder, String> set) {
         String value = given.text(name);
         if (value != null) {
-            add(name + "(" + Source.string(value) + ")", b -> set.accept(b, value));
+            add(setter + "(" + Source.string(value) + ")", b -> set.accept(b, value));
         }
     }
 

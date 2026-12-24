@@ -3,7 +3,7 @@ package cm.linked.fixtures.notes;
 import static cm.linked.fixtures.notes.Field.NS;
 
 import cm.linked.shape.LinkedShape;
-import cm.linked.shape.Property;
+import cm.linked.shape.LiteralProperty;
 import java.util.Set;
 
 /** Declares a disallowed property again, which does not allow it. */
@@ -11,6 +11,6 @@ import java.util.Set;
 public interface Reopened extends Sealed {
 
     @Override
-    @Property(path = NS + "stated", maxLength = 4)
+    @LiteralProperty(path = NS + "stated", maxLength = 4)
     Set<String> stated();
 }

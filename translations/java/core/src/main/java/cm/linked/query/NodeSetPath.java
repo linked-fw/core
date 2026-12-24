@@ -27,12 +27,12 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     }
 
     /** Whether some member meets a condition. */
-    public final SetCondition any(Function<? super N, ? extends Condition> condition) {
+    public final SetCondition some(Function<? super N, ? extends Condition> condition) {
         return quantified(condition, UnaryOperator.identity(), false);
     }
 
     /** Whether every member meets a condition. */
-    public final SetCondition all(Function<? super N, ? extends Condition> condition) {
+    public final SetCondition every(Function<? super N, ? extends Condition> condition) {
         return quantified(
                 condition,
                 predicate -> predicate instanceof Term.Quantifier || predicate instanceof Term.Chain
@@ -47,7 +47,7 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     }
 
     /** Whether this node is in the set. */
-    public final SetCondition has(NodeReference node) {
+    public final SetCondition eq(NodeReference node) {
         Term isNode = new Term.Binary("=", new Term.Path(PropertyPath.SELF), Terms.of(node));
         return new SetCondition(quantifier(PropertyPath.SELF, isNode, false));
     }
@@ -58,8 +58,8 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
         return new SizeExpression(route);
     }
 
-    /** The members that meet a condition: {@code p.friends().filter(f -> f.hobby.eq("Chess")).name}. */
-    public final S filter(Function<? super N, ? extends Condition> condition) {
+    /** The members that meet a condition: {@code p.friends().where(f -> f.hobby.eq("Chess")).name}. */
+    public final S where(Function<? super N, ? extends Condition> condition) {
         PropertyPath path = route.path;
         ShapeDefinition declared = path.last().valueShape();
         Route member = Route.start(route.shape);
@@ -84,23 +84,13 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
                 Fields.nested(Checks.<N, Selection>call(selection, member(Route.start(route.shape)), "The selection")));
     }
 
-    /** Several things to read of each member: {@code p.friends().select(f -> f.name, f -> f.hobby)}. */
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    public final SubSelect<N> select(
-            Function<? super N, ? extends Selection> first,
-            Function<? super N, ? extends Selection> second,
-            Function<? super N, ? extends Selection>... more) {
-        return select(Fields.each(first, second, more));
-    }
-
     /** Every property of the members' shape. */
     public final SubSelect<N> selectAll() {
         return new SubSelect<>(route, this::member, FieldSet.labels(route.shape));
     }
 
     /** What a component needs of each member: the selection of a query, or a {@link FieldSet}. */
-    public final Selection.Item preload(Fragment component) {
+    public final Selection.Item preloadFor(Fragment component) {
         return SubSelect.preload(route, component);
     }
 

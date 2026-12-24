@@ -36,7 +36,7 @@ final class PropertyRules {
             }
             property.nodeKind = null;
             property.maxCount = 1;
-            property.owned = true;
+            property.contains = true;
             property.valueShape = ShapeDefinition.listShape();
         }
         if (property.inferredDatatype != null
@@ -50,7 +50,7 @@ final class PropertyRules {
             property.maxCount = 1;
         }
         property.statesMaxCount |= property.inferredSingle && !property.list;
-        if (property.owned && property.valueShape == null) {
+        if (property.contains && property.valueShape == null) {
             throw new ShapeException(
                     label,
                     "Property '" + label + "' of " + shapeName + " owns its values, so it needs their shape: ownership "
@@ -140,8 +140,8 @@ final class PropertyRules {
         if (options.nodeKindGiven) {
             stated.add("nodeKind");
         }
-        if (options.owned) {
-            stated.add("owned");
+        if (options.contains) {
+            stated.add("contains");
         }
         if (options.maxCount != null) {
             stated.add("maxCount");
@@ -179,7 +179,7 @@ final class PropertyRules {
         if (property.valueShape == null && property.datatype == null) {
             property.valueShape = from.valueShape;
         }
-        property.owned |= from.owned;
+        property.contains |= from.contains;
         if (property.deactivated == null) {
             property.deactivated = from.deactivated;
         }

@@ -97,8 +97,8 @@ public final class PropertyDefinition {
     }
 
     /** Whether the values are part of the node. */
-    public boolean owned() {
-        return data.owned;
+    public boolean contains() {
+        return data.contains;
     }
 
     /** Whether the value is one ordered list. */
@@ -305,7 +305,7 @@ public final class PropertyDefinition {
         boolean inferredSingle;
         String valueClass;
         Supplier<ShapeDefinition> valueShape;
-        boolean owned;
+        boolean contains;
         boolean list;
         NodeKind listMemberKind;
         String pattern;
@@ -357,7 +357,7 @@ public final class PropertyDefinition {
             this.inferredSingle = other.inferredSingle;
             this.valueClass = other.valueClass;
             this.valueShape = other.valueShape;
-            this.owned = other.owned;
+            this.contains = other.contains;
             this.list = other.list;
             this.listMemberKind = other.listMemberKind;
             this.pattern = other.pattern;
@@ -465,8 +465,8 @@ public final class PropertyDefinition {
         }
 
         /** Marks the values as part of the node. */
-        public Builder owned() {
-            this.owned = true;
+        public Builder contains() {
+            this.contains = true;
             return this;
         }
 

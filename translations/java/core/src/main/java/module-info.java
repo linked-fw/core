@@ -2,6 +2,7 @@
 module cm.linked.core {
     exports cm.linked;
     exports cm.linked.graph;
+    exports cm.linked.ontology;
     exports cm.linked.query;
     exports cm.linked.shacl;
     exports cm.linked.shape;

@@ -70,57 +70,57 @@ public class StringExpression extends ComparableExpression<String, StringExpress
     }
 
     /** What comes before the first occurrence of this text. */
-    public final StringExpression substringBefore(String text) {
+    public final StringExpression before(String text) {
         return wrap(call("STRBEFORE", Terms.of(text)));
     }
 
     /** What comes before the first occurrence of the value of another expression. */
-    public final StringExpression substringBefore(StringExpression text) {
+    public final StringExpression before(StringExpression text) {
         return wrap(call("STRBEFORE", text.term()));
     }
 
     /** What comes after the first occurrence of this text. */
-    public final StringExpression substringAfter(String text) {
+    public final StringExpression after(String text) {
         return wrap(call("STRAFTER", Terms.of(text)));
     }
 
     /** What comes after the first occurrence of the value of another expression. */
-    public final StringExpression substringAfter(StringExpression text) {
+    public final StringExpression after(StringExpression text) {
         return wrap(call("STRAFTER", text.term()));
     }
 
     /** The string with every match of a regular expression replaced. */
-    public final StringExpression replaceAll(String regex, String replacement) {
-        return replaceAll(regex, replacement, "");
+    public final StringExpression replace(String regex, String replacement) {
+        return replace(regex, replacement, "");
     }
 
     /** The string with every match of a regular expression replaced; the flags are any of {@code i m s}. */
-    public final StringExpression replaceAll(String regex, String replacement, String flags) {
+    public final StringExpression replace(String regex, String replacement, String flags) {
         return wrap(call("REPLACE", withFlags(flags, regex, replacement)));
     }
 
     /** Whether a regular expression matches somewhere in the string. */
-    public final BooleanExpression likeRegex(String regex) {
-        return likeRegex(regex, "");
+    public final BooleanExpression matches(String regex) {
+        return matches(regex, "");
     }
 
     /** Whether a regular expression matches somewhere in the string; the flags are any of {@code i m s}. */
-    public final BooleanExpression likeRegex(String regex, String flags) {
+    public final BooleanExpression matches(String regex, String flags) {
         return new BooleanExpression(call("REGEX", withFlags(flags, regex)));
     }
 
     /** The string in upper case. */
-    public final StringExpression upper() {
+    public final StringExpression ucase() {
         return wrap(call("UCASE"));
     }
 
     /** The string in lower case. */
-    public final StringExpression lower() {
+    public final StringExpression lcase() {
         return wrap(call("LCASE"));
     }
 
     /** The number of characters. */
-    public final NumberExpression length() {
+    public final NumberExpression strlen() {
         return new NumberExpression(call("STRLEN"));
     }
 

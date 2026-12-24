@@ -5,10 +5,10 @@ import cm.linked.wire.Depth;
 import cm.linked.wire.Term;
 
 /**
- * A condition on the members of a set, such as {@code p.friends().any(f -> f.name.eq("Moa"))}.
+ * A condition on the members of a set, such as {@code p.friends().some(f -> f.name.eq("Moa"))}.
  *
  * <p>It combines with other conditions in either order. The JSON only has a form with the set first, so {@code
- * p.name.eq("Semmy").and(p.friends().any(…))} is written as {@code p.friends().any(…).and(p.name.eq("Semmy"))}.
+ * p.name.eq("Semmy").and(p.friends().some(…))} is written as {@code p.friends().some(…).and(p.name.eq("Semmy"))}.
  */
 public final class SetCondition implements Condition {
 

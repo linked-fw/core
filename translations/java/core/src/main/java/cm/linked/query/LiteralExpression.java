@@ -36,60 +36,60 @@ public abstract class LiteralExpression<V, O extends Expression, E extends Liter
     }
 
     /** Whether the value is another than this one. */
-    public final BooleanExpression ne(V value) {
+    public final BooleanExpression neq(V value) {
         return new BooleanExpression(binary("!=", Terms.of(value)));
     }
 
     /** Whether the value is another than that of an expression. */
-    public final BooleanExpression ne(O other) {
+    public final BooleanExpression neq(O other) {
         return new BooleanExpression(binary("!=", Terms.of(other)));
     }
 
     /** Whether the value is one of these. */
     @SafeVarargs
     @SuppressWarnings("varargs")
-    public final BooleanExpression in(V... values) {
-        return oneOf(false, Checks.given(values, "The values"));
+    public final BooleanExpression oneOf(V... values) {
+        return membership(false, Checks.given(values, "The values"));
     }
 
     /** Whether the value is that of one of these expressions; {@link Linked#val} makes one of a plain value. */
     @SafeVarargs
     @SuppressWarnings("varargs")
-    public final BooleanExpression in(O... others) {
-        return oneOf(false, Checks.given(others, "The values"));
+    public final BooleanExpression oneOf(O... others) {
+        return membership(false, Checks.given(others, "The values"));
     }
 
     /** Whether the value is in the collection. */
-    public final BooleanExpression in(Collection<? extends V> values) {
-        return oneOf(false, Checks.ordered(values).toArray());
+    public final BooleanExpression oneOf(Collection<? extends V> values) {
+        return membership(false, Checks.ordered(values).toArray());
     }
 
     /** Whether the value is none of these. */
     @SafeVarargs
     @SuppressWarnings("varargs")
-    public final BooleanExpression notIn(V... values) {
-        return oneOf(true, Checks.given(values, "The values"));
+    public final BooleanExpression notOneOf(V... values) {
+        return membership(true, Checks.given(values, "The values"));
     }
 
     /** Whether the value is that of none of these expressions. */
     @SafeVarargs
     @SuppressWarnings("varargs")
-    public final BooleanExpression notIn(O... others) {
-        return oneOf(true, Checks.given(others, "The values"));
+    public final BooleanExpression notOneOf(O... others) {
+        return membership(true, Checks.given(others, "The values"));
     }
 
     /** Whether the value is not in the collection. */
-    public final BooleanExpression notIn(Collection<? extends V> values) {
-        return oneOf(true, Checks.ordered(values).toArray());
+    public final BooleanExpression notOneOf(Collection<? extends V> values) {
+        return membership(true, Checks.ordered(values).toArray());
     }
 
     /** The value, or this one when there is none. */
-    public final E coalesce(V fallback) {
+    public final E defaultTo(V fallback) {
         return wrap(call("COALESCE", Terms.of(fallback)));
     }
 
     /** The value, or that of another expression when there is none. */
-    public final E coalesce(O fallback) {
+    public final E defaultTo(O fallback) {
         return wrap(call("COALESCE", Terms.of(fallback)));
     }
 
@@ -103,7 +103,7 @@ public abstract class LiteralExpression<V, O extends Expression, E extends Liter
         return wrap(new Term.Aggregate("max", term()));
     }
 
-    private BooleanExpression oneOf(boolean negated, Object[] values) {
+    private BooleanExpression membership(boolean negated, Object[] values) {
         List<Term> members = Stream.of(values).map(Terms::of).toList();
         return new BooleanExpression(new Term.In(negated, term(), members));
     }

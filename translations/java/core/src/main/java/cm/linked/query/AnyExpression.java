@@ -23,7 +23,7 @@ public class AnyExpression extends Expression {
     }
 
     /** Whether the value is another than this one. */
-    public final BooleanExpression ne(Object value) {
+    public final BooleanExpression neq(Object value) {
         return new BooleanExpression(binary("!=", Terms.of(value)));
     }
 
@@ -33,7 +33,7 @@ public class AnyExpression extends Expression {
     }
 
     /** Whether the value is this one or greater. */
-    public final BooleanExpression ge(Object value) {
+    public final BooleanExpression gte(Object value) {
         return new BooleanExpression(binary(">=", Terms.of(value)));
     }
 
@@ -43,12 +43,12 @@ public class AnyExpression extends Expression {
     }
 
     /** Whether the value is this one or less. */
-    public final BooleanExpression le(Object value) {
+    public final BooleanExpression lte(Object value) {
         return new BooleanExpression(binary("<=", Terms.of(value)));
     }
 
     /** Whether the value is one of these. */
-    public final BooleanExpression in(Object... values) {
+    public final BooleanExpression oneOf(Object... values) {
         return new BooleanExpression(new Term.In(
                 false,
                 term(),
@@ -56,7 +56,7 @@ public class AnyExpression extends Expression {
     }
 
     /** Whether the value is none of these. */
-    public final BooleanExpression notIn(Object... values) {
+    public final BooleanExpression notOneOf(Object... values) {
         return new BooleanExpression(new Term.In(
                 true,
                 term(),

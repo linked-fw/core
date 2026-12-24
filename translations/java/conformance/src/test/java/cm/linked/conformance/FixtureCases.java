@@ -2,10 +2,6 @@ package cm.linked.conformance;
 
 import static cm.linked.conformance.Nodes.entity;
 import static cm.linked.query.Linked.fields;
-import static cm.linked.query.Linked.ifThenElse;
-import static cm.linked.query.Linked.not;
-import static cm.linked.query.Linked.now;
-import static cm.linked.query.Linked.val;
 
 import cm.linked.Ref;
 import cm.linked.fixtures.people.Dog_;
@@ -14,6 +10,7 @@ import cm.linked.fixtures.people.Person_;
 import cm.linked.query.Condition;
 import cm.linked.query.Context;
 import cm.linked.query.Exclusion;
+import cm.linked.query.Expr;
 import cm.linked.query.FieldSet;
 import cm.linked.query.Fragment;
 import cm.linked.query.Order;
@@ -116,51 +113,54 @@ final class FixtureCases {
     }
 
     private static void conditions(Cases cases) {
-        cases.query("where-friends-name-equals", people(p -> p.friends().filter(f -> f.name.eq("Moa"))))
+        cases.query("where-friends-name-equals", people(p -> p.friends().where(f -> f.name.eq("Moa"))))
                 .query(
                         "where-friends-name-equals-chained",
-                        people(p -> p.friends().filter(f -> f.name.eq("Moa")).name))
+                        people(p -> p.friends().where(f -> f.name.eq("Moa")).name))
                 .query("where-best-friend-equals", where(p -> p.bestFriend().eq(entity("p3"))))
-                .query("where-hobby-equals", people(p -> p.hobby.filter(h -> h.eq("Jogging"))))
+                .query("where-hobby-equals", people(p -> p.hobby.where(h -> h.eq("Jogging"))))
                 .query("where-and", people(p -> p.friends()
-                        .filter(f -> f.name.eq("Moa").and(f.hobby.eq("Jogging")))))
+                        .where(f -> f.name.eq("Moa").and(f.hobby.eq("Jogging")))))
                 .query("where-or", people(p -> p.friends()
-                        .filter(f -> f.name.eq("Jinx").or(f.hobby.eq("Jogging")))))
+                        .where(f -> f.name.eq("Jinx").or(f.hobby.eq("Jogging")))))
                 .query("select-where-name-semmy", where(p -> p.name.eq("Semmy")))
                 .query("where-and-or-and", people(p -> p.friends()
-                        .filter(f -> f.name.eq("Jinx").or(f.hobby.eq("Jogging")).and(f.name.eq("Moa")))))
+                        .where(f -> f.name.eq("Jinx").or(f.hobby.eq("Jogging")).and(f.name.eq("Moa")))))
                 .query("where-and-or-and-nested", people(p -> p.friends()
-                        .filter(f -> f.name.eq("Jinx").or(f.hobby.eq("Jogging").and(f.name.eq("Moa"))))))
-                .query("where-some-implicit", where(p -> p.friends().name.has("Moa")))
-                .query("where-some-explicit", where(p -> p.friends().any(f -> f.name.eq("Moa"))))
+                        .where(f -> f.name.eq("Jinx").or(f.hobby.eq("Jogging").and(f.name.eq("Moa"))))))
+                .query("where-some-implicit", where(p -> p.friends().name.eq("Moa")))
+                .query("where-some-explicit", where(p -> p.friends().some(f -> f.name.eq("Moa"))))
                 .query("where-every", where(p -> p.friends()
-                        .all(f -> f.name.eq("Moa").or(f.name.eq("Jinx")))))
+                        .every(f -> f.name.eq("Moa").or(f.name.eq("Jinx")))))
                 .query("where-none", namesWhere(p -> p.friends().none(f -> f.hobby.eq("Chess"))))
                 .query("where-some-not", namesWhere(p -> p.friends()
-                        .any(f -> f.hobby.eq("Chess"))
+                        .some(f -> f.hobby.eq("Chess"))
                         .not()))
                 .query("where-equals-not", namesWhere(p -> p.name.eq("Alice").not()))
                 .query("where-none-and-equals", namesWhere(p -> p.friends()
                         .none(f -> f.hobby.eq("Chess"))
                         .and(p.name.eq("Bob"))))
-                .query("where-neq", namesWhere(p -> p.name.ne("Alice")))
-                .query("where-hobby-one-of", namesWhere(p -> p.hobby.in("Chess", "Go")))
-                .query("where-hobby-not-one-of", namesWhere(p -> p.hobby.notIn("Golf")))
+                .query("where-neq", namesWhere(p -> p.name.neq("Alice")))
+                .query("where-hobby-one-of", namesWhere(p -> p.hobby.oneOf("Chess", "Go")))
+                .query("where-hobby-not-one-of", namesWhere(p -> p.hobby.notOneOf("Golf")))
                 .query("where-best-friend-one-of", namesWhere(p -> p.bestFriend()
-                        .in(entity("p1"), entity("p2"))))
+                        .oneOf(entity("p1"), entity("p2"))))
                 .query(
                         "where-expr-default-to",
-                        where(p -> p.hobby.coalesce("none").eq("none")))
-                .query("where-expr-if-then", where(p -> ifThenElse(p.name.eq("Quinn"), val("quinn"), p.hobby.str())
+                        where(p -> p.hobby.defaultTo("none").eq("none")))
+                .query("where-expr-if-then", where(p -> Expr.ifThen(
+                                p.name.eq("Quinn"), Expr.val("quinn"), p.hobby.str())
                         .eq("quinn")))
-                .query("where-expr-not", namesWhere(p -> not(p.name.eq("Alice").and(p.hobby.eq("Chess")))))
+                .query(
+                        "where-expr-not",
+                        namesWhere(p -> Expr.not(p.name.eq("Alice").and(p.hobby.eq("Chess")))))
                 .query(
                         "where-sequences",
-                        where(p -> p.friends().any(f -> f.name.eq("Jinx")).and(p.name.eq("Semmy"))))
+                        where(p -> p.friends().some(f -> f.name.eq("Jinx")).and(p.name.eq("Semmy"))))
                 .query("outer-where", () -> Person_.select(p -> p.friends()).where(p -> p.name.eq("Semmy")))
                 .query("where-with-context", namesWhere(p -> p.bestFriend().eq(P3)))
                 .query("where-with-context-path", namesWhere(p -> p.friends()
-                        .any(f -> f.name.eq(P3.as(Person_.SHAPE).name))))
+                        .some(f -> f.name.eq(P3.as(Person_.SHAPE).name))))
                 .query("count-equals", where(p -> p.friends().size().eq(2)))
                 .query("outer-where-limit", () -> names().where(
                                 p -> p.name.eq("Semmy").or(p.name.eq("Moa")))
@@ -233,13 +233,13 @@ final class FixtureCases {
 
     private static void filteredSubselects(Cases cases) {
         cases.query("plural-filtered-nested-sub-select", people(p -> p.pluralTestProp()
-                        .filter(q -> q.name.eq("Moa"))
+                        .where(q -> q.name.eq("Moa"))
                         .select(q -> fields(q.name, q.friends().select(f -> fields(f.name, f.hobby))))))
                 .query("nested-filtered-sub-selects", people(p -> p.pluralTestProp()
-                        .filter(q -> q.name.eq("Moa"))
+                        .where(q -> q.name.eq("Moa"))
                         .select(q -> fields(
                                 q.name,
-                                q.friends().filter(f -> f.name.eq("Jinx")).select(f -> fields(f.name, f.hobby))))));
+                                q.friends().where(f -> f.name.eq("Jinx")).select(f -> fields(f.name, f.hobby))))));
     }
 
     private static void changes(Cases cases) {
@@ -277,21 +277,21 @@ final class FixtureCases {
                 .query("update-birth-date", update(p -> p.birthDate(Instant.parse("2020-01-01T00:00:00Z"))))
                 .query("update-expr-callback", () -> Dog_.update((d, dog) -> d.guardDogLevel(dog.guardDogLevel.plus(1)))
                         .forId(entity("d1")))
-                .query("update-expr-now", update(p -> p.birthDate(now())))
+                .query("update-expr-now", update(p -> p.birthDate(Expr.now())))
                 .query("update-expr-traversal", () -> Person_.update(
-                                (d, p) -> d.hobby(p.bestFriend().name.upper()))
+                                (d, p) -> d.hobby(p.bestFriend().name.ucase()))
                         .forId(entity("p1")))
                 .query("update-expr-shared-traversal", () -> Person_.update(
-                                (d, p) -> d.name(p.bestFriend().name.upper())
-                                        .hobby(p.bestFriend().hobby.lower()))
+                                (d, p) -> d.name(p.bestFriend().name.ucase())
+                                        .hobby(p.bestFriend().hobby.lcase()))
                         .forId(entity("p1")));
     }
 
     private static void preloads(Cases cases) {
         Fragment card = named();
-        cases.query("preload-best-friend", people(p -> p.bestFriend().preload(card)))
+        cases.query("preload-best-friend", people(p -> p.bestFriend().preloadFor(card)))
                 .query("preload-best-friend-with-field-set", people(p -> p.bestFriend()
-                        .preload(FieldSet.of(Person_.SHAPE, "name"))))
+                        .preloadFor(FieldSet.of(Person_.SHAPE, "name"))))
                 .query("query-builder-preload", () -> names().preload("bestFriend", card));
     }
 
@@ -315,30 +315,30 @@ final class FixtureCases {
                         .forAll())
                 .query("update-where", () -> archived().where(p -> p.hobby.eq("Chess")))
                 .query("where-expr-update-builder", () -> archived()
-                        .where(p -> p.name.length().gt(3)))
+                        .where(p -> p.name.strlen().gt(3)))
                 .query(
                         "where-expr-delete-builder",
-                        () -> Person_.deleteWhere(p -> p.name.length().gt(3)));
+                        () -> Person_.deleteWhere(p -> p.name.strlen().gt(3)));
     }
 
     private static void computed(Cases cases) {
-        cases.query("expr-strlen", people(p -> p.name.length()))
-                .query("expr-custom-key", people(p -> p.name.length().as("nameLen")))
-                .query("expr-nested-path", people(p -> p.bestFriend().name.upper()))
-                .query("expr-multiple", people(p -> fields(p.name, p.name.length())))
+        cases.query("expr-strlen", people(p -> p.name.strlen()))
+                .query("expr-custom-key", people(p -> p.name.strlen().as("nameLen")))
+                .query("expr-nested-path", people(p -> p.bestFriend().name.ucase()))
+                .query("expr-multiple", people(p -> fields(p.name, p.name.strlen())))
                 .query("where-expr-strlen", () -> named().where(
-                                p -> p.name.length().gt(5)))
+                                p -> p.name.strlen().gt(5)))
                 .query("where-expr-arithmetic", () -> named().where(
-                                p -> p.name.length().plus(10).lt(100)))
+                                p -> p.name.strlen().plus(10).lt(100)))
                 .query("where-expr-and-chain", () -> named().where(
-                                p -> p.name.length().gt(5).and(p.name.length().lt(20))))
+                                p -> p.name.strlen().gt(5).and(p.name.strlen().lt(20))))
                 .query("where-expr-mixed", () -> named().where(
-                                p -> p.name.eq("Bob").and(p.name.length().gt(3))))
+                                p -> p.name.eq("Bob").and(p.name.strlen().gt(3))))
                 .query("where-expr-nested-path", () -> named().where(
-                                p -> p.bestFriend().name.length().gt(3)))
+                                p -> p.bestFriend().name.strlen().gt(3)))
                 .query("where-expr-with-projection", () -> Person_.select(
-                                p -> fields(p.name.as("name"), p.name.length().as("nameLen")))
-                        .where(p -> p.name.length().gt(2)));
+                                p -> fields(p.name.as("name"), p.name.strlen().as("nameLen")))
+                        .where(p -> p.name.strlen().gt(2)));
     }
 
     private static void counts(Cases cases) {
@@ -365,9 +365,9 @@ final class FixtureCases {
                 .query(
                         "count-by-context-subject",
                         () -> Person_.select().forId(P3).count())
-                .query("count-multi-valued-where", () -> Person_.select()
-                        .where(p -> p.nickNames.has("Sem"))
-                        .count());
+                .query(
+                        "count-multi-valued-where",
+                        () -> Person_.select().where(p -> p.nickNames.eq("Sem")).count());
     }
 
     private static void asks(Cases cases) {

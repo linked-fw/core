@@ -3,7 +3,7 @@ package cm.linked.fixtures.notes;
 import static cm.linked.fixtures.notes.Field.NS;
 import static cm.linked.fixtures.notes.Field.field;
 
-import cm.linked.XSD;
+import cm.linked.ontology.Xsd;
 import cm.linked.shape.NodeKind;
 import cm.linked.shape.PackageInfo;
 import cm.linked.shape.PropertyDefinition;
@@ -24,29 +24,29 @@ public final class HandBuilt {
             .description("Line one.\nA \"quoted\" word, a back\\slash, a\ttab: é ☕ 🎉")
             .property(PropertyDefinition.literal("amount")
                     .path(NS + "amount")
-                    .datatype(XSD.DECIMAL)
+                    .datatype(Xsd.decimal)
                     .minInclusive(-0.5)
                     .maxExclusive(1e21)
                     .defaultValue(1e-7))
             .property(PropertyDefinition.literal("levels")
                     .path(NS + "level")
-                    .datatype(XSD.INTEGER)
+                    .datatype(Xsd.integer)
                     .in(3, 1, 2.5)
                     .hasValue(3))
             .property(PropertyDefinition.literal("active")
                     .path(NS + "active")
-                    .datatype(XSD.BOOLEAN)
+                    .datatype(Xsd.boolean_)
                     .defaultValue(false)
                     .hasValue(true)
                     .maxCount(1))
             .property(PropertyDefinition.literal("seenOn")
                     .path(NS + "seenOn")
-                    .datatype(XSD.DATE)
+                    .datatype(Xsd.date)
                     .defaultValue(LocalDate.of(2024, 2, 29))
                     .maxCount(1))
             .property(PropertyDefinition.literal("opensAt")
                     .path(NS + "opensAt")
-                    .datatype(XSD.TIME)
+                    .datatype(Xsd.time)
                     .defaultValue("09:30:00")
                     .maxCount(1))
             .property(PropertyDefinition.literal("marks").path(NS + "mark").in("b", "a", "b", "", field("Mark"), true))

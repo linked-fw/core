@@ -10,13 +10,13 @@ import java.lang.annotation.Target;
  * Declares an interface as a shape: what nodes of a class look like.
  *
  * <pre>{@code
- * @LinkedShape(targetClass = "https://schema.org/Person")
+ * @LinkedShape(targetClass = Schema.Person)
  * public interface Person extends Shape {
- *     @Property(path = "https://schema.org/name")
+ *     @LiteralProperty(path = Schema.name, required = true, maxLength = 80)
  *     String name();
  *
- *     @Property(path = "https://schema.org/knows")
- *     Set<Person> friends();
+ *     @ObjectProperty(path = Schema.knows)
+ *     Set<Person> knows();
  * }
  * }</pre>
  *

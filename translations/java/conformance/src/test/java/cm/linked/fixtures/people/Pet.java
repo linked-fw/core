@@ -1,12 +1,12 @@
 package cm.linked.fixtures.people;
 
 import cm.linked.shape.LinkedShape;
-import cm.linked.shape.Property;
+import cm.linked.shape.ObjectProperty;
 import cm.linked.shape.Shape;
 
 @LinkedShape(targetClass = "https://example.org/types/Pet")
 public interface Pet extends Shape {
 
-    @Property(path = "https://example.org/props/bestFriend")
+    @ObjectProperty(path = "https://example.org/props/bestFriend")
     Pet bestFriend();
 }

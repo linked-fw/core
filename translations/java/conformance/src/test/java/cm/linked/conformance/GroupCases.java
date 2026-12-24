@@ -2,7 +2,6 @@ package cm.linked.conformance;
 
 import static cm.linked.conformance.Nodes.entity;
 import static cm.linked.fixtures.notes.Field.field;
-import static cm.linked.query.Linked.count;
 import static cm.linked.query.Linked.fields;
 
 import cm.linked.fixtures.notes.Article_;
@@ -13,6 +12,7 @@ import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.query.AnyExpression;
 import cm.linked.query.BooleanExpression;
+import cm.linked.query.Expr;
 import cm.linked.query.Order;
 import cm.linked.query.Query;
 import cm.linked.query.Select;
@@ -28,7 +28,7 @@ final class GroupCases {
 
     /** Hobbies, with the number of people that have them. */
     private static Select<Person_.Node> hobbies() {
-        return Person_.select(p -> fields(p.hobby.as("hobby"), count().as("n")));
+        return Person_.select(p -> fields(p.hobby.as("hobby"), Expr.count().as("n")));
     }
 
     /** Hobbies, with another value of the people that have them. */
@@ -39,7 +39,8 @@ final class GroupCases {
 
     /** The number of people for each value of a key. */
     private static Supplier<Query> countBy(String name, Function<Person_.Node, Selection.Item> key) {
-        return () -> Person_.select(p -> fields(key.apply(p).as(name), count().as("n")))
+        return () -> Person_.select(
+                        p -> fields(key.apply(p).as(name), Expr.count().as("n")))
                 .groupBy(name);
     }
 
@@ -48,7 +49,8 @@ final class GroupCases {
             String name,
             Function<Person_.Node, Selection.Item> key,
             Function<AnyExpression, BooleanExpression> condition) {
-        return () -> Person_.select(p -> fields(key.apply(p).as(name), count().as("n")))
+        return () -> Person_.select(
+                        p -> fields(key.apply(p).as(name), Expr.count().as("n")))
                 .groupBy(name)
                 .having(name, condition);
     }
@@ -60,8 +62,10 @@ final class GroupCases {
 
     private static void groups(Cases cases) {
         cases.query("count", () -> hobbies().groupBy("hobby"))
-                .query("two-keys", () -> Person_.select(
-                                p -> fields(p.hobby.as("hobby"), p.isRealPerson.as("real"), count().as("n")))
+                .query("two-keys", () -> Person_.select(p -> fields(
+                                p.hobby.as("hobby"),
+                                p.isRealPerson.as("real"),
+                                Expr.count().as("n")))
                         .groupBy("real", "hobby"))
                 .query("key-only", () -> Person_.select(p -> p.hobby.as("hobby"))
                         .groupBy("hobby"))
@@ -81,19 +85,21 @@ final class GroupCases {
                                 p.birthDate.max().as("last")))
                         .groupBy("hobby"))
                 .query("max", hobbiesWith(p -> p.birthDate.max().as("last")))
-                .query("arithmetic", hobbiesWith(p -> count().plus(1).times(2).as("n")))
+                .query(
+                        "arithmetic",
+                        hobbiesWith(p -> Expr.count().plus(1).times(2).as("n")))
                 .query("having", () -> hobbies().groupBy("hobby").having("n", n -> n.gt(1)))
-                .query("having-key", () -> hobbies().groupBy("hobby").having("hobby", h -> h.ne("Chess")))
+                .query("having-key", () -> hobbies().groupBy("hobby").having("hobby", h -> h.neq("Chess")))
                 .query("having-size", () -> Person_.select(p ->
                                 fields(p.hobby.as("hobby"), p.friends().size().as("f")))
                         .groupBy("hobby")
-                        .having("f", f -> f.ge(2)))
+                        .having("f", f -> f.gte(2)))
                 .query("having-relation", countBy("friend", p -> p.bestFriend(), f -> f.eq(entity("p2"))))
                 .query("having-set", countBy("friend", p -> p.friends(), f -> f.eq(entity("p2"))))
-                .query("having-literals", countBy("nick", p -> p.nickNames, n -> n.ne("Sem")))
+                .query("having-literals", countBy("nick", p -> p.nickNames, n -> n.neq("Sem")))
                 .query("having-type", countBy("kind", p -> p.rdfType(), k -> k.eq(field("Person"))))
                 .query("having-class-relation", () -> Article_.select(
-                                a -> fields(a.topics().as("topic"), count().as("n")))
+                                a -> fields(a.topics().as("topic"), Expr.count().as("n")))
                         .groupBy("topic")
                         .having("topic", t -> t.eq(field("Birds"))))
                 .query("having-subject", () -> Person_.select(
@@ -102,7 +108,7 @@ final class GroupCases {
                         .having("person", p -> p.eq(entity("p1"))))
                 .query("having-cast", countBy("level", p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel, l -> l.gt(1)))
                 .query("having-literal-or-node", () -> Notice_.select(
-                                n -> fields(n.about().as("about"), count().as("n")))
+                                n -> fields(n.about().as("about"), Expr.count().as("n")))
                         .groupBy("about")
                         .having("about", a -> a.eq("x")))
                 .query("having-two", () -> hobbies()
@@ -112,13 +118,13 @@ final class GroupCases {
                 .query("having-or", () -> hobbies().groupBy("hobby").having("n", n -> n.gt(10)
                         .or(n.eq(1))))
                 .query("having-names", () -> hobbies().groupBy("hobby").having("n", n -> n.gt(1)
-                        .and(n.ge(2))
+                        .and(n.gte(2))
                         .and(n.lt(9))
-                        .and(n.le(8))
-                        .and(n.ne(5))
+                        .and(n.lte(8))
+                        .and(n.neq(5))
                         .and(n.eq(6))
                         .and(n.lt(7))
-                        .and(n.le(7))))
+                        .and(n.lte(7))))
                 .query("having-date", () -> Person_.select(p -> fields(
                                 p.bestFriend().as("friend"), p.birthDate.max().as("last")))
                         .groupBy("friend")
@@ -126,13 +132,13 @@ final class GroupCases {
                 .query("order", () -> hobbies().groupBy("hobby").orderBy("n", Order.DESC))
                 .query("order-list", () -> hobbies().groupBy("hobby").orderBy("n", "hobby"))
                 .query("paging", () -> hobbies().groupBy("hobby").limit(10).offset(20))
-                .query("where", () -> hobbies().where(p -> p.name.isNotNull()).groupBy("hobby"))
+                .query("where", () -> hobbies().where(p -> p.name.isDefined()).groupBy("hobby"))
                 .query("graphs", () -> hobbies().groupBy("hobby").from("urn:graph:a"))
                 .query(
                         "subjects",
                         () -> hobbies().forIds(entity("p1"), entity("p2")).groupBy("hobby"))
                 .query("everything", () -> hobbies()
-                        .where(p -> p.name.isNotNull())
+                        .where(p -> p.name.isDefined())
                         .minus(Employee_.SHAPE)
                         .from("urn:graph:a")
                         .groupBy("hobby")
@@ -142,7 +148,7 @@ final class GroupCases {
                         .offset(5))
                 .query("everything-max", () -> Person_.select(p ->
                                 fields(p.hobby.as("hobby"), p.birthDate.max().as("last")))
-                        .where(p -> p.name.isNotNull())
+                        .where(p -> p.name.isDefined())
                         .groupBy("hobby")
                         .having("last", l -> l.lt(Instant.parse("2020-01-01T00:00:00Z")))
                         .orderBy("last")
@@ -153,13 +159,15 @@ final class GroupCases {
         cases.refused("no-keys", () -> hobbies().groupBy())
                 .refused("unknown-key", () -> hobbies().groupBy("nope"))
                 .refused("list-form", () -> Person_.select(p -> p.hobby).groupBy("hobby"))
-                .refused("field-not-key", hobbiesWith(p -> fields(p.name.as("name"), count().as("n"))))
+                .refused(
+                        "field-not-key",
+                        hobbiesWith(p -> fields(p.name.as("name"), Expr.count().as("n"))))
                 .refused("aggregate-key", () -> hobbies().groupBy("hobby", "n"))
-                .refused("computed-key", countBy("len", p -> p.name.length()))
+                .refused("computed-key", countBy("len", p -> p.name.strlen()))
                 .refused("subselect-field", hobbiesWith(p -> p.friends()
                         .select(f -> f.name.as("name"))
                         .as("f")))
-                .refused("filtered-field", countBy("x", p -> p.friends().filter(f -> f.name.eq("Moa")).name))
+                .refused("filtered-field", countBy("x", p -> p.friends().where(f -> f.name.eq("Moa")).name))
                 .refused("mixed-aggregate", () -> Metric_.select(m -> fields(
                                 m.count.as("c"),
                                 m.score.max().plus(m.rating.abs()).as("x")))

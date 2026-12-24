@@ -22,12 +22,14 @@ class NotExpressibleTest {
             package cm.linked.fixtures.people.wrong;
 
             import static cm.linked.fixtures.notes.Field.*;
+            import static cm.linked.query.Expr.*;
             import static cm.linked.query.Linked.*;
 
             import cm.linked.*;
             import cm.linked.fixtures.notes.*;
             import cm.linked.fixtures.people.*;
             import cm.linked.graph.*;
+            import cm.linked.ontology.*;
             import cm.linked.query.*;
             import cm.linked.shape.*;
             import java.util.List;

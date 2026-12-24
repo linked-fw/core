@@ -26,12 +26,12 @@ public abstract class Expression extends Selection.Item {
     }
 
     /** Whether there is a value. */
-    public final BooleanExpression isNotNull() {
+    public final BooleanExpression isDefined() {
         return new BooleanExpression(call("BOUND"));
     }
 
     /** Whether there is no value. */
-    public final BooleanExpression isNull() {
+    public final BooleanExpression isNotDefined() {
         return new BooleanExpression(new Term.Not(call("BOUND")));
     }
 

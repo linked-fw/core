@@ -40,17 +40,17 @@ public class DateTimeExpression<T extends Temporal>
     }
 
     /** The hour of the day. */
-    public final NumberExpression hour() {
+    public final NumberExpression hours() {
         return new NumberExpression(call("HOURS"));
     }
 
     /** The minute of the hour. */
-    public final NumberExpression minute() {
+    public final NumberExpression minutes() {
         return new NumberExpression(call("MINUTES"));
     }
 
     /** The second of the minute, with its fraction. */
-    public final NumberExpression second() {
+    public final NumberExpression seconds() {
         return new NumberExpression(call("SECONDS"));
     }
 

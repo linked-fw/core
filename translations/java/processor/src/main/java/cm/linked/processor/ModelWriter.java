@@ -120,23 +120,6 @@ final class ModelWriter {
                 select,
                 "select(" + use(function) + "<? super Node, ? extends " + query("Selection") + "> selection)",
                 "select(selection)");
-        line("");
-        doc("Selects several properties: {@code select(p -> p.…, p -> p.…)}.");
-        line("@SafeVarargs");
-        line("@SuppressWarnings(\"varargs\")");
-        open("public static " + select + " select(");
-        out.setLength(out.length() - 3);
-        out.append("\n");
-        line("    Function<? super Node, ? extends Selection> first,");
-        line("    Function<? super Node, ? extends Selection> second,");
-        line("    Function<? super Node, ? extends Selection>... more) {");
-        line("return SHAPE.select(first, second, more);");
-        close();
-        operation(
-                "Selects properties by label: {@code select(\"name\", \"friends.name\")}.",
-                select,
-                "select(String... paths)",
-                "select(paths)");
         operation("Selects the fields of a set.", select, "select(" + query("FieldSet") + " fields)", "select(fields)");
         operation("Selects every property.", select, "selectAll()", "selectAll()");
         if (!shape.isGraphRecord()) {
