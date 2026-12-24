@@ -212,7 +212,7 @@ fn a_shape_from_a_file_has_limits() {
     };
     for turned in [false, true] {
         chain(100, turned).expect("fits");
-        let error = chain(3000, turned).expect_err("too long").to_string();
-        assert!(error.contains("extends more than 100 shapes"), "{}", &error[..300]);
+        let error = chain(20_000, turned).expect_err("too long").to_string();
+        assert!(error.contains("extends more than 100 shapes") && error.len() < 500, "{error}");
     }
 }

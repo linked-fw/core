@@ -230,6 +230,9 @@ fn check_extends(own: &[ShapeData], places: &BTreeMap<String, usize>, built_in: 
                 problems.push(format!("The shape {} extends itself.", shape.id));
                 break;
             }
+            if seen.len() > 100 {
+                break;
+            }
             if let Some(more) = ends.get(parent.as_str()) {
                 depth += more;
                 break;
@@ -245,8 +248,10 @@ fn check_extends(own: &[ShapeData], places: &BTreeMap<String, usize>, built_in: 
         }
         depth += seen.len();
         if depth > 100 {
+            // Every shape further down the chain would say the same.
             problems
                 .push(format!("The shape {} extends more than 100 shapes, one after the other.", shape.id));
+            break;
         }
         ends.insert(&shape.id, depth);
     }
