@@ -75,7 +75,7 @@ class Update extends Query
     {
         $this->refuseBoth($this->target !== null || $this->isForAll);
         $next = clone $this;
-        $next->where = Conditions::and($this->where, Comparison::condition($condition, array_values($comparison), $this->shape));
+        $next->where = Conditions::and($this->where, OuterPaths::refuse(Comparison::condition($condition, array_values($comparison), $this->shape)));
 
         return $next;
     }

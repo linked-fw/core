@@ -10,20 +10,26 @@ use Linked\Exception\QueryException;
 use Linked\Graph\Content;
 use Linked\Graph\DraftGraph;
 use Linked\Node;
+use Linked\Query\Condition;
 use Linked\Query\Expr;
 use Linked\Query\FieldSet;
+use Linked\Query\One;
 use Linked\Query\Query;
 use Linked\Query\QueryContext;
 use Linked\Query\Select;
+use Linked\Query\Selectable;
 use Linked\Query\Triples;
+use Linked\Shapes;
 use Linked\Testing\RecordingDataset;
 use Linked\Tests\Fixtures\Colour;
 use Linked\Tests\Fixtures\Declared;
 use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\FieldNotes\Section;
+use Linked\Tests\Fixtures\FieldNotes\Topic;
 use Linked\Tests\Fixtures\NamedLikeMethods;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -328,5 +334,180 @@ final class QueriesTest extends TestCase
         self::assertSame(10_000, substr_count(Person::create($data)->toJson(), '"bestFriend"'));
         self::assertSame(10_000, substr_count(Person::create(['name' => 'Moa', 'friends' => $nodes])->toJson(), '"@id"'));
         self::assertStringContainsString('"10000"]', Person::select('name')->where('name', 'in', $texts)->toJson());
+    }
+
+    #[Test]
+    public function a_condition_on_a_class_relation_is_the_same_whether_its_shape_is_registered(): void
+    {
+        $query = static fn() => Article::select('title')->where(static fn($a) => $a->topics->some(static fn($t) => $t->equals(new Node('urn:t'))))->toJson();
+
+        foreach ([[Article::class], [Article::class, Topic::class]] as $registered) {
+            self::assertStringEndsWith('"where":{"topics.as(Shape).some":{"":{"@id":"urn:t"}}}}', Shapes::with($registered, $query));
+        }
+    }
+
+    #[Test]
+    public function an_expression_is_no_name_and_no_id(): void
+    {
+        foreach ([
+            static fn() => Person::select(static fn($p) => ["n {$p->name}" => $p->hobby]), // @phpstan-ignore encapsedStringPart.nonString
+            static fn() => Person::update(static fn($p) => ['bestFriend' => new Node("urn:{$p->name}")]), // @phpstan-ignore encapsedStringPart.nonString
+            static fn() => Person::update(static fn($p) => ['bestFriend' => ['id' => $p->name]]),
+        ] as $write) {
+            try {
+                $write();
+                self::fail('Nothing was thrown.');
+            } catch (\Error|QueryException $error) {
+                self::assertMatchesRegularExpression('/could not be converted to string|An id is an IRI/', $error->getMessage());
+            }
+        }
+    }
+
+    /** @param \Closure(int): mixed $nest */
+    #[Test]
+    #[DataProvider('nested')]
+    public function what_is_nested_too_deep_is_refused_before_the_process_ends(\Closure $nest): void
+    {
+        $nest(10_000);
+        $this->expectException(QueryException::class);
+        $this->expectExceptionMessage('nested more than 20000 deep');
+        $nest(30_000);
+    }
+
+    /** @return iterable<string, array{\Closure(int): mixed}> */
+    public static function nested(): iterable
+    {
+        yield 'not()' => [static fn(int $times) => Person::select('name')->where(static function ($p) use ($times) {
+            $condition = $p->name->equals('Moa');
+            for ($i = 0; $i < $times; ++$i) {
+                $condition = $condition->not();
+            }
+
+            return $condition;
+        })->toJson()];
+        yield 'conditions after a quantifier' => [static fn(int $times) => Person::select('name')->where(static function ($p) use ($times) {
+            $condition = $p->friends->some(static fn($f) => $f->name->equals('Moa'))->and($p->name->equals('Moa'));
+            for ($i = 0; $i < $times; ++$i) {
+                $condition = $condition->and($p->name->equals('Moa'));
+            }
+
+            return $condition;
+        })->toJson()];
+        yield 'a grouped field' => [static fn(int $times) => Person::select(static function ($p) use ($times) {
+            $count = Expr::count();
+            for ($i = 0; $i < $times; ++$i) {
+                $count = $count->plus(1);
+            }
+
+            return ['hobby' => $p->hobby, 'n' => $count];
+        })->groupBy('hobby')->toJson()];
+        yield 'some() in some()' => [static fn(int $times) => Person::select('name')->where(static fn($p) => self::someOf($p, $times))->toJson()];
+        yield 'select() in select()' => [static fn(int $times) => Person::select(static fn($p) => self::selectOf($p, $times))->toJson()];
+        yield 'data in data' => [static function (int $times): string {
+            $data = ['name' => 'Moa'];
+            for ($i = 0; $i < $times; ++$i) {
+                $data = ['name' => 'Moa', 'bestFriend' => $data];
+            }
+
+            return Person::create($data)->toJson();
+        }];
+    }
+
+    /** @param One<Person> $person */
+    private static function someOf(One $person, int $times): Condition
+    {
+        return $times === 0 ? $person->name->equals('Moa') : $person->friends->some(static fn($friend) => self::someOf($friend, $times - 1));
+    }
+
+    /** @param One<Person> $person */
+    private static function selectOf(One $person, int $times): Selectable
+    {
+        return $times === 0 ? $person->name : $person->friends->select(static fn($friend) => self::selectOf($friend, $times - 1));
+    }
+
+    #[Test]
+    public function a_property_of_the_outer_node_is_refused_where_nodes_are_changed(): void
+    {
+        $conditions = self::conditions(
+            static fn($p) => $p->friends->some(static fn($f) => $f->name->equals($p->bestFriend->name)),
+            static fn($p) => $p->friends->none(static fn($f) => $p->hobby->isDefined())->not()->and($p->name->equals('Moa')),
+            static fn($p) => $p->friends->some(static fn($f) => $p->friends->some(static fn($g) => $g->name->equals('Moa'))),
+            static fn($p) => $p->friends->some(static fn($f) => $f->friends->every(static fn($g) => $g->name->equals($f->name))),
+            static fn($p) => $p->name->equals('Moa')->or($p->friends->some(static fn($f) => $p->friends->count()->gt(2))),
+        );
+        foreach ($conditions as $condition) {
+            self::assertStringContainsString('"friends.', Person::select('name')->where($condition)->toJson());
+            foreach ([Person::deleteWhere(...), Person::update(['name' => 'Moa'])->where(...)] as $change) {
+                try {
+                    $change($condition);
+                    self::fail('Nothing was thrown.');
+                } catch (QueryException $error) {
+                    self::assertStringContainsString('other nodes would be changed', $error->getMessage());
+                }
+            }
+        }
+        self::assertStringEndsWith(
+            '"where":{"friends.some":{"friends.some":{"name":{"@path":"hobby"}}}}}',
+            Person::deleteWhere(static fn($p) => $p->friends->some(static fn($f) => $f->friends->some(static fn($g) => $g->name->equals($g->hobby))))->toJson(),
+        );
+    }
+
+    #[Test]
+    public function the_outer_node_is_no_value_in_a_condition_on_related_nodes(): void
+    {
+        $selections = self::selections(
+            static fn($p) => $p->friends->some(static fn($f) => $f->equals($p)),
+            static fn($p) => $p->friends->some(static fn($f) => $f->bestFriend->equals($p->bestFriend)),
+            static fn($p) => $p->friends->equals($p->bestFriend),
+            static fn($p) => $p->friends->where(static fn($f) => $f->bestFriend->equals($p)),
+        );
+        foreach ($selections as $select) {
+            try {
+                Person::select($select);
+                self::fail('Nothing was thrown.');
+            } catch (QueryException $error) {
+                self::assertStringContainsString('of Person) cannot compare with', $error->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    public function two_fields_with_one_name_are_refused(): void
+    {
+        $asHobby = FieldSet::of(Person::class, static fn($p) => ['hobby' => $p->name]);
+        foreach ([
+            static fn() => $asHobby->add('hobby'),
+            static fn() => FieldSet::merge($asHobby, FieldSet::of(Person::class, 'hobby')),
+            static fn() => Person::select($asHobby, 'hobby'),
+            static fn() => Person::select($asHobby, static fn($p) => ['hobby' => $p->name->length()]),
+        ] as $select) {
+            try {
+                $select();
+                self::fail('Nothing was thrown.');
+            } catch (QueryException $error) {
+                self::assertStringContainsString('Two fields of this selection of Person are called "hobby"', $error->getMessage());
+            }
+        }
+        self::assertStringEndsWith('"fields":["name","name"]}', Person::select('name', 'name')->toJson());
+    }
+
+    /**
+     * @param \Closure(One<Person>): Condition ...$conditions
+     *
+     * @return array<\Closure(One<Person>): Condition>
+     */
+    private static function conditions(\Closure ...$conditions): array
+    {
+        return $conditions;
+    }
+
+    /**
+     * @param \Closure(One<Person>): mixed ...$selections
+     *
+     * @return array<\Closure(One<Person>): mixed>
+     */
+    private static function selections(\Closure ...$selections): array
+    {
+        return $selections;
     }
 }

@@ -29,7 +29,12 @@ final class SelectionEncoder
      */
     public static function fields(array $fields, NodeShape $shape): array
     {
-        return array_map(static fn(Field $field) => self::field($field, $shape), $fields);
+        $result = [];
+        foreach ($fields as $field) {
+            $result[] = self::field($field, $shape);
+        }
+
+        return $result;
     }
 
     private static function field(Field $field, NodeShape $shape): mixed
@@ -101,10 +106,15 @@ final class SelectionEncoder
      */
     public static function aggregates(array $fields): array
     {
-        return array_merge([], ...array_map(static fn(Field $field) => match (true) {
-            $field instanceof ComputedField => Conditions::aggregates($field->value),
-            $field instanceof PathField && $field->selection !== null && !$field->selection->isOfComponent => self::aggregates($field->selection->fields),
-            default => [],
-        }, $fields));
+        $found = [];
+        foreach ($fields as $field) {
+            $found += match (true) {
+                $field instanceof ComputedField => Conditions::aggregates($field->value),
+                $field instanceof PathField && $field->selection !== null && !$field->selection->isOfComponent => self::aggregates($field->selection->fields),
+                default => [],
+            };
+        }
+
+        return $found;
     }
 }

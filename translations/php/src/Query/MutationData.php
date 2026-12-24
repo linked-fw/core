@@ -104,7 +104,12 @@ final class MutationData
     /** @param list<mixed> $items */
     private static function items(array $items, PropertyShape $property): ListValue
     {
-        return new ListValue(array_map(static fn(mixed $item) => self::item($item, $property), $items));
+        $values = [];
+        foreach ($items as $item) {
+            $values[] = self::item($item, $property);
+        }
+
+        return new ListValue($values);
     }
 
     private static function item(mixed $item, PropertyShape $property): Value|NodeData

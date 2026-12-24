@@ -88,7 +88,7 @@ class Delete extends Query
         $this->refuseWithoutShape('where()');
         $this->refuseBoth($this->ids !== [] || $this->isAll);
         $next = clone $this;
-        $next->where = Conditions::and($this->where, Comparison::condition($condition, array_values($comparison), $this->shape));
+        $next->where = Conditions::and($this->where, OuterPaths::refuse(Comparison::condition($condition, array_values($comparison), $this->shape)));
 
         return $next;
     }

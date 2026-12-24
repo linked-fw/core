@@ -89,14 +89,29 @@ final class MutationEncoder
         return new JsonObject($members);
     }
 
+    /**
+     * @param list<Value|NodeData> $values
+     *
+     * @return list<mixed>
+     */
+    private static function values(array $values): array
+    {
+        $result = [];
+        foreach ($values as $value) {
+            $result[] = self::value($value);
+        }
+
+        return $result;
+    }
+
     private static function value(Value|NodeData|ListValue|SetChange|Cleared $value): mixed
     {
         return match (true) {
             $value instanceof NodeData => self::node($value),
-            $value instanceof ListValue => new JsonObject(['@list' => array_map(self::value(...), $value->items)]),
+            $value instanceof ListValue => new JsonObject(['@list' => self::values($value->items)]),
             $value instanceof Cleared => new JsonObject(['@unset' => true]),
             $value instanceof SetChange => JsonObject::ofPresent([
-                '@add' => $value->add === null ? null : array_map(self::value(...), $value->add),
+                '@add' => $value->add === null ? null : self::values($value->add),
                 '@remove' => $value->remove === null ? null : array_map(self::removed(...), $value->remove),
             ]),
             // Casts are left out of computed values here too.

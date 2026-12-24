@@ -89,13 +89,13 @@ final readonly class PropertyShape
 
     /**
      * The shape that the property says its values have: its value shape, or the first one for its class. Null
-     * when it names neither; for a class without a shape, the root shape.
+     * when it names neither, or a class without a shape.
      */
     public function describedShape(): ?NodeShape
     {
         return match (true) {
             $this->valueShape !== null => Shapes::of($this->valueShape),
-            $this->class !== null => Shapes::describing(new Node($this->class))[0] ?? Shapes::of(Shape::class),
+            $this->class !== null => Shapes::describing(new Node($this->class))[0] ?? null,
             default => null,
         };
     }

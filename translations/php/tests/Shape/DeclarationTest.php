@@ -15,6 +15,7 @@ use Linked\Tests\Fixtures\DeclaredAgain;
 use Linked\Tests\Fixtures\DeclaredClosed;
 use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Person;
+use Linked\Tests\Fixtures\PropertyOnMethod;
 use Linked\Tests\Fixtures\Refused;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -124,5 +125,13 @@ final class DeclarationTest extends TestCase
         $this->expectException(QueryException::class);
         $this->expectExceptionMessage("Prefixes::add('none', ");
         Prefixes::resolve('none:x');
+    }
+
+    #[Test]
+    public function an_attribute_on_a_method_is_an_error(): void
+    {
+        $this->expectException(ShapeException::class);
+        $this->expectExceptionMessage('PropertyOnMethod::name has #[Property] or #[Disallow], and is no property');
+        Shapes::of(PropertyOnMethod::class);
     }
 }

@@ -129,4 +129,39 @@ final class RegistryTest extends TestCase
 
         Shapes::with([], static fn() => ShapeSync::all(new RecordingDataset('[]')));
     }
+
+    #[Test]
+    public function a_shape_that_cannot_be_loaded_is_an_error_and_not_left_out(): void
+    {
+        $shape = '#[\Linked\Attribute\LinkedShape(targetClass: "urn:t", package: "@example/found")] class ';
+        foreach ([
+            // The autoloader looks for Second in Second.php.
+            ["namespace Found\\A; $shape Second extends \\Linked\\Shape {}", 'First.php', 'Found\A\Second, but that class cannot be loaded'],
+            ["namespace Found\\B; $shape Tent extends \\Found\\Nowhere {}", 'Tent.php', '"Found\Nowhere" not found'],
+            ["namespace Elsewhere; $shape Tent extends \\Linked\\Shape {}", 'Tent.php', 'which is not in the namespace Found\C'],
+            ['namespace Found\D; use Linked\Attribute\Property; class Tent extends \Linked\Shape { #[Property(path: "urn:p")] public string $a; }', 'Tent.php', 'has no #[LinkedShape] attribute'],
+        ] as $index => [$code, $file, $message]) {
+            $namespace = 'Found\\' . 'ABCD'[$index];
+            $directory = sys_get_temp_dir() . '/' . uniqid('linked-shapes-', true);
+            mkdir($directory);
+            file_put_contents("$directory/$file", "<?php $code");
+            $load = static function (string $class) use ($directory, $namespace): void {
+                $path = $directory . substr(strtr($class, '\\', '/'), \strlen($namespace)) . '.php';
+                if (str_starts_with($class, $namespace) && is_file($path)) {
+                    require_once $path;
+                }
+            };
+            spl_autoload_register($load);
+            try {
+                Shapes::with([], static fn() => Shapes::discover($directory, namespace: $namespace));
+                self::fail("Nothing was thrown for: $message");
+            } catch (ShapeException|\Error $error) {
+                self::assertStringContainsString($message, $error->getMessage());
+            } finally {
+                spl_autoload_unregister($load);
+                unlink("$directory/$file");
+                rmdir($directory);
+            }
+        }
+    }
 }

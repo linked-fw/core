@@ -94,7 +94,7 @@ final class FieldSet
             }
         }
 
-        return new self($first->shape, array_values($fields));
+        return new self($first->shape, Fields::refuseSameNames(array_values($fields), $first->shape));
     }
 
     /**
@@ -131,7 +131,7 @@ final class FieldSet
             }
         }
 
-        return new self($this->shape, [...$this->fields, ...$added]);
+        return new self($this->shape, Fields::refuseSameNames([...$this->fields, ...$added], $this->shape));
     }
 
     /**

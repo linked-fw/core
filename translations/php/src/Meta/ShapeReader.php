@@ -72,6 +72,11 @@ final class ShapeReader
         $parent = Shapes::read($parentClass);
         $id = self::iri($class);
 
+        foreach ([...$reflection->getMethods(), ...$reflection->getReflectionConstants()] as $member) {
+            if ($member->getDeclaringClass()->name === $class && [...$member->getAttributes(Property::class), ...$member->getAttributes(Disallow::class)] !== []) {
+                throw new ShapeException(\sprintf('%s::%s has #[Property] or #[Disallow], and is no property. Put the attribute on a property: public ?string $%2$s.', $class, $member->name));
+            }
+        }
         $properties = [];
         foreach ($reflection->getProperties() as $property) {
             if ($property->getDeclaringClass()->name !== $class) {

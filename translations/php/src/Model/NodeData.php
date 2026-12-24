@@ -10,6 +10,8 @@ use Linked\Meta\PropertyShape;
 /** A node as a mutation describes it. */
 final readonly class NodeData
 {
+    public int $depth;
+
     /**
      * @param bool                                                                   $namesShape whether the shape is written with it
      * @param list<array{PropertyShape, Value|NodeData|ListValue|SetChange|Cleared}> $values     in the order given
@@ -19,7 +21,9 @@ final readonly class NodeData
         public ?string $id,
         public bool $namesShape,
         public array $values,
-    ) {}
+    ) {
+        $this->depth = Depth::above(...array_column($values, 1));
+    }
 
     public function withId(string $id): self
     {

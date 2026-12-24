@@ -109,6 +109,7 @@ final class MistakesTest extends TestCase
         yield 'a count in a transaction' => [static fn() => Person::select('name')->inTransaction('t1')->toCount(), 'finish the query first'];
         yield 'groups in a transaction' => [static fn() => Person::select('name')->inTransaction('t1')->groupBy('name'), 'finish the query first'];
         yield 'a target in a transaction' => [static fn() => Person::update(['name' => 'Moa'])->inTransaction('t1')->for('urn:a'), 'finish the query first'];
+        yield 'the number of values of a context' => [static fn() => self::call(QueryContext::get('user', Person::class)->friends, 'count'), 'the context "user" has no method count()'];
         yield 'an empty patch' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', []), 'needs what to insert'];
         yield 'a patch of something else' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', ['add' => Content::turtle('')]), "['insert' =>"];
         yield 'a loop as a set of nodes' => [static fn() => Person::create(['friends' => (static fn() => yield new Node('urn:a'))()]), 'Person.friends does not take Generator'];

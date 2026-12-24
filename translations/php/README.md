@@ -171,6 +171,17 @@ second `where()` replaces the first.) An "or" is written inside one: `->or(…)`
 may be joined to others in either order; in the JSON it comes first. A boolean property is compared like any other:
 `$p->active->equals(true)`.
 
+A common mistake is a property of the outer node inside such a condition. The JSON has no way to say it, and every
+property in there is read as one of the related node:
+
+```php
+Person::select('name')->where(fn($p) => $p->friends->some(fn($f) => $f->city->equals($p->city)));
+// friends whose city is *their own* city, not that of $p
+```
+
+A select writes this as TypeScript core does. An update or a delete refuses it, since it would change other nodes; and the
+outer node itself, `$f->equals($p)`, is refused everywhere.
+
 A query of a transaction that is open in your store ends with `->inTransaction($id)`; no step can follow it.
 
 ## Expressions
@@ -342,6 +353,8 @@ Shapes::describing('ex:Person');       // the shapes for a class
 Shapes::extending(Person::class);      // Employee
 Shapes::all();                         // also those that Linked brings itself
 ```
+
+`discover()` fails when a shape in the directory cannot be loaded, so that a sync never takes it for one that is gone.
 
 A sync writes them to a store as SHACL, so that other programs can read them there. It stores a hash with each shape and
 writes only those that changed. `ShapeSync::all()` reads the store and gives you the work as tasks; nothing is written

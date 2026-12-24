@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Linked\Query;
 
+use Linked\Encoding\SelectionEncoder;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
+use Linked\Json\JsonWriter;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
 use Linked\Model\ContextId;
@@ -39,6 +41,37 @@ final class Fields
                 \is_array($item) => self::ofNames($item, $shape),
                 default => throw new QueryException(\sprintf('select() takes a closure, names or a field set; it got %s.', get_debug_type($item))),
             });
+        }
+
+        return self::refuseSameNames($fields, $shape);
+    }
+
+    /**
+     * Of two fields with one name a row has only one. What core's contract has is let through: a field that is
+     * there twice, and the number of values beside the values.
+     *
+     * @param list<Field> $fields
+     *
+     * @return list<Field> the same
+     */
+    public static function refuseSameNames(array $fields, NodeShape $shape): array
+    {
+        $known = [];
+        foreach ($fields as $field) {
+            $name = $field->name ?? ($field instanceof PathField ? $field->path->segments[0]->label ?? null : null);
+            if ($name === null) {
+                continue;
+            }
+            $other = $known[$name] ??= $field;
+            if ($field->name === null && $other->name === null) {
+                continue;
+            }
+            // One with a name of its own is what the next ones have to be compared with.
+            $known[$name] = $other->name === null ? $field : $other;
+            [$a, $b] = array_map(static fn(Field $one) => JsonWriter::write(SelectionEncoder::fields([$one->named($name)], $shape)), [$other, $field]);
+            if ($a !== $b) {
+                throw new QueryException(\sprintf('Two fields of this selection of %s are called "%s": %s and %s. A row has room for one; give one of them another name.', $shape->name, $name, $a, $b));
+            }
         }
 
         return $fields;

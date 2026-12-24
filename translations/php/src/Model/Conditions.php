@@ -11,7 +11,7 @@ final class Conditions
     public static function not(Condition $condition): Condition
     {
         return match (true) {
-            $condition instanceof Quantifier => new Quantifier($condition->path, $condition->member, $condition->condition, !$condition->negated),
+            $condition instanceof Quantifier => $condition->not(),
             $condition instanceof Chain => self::notChain($condition),
             $condition instanceof Value => new Operation('not', [$condition]),
             default => throw new \LogicException('Unknown condition ' . $condition::class),
@@ -20,12 +20,9 @@ final class Conditions
 
     private static function notChain(Chain $chain): Chain
     {
-        return new Chain(
-            new Quantifier($chain->first->path, $chain->first->member, $chain->first->condition, !$chain->first->negated),
-            array_map(
-                static fn(Link $link) => new Link($link->operator === 'and' ? 'or' : 'and', self::unwrapNot($link->condition) ?? self::not($link->condition)),
-                $chain->links,
-            ),
+        return $chain->with(
+            $chain->first->not(),
+            static fn(Link $link) => new Link($link->operator === 'and' ? 'or' : 'and', self::unwrapNot($link->condition) ?? self::not($link->condition)),
         );
     }
 
@@ -50,8 +47,8 @@ final class Conditions
         }
 
         return match (true) {
-            $a instanceof Quantifier => new Chain($a, [new Link($operator, $b)]),
-            $a instanceof Chain => new Chain($a->first, [...$a->links, new Link($operator, $b)]),
+            $a instanceof Quantifier => Chain::of($a, new Link($operator, $b)),
+            $a instanceof Chain => $a->to(new Link($operator, $b)),
             default => throw new \LogicException('Unknown condition ' . $a::class),
         };
     }

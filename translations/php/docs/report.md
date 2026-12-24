@@ -64,7 +64,7 @@ The package is not published.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source and tests, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (1652 tests, 2693 assertions)`, with `986 cases produce the same JSON, 162 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `172 cases give the same`.
+- PHPUnit: `OK (1666 tests, 2742 assertions)`, with `986 cases produce the same JSON, 162 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `172 cases give the same`.
 
 The workflow passes on PHP 8.2, 8.3, 8.4 and 8.5.
 
@@ -100,7 +100,7 @@ Core's builder fails on these or has no way to say them. Core's own reader takes
 | Query | What core's builder does |
 | --- | --- |
 | A path that is filtered, then goes through a cast; casts one after the other | fails with a `TypeError` |
-| A relation, or the node itself, compared with another path or with a relation of a context: `bestFriend.equals(firstPet)` | fails, "circular structure" |
+| A relation, or the node itself, compared with another path of the same node or with a relation of a context: `bestFriend.equals(firstPet)` | fails, "circular structure" |
 | A property as it is as an argument of a computed value, of `Expr`, or of a comparison with many literals: `Expr.concat(p.name, 'x')`, `nickNames.equals(p.name)`; the same with a property of a context | fails, "Invalid expression input" |
 | Methods on the literal in its own filter: `name.where(n => n.strlen()…)`, and comparing it with another property there | has no such method, or fails |
 | `Expr.not` and `.not()` of `some`, `every` and `none`; a condition on related nodes inside another one, in either order | fails, or has no such method |
@@ -133,6 +133,9 @@ Core writes something for each of these, but not what was asked. The message say
 | `orderBy()` on a sub-select by a property further on, or by a filtered one | the last name of the path |
 | `oneOf(['x'])` on a relation, and `having()` with a literal on a key that is one | a literal, which no node is; core's `equals('x')` is refused too |
 | A context without a value in `forAll()`, or in `remove` when the query is written as JSON | `null`; in `forAll()` its id, when it has a value by then |
+| A property of the outer node in `some`, `every` or `none`, in the condition of an update or a delete (a select writes it, as `where.quantifiers/outer-path` has it) | the property of the related node, which changes other nodes |
+| The outer node in `oneOf()` inside such a condition | the related node itself |
+| Two different fields with one name, of which one was given it | both |
 | A negative `limit` or `offset` | the number, which a store refuses |
 | The time of change of a graph record | it, although its own check refuses it when it is sent |
 
@@ -193,10 +196,14 @@ Core writes something for each of these, but not what was asked. The message say
 | 39 | Queries | Generators | Read once, where many values are compared with; refused as the value of a property | Read them there too | A value of a property is an array, as in the declaration |
 | 40 | Shapes | The default package | There is none: a shape names its package, or its namespace is registered with one | Derive it from the file or the script | It cannot depend on how the program is started |
 | 41 | Shapes | The flags of a `pattern` | `i`, `m`, `s` and `u`, stored in JavaScript's order. With `u` what JavaScript refuses is refused | Also `g`, `y`, `d` and `v` | The first three change nothing about whether a text matches, and `v` is another syntax |
+| 42 | Queries | Very deep nesting | Refused with a `QueryException` above 20,000 levels, wherever it is built | Leave it to PHP | PHP frees nested objects on the stack of the process, and crashes without a message somewhere above 40,000 |
+| 43 | Shapes | `Shapes::discover()` | Reads from each file which classes it declares, and fails when one cannot be loaded, is in another namespace or lacks `#[LinkedShape]` | Pass over what does not load | A sync with a shorter list would delete live shapes |
+| 44 | Shapes | A relation known by a class that no shape has | `some()` on it is written `.as(Shape)`, as core does | Leave the cast out | The bytes may not depend on whether the shape of that class is registered |
+| 45 | Conditions | Order and arithmetic on a backed enum | Allowed: they work on its value, which is what is sent | Refuse | PHP enums have no order or arithmetic of their own that could be meant |
 
 ### Limits
 
-- Conditions and data can be nested as deep as memory and the stack of the process allow: 40,000 levels were tried with the usual 8 MB. At 100,000 PHP itself crashes on them.
+- A query can be nested 20,000 deep; what is deeper is refused.
 - The helper file was checked for valid PHP and for its content, not in PhpStorm or Intelephense.
 - PHPStan does not know the type of the field that `having()` gives its closure; write it: `fn(NumberExpression $n) => …`.
 - The sync was compared with core's by its queries, not run against a live store.

@@ -58,8 +58,9 @@ final class Shapes
     }
 
     /**
-     * Registers every shape in a directory: each class with `#[LinkedShape]` in a file that is named after it, as
-     * PSR-4 has it. The classes are registered in the order of their file names, and are loaded for it.
+     * Registers every shape in a directory: each class with `#[LinkedShape]`, wherever it is in a file. The
+     * classes are registered in the order of their names, and are loaded for it. One that cannot be loaded is an
+     * error: a sync that knows only some of the shapes would delete the others from the store.
      *
      *     Shapes::discover(__DIR__ . '/Shapes', namespace: 'Acme\Shapes');
      *
@@ -72,28 +73,58 @@ final class Shapes
         if (!is_dir($directory)) {
             throw new ShapeException(\sprintf('There is no directory "%s" to find shapes in.', $directory));
         }
-        $names = [];
-        /** @var \SplFileInfo $file */
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)) as $file) {
-            if ($file->getExtension() === 'php') {
-                $names[] = strtr(substr($file->getPathname(), \strlen(rtrim($directory, '/\\')) + 1, -4), '/', '\\');
-            }
-        }
-        sort($names, \SORT_STRING);
         $found = [];
-        foreach ($names as $name) {
-            $class = trim($namespace, '\\') . '\\' . $name;
-            // A file can hold anything, a script included: only what is named like a class is loaded.
-            if (preg_match('/^[A-Za-z_\x80-\xFF][\w\x80-\xFF]*(\\\\[A-Za-z_\x80-\xFF][\w\x80-\xFF]*)*$/D', $name) === 1
-                && class_exists($class)
-                && is_subclass_of($class, Shape::class)
-                && (new \ReflectionClass($class))->getAttributes(Attribute\LinkedShape::class) !== []) {
-                $found[] = $class;
+        $files = new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS);
+        /** @var \SplFileInfo $file */
+        foreach (new \RecursiveIteratorIterator($files) as $file) {
+            foreach ($file->getExtension() === 'php' ? self::declaredIn($file->getPathname()) : [] as $class) {
+                if (!str_starts_with($class, trim($namespace, '\\') . '\\')) {
+                    throw new ShapeException(\sprintf('%s declares %s, which is not in the namespace %s.', $file->getPathname(), $class, trim($namespace, '\\')));
+                }
+                if (!class_exists($class)) {
+                    throw new ShapeException(\sprintf('%s declares %s, but that class cannot be loaded. Check the autoloading: the file is named after the class, and `composer dump-autoload` has run.', $file->getPathname(), $class));
+                }
+                // One that has no attribute is not passed over: reading it says what is missing.
+                if (is_subclass_of($class, Shape::class)) {
+                    $found[] = $class;
+                }
             }
         }
+        $found = array_values(array_unique($found));
+        sort($found, \SORT_STRING);
         self::register(...$found);
 
         return $found;
+    }
+
+    /**
+     * The classes of a file that uses the attributes of a shape. Read from its text: a file can hold anything, a
+     * script included, and only what has a shape is loaded.
+     *
+     * @return list<string>
+     */
+    private static function declaredIn(string $file): array
+    {
+        $code = @file_get_contents($file);
+        if ($code === false) {
+            throw new ShapeException(\sprintf('%s cannot be read.', $file));
+        }
+        $tokens = array_values(array_filter(\PhpToken::tokenize($code), static fn(\PhpToken $token) => !$token->isIgnorable()));
+        $namespace = '';
+        $classes = [];
+        $isOfShapes = false;
+        foreach ($tokens as $index => $token) {
+            $next = $tokens[$index + 1] ?? null;
+            if ($token->is(\T_NAMESPACE) && $next?->is([\T_STRING, \T_NAME_QUALIFIED]) === true) {
+                $namespace = $next->text . '\\';
+            } elseif ($token->is(\T_CLASS) && $next?->is(\T_STRING) === true && ($tokens[$index - 1] ?? null)?->is(\T_DOUBLE_COLON) !== true) {
+                $classes[] = $namespace . $next->text;
+            } elseif ($token->is([\T_STRING, \T_NAME_QUALIFIED, \T_NAME_FULLY_QUALIFIED])) {
+                $isOfShapes = $isOfShapes || preg_match('/(^|\\\\)(LinkedShape|Property|Disallow)$/D', $token->text) === 1;
+            }
+        }
+
+        return $isOfShapes ? $classes : [];
     }
 
     /**

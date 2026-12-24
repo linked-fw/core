@@ -14,6 +14,8 @@ use Linked\Shape;
  */
 final readonly class Selection
 {
+    public int $depth;
+
     /**
      * @param NodeShape<TShape>                 $shape
      * @param list<Field>                       $fields
@@ -27,7 +29,9 @@ final readonly class Selection
         public ?int $offset = null,
         public array $orderBy = [],
         public bool $isOfComponent = false,
-    ) {}
+    ) {
+        $this->depth = Depth::above(...$fields);
+    }
 
     /**
      * The same with some of it changed; what is null stays.
