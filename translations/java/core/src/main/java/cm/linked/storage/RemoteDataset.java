@@ -6,6 +6,7 @@ import cm.linked.wire.Json;
 import cm.linked.wire.JsonReader;
 import java.io.IOException;
 import java.lang.System.Logger.Level;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -40,6 +41,8 @@ import java.util.function.Function;
  * the url and nowhere else. No message and no string form of anything here has the token.
  */
 public final class RemoteDataset implements Dataset {
+
+    private static final Set<String> WRITES = Set.of("createQuery", "updateQuery", "deleteQuery", "graphQuery");
 
     private static final String PACKAGE = "@_linked/server";
     private static final QueryFeature[] ALWAYS = {
@@ -266,6 +269,10 @@ public final class RemoteDataset implements Dataset {
                 "RemoteDataset: the data server at " + url + " answered " + method + " with " + status
                         + (code == null ? "" : " (" + code + ")") + (detail == null ? "" : ": " + shortened(detail)),
                 given);
+        if (status == 400 && arguments.length > 0 && arguments[0].contains("\"keepIncoming\":true")) {
+            message += " A data server does not let a client replace a stored shape, so ShapeSync cannot write through "
+                    + "one; give it a dataset that is not behind a server.";
+        }
         if (status == 401 || status == 403) {
             throw new RemoteDatasetUnauthorizedException(message, url, status, code, own);
         } else if (ping && (NOT_THERE.contains(status) || noJson != null || text.isEmpty())) {
@@ -293,23 +300,23 @@ public final class RemoteDataset implements Dataset {
             // The timeout of a request ends with its headers; this one is for all of the answer.
             return answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            throw unreachable(method, "no answer within " + timeout.toMillis() + " ms");
+            throw unreachable(method, "no answer within " + timeout.toMillis() + " ms" + outcome(method));
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
             if (cause instanceof java.net.http.HttpTimeoutException) {
-                throw unreachable(method, "no answer within " + timeout.toMillis() + " ms");
+                throw unreachable(method, "no answer within " + timeout.toMillis() + " ms" + outcome(method));
             }
             String problem = cause instanceof IOException && cause.getMessage() != null
                     ? cause.getMessage()
                     : cause.getClass().getSimpleName();
             if (begun.get()) {
                 throw unreachable("RemoteDataset: the answer of the data server at " + url + " broke off (" + method
-                        + "): " + problem);
+                        + "): " + problem + outcome(method));
             }
-            throw unreachable(method, problem);
+            throw unreachable(method, cause instanceof ConnectException ? problem : problem + outcome(method));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw unreachable(method, "the thread was interrupted");
+            throw unreachable(method, "the thread was interrupted" + outcome(method));
         } finally {
             answer.cancel(true);
         }
@@ -351,6 +358,13 @@ public final class RemoteDataset implements Dataset {
 
     private RemoteDatasetUnreachableException unreachable(String method, String problem) {
         return unreachable("RemoteDataset: cannot reach the data server at " + url + " (" + method + "): " + problem);
+    }
+
+    /** Without an answer nobody here knows whether the server did what it was asked. */
+    private static String outcome(String method) {
+        return WRITES.contains(method)
+                ? ". Whether it was written is not known: read it back before you send it again."
+                : "";
     }
 
     private RemoteDatasetUnreachableException unreachable(String message) {

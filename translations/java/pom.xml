@@ -22,6 +22,7 @@
   <modules>
     <module>core</module>
     <module>processor</module>
+    <module>examples</module>
     <module>conformance</module>
   </modules>
 
@@ -43,6 +44,11 @@
       <dependency>
         <groupId>cm.linked</groupId>
         <artifactId>linked-processor</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>cm.linked</groupId>
+        <artifactId>linked-examples</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

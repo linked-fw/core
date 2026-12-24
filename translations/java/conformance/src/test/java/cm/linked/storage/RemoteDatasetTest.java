@@ -11,12 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cm.linked.conformance.TestServer;
 import cm.linked.conformance.TestServer.Answer;
+import cm.linked.fixtures.notes.Topic_;
 import cm.linked.fixtures.people.Metric_;
 import cm.linked.fixtures.people.Person;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.query.AnswerException;
 import cm.linked.query.Query;
 import cm.linked.query.Row;
+import cm.linked.shape.ShapeSync;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -149,6 +151,7 @@ class RemoteDatasetTest {
                     assertThrows(RemoteDatasetUnreachableException.class, () -> Person_.create(p -> p.name("Moa"))
                             .exec(dataset));
             assertEquals(0, lost.status());
+            assertTrue(lost.getMessage().contains("Whether it was written is not known"), lost.getMessage());
             assertEquals(1, seen.get());
         }
     }
@@ -222,6 +225,18 @@ class RemoteDatasetTest {
             assertTrue(assertThrows(TransactionEndedException.class, transaction::rollback)
                     .getMessage()
                     .contains("may or may not have been committed"));
+        }
+    }
+
+    @Test
+    void saysThatShapesCannotBeSyncedOneByOneThroughAServer() {
+        try (TestServer server = new TestServer(request -> request.body().contains("keepIncoming")
+                ? new Answer(400, Map.of(), "{\"error\":\"keepIncoming is not allowed\"}")
+                : new Answer(200, Map.of(), "[]"))) {
+            ShapeSync.Task task = ShapeSync.to(new RemoteDataset(server.url())).one(Topic_.SHAPE);
+            String problem =
+                    assertThrows(RemoteDatasetException.class, task::run).getMessage();
+            assertTrue(problem.contains("ShapeSync cannot write through one"), problem);
         }
     }
 

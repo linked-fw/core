@@ -1,0 +1,4 @@
+# What StandIn knows: a query, and below it the answer.
+
+{"v":"1.10","shape":"https://linked.cm/shape/bikes/Repair","op":"select","requires":["groupBy","max"],"fields":[{"finishedOn":{"customKey":"day"}},{"value":["count",{"@path":""}],"customKey":"repairs"},{"value":["max",{"@path":"minutes"}],"customKey":"longest"}],"where":{"finishedOn":{">=":{"@date":"2026-03-01T00:00:00.000Z"}}},"groupBy":["day"],"groupOrderBy":[{"field":"day","direction":"DESC"}]}
+[{"day":{"__dt":"2026-03-04T00:00:00.000Z"},"repairs":3,"longest":95},{"day":{"__dt":"2026-03-02T00:00:00.000Z"},"repairs":1,"longest":40}]

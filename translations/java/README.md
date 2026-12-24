@@ -1,14 +1,173 @@
 # Linked for Java
 
-Declare the shapes of your data as interfaces, and write queries that the compiler checks. A query is a value; its
-`toJson()` is DSL-JSON 1.10, byte for byte what `@_linked/core` writes, so any Linked server can run it.
+Declare the shapes of your data as interfaces, and write queries that the compiler checks. A query goes to the data
+server that keeps its shape, and the answer comes back as your own types. What is sent is DSL-JSON 1.10, byte for byte
+what the TypeScript library `@_linked/core` writes.
+
+**1. The words of your data**, in one class. They are plain constants, so annotations can use them.
 
 ```java
-Person_.select(p -> fields(p.name, p.friends().name))
-        .where(p -> p.name.eq("Semmy").and(p.friends().some(f -> f.name.eq("Moa"))))
-        .orderBy(p -> p.name)
-        .limit(10)
-        .toJson();
+/** The words that the data of the shop is written with. */
+@LinkedOntology(name = "shop", suggestedPrefix = "shop", data = "shop.ttl")
+public final class Shop {
+
+    public static final String NAMESPACE = "https://acme.example/shop/";
+
+    public static final String Customer = NAMESPACE + "Customer";
+    public static final String Address = NAMESPACE + "Address";
+    public static final String Bike = NAMESPACE + "Bike";
+    public static final String Brand = NAMESPACE + "Brand";
+    public static final String Repair = NAMESPACE + "Repair";
+
+    public static final String name = NAMESPACE + "name";
+    public static final String email = NAMESPACE + "email";
+    public static final String address = NAMESPACE + "address";
+    public static final String street = NAMESPACE + "street";
+    public static final String postcode = NAMESPACE + "postcode";
+    public static final String owns = NAMESPACE + "owns";
+    public static final String kind = NAMESPACE + "kind";
+    public static final String brand = NAMESPACE + "brand";
+    public static final String bike = NAMESPACE + "bike";
+    public static final String minutes = NAMESPACE + "minutes";
+    public static final String finishedOn = NAMESPACE + "finishedOn";
+
+    /** A term, or anything else in this namespace, as a node. */
+    public static Ref ns(String term) {
+        return Ref.of(NAMESPACE + term);
+    }
+
+    private Shop() {}
+}
+```
+
+**2. The shapes**, one interface for each, with what their values must be.
+
+```java
+/** Someone who brings bikes. */
+@LinkedShape(targetClass = Shop.Customer)
+public interface Customer extends Shape {
+
+    @LiteralProperty(path = Shop.name, required = true, minLength = 2, maxLength = 80)
+    String name();
+
+    @LiteralProperty(path = Shop.email, pattern = "^[^@\\s]+@[^@\\s]+$")
+    String email();
+
+    /** Part of the customer, and deleted with it. */
+    @ObjectProperty(path = Shop.address, contains = true)
+    Address address();
+
+    @ObjectProperty(path = Shop.owns)
+    Set<Bike> bikes();
+}
+```
+
+```java
+/** Where a customer lives. */
+@LinkedShape(targetClass = Shop.Address)
+public interface Address extends Shape {
+
+    @LiteralProperty(path = Shop.street, required = true)
+    String street();
+
+    @LiteralProperty(path = Shop.postcode, required = true, pattern = "^\\d{4} [A-Z]{2}$")
+    String postcode();
+}
+```
+
+[Bike](examples/src/main/java/com/acme/bikes/Bike.java) allows a `kind` from a list and a `brand` that is an IRI, and
+[Repair](examples/src/main/java/com/acme/bikes/Repair.java) between 5 and 480 `minutes`.
+
+**3. Where the data is**, said once. Here repairs are in the workshop, and everything else is in the main database.
+
+```java
+static void connect(String config, Map<String, String> variables) {
+    Map<String, Dataset> datasets = DatasetsConfig.parse(config, variables).loadStores();
+    LinkedStorage.setDefaultDataset(datasets.get("main"));
+    LinkedStorage.setDatasetForShapes(datasets.get("workshop"), Repair_.SHAPE);
+}
+```
+
+**4. Ask.** `Customer_` is generated from `Customer`. The rows are customers with what you selected.
+
+```java
+void listCargoBikers() {
+    List<Customer> customers = Customer_.select(c -> fields(c.name, c.address().postcode, c.bikes().name))
+            .where(c -> c.bikes().some(b -> b.kind.eq("cargo")))
+            .orderBy(c -> c.name)
+            .exec();
+
+    for (Customer customer : customers) {
+        out.println(customer.name() + " in " + customer.address().postcode());
+        customer.bikes().forEach(bike -> out.println("  " + bike.name()));
+    }
+}
+```
+
+A row can also be a record of your own:
+
+```java
+record Workload(LocalDate day, long repairs, int longest) {}
+
+void showWorkload() {
+    List<Workload> days = Repair_.select(r -> fields(
+                    r.finishedOn.as("day"),
+                    count().as("repairs"),
+                    r.minutes.max().as("longest")))
+            .where(r -> r.finishedOn.gte(LocalDate.of(2026, 3, 1)))
+            .groupBy("day")
+            .orderBy("day", DESC)
+            .as(Workload.class)
+            .exec();
+
+    days.forEach(day ->
+            out.println(day.day() + ": " + day.repairs() + " done, the longest in " + day.longest() + " minutes"));
+}
+```
+
+**5. Write.** Data is checked before it is sent, and the exception lists every problem.
+
+```java
+Ref register() {
+    Customer moa = Customer_.create(c -> c.name("Moa")
+                    .email("moa@acme.example")
+                    .address(a -> a.street("Kade 1").postcode("1011 AB"))
+                    .bikes(ref("https://acme.example/bikes/7")))
+            .exec();
+    return Ref.of(moa.id());
+}
+
+void changeAndDelete(Ref customer) {
+    Customer_.update((c, old) -> c.name(old.name.concat(" Berg")).unsetEmail())
+            .forId(customer)
+            .exec();
+    Customer_.delete(customer).exec();
+}
+
+void refuseAWrongPostcode() {
+    try {
+        Customer_.create(c -> c.name("J").address(a -> a.street("Kade 2").postcode("1011")));
+    } catch (InvalidDataException e) {
+        out.println(e.getMessage());
+    }
+}
+```
+
+This is the app in [`examples`](examples). It runs without a data server, as two small servers in it stand in for them:
+
+```bash
+./mvnw -q package -DskipTests && java -jar examples/target/linked-examples-0.1.0-SNAPSHOT.jar
+```
+
+```text
+Jinx in 1012 CD
+  Big Blue
+  Night Train
+2026-03-04: 3 done, the longest in 95 minutes
+2026-03-02: 1 done, the longest in 40 minutes
+Registered https://acme.example/data/customer-1
+'name' must have at least 2 character(s); got 1.
+'postcode' must match ^\d{4} [A-Z]{2}$; got "1011".
 ```
 
 Java 17 or later, no dependencies at run time.
@@ -39,6 +198,31 @@ compiler plugin (in Gradle: `implementation` and `annotationProcessor`):
 </plugin>
 ```
 
+## Ontologies
+
+An ontology is a final class with a `String` constant for each term, as `Shop` above. Its name in the data is the text;
+the constant is named after the term, with `_` behind a word that Java reserves (`Shacl.class_`). `ns("…")` gives a node
+to use in a query:
+
+```java
+Person_.select(p -> p.name).where(p -> p.rdfType().eq(ref(Schema.Person)));
+Person_.select(p -> p.name).where(p -> p.rdfType().eq(Schema.ns("Person")));
+```
+
+`@LinkedOntology` registers the class, so that `Ontologies.registered()` lists it, with its terms and its Turtle files.
+`Rdf`, `Rdfs`, `Xsd`, `Shacl`, `Owl`, `Prov`, `Sd` and `LinkedCore` come with the library.
+
+**Prefixes** are one map for each application, and it starts empty. A `suggestedPrefix` is only a suggestion: nothing
+uses it until you load it.
+
+```java
+Prefix.load(Map.of("schema", Schema.NAMESPACE, "acme", "https://acme.example/"));
+Person_.select(p -> p.name).forId("acme:moa");
+```
+
+An id given as a text, `forId("acme:moa")`, may use a prefix. Ids inside data may not: `ref(…)` takes a full IRI, and
+`iri(…)` also a prefixed name.
+
 ## Shapes
 
 Name the package once, in `package-info.java`. The name decides the IRIs of its shapes.
@@ -48,38 +232,64 @@ Name the package once, in `package-info.java`. The name decides the IRIs of its 
 package com.acme.crm;
 ```
 
-A shape is an interface, and a property is a method. The Java type gives the datatype and how many values there can be.
+A shape is an interface, and a property is a method. The Java type gives the datatype and how many values there can be;
+`Set` and `List` say many, and a `List` keeps its order. As in `@_linked/core` there are two annotations,
+`@LiteralProperty` and `@ObjectProperty`, each with the options that make sense for it, so your editor suggests no
+`maxLength` for a relation. The examples below use this shape:
 
 ```java
-@LinkedShape(targetClass = "https://acme.example/Person")
+@LinkedShape(targetClass = Schema.Person)
 public interface Person extends Shape {
 
-    @LiteralProperty(path = "https://acme.example/name", required = true, maxLength = 80)
+    @LiteralProperty(path = Schema.name, required = true, maxLength = 80)
     String name();
 
-    @LiteralProperty(path = "https://acme.example/hobby")
+    @LiteralProperty(path = Schema.hobby)
     String hobby();
 
-    @LiteralProperty(path = "https://acme.example/birthDate")
+    @LiteralProperty(path = Schema.nickName)
+    Set<String> nickNames();
+
+    @LiteralProperty(path = Schema.age, minInclusive = 0)
+    Integer age();
+
+    @LiteralProperty(path = Schema.status, in = {"active", "inactive", "archived"})
+    String status();
+
+    @LiteralProperty(path = Schema.isRealPerson)
+    Boolean isRealPerson();
+
+    @LiteralProperty(path = Schema.birthDate)
     LocalDate birthDate();
 
-    @ObjectProperty(path = "https://acme.example/bestFriend")
+    @LiteralProperty(path = Schema.lastSeen)
+    Instant lastSeen();
+
+    @ObjectProperty(path = Schema.bestFriend)
     Person bestFriend();
 
-    @ObjectProperty(path = "https://acme.example/friend")
-    Set<Person> friends();
+    @ObjectProperty(path = Schema.knows)
+    Set<Person> knows();
+
+    @ObjectProperty(path = Schema.pet)
+    Set<Pet> pets();
+
+    @LiteralProperty(path = Schema.favourite)
+    List<String> favourites();
 }
 ```
 
+A shape can extend another one, and narrow what it inherits:
+
 ```java
-@LinkedShape(targetClass = "https://acme.example/Employee")
+@LinkedShape(targetClass = Schema.Employee)
 public interface Employee extends Person {
 
-    @LiteralProperty(path = "https://acme.example/department")
+    @LiteralProperty(path = Schema.department)
     String department();
 
-    // Narrows the inherited relation. Repeat pattern, lengths, ranges and in: those are not inherited.
-    @ObjectProperty(path = "https://acme.example/bestFriend")
+    // Repeat pattern, lengths, ranges and in when you override: those are not inherited.
+    @ObjectProperty(path = Schema.bestFriend)
     @Override
     Employee bestFriend();
 }
@@ -87,7 +297,8 @@ public interface Employee extends Person {
 
 The interfaces only declare; you do not implement them. For each, the processor generates a model, `Person_`, and
 lists the shape in `META-INF/services`, where the library finds it. A declaration that makes no sense is a compile error
-at the line that causes it. `@Property` lists what each Java type means and all other options.
+at the line that causes it. `contains = true` marks a part that is deleted with its owner. The documentation of the two
+annotations lists what each Java type means and all other options.
 
 A shape that is not found is an error at its first query, in two setups:
 
@@ -95,29 +306,152 @@ A shape that is not found is an error at its first query, in two setups:
   cm.linked.shape.ShapeProvider with com.acme.crm.Person_.Provider;`.
 - **Jars merged into one** must merge the services files too: the `ServicesResourceTransformer` of the Shade plugin.
 
-## Queries
+## Where the data is
 
-In a model, literals are fields and relations are methods, so that a shape can refer to itself: `p.name`,
-`p.bestFriend().name`, `p.friends().friends().name`. The examples import `cm.linked.query.Linked.*` and
-`cm.linked.query.Order.*` statically.
-
-**Select.** Several fields go in `fields(…)`, or in a function each. `as` names one.
+`LinkedStorage` sends each query to the dataset of its shape: the one set for the nearest shape it extends, itself
+included, and else the default one.
 
 ```java
-Person_.select(p -> fields(
-        p.name,
-        p.birthDate.year().as("born"),
-        p.friends().size().as("friendCount"),
-        p.friends().where(f -> f.hobby.eq("Chess")).select(f -> f.name).orderBy(f -> f.name, DESC).limit(5).as("players"),
-        p.friends().as(Employee_.SHAPE).department));
-Person_.select(p -> fields(p.name, p.bestFriend().name));
-Person_.selectAll();
+LinkedStorage.setDefaultDataset(new RemoteDataset("https://data.acme.example", System.getenv("DATA_TOKEN")));
+LinkedStorage.setDatasetForShapes(new RemoteDataset("https://hr.acme.example"), Employee_.SHAPE);
+
+List<Person> people = Person_.select(p -> p.name).exec();                             // waits for the answer
+CompletableFuture<List<Person>> later = Person_.select(p -> p.name).execAsync();      // does not
+List<Person> here = Person_.select(p -> p.name).exec(dataset);                        // this dataset, whatever is set
 ```
 
-**One node, or some.** An id is a full IRI, or a prefixed name after `Prefix.add`.
+**Nothing is sent before `exec`.** A query is a value; printing it shows its JSON. Generated models and queries carry
+`@CheckReturnValue`, so Error Prone, SpotBugs and IntelliJ IDEA warn about one that is made and dropped.
+
+**From a file.** What changes per deployment can be in `linked.backend.datasets.json`, the file that the TypeScript
+library reads too:
+
+```json
+{
+  "_": "Where the data is. Which shapes are kept where is said in BikeShop.",
+  "datasets": {
+    "main": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {"url": "${MAIN_URL}", "token": "${MAIN_TOKEN:-}"}
+    },
+    "workshop": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {"url": "${WORKSHOP_URL}", "token": "${WORKSHOP_TOKEN:-}"}
+    }
+  }
+}
+```
 
 ```java
-Person_.select(p -> p.name).forId("https://acme.example/moa");
+DatasetsConfig config = DatasetsConfig.parse(Files.readString(Path.of("linked.backend.datasets.json")), System.getenv());
+Map<String, Dataset> datasets = config.loadStores();
+LinkedStorage.setDefaultDataset(datasets.get("main"));
+```
+
+`${NAME}` is a variable, `${NAME:-text}` has a default, and a key that starts with `_` is a comment. The `store` above
+means `RemoteDataset`; give other ones to `loadStores(Map.of("acme/Archive", entry -> …))`. No class is ever loaded by a
+name in the file.
+
+**Headers for each request**, such as a token of the user who asks:
+
+```java
+RemoteDataset forUsers = RemoteDataset.builder("https://data.acme.example")
+        .token(System.getenv("DATA_TOKEN"))
+        .timeout(Duration.ofSeconds(10))
+        .headers(address -> Map.of("X-User", "moa"))
+        .build();
+```
+
+A `RemoteDataset` sends a request once and follows no redirect. Neither the token nor what `headers` gave is in a message
+or a log.
+
+**Another store** implements `Dataset`: `readQuery`, `createQuery`, `updateQuery` and `deleteQuery` get the query, whose
+`toJson()` is what to run, and answer with what `Dataset.parse(json)` gives.
+
+### When it goes wrong
+
+| Exception | Means |
+| --- | --- |
+| `RemoteDatasetUnreachableException` | No answer, or half of one. **A write may have been done all the same**: read it back before you repeat it. |
+| `RemoteDatasetUnauthorizedException` | The server does not know you (401) or does not allow it (403). |
+| `RemoteDatasetException` | The server refuses the query. `status()`, `code()` and `detail()` say why. |
+| `AnswerException` | The answer does not fit the query. `field()` names what is wrong. An answer that is missing is never read as an empty one. |
+
+**What a data server does differently** from a store you own:
+
+- A create with an id of your choice, `p.withId(…)`, is answered with 403, as an application may not choose ids there.
+- `update(…).forId(id)` of a node that does not exist answers with a row all the same.
+- `deleteWhere` and `deleteAll` do not know how many nodes they deleted: the `count()` of their result is 0, whatever they did.
+- Grouped queries and `min` and `max` depend on the store behind the server, which answers 501 when it has none of it.
+- `ShapeSync` cannot store shapes through it (400): see [Shapes as data](#shapes-as-data).
+
+### Transactions
+
+```java
+LinkedStorage.transaction(tx -> {
+    Person_.delete("https://acme.example/moa").exec(tx);
+    Person_.create(p -> p.name("Moa")).exec(tx);
+});
+```
+
+It commits when the code returns and rolls back when it throws. `LinkedStorage.begin()` gives one to `commit()` yourself;
+it can be used in `try (…)`, and rolls back when it was not committed. The queries go to the datasets of their shapes, each
+with a transaction of its own.
+
+- **In a dataset without transactions the queries run at once** and stay, also when a later one fails. A warning says so
+  the first time. Whether a server has them is what its `ping` says.
+- When a commit gets no answer, `state()` is `UNKNOWN`, and `commit()` says so: all of it was written, or nothing. Read it
+  back before you do it again.
+
+## Results
+
+`exec()` gives a `List` for a select, an `Optional` for `forId` and `one()`, a `long` for `count()`, a `boolean` for
+`exists()`, what was written for a create or an update of one node, and a `DeleteResult` for a delete.
+
+```java
+for (Person person : Person_.select(p -> fields(p.name, p.birthDate, p.knows().name)).exec()) {
+    LocalDate born = person.birthDate();          // null when there is none
+    for (Person friend : person.knows()) {
+        System.out.println(person.name() + " (" + born + ") knows " + friend.name());
+    }
+}
+```
+
+A row implements your interface. **A property that was not selected throws** and says so; it is never `null`. A row can be
+used as a node in the next query: `where(p -> p.bestFriend().eq(person))`.
+
+For fields with names of your own, or fewer than a shape has, give a record. Its components are the names of the fields,
+and it is checked before anything is sent. Without one, a grouped select gives rows to read by name.
+
+```java
+record Card(String id, String name, int friends) {}
+List<Card> cards = Person_.select(p -> fields(p.name, p.knows().size().as("friends"))).as(Card.class).exec();
+```
+
+A record component can be `Optional<String>` where a value can be missing. Dates are `LocalDate`, `Instant`,
+`OffsetDateTime` or `ZonedDateTime`, as the shape says. **A `LocalDate` is that day in every time zone.** A number that
+does not fit its type is an error, and a decimal stays exact.
+
+## Query examples
+
+In the order of the [README of `@_linked/core`](https://github.com/linked-fw/core#query-examples). In a model, literals are fields
+and relations are methods, so that a shape can refer to itself: `p.name`, `p.bestFriend().name`,
+`p.knows().knows().name`. The examples import `cm.linked.query.Linked.*`, `cm.linked.query.Expr.*` and
+`cm.linked.query.Order.*` statically, and need `.exec()` to run.
+
+#### Basic selection
+
+```java
+Person_.select(p -> p.name);
+Person_.select(p -> p.knows());
+Person_.select(p -> fields(p.birthDate, p.name));
+Person_.select(p -> p.isRealPerson);
+```
+
+#### Target a specific subject
+
+```java
+Optional<Person> moa = Person_.select(p -> p.name).forId("https://acme.example/moa").exec();
 Person_.select(p -> p.name).forIds(ref("https://acme.example/moa"), ref("https://acme.example/jinx"));
 Person_.exists("https://acme.example/moa");
 ```
@@ -125,100 +459,275 @@ Person_.exists("https://acme.example/moa");
 **`forIds` with an empty collection reads every node**, as in the TypeScript library. Check for it before you pass a list
 of ids that can be empty.
 
-**Conditions.** A path only has the methods its type allows: a string has `startsWith`, a set of nodes `some`, `every` and
-`none`.
+#### Multiple paths and nested paths
 
 ```java
-Person_.select(p -> p.name)
-        .where(p -> p.hobby.oneOf("Chess", "Go").or(p.hobby.isNotDefined()))
-        .minus(Employee_.SHAPE);
-Person_.select().where(p -> p.friends().every(f -> f.birthDate.lt(LocalDate.of(2000, 1, 1)))).count();
+Person_.select(p -> fields(p.name, p.knows(), p.bestFriend().name));
+Person_.select(p -> p.knows().bestFriend().name);
 ```
 
-A second `where` adds to the first, here and on updates and deletes; in `@_linked/core` it replaces it.
+#### Sub-queries
 
-**Groups.**
+```java
+Person_.select(p -> p.knows().select(f -> f.name));
+Person_.selectAll();
+Person_.select(p -> p.knows().selectAll());
+Person_.select(p -> p.knows().where(f -> f.hobby.eq("Chess")).select(f -> f.name).orderBy(f -> f.name, DESC).limit(5));
+```
+
+#### Where
+
+```java
+Person_.select().where(p -> p.name.eq("Semmy"));
+Person_.select().where(p -> p.bestFriend().eq(ref("https://acme.example/moa")));
+Person_.select().where(p -> p.hobby.oneOf("Chess", "Go"));
+```
+
+`equals` is `eq` here, as every Java object has an `equals` that compares the objects themselves.
+
+#### And / Or
+
+```java
+Person_.select(p -> p.knows().where(f -> f.name.eq("Moa").and(f.hobby.eq("Jogging"))));
+Person_.select(p -> p.knows().where(f -> f.name.eq("Jinx").or(f.hobby.eq("Jogging"))));
+Person_.select().where(p -> not(p.hobby.eq("Chess")));
+```
+
+#### Set filtering
+
+```java
+Person_.select().where(p -> p.knows().name.eq("Moa"));                            // some friend, without saying it
+Person_.select().where(p -> p.knows().some(f -> f.name.eq("Moa")));
+Person_.select().where(p -> p.knows().every(f -> f.name.eq("Moa").or(f.name.eq("Jinx"))));
+Person_.select().where(p -> p.knows().none(f -> f.hobby.eq("Chess")));
+```
+
+**Inside `some`, `every`, `none` and `where`, every path starts at the member.** `p.knows().some(f -> f.name.eq(p.name))`
+compares the name of the friend with itself. A select sends it like that, as the TypeScript library does; an update or a
+delete refuses it.
+
+#### Outer where
+
+```java
+Person_.select(p -> p.knows()).where(p -> p.name.eq("Semmy")).where(p -> p.age.gt(18));   // both must hold
+```
+
+#### Counting
+
+```java
+long total = Person_.count().exec();                                       // how many people
+Person_.select().where(p -> p.name.eq("Semmy")).count();
+Person_.select(p -> fields(p.name, p.knows().size().as("friends")));       // how many each of them knows
+```
+
+#### Grouping and aggregates
 
 ```java
 Person_.select(p -> fields(p.hobby.as("hobby"), count().as("people")))
+        .where(p -> p.name.isDefined())
         .groupBy("hobby")
         .having("people", n -> n.gt(1))
         .orderBy("people", DESC);
+Person_.select(p -> fields(p.bestFriend().as("friend"), p.birthDate.max().as("youngest"), p.hobby.countDistinct().as("hobbies")))
+        .groupBy("friend");
 ```
 
-What is no key needs an aggregate: `count()`, `min()`, `max()` or `countDistinct()`. There is no sum or average: the
-query language of Linked has none.
+What is no key needs an aggregate: `count()`, `min()`, `max()`, `size()` or `countDistinct()`. There is no sum or average:
+the query language of Linked has none.
+
+#### Node types
+
+`$type()` is `rdfType()` here.
 
 ```java
-Person_.select(p -> fields(
-                p.hobby.as("hobby"),
-                p.birthDate.max().as("youngest"),
-                p.bestFriend().countDistinct().as("friends")))
-        .groupBy("hobby");
+Person_.select(p -> fields(p.name, p.rdfType()));
+Person_.select(p -> fields(p.rdfType().as("kind"), count().as("people"))).groupBy("kind");
+Person_.select().where(p -> p.rdfType().eq(ref(Schema.Employee))).exists();
 ```
 
-**Changes.** Data is checked against the shape when the query is made; the exception lists every problem. Setting `null`
-clears a property, as `unsetHobby()` does; a required one only with `forceUnset("name")`. In `update` a second parameter
-reads the present values.
+#### Triples reads (no shape)
 
 ```java
-Person_.create(p -> p.name("Moa").bestFriend(f -> f.name("Jinx")).friends(ref("https://acme.example/semmy")));
-Person_.update(p -> p.addFriends(ref("https://acme.example/moa")).unsetHobby()).forId("https://acme.example/semmy");
-Person_.update((p, old) -> p.name(old.name.ucase())).where(p -> p.hobby.eq("Chess"));
-Person_.deleteWhere(p -> p.name.eq("Moa"));
+List<Triple> said = Triples.forNode(ref("https://acme.example/moa")).limit(100).exec();
+Triples.toNode(ref("https://acme.example/moa")).from(Graphs.allOntologies);
+Triples.ofPredicate(ref(Schema.knows)).from("https://acme.example/graph/people");
+TripleTerms.predicates(ref(Schema.name), ref(Schema.hobby)).from("https://acme.example/graph/people");
 ```
 
-**Who asks.** A context is filled in where the query runs. `user.withValue(…)` gives it a node here, or a lookup such as
-`() -> session.user()`; a query `forId(user)` is then for that node.
+#### Custom result formats
+
+```java
+record Friendly(boolean isMoa, int friends) {}
+Person_.select(p -> fields(p.name.eq("Moa").as("isMoa"), p.knows().size().as("friends"))).as(Friendly.class);
+```
+
+#### Computed expressions
+
+```java
+Person_.select(p -> fields(p.name, p.name.strlen().as("length")));
+Person_.select(p -> fields(p.age.times(12).as("months"), p.age.plus(10).times(2).as("double")));   // (age + 10) * 2
+Person_.select(p -> fields(p.name.ucase().as("shout"), p.name.concat(" says hello").as("greeting")));
+Person_.select(p -> p.birthDate.year().as("born"));
+```
+
+| Type | Methods |
+| --- | --- |
+| Number | `plus`, `minus`, `times`, `divide`, `abs`, `round`, `ceil`, `floor`, `power` |
+| Text | `concat`, `contains`, `startsWith`, `endsWith`, `substr`, `before`, `after`, `replace`, `ucase`, `lcase`, `strlen`, `encodeForUri`, `matches` |
+| Date | `year`, `month`, `day`, `hours`, `minutes`, `seconds`, `timezone`, `tz` |
+| Condition | `and`, `or`, `not` |
+| Every value | `eq`, `neq`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `defaultTo` |
+| Number, text and date | `gt`, `gte`, `lt`, `lte`, `min`, `max`, `countDistinct` |
+| Kind of value | `str`, `iri`, `isIri`, `isLiteral`, `isBlank`, `isNumeric`, `lang`, `datatype` |
+| Hash | `md5`, `sha256`, `sha512` |
+| One node | `eq`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `str`, `isIri`, `isBlank`, `rdfType`, `as`, `select`, `selectAll`, `preloadFor` |
+| Several nodes | `some`, `every`, `none`, `eq`, `size`, `where`, `rdfType`, `as`, `select`, `selectAll`, `preloadFor` |
+
+#### Expressions in where
+
+```java
+Person_.select(p -> p.name).where(p -> p.name.strlen().gt(5));
+Person_.select(p -> p.name).where(p -> p.age.plus(10).lt(100).and(p.bestFriend().name.strlen().gt(3)));
+Person_.update(p -> p.status("archived")).where(p -> p.age.plus(10).gt(65));
+```
+
+#### `Expr`
+
+```java
+Person_.update(p -> p.lastSeen(now())).forId("https://acme.example/moa");
+Person_.select(p -> ifThen(p.age.gt(18), "adult", "minor").as("label"));
+Person_.select(p -> firstDefined(p.name, p.hobby, val("Unknown")).as("display"));
+```
+
+#### Cast to a sub shape
+
+```java
+Person_.select(p -> p.pets().as(Dog_.SHAPE).guardDogLevel);
+```
+
+#### Minus
+
+```java
+Person_.select(p -> p.name).minus(Employee_.SHAPE);                      // no employees
+Person_.select(p -> p.name).minus(p -> p.hobby);                         // no hobby
+Person_.select(p -> p.name).minus(p -> fields(p.hobby, p.nickNames));    // not both of these
+Person_.select(p -> p.name).minus(p -> p.bestFriend().name);
+Person_.select(p -> p.name).minus(p -> p.hobby.eq("Chess"));
+Person_.select(p -> p.name).minus(p -> p.isBlank());
+```
+
+#### Sorting, limiting, one
+
+```java
+Person_.select(p -> p.name).orderBy(p -> p.name).limit(20).offset(40);
+Person_.select(p -> p.name).orderBy(p -> fields(p.age, p.name), DESC);
+Optional<Person> first = Person_.select(p -> p.name).one().exec();
+```
+
+#### Ordered lists
+
+A `List` in a shape is written and read as a whole, in its order.
+
+```java
+Person_.create(p -> p.name("Moa").favourites("tea", "chess"));
+Person_.select(p -> p.favourites);
+```
+
+#### Query context
+
+A context is filled in where the query runs, or here with `withValue`: a node, or a lookup such as `() -> session.user()`.
 
 ```java
 Context user = Context.named("user").withValue(ref("https://acme.example/moa"));
-Person_.select(p -> p.name).where(p -> p.bestFriend().eq(user).or(p.name.eq(user.as(Person_.SHAPE).name)));
+Person_.select(p -> p.name).where(p -> p.bestFriend().eq(user));
+Person_.select(p -> p.name).where(p -> p.name.eq(user.as(Person_.SHAPE).name));
 ```
 
-A property of a context can only be read when the context has a value here. **Compare ids where you can**,
-`p.bestFriend().eq(user)`: the server now looks `name` up on the shape that is queried, not on that of the context. When
-the two differ, it may refuse the query or read another property.
+A property of a context can only be read when the context has a value here. **Compare ids where you can**: the server looks
+`name` up on the shape that is queried, not on that of the context. When the two differ, it may refuse the query or read
+another property.
 
-**Shapes known at run time.** `DynamicShape` offers the same queries by label.
+#### Preload
 
 ```java
-DynamicShape.of("https://linked.cm/shape/acme-crm/Person")
-        .select(p -> fields(p.string("name"), p.nodes("friends").strings("name")));
+var card = Person_.select(p -> fields(p.name, p.hobby));
+Person_.select(p -> fields(p.hobby, p.bestFriend().preloadFor(card)));
+```
+
+#### Create
+
+```java
+Person made = Person_.create(p -> p.name("Moa").bestFriend(f -> f.name("Jinx")).knows(ref("https://acme.example/semmy"))).exec();
+```
+
+#### Update
+
+```java
+Person_.update(p -> p.hobby("Chess").unsetStatus()).forId("https://acme.example/moa");
+Person_.update((p, old) -> p.age(old.age.plus(1)).hobby(old.bestFriend().name.ucase())).forId("https://acme.example/moa");
+Person_.update(p -> p.status("archived")).where(p -> p.status.eq("inactive"));
+Person_.update(p -> p.isRealPerson(true)).forAll();
+Person_.update(p -> p.knows(ref("https://acme.example/jinx"))).forId("https://acme.example/moa");      // only these
+Person_.update(p -> p.addKnows(ref("https://acme.example/jinx")).removeKnows(ref("https://acme.example/semmy")))
+        .forId("https://acme.example/moa");
+Person_.upsert(p -> p.name("Moa")).forId("https://acme.example/moa");
+```
+
+`old` reads the present values. Setting `null` clears a property, as `unsetHobby()` does; a required one only with
+`forceUnset("name")`.
+
+#### Delete
+
+```java
+Person_.delete("https://acme.example/moa");
+Person_.delete(ref("https://acme.example/moa"), ref("https://acme.example/jinx"));
+Person_.deleteWhere(p -> p.status.eq("inactive"));
+Person_.deleteAll();
+Shape_.delete(ref("https://acme.example/moa"));                          // whatever its types are
 ```
 
 ### Common mistakes
 
 | Instead of | Write | Why |
 | --- | --- | --- |
-| `p.friends.name`, `p.name()` | `p.friends().name`, `p.name` | A relation is a method, a literal or a list a field. |
+| `p.knows.name`, `p.name()` | `p.knows().name`, `p.name` | A relation is a method, a literal or a list a field. |
 | `p.name == "Moa"`, `p.name.equals("Moa")` | `p.name.eq("Moa")` | Java compares the path itself; the first two give a `boolean`, which is no condition. |
 | `a && b`, `!a` | `a.and(b)`, `a.not()` or `not(a)` | The same. |
-| `.where(p -> val(true))`, `p.active.and(p.friends().some(…))` | `p.active.eq(true).and(…)` | A boolean alone has no form in the JSON there. |
+| `.where(p -> p.isRealPerson)` | `p.isRealPerson.eq(true)` | A boolean alone has no form in the JSON everywhere. |
 | `p.name.eq("Dr. " + p.hobby)` | `p.name.eq(concat("Dr. ", p.hobby))` | A query cannot read a value while it is built. |
-| `p.friends().name.eq("Moa")` | `p.friends().some(f -> f.name.eq("Moa"))`, `p.friends().name.eq("Moa")` | Of several, say how many must match. |
-| `p.friends().where(…).size().gt(2)` | `some`, `every` or `none` with the condition | Only what is selected or sorted by keeps a filter. |
+| `p.knows().where(…).size().gt(2)` | `some`, `every` or `none` with the condition | Only what is selected or sorted by keeps a filter. |
 | `Person_.select().where(p -> p.eq(ref))` | `Person_.select().forId(ref)` | `forId` gives one node, `forIds` several. |
-| `forId("moa")` | `forId("https://acme.example/moa")` | An id is an IRI, or a prefixed name of a registered prefix. |
-| `p.friends().some(f -> f.name.eq(p.name))` | no form | **Inside `some`, `every`, `none` and `where` every path starts at the member**: this compares the friend's name with itself. A select sends it like that, as the TypeScript library does; an update or delete refuses it. |
+| `forId("moa")` | `forId("https://acme.example/moa")` | An id is an IRI, or a prefixed name of a loaded prefix. |
 
 **Patterns** mean what they mean in JavaScript, with one difference to know: a reference to a group that took no part
 matches nothing here, and the empty text there. So data for `^(a)?b\1$` may not be `"b"`, which JavaScript accepts.
 
-[FEATURES.md](FEATURES.md) has every feature: triples, named graphs, property paths, lists, field sets and more.
+Queries, field sets and descriptions of nodes never change: each method gives a new one, so they can be shared and built
+upon. [FEATURES.md](FEATURES.md) has every feature.
 
-## Run a query
+## Shapes known at run time
 
-Tell the library where the data is, once, when the application starts. `exec()` then waits for the answer and
-`execAsync()` does not.
+`DynamicShape` offers the same queries by label, for a shape that is registered.
 
 ```java
-LinkedStorage.setDefaultDataset(new RemoteDataset("https://data.acme.example", System.getenv("DATA_TOKEN")));
-List<Person> people = Person_.select(p -> p.name).exec();
+DynamicShape.of("https://linked.cm/shape/crm/Person")
+        .select(p -> fields(p.string("name"), p.nodes("knows").strings("name")));
 ```
 
-Queries, field sets and descriptions of nodes never change: each method gives a new one, so they can be shared and built
-upon.
+**A catalog** holds shapes that are read as data, for a host of several projects whose shapes share an IRI and differ.
+A query keeps the catalog it was made in, and the JSON never has it.
+
+```java
+static List<Row> names(String shapes) {
+    ShapeCatalog branch = ShapeCatalog.fromJson("project-1#main", shapes);
+    return branch.shape("https://acme.example/shape/Person").select("name").exec();
+}
+```
+
+`ShapeCatalog.withShapeCatalog(branch, () -> …)` makes `DynamicShape.of` look in the catalog too. That holds for the
+code inside and its thread only: what you start on another thread does not see it, so pass the catalog along. Generated
+models always mean their own shape, the built-in shapes always come from the library, and a shape that the catalog
+should have and does not is an error.
 
 ## Shapes as data
 
@@ -227,18 +736,19 @@ upon.
 ```java
 ShapeRegistry shapes = ShapeRegistry.global();
 shapes.all().forEach(shape -> System.out.println(shape.id() + " " + shape.labels()));
-shapes.shapesForClass("https://acme.example/Person");
+shapes.shapesForClass(Schema.Person);
 shapes.subShapes(Person_.SHAPE);
 ```
 
 `ShapeTurtle` writes shapes as SHACL; the same shapes always give the same text.
 
 ```java
-String turtle = new ShapeTurtle().prefix("ex", "https://acme.example/").write(Person_.SHAPE, Employee_.SHAPE);
+String turtle = new ShapeTurtle().prefix("schema", Schema.NAMESPACE).write(Person_.SHAPE, Employee_.SHAPE);
 ```
 
-`ShapeSync` stores them in a dataset, each with a hash, so that the next sync only writes what changed. It gives a task
-for each shape to write. Run them in turn, or side by side with `CompletableFuture`.
+`ShapeSync` stores them in a dataset that your application owns, each with a hash, so that the next sync only writes what changed. It gives a task
+for each shape to write. **It cannot write through a data server**, which lets no client replace a stored shape and answers
+400. A sync of whole shape graphs, which a server does take, is not in this library yet. Run them in turn, or side by side with `CompletableFuture`.
 
 ```java
 ShapeSync sync = ShapeSync.to(dataset);
@@ -277,6 +787,7 @@ JSON: `[{"id": "…", "shapeHash": "…"}]`.
 | --- | --- |
 | `core` | shapes, the query model, the JSON encoder |
 | `processor` | reads `@LinkedShape` and writes the models |
+| `examples` | the bike shop; never published |
 | `conformance` | the tests; never published |
 
 The tests write every case of the [wire contract](../contract) as a query and compare the bytes. `contract.lock.json`
