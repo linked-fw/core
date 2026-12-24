@@ -96,4 +96,30 @@ class ShapeSyncTest {
     void changesTheHashWithTheShape() {
         assertNotEquals(ShapeHash.of(BOX), ShapeHash.of(OTHER_BOX));
     }
+
+    /** An empty text says nothing, except as a value. */
+    @Test
+    void hashesNoEmptyTextsOfAShapeBuiltByHand() {
+        PropertyDefinition.Builder code = PropertyDefinition.literal("code").path("https://acme.example/code");
+        ShapeDefinition plain =
+                ShapeDefinition.builder(ACME, "Card").property(code).build();
+        PropertyDefinition.Builder empty = PropertyDefinition.literal("code")
+                .path("https://acme.example/code")
+                .name("")
+                .description("")
+                .flags("");
+        ShapeDefinition same = ShapeDefinition.builder(ACME, "Card")
+                .description("")
+                .displayName("")
+                .property(empty)
+                .build();
+        assertEquals(ShapeHash.of(plain), ShapeHash.of(same));
+        assertEquals(new ShapeTurtle().write(plain), new ShapeTurtle().write(same));
+        ShapeDefinition other = ShapeDefinition.builder(ACME, "Card")
+                .property(PropertyDefinition.literal("code")
+                        .path("https://acme.example/code")
+                        .defaultValue(""))
+                .build();
+        assertNotEquals(ShapeHash.of(plain), ShapeHash.of(other));
+    }
 }
