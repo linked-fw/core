@@ -38,6 +38,7 @@ export const valueFeatures = [
     wire('before-epoch', 'before 1970', () => Person.create({birthDate: new Date('1899-12-31T12:00:00Z')})),
     wire('early-year', 'years have four digits', () => Person.create({birthDate: new Date('0099-03-01T00:00:00Z')})),
     wire('date-only-datatype', 'an xsd:date property writes the same form', () => Metric.create({joinedOn: new Date('2024-12-31')})),
+    wire('date-only-with-time', 'also when it holds a time of day: nothing is cut off', () => Metric.create({joinedOn: new Date('2024-12-31T14:30:00Z')})),
     wire('time', 'an xsd:time value is a string', () => Article.update({embargo: '14:30:00.250Z'}).for(entity('a1'))),
   ]),
   feature('values.booleans', 'Booleans', [

@@ -5,7 +5,7 @@ import {UpdateBuilder} from '../../../queries/UpdateBuilder';
 import {rdfList} from '../../../shapes/List';
 import {Shape} from '../../../shapes/Shape';
 import {feature, refused, wire} from '../define';
-import {Article, Dog, Employee, Entry, entity, field, Metric, Person, PressReleaseShape, Section, Topic} from './common';
+import {Article, Dog, Employee, Entry, entity, field, Metric, Notice, Person, PressReleaseShape, RESULTING_QUERY, Section, Topic} from './common';
 
 export const mutationFeatures = [
   feature('create', 'Creating nodes', [
@@ -185,8 +185,9 @@ export const mutationFeatures = [
     ),
     wire('where-quantifier', 'a quantifier', () => Person.update({hobby: 'Social'}).where((p) => p.friends.some((f) => f.name.equals('Moa')))),
     wire('where-computed', 'a computed condition', () => Person.update({hobby: 'Archived'}).where((p) => p.name.strlen().gt(3))),
-    wire('all-after-one', '`forAll` replaces `for`', () => Person.update({hobby: 'Chess'}).for(entity('p1')).forAll()),
-    wire('one-after-where', '`for` replaces `where`', () => Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p1'))),
+    wire('one-after-one', 'the last `for` wins', () => Person.update({hobby: 'Chess'}).for(entity('p1')).for(entity('p2'))),
+    wire('all-after-one', '`forAll` replaces `for`', () => Person.update({hobby: 'Chess'}).for(entity('p1')).forAll(), RESULTING_QUERY),
+    wire('one-after-where', '`for` replaces `where`', () => Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p1')), RESULTING_QUERY),
   ]),
 
   feature('upsert', 'Create or update a node with a known id', [
@@ -271,5 +272,27 @@ export const mutationFeatures = [
     wire('equals-not-checked', 'comparisons between properties are not checked here', () =>
       Article.update({publishedOn: new Date('2024-01-02'), updatedAt: new Date('2024-01-01')}).for(entity('a1')),
     ),
+  ]),
+  feature('validation.patterns', 'What a pattern matches: the rules of JavaScript', [
+    wire('blank-no-break', '`\\s` matches a no-break space', () => Notice.create({blank: '\u00a0'})),
+    wire('blank-byte-order-mark', 'and U+FEFF', () => Notice.create({blank: '\ufeff'})),
+    wire('blank-line-separator', 'and U+2028', () => Notice.create({blank: '\u2028'})),
+    refused('blank-next-line', 'but not U+0085', () => Notice.create({blank: '\u0085'})),
+    refused('blank-separator', 'nor the ASCII separators', () => Notice.create({blank: '\u001c'})),
+    refused('digits', '`\\d` is an ASCII digit', () => Notice.create({digits: '\u0663'})),
+    refused('digits-line-end', '`$` is the very end, not before a last line end', () => Notice.create({digits: '12\n'})),
+    refused('word', '`\\w` is ASCII too', () => Notice.create({word: '\u00e9'})),
+    refused('unit', '`.` is one UTF-16 unit: an emoji has two', () => Notice.create({unit: '🎻'})),
+    wire('unit-next-line', '`.` matches U+0085', () => Notice.create({unit: '\u0085'})),
+    refused('unit-line-separator', 'but not U+2028', () => Notice.create({unit: '\u2028'})),
+    refused('unit-return', 'nor a carriage return', () => Notice.create({unit: '\r'})),
+    wire('point', 'with the flag `u` it is one code point', () => Notice.create({point: '🎻'})),
+    wire('dashed', '`[\\d-x]` holds digits, `-` and `x`', () => Notice.create({dashed: '1-x'})),
+    refused('dashed-other', 'and nothing between', () => Notice.create({dashed: 'a'})),
+    wire('letter', 'the flag `i`', () => Notice.create({letter: 'S'})),
+    refused('letter-kelvin', 'does not fold the Kelvin sign to `k`', () => Notice.create({letter: '\u212a'})),
+    refused('letter-long-s', 'nor the long s to `s`', () => Notice.create({letter: '\u017f'})),
+    wire('line', 'the flag `m`: `^` and `$` at every line end', () => Notice.create({line: 'no\u2028ok'})),
+    refused('line-other', 'not elsewhere', () => Notice.create({line: 'nok'})),
   ]),
 ];

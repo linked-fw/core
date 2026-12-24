@@ -66,6 +66,13 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"oneOf\":[[\"STR\",{\"@path\":\"hobby\"}],\"Moa\"]}}}"
     },
     {
+      "id": "where.one-of/nodes-and-literals",
+      "title": "a property that takes both: nodes and literals mixed",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.digits).where((n) => (n.about as any).oneOf(['x', field('About')]))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"about\":{\"oneOf\":[\"x\",{\"@id\":\"https://example.org/field/About\"}]}}}"
+    },
+    {
       "id": "where.one-of/node-paths",
       "title": "paths to nodes as members, the subject itself too",
       "kind": "select",

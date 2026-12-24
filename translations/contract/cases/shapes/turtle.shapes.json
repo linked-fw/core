@@ -123,6 +123,29 @@
         "Sealed"
       ],
       "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix field: <https://example.org/field/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://linked.cm/shape/field-notes/Sealed>\n  a sh:NodeShape ;\n  sh:property <https://linked.cm/shape/field-notes/Sealed.listed> ;\n  sh:property <https://linked.cm/shape/field-notes/Sealed.narrowed> ;\n  sh:property <https://linked.cm/shape/field-notes/Sealed.stated> ;\n  sh:property <https://linked.cm/shape/field-notes/Sealed.unlimited> ;\n  sh:targetClass field:Sealed ;\n  core:isExtending <https://linked.cm/shape/field-notes/HalfSealed> .\n\n<https://linked.cm/shape/field-notes/Sealed.listed>\n  a sh:PropertyShape ;\n  rdfs:label \"listed\" ;\n  sh:maxCount \"1\"^^xsd:integer ;\n  sh:node <https://linked.cm/shape/core/List> ;\n  sh:path field:listed ;\n  core:contains \"true\"^^xsd:boolean .\n\n<https://linked.cm/shape/field-notes/Sealed.narrowed>\n  a sh:PropertyShape ;\n  rdfs:label \"narrowed\" ;\n  sh:maxCount \"2\"^^xsd:integer ;\n  sh:maxLength \"9\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path field:narrowed .\n\n<https://linked.cm/shape/field-notes/Sealed.stated>\n  a sh:PropertyShape ;\n  rdfs:label \"stated\" ;\n  sh:maxCount \"0\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path field:stated .\n\n<https://linked.cm/shape/field-notes/Sealed.unlimited>\n  a sh:PropertyShape ;\n  rdfs:label \"unlimited\" ;\n  sh:nodeKind sh:Literal ;\n  sh:path field:unlimited .\n"
+    },
+    {
+      "id": "turtle.shapes/Resealed",
+      "title": "disallowed after a sub-shape stated a `maxCount`",
+      "ts": "shapesToTurtle([Resealed], {prefixes: {field: 'https://example.org/field/'}})",
+      "registered": [
+        "Unsealed",
+        "Restated",
+        "Resealed"
+      ],
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix field: <https://example.org/field/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://linked.cm/shape/field-notes/Resealed>\n  a sh:NodeShape ;\n  sh:property <https://linked.cm/shape/field-notes/Resealed.unlimited> ;\n  sh:targetClass field:Resealed ;\n  core:isExtending <https://linked.cm/shape/field-notes/Restated> .\n\n<https://linked.cm/shape/field-notes/Resealed.unlimited>\n  a sh:PropertyShape ;\n  rdfs:label \"unlimited\" ;\n  sh:maxCount \"0\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path field:unlimited .\n"
+    },
+    {
+      "id": "turtle.shapes/Reopened",
+      "title": "declared again after it was disallowed",
+      "ts": "shapesToTurtle([Reopened], {prefixes: {field: 'https://example.org/field/'}})",
+      "registered": [
+        "Unsealed",
+        "HalfSealed",
+        "Sealed",
+        "Reopened"
+      ],
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix field: <https://example.org/field/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://linked.cm/shape/field-notes/Reopened>\n  a sh:NodeShape ;\n  sh:property <https://linked.cm/shape/field-notes/Reopened.stated> ;\n  sh:targetClass field:Reopened ;\n  core:isExtending <https://linked.cm/shape/field-notes/Sealed> .\n\n<https://linked.cm/shape/field-notes/Reopened.stated>\n  a sh:PropertyShape ;\n  rdfs:label \"stated\" ;\n  sh:maxCount \"0\"^^xsd:integer ;\n  sh:maxLength \"4\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path field:stated .\n"
     }
   ]
 }

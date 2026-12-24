@@ -20,7 +20,7 @@ There are two layers, `dsl` (SPEC sections 1–19) and `shapes` (20–24): a fol
 ## Version and digest
 
 ```json
-{"wireVersion": "1.10", "contractVersion": "1.10.2", "digest": "…"}
+{"wireVersion": "1.10", "contractVersion": "1.10.3", "digest": "…"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released corpus changes while the wire stays the same. `digest` names the exact files:
@@ -41,7 +41,7 @@ find . -type f ! -name version.json ! -name '*.md' ! -path '*/.*' | sed 's|^\./|
 
 ## Using it from a language
 
-- **Pin it.** Keep a `contract.lock.json` with `contractVersion` and `digest` in the library, and let the tests compute the digest of the contract they run against and compare. Read the folder from `LINKED_CONTRACT_DIR` when it is set, otherwise from the path in the repository.
+- **Pin it.** Keep a `contract.lock.json` with `contractVersion` and `digest` in the library, and let the tests fail when any of these differs: `contractVersion` in the lock and in `version.json`, `digest` in the lock and in `version.json`, `digest` in the lock and the one computed from the files. (`version.json` is not part of the digest, so the last alone misses a change of the version.) Read the folder from `LINKED_CONTRACT_DIR` when it is set, otherwise from the path in the repository.
 - **Declare the shapes** of `shapes.json` with your own API, and compare the metadata they give (as data: key order does not matter there). `ts` shows how core declares them. Shapes marked `builtIn` belong to the library, not to the tests.
 - **Write each case** as a query in your DSL, under its id, and compare the UTF-8 bytes of the JSON with `wire`. Do not parse, sort or normalise either side.
 - **Fail on gaps**: a case id without a query, or a query without a case, fails the suite. A case that your language makes impossible (a string where the type system wants a number) goes in a list of ids with a reason, printed by the suite.
@@ -55,6 +55,8 @@ Any query a user can write falls under one rule: **the bytes core writes, or a r
 - **Core silently loses a part of it** (SPEC section 19, "What a library may refuse"): you may refuse, and say in the message how to write the query. This holds as long as no case shows core writing it.
 - **Core's builder cannot express it, or crashes on it**: refuse. You may offer it only when core's `fromJSON` reads your envelope and writes the same bytes again. List such queries in your documentation as beyond core.
 - **A condition joined with a quantifier** works in either order in every library. `condition.and(quantifier)` writes what core writes for `quantifier.and(condition)`, the quantifier first; the same for `or`. The refusals `where.quantifier-logic/condition-first` and `/condition-first-or` are core's alone: write the query and compare it with the other order.
+
+- **Steps that replace each other** in core may do otherwise in a library, as long as the result is a query core writes. A second `where` may add its condition instead of replacing the first, and a target and a filter on one update or delete may be refused together: both keep a filter from getting lost on a write. The cases that show core replacing (`select.builder/where-replaced`, `update.bulk/one-after-where`, `update.bulk/all-after-one`; they have a `note`) are then met by writing the query that results: only the last `where`, only the target. Say in your documentation that core replaces.
 
 ### A case
 
@@ -96,7 +98,7 @@ Registering for this layer:
 
 - The built-in shapes are those of `shapes.json` and `shapes-layer.json` marked `builtIn`. `shapes-layer.json#registered` has their order, and the fixtures the other cases register.
 - The fixture `PathNode` of `shapes.json` is not among them: its IRI is that of the built-in `PathNode` of `shapes-layer.json`. Keep the registries of the two layers apart, or register that fixture for its own cases only.
-- Five shapes of `shapes-layer.json` are registered by their own cases only, as `registered` says: `Section.subsections.singleOwner`, `Patterns`, `Unsealed`, `HalfSealed`, `Sealed`.
+- Some shapes are registered by their own cases only, as `registered` says: those of `shapes-layer.json#shapes` that are neither `builtIn` nor in `registered.fixtures`. `Notice` of `shapes.json` belongs to the `dsl` cases and is not registered here.
 
 ### Names in `ts`
 
@@ -125,7 +127,7 @@ The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every ca
 The files are generated from core, in core's repository:
 
 - `npm run contract:update` runs every case through core and rewrites this folder (not the texts or the schema, which are written by hand). Run it after a change to the wire, and look at the diff: it is what the other languages will have to follow.
-- It runs without a store and never contacts one, whatever the environment says.
+- It runs without a store and never contacts one, whatever the environment says. It removes the case file of a feature that is gone, and leaves files it does not know, which `npm test` then reports.
 - `npm test` fails when the files differ from what core writes, when an envelope does not fit the schema, when a public member of the DSL or a shape function has no case, and when a sync writes metadata no case has.
 - Cases are in `src/test-helpers/wire-contract/cases/`, shapes in `src/test-helpers/wire-contract/shapes.ts`, `moreShapes.ts` (layer `shapes`) and `src/test-helpers/query-fixtures.ts`.
 - When a released contract changes and the wire version does not, raise `CONTRACT_REVISION` in `src/test-helpers/wire-contract/generate.ts`. A new wire version sets it back to 0.

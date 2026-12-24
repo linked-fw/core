@@ -1,18 +1,18 @@
 # Cases of the `shapes` layer
 
-Generated from core by `npm run contract:update`; do not edit. 168 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 172 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`registry.lookup`](#registrylookup) Registered shapes: all of them, and one by its IRI (6)
 - [`registry.inheritance`](#registryinheritance) Super-shapes and sub-shapes (9)
 - [`registry.target-class`](#registrytarget-class) Target classes and the shapes for a class (8)
 - [`registry.properties`](#registryproperties) The properties of a shape (8)
 - [`registry.packages`](#registrypackages) Shapes by package (6)
-- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (19)
+- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (21)
 - [`turtle.options`](#turtleoptions) Several shapes, prefixes, and what is refused (18)
 - [`turtle.single-owner`](#turtlesingle-owner) The generated single-owner constraints as Turtle (6)
 - [`turtle.packages`](#turtlepackages) The shapes of a package as Turtle (5)
 - [`shape-hash.values`](#shape-hashvalues) The canonical text of create data, by kind of value (11)
-- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (27)
+- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (29)
 - [`shape-sync.data`](#shape-syncdata) What a sync writes for every fixture shape (11)
 - [`shape-sync.one`](#shape-syncone) Syncing one shape (8)
 - [`shape-sync.all`](#shape-syncall) Syncing every registered shape (7)
@@ -2144,6 +2144,71 @@ Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`.
   rdfs:label "unlimited" ;
   sh:nodeKind sh:Literal ;
   sh:path field:unlimited .
+```
+
+#### `turtle.shapes/Resealed`
+
+Disallowed after a sub-shape stated a `maxCount`.
+
+```ts
+shapesToTurtle([Resealed], {prefixes: {field: 'https://example.org/field/'}})
+```
+
+Registered after the built-in shapes: `Unsealed`, `Restated`, `Resealed`.
+
+```turtle
+@prefix core: <https://linked.cm/ont/core/> .
+@prefix field: <https://example.org/field/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://linked.cm/shape/field-notes/Resealed>
+  a sh:NodeShape ;
+  sh:property <https://linked.cm/shape/field-notes/Resealed.unlimited> ;
+  sh:targetClass field:Resealed ;
+  core:isExtending <https://linked.cm/shape/field-notes/Restated> .
+
+<https://linked.cm/shape/field-notes/Resealed.unlimited>
+  a sh:PropertyShape ;
+  rdfs:label "unlimited" ;
+  sh:maxCount "0"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:unlimited .
+```
+
+#### `turtle.shapes/Reopened`
+
+Declared again after it was disallowed.
+
+```ts
+shapesToTurtle([Reopened], {prefixes: {field: 'https://example.org/field/'}})
+```
+
+Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`, `Reopened`.
+
+```turtle
+@prefix core: <https://linked.cm/ont/core/> .
+@prefix field: <https://example.org/field/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://linked.cm/shape/field-notes/Reopened>
+  a sh:NodeShape ;
+  sh:property <https://linked.cm/shape/field-notes/Reopened.stated> ;
+  sh:targetClass field:Reopened ;
+  core:isExtending <https://linked.cm/shape/field-notes/Sealed> .
+
+<https://linked.cm/shape/field-notes/Reopened.stated>
+  a sh:PropertyShape ;
+  rdfs:label "stated" ;
+  sh:maxCount "0"^^xsd:integer ;
+  sh:maxLength "4"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:stated .
 ```
 
 ## turtle.options
@@ -5015,6 +5080,40 @@ linked-shape-sync/5
 ```
 
 SHA-256: `de9c964ebc5ea1c9907ba5952e55f8f8b78a8de43c50273ea1c13a2be819e3b7`
+
+#### `shape-hash.shapes/Resealed`
+
+Disallowed after a sub-shape stated a `maxCount`.
+
+```ts
+shapeSyncHash(buildNodeShapeData(Resealed.shape, Resealed.shape.id), Resealed.shape.id)
+```
+
+Registered after the built-in shapes: `Unsealed`, `Restated`, `Resealed`.
+
+```text
+linked-shape-sync/5
+{"data":{"extends":{"id":"https://linked.cm/shape/field-notes/Restated"},"properties":[{"__id":"https://linked.cm/shape/field-notes/Resealed.unlimited","label":"unlimited","maxCount":n:0,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/unlimited"}}],"targetClass":{"id":"https://example.org/field/Resealed"}},"iri":"https://linked.cm/shape/field-notes/Resealed"}
+```
+
+SHA-256: `d48f2bc769dcca944381e1b044968cf1939dcd26908d1f06bfa2f9817d33256a`
+
+#### `shape-hash.shapes/Reopened`
+
+Declared again after it was disallowed.
+
+```ts
+shapeSyncHash(buildNodeShapeData(Reopened.shape, Reopened.shape.id), Reopened.shape.id)
+```
+
+Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`, `Reopened`.
+
+```text
+linked-shape-sync/5
+{"data":{"extends":{"id":"https://linked.cm/shape/field-notes/Sealed"},"properties":[{"__id":"https://linked.cm/shape/field-notes/Reopened.stated","label":"stated","maxCount":n:0,"maxLength":n:4,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/stated"}}],"targetClass":{"id":"https://example.org/field/Reopened"}},"iri":"https://linked.cm/shape/field-notes/Reopened"}
+```
+
+SHA-256: `6959caf36a97a55af43811ed21269e605688e6191ca9e40e217b52827d333ba6`
 
 #### `shape-hash.shapes/core-Shape`
 

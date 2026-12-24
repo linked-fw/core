@@ -129,6 +129,62 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"],\"having\":{\"and\":[[\">\",[\"count\",{\"@path\":\"\"}],1],{\"hobby\":\"Chess\"}]}}"
     },
     {
+      "id": "group-by/having-relation",
+      "title": "a relation as the key: its plain path",
+      "kind": "select",
+      "ts": "Person.select((p) => ({friend: p.bestFriend, n: Expr.count()})).groupBy('friend').having('friend', (f) => f.equals(entity('p2') as any))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":{\"customKey\":\"friend\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"friend\"],\"having\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p2\"}}}"
+    },
+    {
+      "id": "group-by/having-set",
+      "title": "a multi-valued relation too: each group has one value, so no quantifier",
+      "kind": "select",
+      "ts": "Person.select((p) => ({friend: p.friends, n: Expr.count()})).groupBy('friend').having('friend', (f) => f.equals(entity('p2') as any))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"customKey\":\"friend\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"friend\"],\"having\":{\"friends\":{\"@id\":\"linked://tmp/entities/p2\"}}}"
+    },
+    {
+      "id": "group-by/having-literals",
+      "title": "a multi-valued literal",
+      "kind": "select",
+      "ts": "Person.select((p) => ({nick: p.nickNames, n: Expr.count()})).groupBy('nick').having('nick', (n) => n.neq('Sem'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"nickNames\":{\"customKey\":\"nick\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"nick\"],\"having\":{\"nickNames\":{\"!=\":\"Sem\"}}}"
+    },
+    {
+      "id": "group-by/having-type",
+      "title": "the type",
+      "kind": "select",
+      "ts": "Person.select((p) => ({kind: p.$type(), n: Expr.count()})).groupBy('kind').having('kind', (k) => k.equals(field('Person') as any))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"$type\":{\"customKey\":\"kind\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"kind\"],\"having\":{\"$type\":{\"@id\":\"https://example.org/field/Person\"}}}"
+    },
+    {
+      "id": "group-by/having-class-relation",
+      "title": "a relation with only a `class`: no cast",
+      "kind": "select",
+      "ts": "Article.select((a) => ({topic: a.topics, n: Expr.count()})).groupBy('topic').having('topic', (t) => t.equals(field('Birds') as any))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"topics\":{\"customKey\":\"topic\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"topic\"],\"having\":{\"topics\":{\"@id\":\"https://example.org/field/Birds\"}}}"
+    },
+    {
+      "id": "group-by/having-subject",
+      "title": "the subject",
+      "kind": "select",
+      "ts": "Person.select((p) => ({person: p, n: p.friends.size()})).groupBy('person').having('person', (p) => p.equals(entity('p1') as any))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"\":{\"customKey\":\"person\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"n\"}}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"person\"],\"having\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
+    },
+    {
+      "id": "group-by/having-cast",
+      "title": "a cast path",
+      "kind": "select",
+      "ts": "Person.select((p) => ({level: p.firstPet.as(Dog).guardDogLevel, n: Expr.count()})).groupBy('level').having('level', (l) => l.gt(1))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"firstPet.as(Dog).guardDogLevel\":{\"customKey\":\"level\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"level\"],\"having\":{\"firstPet.as(Dog).guardDogLevel\":{\">\":1}}}"
+    },
+    {
+      "id": "group-by/having-literal-or-node",
+      "title": "a property that takes nodes and literals, compared with a literal",
+      "kind": "select",
+      "ts": "Notice.select((n) => ({about: n.about, n: Expr.count()})).groupBy('about').having('about', (a) => a.equals('x'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[{\"about\":{\"customKey\":\"about\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"about\"],\"having\":{\"about\":\"x\"}}"
+    },
+    {
       "id": "group-by/having-or",
       "title": "combined conditions",
       "kind": "select",

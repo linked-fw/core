@@ -273,8 +273,41 @@ export class Sealed extends HalfSealed {
   }
 }
 
+/** States a `maxCount` for a property that had none, */
+@linkedShape
+export class Restated extends Unsealed {
+  static targetClass = field('Restated');
+
+  @literalProperty({path: field('unlimited'), maxCount: 5})
+  get unlimited(): string[] {
+    return [];
+  }
+}
+
+/** so that it can be disallowed. */
+@linkedShape
+export class Resealed extends Restated {
+  static targetClass = field('Resealed');
+
+  @disallowProperty
+  get unlimited(): string[] {
+    return [];
+  }
+}
+
+/** Declares a disallowed property again, without a `maxCount`: it stays disallowed. */
+@linkedShape
+export class Reopened extends Sealed {
+  static targetClass = field('Reopened');
+
+  @literalProperty({path: field('stated'), maxLength: 4})
+  get stated(): string[] {
+    return [];
+  }
+}
+
 /** The shapes that are registered by their own cases only. */
-export const separateShapes = [Clash, Patterns, Unsealed, HalfSealed, Sealed];
+export const separateShapes = [Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened];
 
 export const moreShapes = [SubTopic, IndexCard, Trail, Specimen, Crate];
 

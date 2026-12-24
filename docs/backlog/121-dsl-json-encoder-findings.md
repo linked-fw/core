@@ -7,6 +7,17 @@ packages: [core]
 
 Found while writing `translations/contract/` (reports 122 and 123) and the first libraries against it. The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
 
+## Fix first
+
+By what goes wrong without a word, writes before reads.
+
+1. **A write with a lost filter or target** (46): on an update, `.for` drops an earlier `.where` and `.where` an earlier `.for`; a second `.where` drops the first everywhere. More nodes are changed than the code says.
+2. **A lost `txId`** (45): a step after `inTransaction` sends the write outside the transaction.
+3. **A lost filter or count in a read or a computed value** (6, 31, 32): wrong answers, and with 31 in an update a wrong stored number.
+4. **Prefixed names in a path stored unexpanded** (23): after a sync the shape describes a property no data has, so nothing is validated.
+5. **`@disallowProperty` without effect** (43) and **pattern flags lost** (25): the stored shape allows or refuses other data than the code. Both fixes change hashes, so do them together with 4 and one new `SHAPE_HASH_VERSION`.
+6. **Envelopes core cannot read back** (1, 2, 47): casts in computed values, a bare boolean condition. Loud on a remote store, and never a wrong answer; 47 is the exception, it reads nobody.
+
 ## Envelopes core writes and cannot read back
 
 1. **Casts are dropped in computed fields, sort keys and mutation values.** `p.firstPet.as(Dog).guardDogLevel.plus(1)` writes `firstPet.guardDogLevel`, which does not resolve on Pet (`expr.fields/cast`, `expr.fields/sort-cast`).
@@ -61,7 +72,7 @@ Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
 
 ## Found by writing the other languages
 
-31–38 lose or garble part of a query without a word. The contract has no case for those; its SPEC section 19 lets a library refuse them.
+31–38, 45, 46 and 50 lose or garble part of a query without a word. The contract has no case for those; its SPEC section 19 lets a library refuse them.
 
 31. **`.size()` as an argument loses the count.** `m.count.gt(m.scores.size())` writes `{"count":{">":{"@path":"scores"}}}`; `a.wordCount.plus(a.sections.size())` adds the relation, also as the new value in an update, where a wrong number is stored. `p.friends.size().oneOf([1, 2])` writes `{"friends":{"oneOf":[1,2]}}`.
 32. **A filter before a quantifier, a condition or `preloadFor` is dropped.** `p.friends.where(…).some(…)`, `p.friends.where(…).name.equals(…)` and `p.friends.where(…).preloadFor(card)` read all friends.
@@ -75,3 +86,16 @@ Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
 40. **A relation as an argument of `Expr.*`** writes `{}`: `Expr.firstDefined(p.bestFriend, p.firstPet)` gives `["COALESCE",{},{}]`. In a comparison it fails (finding 18).
 41. **An empty `orderBy(() => [])`** writes `"sortBy":[]`, which is gone after `fromJSON`.
 42. `sources.label` through a relation that names neither a shape nor a class is written in a condition and cannot be read back, like finding 4.
+
+## Found by the reviews of the libraries
+
+45. **A builder step after `inTransaction(query, id)` drops the `txId`**: `inTransaction(q, 't').limit(3)` and `inTransaction(Person.update(…), 't').for(id)` are written without it.
+46. **Steps replace each other silently.** A second `.where()` replaces the first; on an update or delete a target replaces a filter and the other way round (`select.builder/where-replaced`, `update.bulk/one-after-where`). The other languages add the second condition and refuse target with filter.
+47. **`.for(null).forAll(ids)`** writes `subjects` and `nullSubject`; `fromJSON` keeps only `nullSubject` (`select.target/several-after-null`).
+48. **Long input overflows the stack**: `oneOf` with 200,000 values, a chain of 10,000 `.and()`.
+49. **Contexts are resolved at three moments**: `.for` at the call, `{remove}` when serialized, `.forAll` at the call or, without a value then, when serialized (`context/*-then-*`). A process-wide context store also leaks between requests on a server.
+50. **A field with an empty name** loses it: `{'': p.name}` writes `"name"`.
+51. **A property that takes nodes and literals** (`nodeKind` IRI and literal) refuses `equals('x')` ("Invalid value for .equals()"), while `oneOf(['x'])` and `having` take it (`where.one-of/nodes-and-literals`, `group-by/having-literal-or-node`). The types refuse a node in `having`, which works.
+52. **The cast of an empty sub-select is lost**: `p.pets.as(Dog).select(() => [])` writes `pets` (`select.cast/subselect-empty`).
+53. **The orphan sweep crashes on a store that answers `null`** ("existingRows is not iterable"); the hash read accepts it.
+54. **An expression in a template string** (`` `${p.hobby}` ``) becomes the literal `[object Object]`.

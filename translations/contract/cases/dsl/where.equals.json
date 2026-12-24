@@ -3,6 +3,34 @@
   "title": "Equality",
   "cases": [
     {
+      "id": "where.equals/literal-by-node-kind",
+      "title": "a property that says only `sh:Literal`: text",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals('x'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"subtitle\":\"x\"}}"
+    },
+    {
+      "id": "where.equals/literal-by-node-kind-number",
+      "title": "or a number",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals(3))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"subtitle\":3}}"
+    },
+    {
+      "id": "where.equals/literal-by-node-kind-set",
+      "title": "several of them: no quantifier",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.digits).where((n) => (n.remarks as any).equals('x'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"remarks\":\"x\"}}"
+    },
+    {
+      "id": "where.equals/date-with-time",
+      "title": "an xsd:date property: the time of day stays",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-12-31T14:30:00Z')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"joinedOn\":{\"@date\":\"2024-12-31T14:30:00.000Z\"}}}"
+    },
+    {
       "id": "where.equals/string",
       "title": "a string",
       "kind": "select",

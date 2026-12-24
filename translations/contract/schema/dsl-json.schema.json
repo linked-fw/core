@@ -45,6 +45,11 @@
       "type": "string",
       "minLength": 1
     },
+    "graphName": {
+      "description": "An absolute IRI.",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>\"{}|^`\\\\]*$"
+    },
     "txId": {
       "description": "The transaction the query runs in. Always the last key.",
       "type": "string",
@@ -59,7 +64,7 @@
     "graphs": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/iri"
+        "$ref": "#/$defs/graphName"
       },
       "minItems": 1
     },
@@ -607,7 +612,7 @@
         }
       },
       "patternProperties": {
-        "^@": false
+        "^@(id|ctx|path|date|list|unset|add|remove)$": false
       },
       "additionalProperties": {
         "$ref": "#/$defs/mutationValue"
@@ -617,7 +622,10 @@
       "type": "object",
       "properties": {
         "mediaType": {
-          "type": "string"
+          "enum": [
+            "text/turtle",
+            "application/n-triples"
+          ]
         },
         "text": {
           "type": "string"
@@ -1352,7 +1360,7 @@
               "const": "graph_create"
             },
             "graph": {
-              "$ref": "#/$defs/iri"
+              "$ref": "#/$defs/graphName"
             },
             "recordClass": {
               "$ref": "#/$defs/iri"
@@ -1382,7 +1390,7 @@
               "const": "graph_replace"
             },
             "graph": {
-              "$ref": "#/$defs/iri"
+              "$ref": "#/$defs/graphName"
             },
             "recordClass": {
               "$ref": "#/$defs/iri"
@@ -1412,7 +1420,7 @@
               "const": "graph_patch"
             },
             "graph": {
-              "$ref": "#/$defs/iri"
+              "$ref": "#/$defs/graphName"
             },
             "recordClass": {
               "$ref": "#/$defs/iri"
@@ -1430,8 +1438,19 @@
                   "$ref": "#/$defs/content"
                 }
               },
-              "required": [],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "insert"
+                  ]
+                },
+                {
+                  "required": [
+                    "delete"
+                  ]
+                }
+              ]
             },
             "contentHash": {
               "type": "string"
@@ -1451,7 +1470,7 @@
               "const": "graph_drop"
             },
             "graph": {
-              "$ref": "#/$defs/iri"
+              "$ref": "#/$defs/graphName"
             },
             "recordClass": {
               "$ref": "#/$defs/iri"

@@ -17,6 +17,69 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}"
     },
     {
+      "id": "context/subject-then-changed",
+      "title": "the subject is resolved at the call: a later value does not count",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst query = Person.select((p) => p.name).for(getQueryContext('user'));\nsetQueryContext('user', entity('p4'), Person);\nreturn query;",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}"
+    },
+    {
+      "id": "context/subject-then-set",
+      "title": "a reference at the call stays one, also when the context gets a value later",
+      "kind": "select",
+      "ts": "const query = Person.select((p) => p.name).for(getQueryContext('user'));\nsetQueryContext('user', entity('p4'), Person);\nreturn query;",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":{\"@ctx\":\"user\"},\"one\":true}"
+    },
+    {
+      "id": "context/subjects-then-changed",
+      "title": "`.forAll` resolves at the call too",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst query = Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')]);\nsetQueryContext('user', entity('p4'), Person);\nreturn query;",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p3\",\"linked://tmp/entities/p1\"]}"
+    },
+    {
+      "id": "context/update-target-then-changed",
+      "title": "the target of an update likewise",
+      "kind": "update",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst query = Person.update({hobby: 'Chess'}).for(getQueryContext('user'));\nsetQueryContext('user', entity('p4'), Person);\nreturn query;",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p3\"}"
+    },
+    {
+      "id": "context/update-target-then-set",
+      "title": "and when it is set only later",
+      "kind": "update",
+      "ts": "const query = Person.update({hobby: 'Chess'}).for(getQueryContext('user'));\nsetQueryContext('user', entity('p4'), Person);\nreturn query;",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":{\"@ctx\":\"user\"}}"
+    },
+    {
+      "id": "context/upsert-target-then-changed",
+      "title": "the target of an upsert likewise",
+      "kind": "upsert",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst query = Person.upsert({hobby: 'Chess'}).for(getQueryContext('user'));\nsetQueryContext('user', entity('p4'), Person);\nreturn query;",
+      "wire": "{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p3\"}"
+    },
+    {
+      "id": "context/remove-then-changed",
+      "title": "a removed value is resolved when the query is serialized: the later value counts",
+      "kind": "update",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nconst query = Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));\nsetQueryContext('user', entity('p4'), Person);\nreturn query;",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[\"linked://tmp/entities/p4\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "context/remove-then-set",
+      "title": "so it may get its value after the call",
+      "kind": "update",
+      "ts": "const query = Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));\nsetQueryContext('user', entity('p4'), Person);\nreturn query;",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[\"linked://tmp/entities/p4\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "context/add-set",
+      "title": "an added value stays a reference",
+      "kind": "update",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nreturn Person.update({friends: {add: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@ctx\":\"user\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
       "id": "context/where",
       "title": "compared with a relation",
       "kind": "select",

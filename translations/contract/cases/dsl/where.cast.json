@@ -3,6 +3,20 @@
   "title": "Casts in conditions",
   "cases": [
     {
+      "id": "where.cast/declaring-shape",
+      "title": "the segment names the shape that declares the property, not the one cast to",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).status.equals('draft'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"entries.as(Article).status\":\"draft\"}}"
+    },
+    {
+      "id": "where.cast/quantifier-target",
+      "title": "a quantifier names the shape cast to",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).some((e) => e.status.equals('draft')))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"entries.as(PressRelease).some\":{\"status\":\"draft\"}}}"
+    },
+    {
       "id": "where.cast/path",
       "title": "a cast path: `as(…)` is part of the key",
       "kind": "select",

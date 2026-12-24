@@ -86,6 +86,7 @@ async function evaluate(definition: CaseDefinition): Promise<{wire?: string; err
       return {wire: JSON.stringify(envelopeOf(built))};
     }
     if (typeof (built as {toJSON?: unknown})?.toJSON === 'function') {
+      if (definition.mode === 'sent') throw new Error('The case gives a query, not the call that sends it.');
       when = 'serialize';
       return {wire: JSON.stringify(envelopeOf(built))};
     }

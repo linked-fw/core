@@ -1861,6 +1861,177 @@
         "type"
       ],
       "ts": "@acme.linkedShape\nexport class Part extends Shape {\n  @literalProperty({path: field('sku'), maxCount: 1})\n  get sku(): string {\n    return '';\n  }\n}"
+    },
+    {
+      "name": "Notice",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Notice",
+      "targetClass": {
+        "id": "https://example.org/field/Notice"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.blank",
+          "label": "blank",
+          "path": {
+            "id": "https://example.org/field/blank"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^\\s$"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.digits",
+          "label": "digits",
+          "path": {
+            "id": "https://example.org/field/digits"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^\\d+$"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.word",
+          "label": "word",
+          "path": {
+            "id": "https://example.org/field/word"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^\\w+$"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.unit",
+          "label": "unit",
+          "path": {
+            "id": "https://example.org/field/unit"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^.$"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.point",
+          "label": "point",
+          "path": {
+            "id": "https://example.org/field/point"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^.$",
+          "patternFlags": "u"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.dashed",
+          "label": "dashed",
+          "path": {
+            "id": "https://example.org/field/dashed"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^[\\d-x]+$"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.letter",
+          "label": "letter",
+          "path": {
+            "id": "https://example.org/field/letter"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^[ks]$",
+          "patternFlags": "i"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.line",
+          "label": "line",
+          "path": {
+            "id": "https://example.org/field/line"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "pattern": "^ok$",
+          "patternFlags": "m"
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.entries",
+          "label": "entries",
+          "path": {
+            "id": "https://example.org/field/entry"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRI"
+          },
+          "valueShape": {
+            "id": "https://linked.cm/shape/field-notes/Entry"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.about",
+          "label": "about",
+          "path": {
+            "id": "https://example.org/field/about"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#IRIOrLiteral"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.remarks",
+          "label": "remarks",
+          "path": {
+            "id": "https://example.org/field/remarks"
+          },
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        },
+        {
+          "id": "https://linked.cm/shape/field-notes/Notice.subtitle",
+          "label": "subtitle",
+          "path": {
+            "id": "https://example.org/field/subtitle"
+          },
+          "maxCount": 1,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "blank",
+        "digits",
+        "word",
+        "unit",
+        "point",
+        "dashed",
+        "letter",
+        "line",
+        "entries",
+        "about",
+        "remarks",
+        "subtitle",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Notice extends Shape {\n  static targetClass = field('Notice');\n\n  /** White space as JavaScript has it: the no-break space and U+FEFF too. */\n  @literalProperty({path: field('blank'), maxCount: 1, pattern: /^\\s$/})\n  get blank(): string {\n    return '';\n  }\n\n  /** ASCII digits only. */\n  @literalProperty({path: field('digits'), maxCount: 1, pattern: /^\\d+$/})\n  get digits(): string {\n    return '';\n  }\n\n  /** ASCII letters, digits and `_` only. */\n  @literalProperty({path: field('word'), maxCount: 1, pattern: /^\\w+$/})\n  get word(): string {\n    return '';\n  }\n\n  /** One UTF-16 unit, no line end. */\n  @literalProperty({path: field('unit'), maxCount: 1, pattern: /^.$/})\n  get unit(): string {\n    return '';\n  }\n\n  /** One code point. */\n  @literalProperty({path: field('point'), maxCount: 1, pattern: /^.$/u})\n  get point(): string {\n    return '';\n  }\n\n  /** `\\d`, `-` and `x`: no range. */\n  @literalProperty({path: field('dashed'), maxCount: 1, pattern: /^[\\d-x]+$/})\n  get dashed(): string {\n    return '';\n  }\n\n  @literalProperty({path: field('letter'), maxCount: 1, pattern: /^[ks]$/i})\n  get letter(): string {\n    return '';\n  }\n\n  /** Any line, since `m` lets `^` and `$` match at line ends. */\n  @literalProperty({path: field('line'), maxCount: 1, pattern: /^ok$/m})\n  get line(): string {\n    return '';\n  }\n\n  /** A relation to a shape two levels above `PressRelease`. */\n  @objectProperty({path: field('entry'), shape: Entry})\n  get entries(): ShapeSet<Entry> {\n    return null;\n  }\n\n  /** One node or literal. */\n  @linkedProperty({path: field('about'), maxCount: 1, nodeKind: [shacl.IRI, shacl.Literal] as never})\n  get about(): any {\n    return null;\n  }\n\n  /** Several literals, by node kind only. */\n  @linkedProperty({path: field('remarks'), nodeKind: shacl.Literal})\n  get remarks(): any {\n    return null;\n  }\n\n  /** One literal, by node kind only. */\n  @linkedProperty({path: field('subtitle'), maxCount: 1, nodeKind: shacl.Literal})\n  get subtitle(): any {\n    return null;\n  }\n}"
     }
   ]
 }

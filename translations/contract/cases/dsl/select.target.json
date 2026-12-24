@@ -88,6 +88,99 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true,\"nullSubject\":true}"
     },
     {
+      "id": "select.target/null-after-one",
+      "title": "`.for(null)` replaces `.for(id)`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(entity('p1')).for(null)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+    },
+    {
+      "id": "select.target/null-after-several",
+      "title": "and `.forAll()`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([entity('p1')]).for(null)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+    },
+    {
+      "id": "select.target/several-after-null",
+      "title": "`.forAll` after `.for(null)` still says nobody",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(null).forAll([entity('p1')])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\"],\"nullSubject\":true}",
+      "reencoded": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+    },
+    {
+      "id": "select.target/all-after-null",
+      "title": "also without ids",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(null).forAll()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"nullSubject\":true}",
+      "reencoded": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+    },
+    {
+      "id": "select.target/one-after-one",
+      "title": "the last `.for()` wins",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(entity('p1')).for(entity('p2'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p2\",\"one\":true}"
+    },
+    {
+      "id": "select.target/several-after-one",
+      "title": "`.forAll(ids)` replaces `.for()`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(entity('p1')).forAll([entity('p2')])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p2\"]}"
+    },
+    {
+      "id": "select.target/several-after-several",
+      "title": "and an earlier `.forAll(ids)`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([entity('p1')]).forAll([entity('p2')])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p2\"]}"
+    },
+    {
+      "id": "select.target/all-after-several",
+      "title": "`.forAll()` undoes it",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([entity('p1')]).forAll()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "select.target/none-after-one",
+      "title": "so does an empty list, for `.for()` too",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(entity('p1')).forAll([])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "select.target/several-repeated",
+      "title": "repeated ids are kept",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([entity('p1'), entity('p1')])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p1\"]}"
+    },
+    {
+      "id": "select.target/several-after-first",
+      "title": "`.forAll` after `.one()` keeps the limit",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).one().forAll([entity('p1'), entity('p2')])",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+    },
+    {
+      "id": "select.target/several-first",
+      "title": "`.one()` after `.forAll`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([entity('p1'), entity('p2')]).one()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"],\"one\":true}"
+    },
+    {
+      "id": "select.target/for-after-limit",
+      "title": "`.for()` keeps a limit",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).limit(5).for(entity('p1'))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":5,\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
+    },
+    {
       "id": "select.target/one",
       "title": "`.one()` is the first match",
       "kind": "select",

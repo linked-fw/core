@@ -6,7 +6,7 @@ import {PathNode} from '../../../shapes/PathNode';
 import {Shape} from '../../../shapes/Shape';
 import {buildNodeShapeData, syncShape, syncShapes} from '../../../shapes/syncShapes';
 import {Person} from '../../query-fixtures';
-import {Clash, Crate, Extended, Patterns, Sealed, SubTopic, HalfSealed, Unsealed} from '../moreShapes';
+import {Clash, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, SubTopic, Unsealed} from '../moreShapes';
 import {Article, Part, Route, Section, Topic} from '../shapes';
 import {allBuiltInShapes, createDataOf, fails, hashes, layerFixtures, feature, type LayerFeature, syncs, upToDate} from '../shapesLayer';
 
@@ -59,6 +59,14 @@ export const syncFeatures: LayerFeature[] = [
       hashes('Sealed', 'disallowed properties: 0 only in place of a `maxCount` the property itself states', () => createDataOf(cls(Sealed)), {
         ...only(Unsealed, HalfSealed, Sealed),
         ts: 'shapeSyncHash(buildNodeShapeData(Sealed.shape, Sealed.shape.id), Sealed.shape.id)',
+      }),
+      hashes('Resealed', 'disallowed after a sub-shape stated a `maxCount`', () => createDataOf(cls(Resealed)), {
+        ...only(Unsealed, Restated, Resealed),
+        ts: 'shapeSyncHash(buildNodeShapeData(Resealed.shape, Resealed.shape.id), Resealed.shape.id)',
+      }),
+      hashes('Reopened', 'declared again after it was disallowed', () => createDataOf(cls(Reopened)), {
+        ...only(Unsealed, HalfSealed, Sealed, Reopened),
+        ts: 'shapeSyncHash(buildNodeShapeData(Reopened.shape, Reopened.shape.id), Reopened.shape.id)',
       }),
       ...allBuiltInShapes.map((shape) =>
         hashes(`core-${shape.shape.label ?? 'Shape'}`, `the built-in shape ${shape.shape.label ?? 'Shape'}`, () => createDataOf(shape), {

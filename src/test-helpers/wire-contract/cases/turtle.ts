@@ -1,7 +1,7 @@
 /** Shapes as Turtle, byte for byte. */
 import {packageShapesTurtle, shapesToTurtle, singleOwnerShapesTurtle} from '../../../shapes/shapesToTurtle';
 import {fromWire} from '../../../shapes/nodeShapeWire';
-import {Crate, Extended, HalfSealed, Patterns, Sealed, SubTopic, Trail, Unsealed} from '../moreShapes';
+import {Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, SubTopic, Trail, Unsealed} from '../moreShapes';
 import {ACME_PACKAGE, Article, CONTRACT_PREFIXES, FIELD, FIELD_PACKAGE, Part, Route, Section, Topic} from '../shapes';
 import {fails, layerFixtures, turtle, feature, type LayerFeature} from '../shapesLayer';
 
@@ -28,6 +28,14 @@ export const turtleFeatures: LayerFeature[] = [
       turtle('Sealed', 'disallowed properties: 0 only in place of a `maxCount` the property itself states', () => shapesToTurtle([Sealed], {prefixes}), {
         registered: classes(Unsealed, HalfSealed, Sealed),
         ts: "shapesToTurtle([Sealed], {prefixes: {field: 'https://example.org/field/'}})",
+      }),
+      turtle('Resealed', 'disallowed after a sub-shape stated a `maxCount`', () => shapesToTurtle([Resealed], {prefixes}), {
+        registered: classes(Unsealed, Restated, Resealed),
+        ts: "shapesToTurtle([Resealed], {prefixes: {field: 'https://example.org/field/'}})",
+      }),
+      turtle('Reopened', 'declared again after it was disallowed', () => shapesToTurtle([Reopened], {prefixes}), {
+        registered: classes(Unsealed, HalfSealed, Sealed, Reopened),
+        ts: "shapesToTurtle([Reopened], {prefixes: {field: 'https://example.org/field/'}})",
       }),
     ]),
   feature('turtle.options', 'Several shapes, prefixes, and what is refused', [

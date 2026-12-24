@@ -18,11 +18,11 @@ A plain sync can be expressed completely as DSL-JSON. The store interface is sel
 
 ### Changes
 
-- `translations/contract/cases/shapes/`, `CASES-SHAPES.md`: 168 cases in 16 features. Registry 37, Turtle 48, hash 38, sync 45.
-- `shapes-layer.json`: the six built-in shapes `shapes.json` lacks, ten more fixtures, one shape given as data, and the order of registration.
+- `translations/contract/cases/shapes/`, `CASES-SHAPES.md`: 172 cases in 16 features. Registry 37, Turtle 50, hash 40, sync 45.
+- `shapes-layer.json`: the six built-in shapes `shapes.json` lacks, thirteen more fixtures, one shape given as data, and the order of registration.
 - `SPEC.md` sections 20–24: registry, shapes as create data, Turtle, hash, sync. `README.md`: the second layer and its case format.
 - `COVERAGE.md`: also the functions of the registry, Turtle and sync modules.
-- `version.json`: contract version 1.10.1 with a new digest (now 1.10.2, see below).
+- `version.json`: contract version 1.10.1 with a new digest (now 1.10.3, see below).
 - `src/test-helpers/wire-contract/`: `shapesLayer.ts` (runs these cases), `moreShapes.ts`, `cases/registry.ts`, `cases/turtle.ts`, `cases/sync.ts`; the generator writes both layers.
 - `src/tests/wire-contract.test.ts`: two more tests. One fails when core has another built-in shape, one when a sync writes metadata no case has.
 - `docs/backlog/121-dsl-json-encoder-findings.md`: eight findings about Turtle and sync.
@@ -62,8 +62,8 @@ Tests:       624 skipped, 2938 passed, 3562 total
 | Feature | Cases |
 | --- | --- |
 | `registry.lookup`, `.inheritance`, `.target-class`, `.properties`, `.packages` | 6, 9, 8, 8, 6 |
-| `turtle.shapes`, `.options`, `.single-owner`, `.packages` | 19, 18, 6, 5 |
-| `shape-hash.values`, `.shapes` | 11, 27 |
+| `turtle.shapes`, `.options`, `.single-owner`, `.packages` | 21, 18, 6, 5 |
+| `shape-hash.values`, `.shapes` | 11, 29 |
 | `shape-sync.data`, `.one`, `.all`, `.orphans`, `.failures` | 11, 8, 7, 5, 14 |
 
 ### A fixture that changed queries
@@ -77,3 +77,10 @@ The first version of the fixture `IndexCard` had the target class of `Topic`. Th
 - The new fixtures are registered by their own cases only, so no registry, package or sync case changed.
 - `registered` is shown wherever a case has a list of its own: `shape-sync.failures/generated-iri` and `turtle.packages/package` gained it.
 - The Python check from the specification ran again, with the new shapes: `165 compared, 0 different`.
+
+### Revision 1.10.3
+
+- `Resealed` (a `maxCount` stated by a sub-shape, then disallowed: 0) and `Reopened` (declared again after it was disallowed: still 0), each as Turtle and hash.
+- The orphan sweep: SPEC warns that it deletes the shapes a process did not load, and tells a store to answer an empty read with `[]`, since core fails on `null` there (checked: "existingRows is not iterable").
+- `Notice`, new in `shapes.json`, is not registered in this layer, so no registry, package or sync case changed.
+- The Python check: `171 compared, 0 different`.

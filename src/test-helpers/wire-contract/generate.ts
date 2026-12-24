@@ -31,7 +31,7 @@ import {readClassSources} from './source';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 2;
+export const CONTRACT_REVISION = 3;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
@@ -116,7 +116,7 @@ function shapesLayerDocument(): unknown {
   };
 }
 
-const digestLine = (path: string, content: string): string =>
+const digestLine = (path: string, content: string | Buffer): string =>
   `${path}\n${createHash('sha256').update(content).digest('hex')}\n`;
 
 /** Whether a file counts for the digest: everything but `version.json`, Markdown and dotfiles. */
@@ -126,7 +126,7 @@ export const isDigested = (path: string): boolean =>
 const byBytes = (a: string, b: string): number => Buffer.compare(Buffer.from(a), Buffer.from(b));
 
 /** SHA-256 over `<path>\n<sha256 of the file>\n` of every digested file, in byte order of the paths. */
-export function digestOf(files: ReadonlyMap<string, string>): string {
+export function digestOf(files: ReadonlyMap<string, string | Buffer>): string {
   const lines = [...files.keys()].filter(isDigested).sort(byBytes).map((path) => digestLine(path, files.get(path)));
   return createHash('sha256').update(lines.join('')).digest('hex');
 }
@@ -189,7 +189,7 @@ function casesMarkdown<Result>(title: string, features: GeneratedFeature<Result>
 }
 
 export interface GeneratedContract {
-  /** Path under `translations/contract/` → content. */
+  /** Path under `translations/contract/` → content, without the hand-written files. */
   files: Map<string, string>;
   results: CaseResult[];
   /** The results of the `shapes` layer. */
@@ -197,10 +197,11 @@ export interface GeneratedContract {
   coverage: CoverageRow[];
 }
 
-const readContractFile = (path: string): string => readFileSync(join(CONTRACT_DIR, path), 'utf8');
+const readBytes = (path: string): Buffer => readFileSync(join(CONTRACT_DIR, path));
+export const readContractFile = (path: string): string => readBytes(path).toString('utf8');
 
 /** The hand-written files that count for the digest. */
-export const HAND_WRITTEN = ['schema/dsl-json.schema.json'];
+const HAND_WRITTEN = ['schema/dsl-json.schema.json'];
 
 async function runFeatures<Feature extends {id: string; title: string; cases: {id: string}[]}, Result>(
   caseFiles: {features: Feature[]; sources: () => Map<string, string>}[],
@@ -254,7 +255,6 @@ export async function generateContract(): Promise<GeneratedContract> {
       ),
     }),
   );
-  for (const path of HAND_WRITTEN) files.set(path, readContractFile(path));
 
   const results = dsl.flatMap((entry) => entry.results);
   const shapeResults = shapes.flatMap((entry) => entry.results);
@@ -267,36 +267,36 @@ export async function generateContract(): Promise<GeneratedContract> {
     jsonFile({
       wireVersion: WIRE_VERSION,
       contractVersion: `${WIRE_VERSION}.${CONTRACT_REVISION}`,
-      digest: digestOf(files),
+      digest: digestOf(new Map<string, string | Buffer>([...files, ...HAND_WRITTEN.map((path) => [path, readBytes(path)] as const)])),
     }),
   );
   return {files, results, shapeResults, coverage};
 }
 
 /** Every file under `translations/contract/` with its content, as a library hashes them. */
-export function contractFilesOnDisk(): Map<string, string> {
+export function contractFilesOnDisk(): Map<string, Buffer> {
   const paths = readdirSync(CONTRACT_DIR, {recursive: true, withFileTypes: true})
     .filter((entry) => entry.isFile())
     .map((entry) => relative(CONTRACT_DIR, join(entry.parentPath, entry.name)).split(sep).join('/'));
-  return new Map(paths.map((path) => [path, readContractFile(path)]));
+  return new Map(paths.map((path) => [path, readBytes(path)]));
 }
 
-/** The generated files on disk: what an update writes, and removes when no longer generated. */
-export function generatedFilesOnDisk(): string[] {
-  const cases = LAYERS.map((layer) => `cases/${layer}`)
-    .filter((dir) => existsSync(join(CONTRACT_DIR, dir)))
-    .flatMap((dir) => readdirSync(join(CONTRACT_DIR, dir)).map((name) => `${dir}/${name}`));
-  const others = ['shapes.json', 'shapes-layer.json', 'features.json', 'version.json', 'CASES.md', 'CASES-SHAPES.md', 'COVERAGE.md'];
-  return [...cases, ...others.filter((path) => existsSync(join(CONTRACT_DIR, path)))];
+/** The files on disk that count for the digest and are neither generated nor known: an update leaves them for a person. */
+export const unknownFilesOnDisk = ({files}: GeneratedContract): string[] =>
+  [...contractFilesOnDisk().keys()].filter((path) => isDigested(path) && !files.has(path) && !HAND_WRITTEN.includes(path));
+
+/** The case files of the contract on disk, by its own list of features. */
+function listedCaseFiles(): string[] {
+  if (!existsSync(join(CONTRACT_DIR, 'features.json'))) return [];
+  const {features} = JSON.parse(readContractFile('features.json')) as {features: {id: string; layer: string}[]};
+  return features.map(({id, layer}) => `cases/${layer}/${id}.json`);
 }
 
+/** Write what is generated, and remove the case files of features that are gone. */
 export function writeContract({files}: GeneratedContract): void {
-  for (const path of generatedFilesOnDisk()) if (!files.has(path)) rmSync(join(CONTRACT_DIR, path));
+  for (const path of listedCaseFiles()) if (!files.has(path)) rmSync(join(CONTRACT_DIR, path), {force: true});
   for (const [path, content] of files) {
-    if (HAND_WRITTEN.includes(path)) continue;
     mkdirSync(dirname(join(CONTRACT_DIR, path)), {recursive: true});
     writeFileSync(join(CONTRACT_DIR, path), content);
   }
 }
-
-export {readContractFile};

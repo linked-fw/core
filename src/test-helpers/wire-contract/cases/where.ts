@@ -1,13 +1,19 @@
 import {getQueryContext, setQueryContext} from '../../../queries/QueryContext';
 import {Expr} from '../../../expressions/Expr';
 import {feature, refused, wire} from '../define';
-import {Article, Dog, Employee, entity, field, Metric, PathNode, Person, Pet, Topic} from './common';
+import {Article, Dog, Employee, entity, field, Metric, Notice, PathNode, Person, Pet, PressReleaseShape, Topic} from './common';
 
 const EITHER_ORDER =
   'Core\'s builder refuses this order. A library takes it as well and writes the quantifier first, as for `quantifier.and(condition)`; see "Where a case is silent" in the README.';
 
 export const whereFeatures = [
   feature('where.equals', 'Equality', [
+    wire('literal-by-node-kind', 'a property that says only `sh:Literal`: text', () => Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals('x'))),
+    wire('literal-by-node-kind-number', 'or a number', () => Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals(3))),
+    wire('literal-by-node-kind-set', 'several of them: no quantifier', () => Notice.select((n) => n.digits).where((n) => (n.remarks as any).equals('x'))),
+    wire('date-with-time', 'an xsd:date property: the time of day stays', () =>
+      Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-12-31T14:30:00Z'))),
+    ),
     wire('string', 'a string', () => Person.select((p) => p.name).where((p) => p.name.equals('Semmy'))),
     wire('integer', 'an integer', () => Metric.select((m) => m.count).where((m) => m.count.equals(42))),
     wire('decimal', 'a decimal', () => Metric.select((m) => m.score).where((m) => m.score.equals(1.5))),
@@ -80,6 +86,9 @@ export const whereFeatures = [
     wire('subject', 'the subject is one of', () => Person.select((p) => p.name).where((p) => p.oneOf([entity('p1'), entity('p2')]))),
     wire('subject-not', 'the subject is none of', () => Person.select((p) => p.name).where((p) => p.notOneOf([entity('p1')]))),
     wire('computed-members', 'computed members of the list', () => Person.select((p) => p.name).where((p) => p.name.oneOf([p.hobby.str(), 'Moa']))),
+    wire('nodes-and-literals', 'a property that takes both: nodes and literals mixed', () =>
+      Notice.select((n) => n.digits).where((n) => (n.about as any).oneOf(['x', field('About')])),
+    ),
     wire('node-paths', 'paths to nodes as members, the subject itself too', () =>
       Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([p.firstPet, p] as any)),
     ),
@@ -334,6 +343,12 @@ export const whereFeatures = [
   ]),
 
   feature('where.cast', 'Casts in conditions', [
+    wire('declaring-shape', 'the segment names the shape that declares the property, not the one cast to', () =>
+      Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).status.equals('draft')),
+    ),
+    wire('quantifier-target', 'a quantifier names the shape cast to', () =>
+      Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).some((e) => e.status.equals('draft'))),
+    ),
     wire('path', 'a cast path: `as(…)` is part of the key', () => Person.select((p) => p.name).where((p) => p.pets.as(Dog).guardDogLevel.equals(2))),
     wire('quantifier', 'a quantifier on a cast relation', () =>
       Person.select((p) => p.name).where((p) => p.pets.as(Dog).some((d) => d.guardDogLevel.gt(2))),
@@ -422,6 +437,55 @@ export const whereFeatures = [
     wire('subject-set', 'a context that is already set is resolved for the subject', () => {
       setQueryContext('user', entity('p3'), Person);
       return Person.select((p) => p.name).for(getQueryContext('user'));
+    }),
+    wire('subject-then-changed', 'the subject is resolved at the call: a later value does not count', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const query = Person.select((p) => p.name).for(getQueryContext('user'));
+      setQueryContext('user', entity('p4'), Person);
+      return query;
+    }),
+    wire('subject-then-set', 'a reference at the call stays one, also when the context gets a value later', () => {
+      const query = Person.select((p) => p.name).for(getQueryContext('user'));
+      setQueryContext('user', entity('p4'), Person);
+      return query;
+    }),
+    wire('subjects-then-changed', '`.forAll` resolves at the call too', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const query = Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')]);
+      setQueryContext('user', entity('p4'), Person);
+      return query;
+    }),
+    wire('update-target-then-changed', 'the target of an update likewise', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const query = Person.update({hobby: 'Chess'}).for(getQueryContext('user'));
+      setQueryContext('user', entity('p4'), Person);
+      return query;
+    }),
+    wire('update-target-then-set', 'and when it is set only later', () => {
+      const query = Person.update({hobby: 'Chess'}).for(getQueryContext('user'));
+      setQueryContext('user', entity('p4'), Person);
+      return query;
+    }),
+    wire('upsert-target-then-changed', 'the target of an upsert likewise', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const query = Person.upsert({hobby: 'Chess'}).for(getQueryContext('user'));
+      setQueryContext('user', entity('p4'), Person);
+      return query;
+    }),
+    wire('remove-then-changed', 'a removed value is resolved when the query is serialized: the later value counts', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const query = Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
+      setQueryContext('user', entity('p4'), Person);
+      return query;
+    }),
+    wire('remove-then-set', 'so it may get its value after the call', () => {
+      const query = Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
+      setQueryContext('user', entity('p4'), Person);
+      return query;
+    }),
+    wire('add-set', 'an added value stays a reference', () => {
+      setQueryContext('user', entity('p3'), Person);
+      return Person.update({friends: {add: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
     }),
     wire('where', 'compared with a relation', () => Person.select((p) => p.name).where((p) => p.bestFriend.equals(getQueryContext('user')))),
     wire('where-set', 'a context that is set is still written as a reference in a condition', () => {

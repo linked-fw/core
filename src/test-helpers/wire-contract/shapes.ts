@@ -347,4 +347,81 @@ export class Part extends Shape {
   }
 }
 
-export const contractShapes = [Topic, Section, Entry, Article, PressReleaseShape, Route, Part];
+/** What a translation gets wrong most easily: JavaScript's patterns, and properties whose node kind alone tells what they hold. */
+@linkedShape
+export class Notice extends Shape {
+  static targetClass = field('Notice');
+
+  /** White space as JavaScript has it: the no-break space and U+FEFF too. */
+  @literalProperty({path: field('blank'), maxCount: 1, pattern: /^\s$/})
+  get blank(): string {
+    return '';
+  }
+
+  /** ASCII digits only. */
+  @literalProperty({path: field('digits'), maxCount: 1, pattern: /^\d+$/})
+  get digits(): string {
+    return '';
+  }
+
+  /** ASCII letters, digits and `_` only. */
+  @literalProperty({path: field('word'), maxCount: 1, pattern: /^\w+$/})
+  get word(): string {
+    return '';
+  }
+
+  /** One UTF-16 unit, no line end. */
+  @literalProperty({path: field('unit'), maxCount: 1, pattern: /^.$/})
+  get unit(): string {
+    return '';
+  }
+
+  /** One code point. */
+  @literalProperty({path: field('point'), maxCount: 1, pattern: /^.$/u})
+  get point(): string {
+    return '';
+  }
+
+  /** `\d`, `-` and `x`: no range. */
+  @literalProperty({path: field('dashed'), maxCount: 1, pattern: /^[\d-x]+$/})
+  get dashed(): string {
+    return '';
+  }
+
+  @literalProperty({path: field('letter'), maxCount: 1, pattern: /^[ks]$/i})
+  get letter(): string {
+    return '';
+  }
+
+  /** Any line, since `m` lets `^` and `$` match at line ends. */
+  @literalProperty({path: field('line'), maxCount: 1, pattern: /^ok$/m})
+  get line(): string {
+    return '';
+  }
+
+  /** A relation to a shape two levels above `PressRelease`. */
+  @objectProperty({path: field('entry'), shape: Entry})
+  get entries(): ShapeSet<Entry> {
+    return null;
+  }
+
+  /** One node or literal. */
+  @linkedProperty({path: field('about'), maxCount: 1, nodeKind: [shacl.IRI, shacl.Literal] as never})
+  get about(): any {
+    return null;
+  }
+
+  /** Several literals, by node kind only. */
+  @linkedProperty({path: field('remarks'), nodeKind: shacl.Literal})
+  get remarks(): any {
+    return null;
+  }
+
+  /** One literal, by node kind only. */
+  @linkedProperty({path: field('subtitle'), maxCount: 1, nodeKind: shacl.Literal})
+  get subtitle(): any {
+    return null;
+  }
+}
+
+export const contractShapes = [Topic, Section, Entry, Article, PressReleaseShape, Route, Part, Notice];

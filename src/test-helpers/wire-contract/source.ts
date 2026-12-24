@@ -120,21 +120,49 @@ function unwrap(node: ts.Expression): ts.Expression {
   return ts.isParenthesizedExpression(node) || ts.isAsExpression(node) ? unwrap(node.expression) : node;
 }
 
-/** The module's own constants (not its helper functions) that `text` mentions, declared before it. */
-function withConstants(file: ts.SourceFile, text: string): string {
-  const mentioned = file.statements.flatMap((statement) => {
-    if (!ts.isVariableStatement(statement) || ts.getModifiers(statement)?.length) return [];
-    return statement.declarationList.declarations
-      .filter(({name, initializer}) => initializer && !ts.isArrowFunction(initializer) && new RegExp(`\\b${name.getText(file)}\\b`).test(text))
-      .map(({name, initializer}) => ({name: name.getText(file), value: dedent(file, initializer.getStart(file), initializer.getEnd())}));
-  });
-  // A constant may use another one, which then comes first.
-  const declared = mentioned.map(({name, value}) => {
-    const full = withConstants(file, value);
-    const own = full.length - value.length;
-    return `${full.slice(0, own)}const ${name} = ${value};\n`;
-  });
-  return declared.join('') + text;
+/** The names a piece of code refers to, without property names, keys and strings. */
+function references(node: ts.Node, out = new Set<string>()): Set<string> {
+  if (ts.isIdentifier(node)) {
+    out.add(node.text);
+  } else if (ts.isPropertyAccessExpression(node)) {
+    references(node.expression, out);
+  } else if (ts.isPropertyAssignment(node)) {
+    if (ts.isComputedPropertyName(node.name)) references(node.name, out);
+    references(node.initializer, out);
+  } else {
+    ts.forEachChild(node, (child) => void references(child, out));
+  }
+  return out;
+}
+
+/** The module's own constants (not its helper functions) that `node` uses, each once, after the ones it uses itself. */
+function constantsOf(file: ts.SourceFile, node: ts.Node, done = new Set<string>()): string {
+  const used = references(node);
+  return file.statements
+    .flatMap((statement) =>
+      ts.isVariableStatement(statement) && !ts.getModifiers(statement)?.length ? [...statement.declarationList.declarations] : [],
+    )
+    .map(({name, initializer}) => {
+      const constant = name.getText(file);
+      if (!initializer || ts.isArrowFunction(initializer) || !used.has(constant) || done.has(constant)) return '';
+      done.add(constant);
+      const value = dedent(file, initializer.getStart(file), initializer.getEnd());
+      return `${constantsOf(file, initializer, done)}const ${constant} = ${value};\n`;
+    })
+    .join('');
+}
+
+/** The keys of the objects written in some functions of a module, but for `except`. */
+export function readObjectKeys(path: string, functions: string[], except: string[]): string[] {
+  const keys = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) keys.add((node.name as ts.Identifier).text);
+    ts.forEachChild(node, visit);
+  };
+  const found = parse(path).statements.filter((node) => ts.isFunctionDeclaration(node) && functions.includes(node.name?.text));
+  if (found.length !== functions.length) throw new Error(`${path} lacks one of ${functions.join(', ')}.`);
+  found.forEach(visit);
+  return [...keys].filter((key) => !except.includes(key));
 }
 
 /** `<member name>` → the source text of the query it builds, for an exported `const declaration = {name: () => query}`. */
@@ -148,7 +176,7 @@ export function readFactorySources(path: string, declaration: string): Map<strin
     for (const property of variable.initializer.properties) {
       if (!ts.isPropertyAssignment(property)) continue;
       const build = unwrap(property.initializer);
-      if (ts.isArrowFunction(build)) out.set(property.name.getText(file), withConstants(file, bodyText(file, build)));
+      if (ts.isArrowFunction(build)) out.set(property.name.getText(file), constantsOf(file, build) + bodyText(file, build));
     }
   }
   return out;

@@ -109,6 +109,31 @@
       "hash": "de9c964ebc5ea1c9907ba5952e55f8f8b78a8de43c50273ea1c13a2be819e3b7"
     },
     {
+      "id": "shape-hash.shapes/Resealed",
+      "title": "disallowed after a sub-shape stated a `maxCount`",
+      "ts": "shapeSyncHash(buildNodeShapeData(Resealed.shape, Resealed.shape.id), Resealed.shape.id)",
+      "registered": [
+        "Unsealed",
+        "Restated",
+        "Resealed"
+      ],
+      "canonical": "linked-shape-sync/5\n{\"data\":{\"extends\":{\"id\":\"https://linked.cm/shape/field-notes/Restated\"},\"properties\":[{\"__id\":\"https://linked.cm/shape/field-notes/Resealed.unlimited\",\"label\":\"unlimited\",\"maxCount\":n:0,\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/unlimited\"}}],\"targetClass\":{\"id\":\"https://example.org/field/Resealed\"}},\"iri\":\"https://linked.cm/shape/field-notes/Resealed\"}",
+      "hash": "d48f2bc769dcca944381e1b044968cf1939dcd26908d1f06bfa2f9817d33256a"
+    },
+    {
+      "id": "shape-hash.shapes/Reopened",
+      "title": "declared again after it was disallowed",
+      "ts": "shapeSyncHash(buildNodeShapeData(Reopened.shape, Reopened.shape.id), Reopened.shape.id)",
+      "registered": [
+        "Unsealed",
+        "HalfSealed",
+        "Sealed",
+        "Reopened"
+      ],
+      "canonical": "linked-shape-sync/5\n{\"data\":{\"extends\":{\"id\":\"https://linked.cm/shape/field-notes/Sealed\"},\"properties\":[{\"__id\":\"https://linked.cm/shape/field-notes/Reopened.stated\",\"label\":\"stated\",\"maxCount\":n:0,\"maxLength\":n:4,\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/stated\"}}],\"targetClass\":{\"id\":\"https://example.org/field/Reopened\"}},\"iri\":\"https://linked.cm/shape/field-notes/Reopened\"}",
+      "hash": "6959caf36a97a55af43811ed21269e605688e6191ca9e40e217b52827d333ba6"
+    },
+    {
       "id": "shape-hash.shapes/core-Shape",
       "title": "the built-in shape Shape",
       "ts": "shapeSyncHash(buildNodeShapeData(Shape.shape, Shape.shape.id), Shape.shape.id)",

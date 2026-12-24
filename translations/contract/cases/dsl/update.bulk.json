@@ -38,18 +38,27 @@
       "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}"
     },
     {
+      "id": "update.bulk/one-after-one",
+      "title": "the last `for` wins",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).for(entity('p2'))",
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p2\"}"
+    },
+    {
       "id": "update.bulk/all-after-one",
       "title": "`forAll` replaces `for`",
       "kind": "update",
       "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).forAll()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"forAll\",\"data\":{\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"forAll\",\"data\":{\"hobby\":\"Chess\"}}",
+      "note": "A library whose steps do not replace each other writes the query that results; see \"Where a case is silent\" in the README."
     },
     {
       "id": "update.bulk/one-after-where",
       "title": "`for` replaces `where`",
       "kind": "update",
       "ts": "Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p1\"}",
+      "note": "A library whose steps do not replace each other writes the query that results; see \"Where a case is silent\" in the README."
     }
   ]
 }

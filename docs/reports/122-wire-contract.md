@@ -17,9 +17,9 @@ Translations of the DSL to other languages must write the same JSON as core, byt
 ### Changes
 
 - `translations/contract/SPEC.md`: the encoder, rule by rule, with key orders, expression heads, casts, quantifiers, validation and refusals. `README.md`: how a language pins and uses the contract, and how to change it.
-- `cases/dsl/`, `features.json`, `CASES.md`: 1085 cases in 87 features. `COVERAGE.md`: every public member of the DSL and its cases.
-- `shapes.json`: 20 shapes, with metadata and declarations. `schema/dsl-json.schema.json`: every envelope.
-- `version.json`: wire version 1.10, contract version (1.10.2 now) and digest.
+- `cases/dsl/`, `features.json`, `CASES.md`: 1151 cases in 88 features. `COVERAGE.md`: every public member of the DSL and its cases.
+- `shapes.json`: 21 shapes, with metadata and declarations. `schema/dsl-json.schema.json`: every envelope.
+- `version.json`: wire version 1.10, contract version (1.10.3 now) and digest.
 - `src/test-helpers/wire-contract/`: the case definitions and the generator. `src/tests/wire-contract.test.ts`: nine tests.
 - `package.json`, `jest.contract.config.cjs`: the script `contract:update`, which never contacts a store.
 - `docs/backlog/121-dsl-json-encoder-findings.md`: what the contract showed about core.
@@ -45,7 +45,7 @@ The specification was read once more as someone who has only the folder; that ad
 
 ### Follow-ups
 
-- Core's own oddities, 44 with those of report 123: `docs/backlog/121-dsl-json-encoder-findings.md`. The contract records today's behaviour; a fix is a new contract version.
+- Core's own oddities, 54 with those of report 123: `docs/backlog/121-dsl-json-encoder-findings.md`. The contract records today's behaviour; a fix is a new contract version.
 - `cases/shapes/` (registry, shapes to Turtle, shape sync) is the next step of `docs/plans/122-language-translations.md`.
 
 ## Details
@@ -59,26 +59,26 @@ The specification was read once more as someone who has only the folder; that ad
 | Group | Features | JSON | Refused |
 | --- | --- | --- | --- |
 | `shape` | 14 | 3 | 20 |
-| `select` | 19 | 207 | 21 |
+| `select` | 19 | 223 | 21 |
 | `transactions` | 1 | 6 | 2 |
-| `where` | 13 | 173 | 4 |
-| `context` | 1 | 22 | 0 |
+| `where` | 13 | 180 | 4 |
+| `context` | 1 | 31 | 0 |
 | `expr` | 11 | 112 | 7 |
-| `values` | 4 | 31 | 0 |
+| `values` | 4 | 32 | 0 |
 | `create` | 2 | 31 | 8 |
 | `mutation` | 1 | 10 | 4 |
-| `update` | 4 | 45 | 8 |
+| `update` | 4 | 46 | 8 |
 | `upsert` | 1 | 4 | 4 |
 | `delete` | 2 | 15 | 7 |
-| `validation` | 1 | 8 | 26 |
+| `validation` | 2 | 16 | 38 |
 | `count` | 1 | 14 | 1 |
 | `ask` | 1 | 11 | 1 |
-| `group-by` | 2 | 29 | 17 |
+| `group-by` | 2 | 37 | 17 |
 | `triples` | 2 | 19 | 9 |
-| `graph-queries` | 1 | 17 | 6 |
+| `graph-queries` | 1 | 21 | 6 |
 | `fieldset` | 3 | 27 | 7 |
 | `fixtures` | 3 | 149 | 0 |
-| all | 87 | 933 | 152 |
+| all | 88 | 987 | 164 |
 
 Shape features without cases (8) are checked against the metadata in `shapes.json`.
 
@@ -101,6 +101,18 @@ What the PHP, Python and Rust libraries and a review of the pull request found. 
 - **Schema**: a triples read needs a scope and cannot fix all three positions, a terms read has exactly one list, and `sortBy` may be empty. Eleven wrong envelopes are tested instead of four.
 - **Generator**: `contract:update` has its own Jest config without the live store's setup, teardown and reporter. Sources are read with `\n` line ends, whatever the checkout has (checked with CRLF sources: same files). The digest test hashes the folder on disk (checked with a stray file: it fails). Coverage tells `FieldSet.for` from `Person.select().for`, and `Expr.count` from `Person.count`, by what the call is on; it does not know types, so a method of two instances with one name counts for both.
 - **Left as it is**: the schema refuses `null` in `@remove` and negative or fractional `limit`, though core writes them. They are among the queries a library may refuse, and no reader can use them.
+
+### Revision 1.10.3
+
+What independent reviews of the Python, PHP and Rust libraries found, and a second review of the pull request. No existing `wire`, Turtle, hash or error changed. 66 `dsl` cases are new, and one shape, `Notice`.
+
+- **New cases** where a library differed from core and nothing failed: when a context gets its value, `having` on keys that hold many values, literals on properties known by their node kind only, every order of `for`, `forAll` and `one`, patches with the delete first, casts that name the declaring shape, and patterns with the rules of JavaScript (`validation.patterns`).
+- **SPEC corrected.** It said "an `xsd:date` is a midnight". Core keeps the time of day, in data and in conditions; a library that cut it off wrote other bytes. The order of a patch is the caller's, not `insert` first.
+- **`select.cast/deeper-shape`** claimed to test that the segment names the declaring shape, but no cast was needed there. It has another title, and `select.cast/declaring-shape` tests the claim.
+- **Steps that replace each other**: the README says how a library that adds conditions, or refuses a target with a filter, meets the three cases that show core replacing.
+- **Schema**: graph names are absolute IRIs, a content has one of two media types, a patch is not empty, and a label may start with `@` when it is no tag.
+- **Generator**: `contract:update` removes only the case files its own list named before, and a file nobody knows fails the test. The digest is taken from bytes. A `sent` case that gives a query instead of sending it fails. Constants in `ts` are found by reference, not by text. The metadata test also covers the keys of the generated constraints.
+- **Not taken over**: `null` in `@remove`, for the reason given under 1.10.2. A case with the label `@note`: every language would have to declare such a property, for a name nobody uses; the schema test covers it.
 
 ### Adding to it
 

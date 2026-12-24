@@ -7,7 +7,7 @@ import {graphs} from '../../../ontologies/graphs';
 import {ComponentsGraph, DraftGraph, NamedGraph, OntologyGraph, ShapesGraph} from '../../../shapes/NamedGraph';
 import {Shape} from '../../../shapes/Shape';
 import {feature, refused, sent, wire} from '../define';
-import {Dog, Employee, entity, field, Metric, Person, PersonCard} from './common';
+import {Article, Dog, Employee, entity, field, Metric, Notice, Person, PersonCard} from './common';
 
 const turtle = (text: string) => ({mediaType: 'text/turtle' as const, text});
 
@@ -86,6 +86,30 @@ export const readFeatures = [
         .groupBy('hobby')
         .having('n', (n) => n.gt(1))
         .having('hobby', (h) => h.equals('Chess')),
+    ),
+    wire('having-relation', 'a relation as the key: its plain path', () =>
+      Person.select((p) => ({friend: p.bestFriend, n: Expr.count()})).groupBy('friend').having('friend', (f) => f.equals(entity('p2') as any)),
+    ),
+    wire('having-set', 'a multi-valued relation too: each group has one value, so no quantifier', () =>
+      Person.select((p) => ({friend: p.friends, n: Expr.count()})).groupBy('friend').having('friend', (f) => f.equals(entity('p2') as any)),
+    ),
+    wire('having-literals', 'a multi-valued literal', () =>
+      Person.select((p) => ({nick: p.nickNames, n: Expr.count()})).groupBy('nick').having('nick', (n) => n.neq('Sem')),
+    ),
+    wire('having-type', 'the type', () =>
+      Person.select((p) => ({kind: p.$type(), n: Expr.count()})).groupBy('kind').having('kind', (k) => k.equals(field('Person') as any)),
+    ),
+    wire('having-class-relation', 'a relation with only a `class`: no cast', () =>
+      Article.select((a) => ({topic: a.topics, n: Expr.count()})).groupBy('topic').having('topic', (t) => t.equals(field('Birds') as any)),
+    ),
+    wire('having-subject', 'the subject', () =>
+      Person.select((p) => ({person: p, n: p.friends.size()})).groupBy('person').having('person', (p) => p.equals(entity('p1') as any)),
+    ),
+    wire('having-cast', 'a cast path', () =>
+      Person.select((p) => ({level: p.firstPet.as(Dog).guardDogLevel, n: Expr.count()})).groupBy('level').having('level', (l) => l.gt(1)),
+    ),
+    wire('having-literal-or-node', 'a property that takes nodes and literals, compared with a literal', () =>
+      Notice.select((n) => ({about: n.about, n: Expr.count()})).groupBy('about').having('about', (a) => a.equals('x')),
     ),
     wire('having-or', 'combined conditions', () =>
       Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').having('n', (n) => n.gt(10).or(n.equals(1))),
@@ -253,6 +277,16 @@ export const readFeatures = [
     wire('replace-hash', 'with its hash', () =>
       DraftGraph.replaceContent('urn:graph:d', turtle('<urn:a> <urn:b> 1 .'), {contentHash: 'h'}).toGraphQuery(),
     ),
+    wire('patch-both', 'a patch in the order of the caller', () =>
+      DraftGraph.patchContent('urn:graph:d', {insert: turtle('<urn:a> <urn:b> 1 .'), delete: turtle('<urn:a> <urn:b> 2 .')}).toGraphQuery(),
+    ),
+    wire('patch-delete-first', 'the other order', () =>
+      DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .'), insert: turtle('<urn:a> <urn:b> 1 .')}).toGraphQuery(),
+    ),
+    sent('patch-delete-first-sent', 'what is sent has the same order', () =>
+      DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .'), insert: turtle('<urn:a> <urn:b> 1 .')}).exec(),
+    ),
+    wire('patch-delete', 'only a delete', () => DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .')}).toGraphQuery()),
     wire('patch', 'patch the content', () => DraftGraph.patchContent('urn:graph:d', {insert: turtle('<urn:a> <urn:b> 1 .')}).toGraphQuery()),
     wire('drop', 'delete the graph', () => DraftGraph.delete('urn:graph:d').toGraphQuery()),
     wire('own-name', 'the graph of a package', () =>

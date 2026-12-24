@@ -3,7 +3,8 @@ import {FieldSet} from '../../../queries/FieldSet';
 import {graphs} from '../../../ontologies/graphs';
 import {inTransaction} from '../../../queries/transactionQuery';
 import {feature, refused, wire} from '../define';
-import {Article, Dog, Employee, entity, field, Metric, Part, PathNode, Person, PersonCard, PressReleaseShape, Route, Topic} from './common';
+import {Article, Dog, Employee, entity, field, Metric, Notice, Part, PathNode, Person, PersonCard, PressReleaseShape, RESULTING_QUERY, Route, Topic} from './common';
+
 
 export const selectFeatures = [
   feature('select.fields', 'Selecting paths', [
@@ -228,13 +229,18 @@ export const selectFeatures = [
     wire('alone', 'a cast without a property is only the relation', () => Person.select((p) => p.pets.as(Dog))),
     wire('nested', 'in the middle of a path', () => Person.select((p) => p.bestFriend.firstPet.as(Dog).guardDogLevel)),
     wire('to-employee', 'the segment names the shape that declares the property', () => Person.select((p) => p.friends.as(Employee).department)),
-    wire('deeper-shape', 'cast two levels down, read a property of the level between', () =>
+    wire('declaring-shape', 'cast two levels down, read a property of the level between: the segment names that level', () =>
+      Notice.select((n) => n.entries.as(PressReleaseShape).status),
+    ),
+    wire('deeper-shape', 'cast to a sub-shape, read a property it declares', () =>
       Article.select((a) => a.related.as(PressReleaseShape).contacts),
     ),
     wire('unrelated-base', 'cast to a shape the declared one does not extend', () => Article.select((a) => a.license.as(Topic).name)),
     wire('subselect', 'with a sub-select: the shape is written in the entry', () =>
       Person.select((p) => p.pets.as(Dog).select((d) => [d.guardDogLevel, d.bestFriend])),
     ),
+    wire('subselect-empty', 'an empty sub-select is the bare relation: the cast is gone', () => Person.select((p) => p.pets.as(Dog).select(() => []))),
+    wire('subselect-empty-limit', 'also beside a limit', () => Person.select((p) => p.pets.as(Dog).select(() => []).limit(2))),
     wire('subselect-named', 'named', () => Person.select((p) => ({dogs: p.pets.as(Dog).select((d) => ({level: d.guardDogLevel}))}))),
     wire('filter', 'with an inline filter', () => Person.select((p) => p.pets.as(Dog).where((d) => d.guardDogLevel.gt(2)).guardDogLevel)),
     wire('filter-then-subselect', 'with a filter and a sub-select', () =>
@@ -296,6 +302,19 @@ export const selectFeatures = [
     wire('all-after-one', '`.forAll()` undoes `.for()`', () => Person.select((p) => p.name).for(entity('p1')).forAll()),
     wire('one-after-several', '`.for()` replaces `.forAll()`', () => Person.select((p) => p.name).forAll([entity('p1')]).for(entity('p2'))),
     wire('after-null', '`.for(id)` after `.for(null)` still says nobody', () => Person.select((p) => p.name).for(null).for(entity('p1'))),
+    wire('null-after-one', '`.for(null)` replaces `.for(id)`', () => Person.select((p) => p.name).for(entity('p1')).for(null)),
+    wire('null-after-several', 'and `.forAll()`', () => Person.select((p) => p.name).forAll([entity('p1')]).for(null)),
+    wire('several-after-null', '`.forAll` after `.for(null)` still says nobody', () => Person.select((p) => p.name).for(null).forAll([entity('p1')])),
+    wire('all-after-null', 'also without ids', () => Person.select((p) => p.name).for(null).forAll()),
+    wire('one-after-one', 'the last `.for()` wins', () => Person.select((p) => p.name).for(entity('p1')).for(entity('p2'))),
+    wire('several-after-one', '`.forAll(ids)` replaces `.for()`', () => Person.select((p) => p.name).for(entity('p1')).forAll([entity('p2')])),
+    wire('several-after-several', 'and an earlier `.forAll(ids)`', () => Person.select((p) => p.name).forAll([entity('p1')]).forAll([entity('p2')])),
+    wire('all-after-several', '`.forAll()` undoes it', () => Person.select((p) => p.name).forAll([entity('p1')]).forAll()),
+    wire('none-after-one', 'so does an empty list, for `.for()` too', () => Person.select((p) => p.name).for(entity('p1')).forAll([])),
+    wire('several-repeated', 'repeated ids are kept', () => Person.select((p) => p.name).forAll([entity('p1'), entity('p1')])),
+    wire('several-after-first', '`.forAll` after `.one()` keeps the limit', () => Person.select((p) => p.name).one().forAll([entity('p1'), entity('p2')])),
+    wire('several-first', '`.one()` after `.forAll`', () => Person.select((p) => p.name).forAll([entity('p1'), entity('p2')]).one()),
+    wire('for-after-limit', '`.for()` keeps a limit', () => Person.select((p) => p.name).limit(5).for(entity('p1'))),
     wire('one', '`.one()` is the first match', () => Person.select((p) => p.name).one()),
     wire('one-filtered', '`.one()` with a condition on the subject', () => Person.select((p) => p.name).where((p) => p.equals(entity('p1'))).one()),
     wire('one-after-limit', '`.one()` replaces the limit', () => Person.select((p) => p.name).limit(5).one()),
@@ -393,6 +412,7 @@ export const selectFeatures = [
     wire('replaced', 'a second `select` replaces the first', () => Person.select((p) => p.name).select((p) => p.hobby)),
     wire('where-replaced', 'a second `where` replaces the first', () =>
       Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess')),
+      RESULTING_QUERY,
     ),
     wire('everything', 'the key order of a full select, whatever the call order', () =>
       Person.select((p) => p.name)

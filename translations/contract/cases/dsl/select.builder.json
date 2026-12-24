@@ -42,7 +42,8 @@
       "title": "a second `where` replaces the first",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":\"Chess\"}}",
+      "note": "A library whose steps do not replace each other writes the query that results; see \"Where a case is silent\" in the README."
     },
     {
       "id": "select.builder/everything",

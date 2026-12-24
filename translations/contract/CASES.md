@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1085 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1151 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -24,10 +24,10 @@ Generated from core by `npm run contract:update`; do not edit. 1085 cases. The J
 - [`select.inline-filter`](#selectinline-filter) Filters inside a selected path (`where` on a segment) (17)
 - [`select.size`](#selectsize) Counting the values of a property (7)
 - [`select.nested-paging`](#selectnested-paging) Sorting and paging inside a sub-select (10)
-- [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (13)
+- [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (16)
 - [`select.type`](#selecttype) The types of a node (`$type()`) (13)
 - [`select.preload`](#selectpreload) Preloading what a component needs (7)
-- [`select.target`](#selecttarget) Reading named nodes (17)
+- [`select.target`](#selecttarget) Reading named nodes (30)
 - [`select.paging`](#selectpaging) Limit and offset (5)
 - [`select.sort`](#selectsort) Sorting (20)
 - [`select.minus`](#selectminus) Leaving instances out (`minus`) (12)
@@ -36,20 +36,20 @@ Generated from core by `npm run contract:update`; do not edit. 1085 cases. The J
 - [`select.combinations`](#selectcombinations) Features together (17)
 - [`select.list-refusals`](#selectlist-refusals) What a list property cannot do (6)
 - [`transactions`](#transactions) Queries that run in a store transaction (8)
-- [`where.equals`](#whereequals) Equality (18)
+- [`where.equals`](#whereequals) Equality (22)
 - [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (7)
 - [`where.compare`](#wherecompare) Comparison operators (17)
-- [`where.one-of`](#whereone-of) Membership (14)
+- [`where.one-of`](#whereone-of) Membership (15)
 - [`where.logic`](#wherelogic) Combining conditions (21)
 - [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (24)
 - [`where.quantifier-nesting`](#wherequantifier-nesting) Quantifiers inside quantifiers (13)
 - [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (18)
-- [`where.cast`](#wherecast) Casts in conditions (12)
+- [`where.cast`](#wherecast) Casts in conditions (14)
 - [`where.existence`](#whereexistence) Having a value (7)
 - [`where.terms`](#whereterms) Tests on the kind of term (7)
 - [`where.size`](#wheresize) Conditions on the number of values (16)
 - [`where.special-labels`](#wherespecial-labels) Labels that read like something else (3)
-- [`context`](#context) Values that are known only when the query runs (22)
+- [`context`](#context) Values that are known only when the query runs (31)
 - [`expr.arithmetic`](#exprarithmetic) Arithmetic (18)
 - [`expr.compare`](#exprcompare) Comparisons as values (11)
 - [`expr.string`](#exprstring) Text (21)
@@ -63,7 +63,7 @@ Generated from core by `npm run contract:update`; do not edit. 1085 cases. The J
 - [`expr.where`](#exprwhere) Computed conditions (10)
 - [`values.numbers`](#valuesnumbers) How numbers are written (12)
 - [`values.strings`](#valuesstrings) How strings are written (10)
-- [`values.dates`](#valuesdates) How dates are written (7)
+- [`values.dates`](#valuesdates) How dates are written (8)
 - [`values.booleans`](#valuesbooleans) Booleans (2)
 - [`create`](#create) Creating nodes (24)
 - [`create.nested`](#createnested) Creating nodes inside nodes (15)
@@ -71,18 +71,19 @@ Generated from core by `npm run contract:update`; do not edit. 1085 cases. The J
 - [`update`](#update) Updating nodes (26)
 - [`update.set-change`](#updateset-change) Adding to and removing from a multi-valued property (10)
 - [`update.expression`](#updateexpression) Values computed from the stored ones (10)
-- [`update.bulk`](#updatebulk) Updating many nodes (7)
+- [`update.bulk`](#updatebulk) Updating many nodes (8)
 - [`upsert`](#upsert) Create or update a node with a known id (8)
 - [`delete`](#delete) Deleting nodes (15)
 - [`delete.shapeless`](#deleteshapeless) Deleting nodes of unknown type (7)
 - [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (34)
+- [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (20)
 - [`count`](#count) How many instances match (15)
 - [`ask`](#ask) Whether something exists (12)
-- [`group-by`](#group-by) Grouping and aggregates (29)
+- [`group-by`](#group-by) Grouping and aggregates (37)
 - [`group-by.refusals`](#group-byrefusals) What cannot be grouped (17)
 - [`triples`](#triples) Reading triples without a shape (17)
 - [`triples.terms`](#triplesterms) Which terms of a list occur (11)
-- [`graph-queries`](#graph-queries) Changing named graphs and their records (23)
+- [`graph-queries`](#graph-queries) Changing named graphs and their records (27)
 - [`fieldset`](#fieldset) Reusable selections (`FieldSet`) (16)
 - [`fieldset.all`](#fieldsetall) Every property (6)
 - [`fieldset.compose`](#fieldsetcompose) Composing selections (12)
@@ -3242,9 +3243,27 @@ Person.select((p) => p.friends.as(Employee).department)
 }
 ```
 
+#### `select.cast/declaring-shape`
+
+Cast two levels down, read a property of the level between: the segment names that level.
+
+```ts
+Notice.select((n) => n.entries.as(PressReleaseShape).status)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "fields": [
+    "entries.as(Article).status"
+  ]
+}
+```
+
 #### `select.cast/deeper-shape`
 
-Cast two levels down, read a property of the level between.
+Cast to a sub-shape, read a property it declares.
 
 ```ts
 Article.select((a) => a.related.as(PressReleaseShape).contacts)
@@ -3298,6 +3317,46 @@ Person.select((p) => p.pets.as(Dog).select((d) => [d.guardDogLevel, d.bestFriend
           "guardDogLevel",
           "bestFriend"
         ]
+      }
+    }
+  ]
+}
+```
+
+#### `select.cast/subselect-empty`
+
+An empty sub-select is the bare relation: the cast is gone.
+
+```ts
+Person.select((p) => p.pets.as(Dog).select(() => []))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "pets"
+  ]
+}
+```
+
+#### `select.cast/subselect-empty-limit`
+
+Also beside a limit.
+
+```ts
+Person.select((p) => p.pets.as(Dog).select(() => []).limit(2))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "pets": {
+        "limit": 2
       }
     }
   ]
@@ -4218,6 +4277,279 @@ Person.select((p) => p.name).for(null).for(entity('p1'))
   "subject": "linked://tmp/entities/p1",
   "one": true,
   "nullSubject": true
+}
+```
+
+#### `select.target/null-after-one`
+
+`.for(null)` replaces `.for(id)`.
+
+```ts
+Person.select((p) => p.name).for(entity('p1')).for(null)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "one": true,
+  "nullSubject": true
+}
+```
+
+#### `select.target/null-after-several`
+
+And `.forAll()`.
+
+```ts
+Person.select((p) => p.name).forAll([entity('p1')]).for(null)
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "one": true,
+  "nullSubject": true
+}
+```
+
+#### `select.target/several-after-null`
+
+`.forAll` after `.for(null)` still says nobody.
+
+```ts
+Person.select((p) => p.name).for(null).forAll([entity('p1')])
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subjects": [
+    "linked://tmp/entities/p1"
+  ],
+  "nullSubject": true
+}
+```
+
+Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"one":true,"nullSubject":true}`.
+
+#### `select.target/all-after-null`
+
+Also without ids.
+
+```ts
+Person.select((p) => p.name).for(null).forAll()
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "nullSubject": true
+}
+```
+
+Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"one":true,"nullSubject":true}`.
+
+#### `select.target/one-after-one`
+
+The last `.for()` wins.
+
+```ts
+Person.select((p) => p.name).for(entity('p1')).for(entity('p2'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subject": "linked://tmp/entities/p2",
+  "one": true
+}
+```
+
+#### `select.target/several-after-one`
+
+`.forAll(ids)` replaces `.for()`.
+
+```ts
+Person.select((p) => p.name).for(entity('p1')).forAll([entity('p2')])
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subjects": [
+    "linked://tmp/entities/p2"
+  ]
+}
+```
+
+#### `select.target/several-after-several`
+
+And an earlier `.forAll(ids)`.
+
+```ts
+Person.select((p) => p.name).forAll([entity('p1')]).forAll([entity('p2')])
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subjects": [
+    "linked://tmp/entities/p2"
+  ]
+}
+```
+
+#### `select.target/all-after-several`
+
+`.forAll()` undoes it.
+
+```ts
+Person.select((p) => p.name).forAll([entity('p1')]).forAll()
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ]
+}
+```
+
+#### `select.target/none-after-one`
+
+So does an empty list, for `.for()` too.
+
+```ts
+Person.select((p) => p.name).for(entity('p1')).forAll([])
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ]
+}
+```
+
+#### `select.target/several-repeated`
+
+Repeated ids are kept.
+
+```ts
+Person.select((p) => p.name).forAll([entity('p1'), entity('p1')])
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subjects": [
+    "linked://tmp/entities/p1",
+    "linked://tmp/entities/p1"
+  ]
+}
+```
+
+#### `select.target/several-after-first`
+
+`.forAll` after `.one()` keeps the limit.
+
+```ts
+Person.select((p) => p.name).one().forAll([entity('p1'), entity('p2')])
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "limit": 1,
+  "subjects": [
+    "linked://tmp/entities/p1",
+    "linked://tmp/entities/p2"
+  ]
+}
+```
+
+#### `select.target/several-first`
+
+`.one()` after `.forAll`.
+
+```ts
+Person.select((p) => p.name).forAll([entity('p1'), entity('p2')]).one()
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "limit": 1,
+  "subjects": [
+    "linked://tmp/entities/p1",
+    "linked://tmp/entities/p2"
+  ],
+  "one": true
+}
+```
+
+#### `select.target/for-after-limit`
+
+`.for()` keeps a limit.
+
+```ts
+Person.select((p) => p.name).limit(5).for(entity('p1'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "limit": 5,
+  "subject": "linked://tmp/entities/p1",
+  "one": true
 }
 ```
 
@@ -5554,6 +5886,8 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.h
 }
 ```
 
+A library whose steps do not replace each other writes the query that results; see "Where a case is silent" in the README.
+
 #### `select.builder/everything`
 
 The key order of a full select, whatever the call order.
@@ -6595,6 +6929,92 @@ A transaction id must be a non-empty string.
 ## where.equals
 
 Equality.
+
+#### `where.equals/literal-by-node-kind`
+
+A property that says only `sh:Literal`: text.
+
+```ts
+Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals('x'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "fields": [
+    "digits"
+  ],
+  "where": {
+    "subtitle": "x"
+  }
+}
+```
+
+#### `where.equals/literal-by-node-kind-number`
+
+Or a number.
+
+```ts
+Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals(3))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "fields": [
+    "digits"
+  ],
+  "where": {
+    "subtitle": 3
+  }
+}
+```
+
+#### `where.equals/literal-by-node-kind-set`
+
+Several of them: no quantifier.
+
+```ts
+Notice.select((n) => n.digits).where((n) => (n.remarks as any).equals('x'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "fields": [
+    "digits"
+  ],
+  "where": {
+    "remarks": "x"
+  }
+}
+```
+
+#### `where.equals/date-with-time`
+
+An xsd:date property: the time of day stays.
+
+```ts
+Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-12-31T14:30:00Z')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Metric",
+  "fields": [
+    "count"
+  ],
+  "where": {
+    "joinedOn": {
+      "@date": "2024-12-31T14:30:00.000Z"
+    }
+  }
+}
+```
 
 #### `where.equals/string`
 
@@ -7809,6 +8229,34 @@ Person.select((p) => p.name).where((p) => p.name.oneOf([p.hobby.str(), 'Moa']))
           }
         ],
         "Moa"
+      ]
+    }
+  }
+}
+```
+
+#### `where.one-of/nodes-and-literals`
+
+A property that takes both: nodes and literals mixed.
+
+```ts
+Notice.select((n) => n.digits).where((n) => (n.about as any).oneOf(['x', field('About')]))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "fields": [
+    "digits"
+  ],
+  "where": {
+    "about": {
+      "oneOf": [
+        "x",
+        {
+          "@id": "https://example.org/field/About"
+        }
       ]
     }
   }
@@ -10134,6 +10582,50 @@ Core's builder refuses this order. A library takes it as well and writes the qua
 
 Casts in conditions.
 
+#### `where.cast/declaring-shape`
+
+The segment names the shape that declares the property, not the one cast to.
+
+```ts
+Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).status.equals('draft'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "fields": [
+    "digits"
+  ],
+  "where": {
+    "entries.as(Article).status": "draft"
+  }
+}
+```
+
+#### `where.cast/quantifier-target`
+
+A quantifier names the shape cast to.
+
+```ts
+Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).some((e) => e.status.equals('draft')))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "fields": [
+    "digits"
+  ],
+  "where": {
+    "entries.as(PressRelease).some": {
+      "status": "draft"
+    }
+  }
+}
+```
+
 #### `where.cast/path`
 
 A cast path: `as(…)` is part of the key.
@@ -11381,6 +11873,234 @@ return Person.select((p) => p.name).for(getQueryContext('user'));
   ],
   "subject": "linked://tmp/entities/p3",
   "one": true
+}
+```
+
+#### `context/subject-then-changed`
+
+The subject is resolved at the call: a later value does not count.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const query = Person.select((p) => p.name).for(getQueryContext('user'));
+setQueryContext('user', entity('p4'), Person);
+return query;
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subject": "linked://tmp/entities/p3",
+  "one": true
+}
+```
+
+#### `context/subject-then-set`
+
+A reference at the call stays one, also when the context gets a value later.
+
+```ts
+const query = Person.select((p) => p.name).for(getQueryContext('user'));
+setQueryContext('user', entity('p4'), Person);
+return query;
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subject": {
+    "@ctx": "user"
+  },
+  "one": true
+}
+```
+
+#### `context/subjects-then-changed`
+
+`.forAll` resolves at the call too.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const query = Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')]);
+setQueryContext('user', entity('p4'), Person);
+return query;
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subjects": [
+    "linked://tmp/entities/p3",
+    "linked://tmp/entities/p1"
+  ]
+}
+```
+
+#### `context/update-target-then-changed`
+
+The target of an update likewise.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const query = Person.update({hobby: 'Chess'}).for(getQueryContext('user'));
+setQueryContext('user', entity('p4'), Person);
+return query;
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "hobby": "Chess"
+  },
+  "targetId": "linked://tmp/entities/p3"
+}
+```
+
+#### `context/update-target-then-set`
+
+And when it is set only later.
+
+```ts
+const query = Person.update({hobby: 'Chess'}).for(getQueryContext('user'));
+setQueryContext('user', entity('p4'), Person);
+return query;
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "hobby": "Chess"
+  },
+  "targetId": {
+    "@ctx": "user"
+  }
+}
+```
+
+#### `context/upsert-target-then-changed`
+
+The target of an upsert likewise.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const query = Person.upsert({hobby: 'Chess'}).for(getQueryContext('user'));
+setQueryContext('user', entity('p4'), Person);
+return query;
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "upsert",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "hobby": "Chess"
+  },
+  "targetId": "linked://tmp/entities/p3"
+}
+```
+
+#### `context/remove-then-changed`
+
+A removed value is resolved when the query is serialized: the later value counts.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+const query = Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
+setQueryContext('user', entity('p4'), Person);
+return query;
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "friends": {
+      "@remove": [
+        "linked://tmp/entities/p4"
+      ]
+    }
+  },
+  "targetId": "linked://tmp/entities/p1"
+}
+```
+
+#### `context/remove-then-set`
+
+So it may get its value after the call.
+
+```ts
+const query = Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
+setQueryContext('user', entity('p4'), Person);
+return query;
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "friends": {
+      "@remove": [
+        "linked://tmp/entities/p4"
+      ]
+    }
+  },
+  "targetId": "linked://tmp/entities/p1"
+}
+```
+
+#### `context/add-set`
+
+An added value stays a reference.
+
+```ts
+setQueryContext('user', entity('p3'), Person);
+return Person.update({friends: {add: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "friends": {
+      "@add": [
+        {
+          "@ctx": "user"
+        }
+      ]
+    }
+  },
+  "targetId": "linked://tmp/entities/p1"
 }
 ```
 
@@ -15994,6 +16714,27 @@ Metric.create({joinedOn: new Date('2024-12-31')})
 }
 ```
 
+#### `values.dates/date-only-with-time`
+
+Also when it holds a time of day: nothing is cut off.
+
+```ts
+Metric.create({joinedOn: new Date('2024-12-31T14:30:00Z')})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/core/Metric",
+  "data": {
+    "joinedOn": {
+      "@date": "2024-12-31T14:30:00.000Z"
+    }
+  }
+}
+```
+
 #### `values.dates/time`
 
 An xsd:time value is a string.
@@ -18473,6 +19214,27 @@ Person.update({hobby: 'Archived'}).where((p) => p.name.strlen().gt(3))
 }
 ```
 
+#### `update.bulk/one-after-one`
+
+The last `for` wins.
+
+```ts
+Person.update({hobby: 'Chess'}).for(entity('p1')).for(entity('p2'))
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "for",
+  "data": {
+    "hobby": "Chess"
+  },
+  "targetId": "linked://tmp/entities/p2"
+}
+```
+
 #### `update.bulk/all-after-one`
 
 `forAll` replaces `for`.
@@ -18492,6 +19254,8 @@ Person.update({hobby: 'Chess'}).for(entity('p1')).forAll()
   }
 }
 ```
+
+A library whose steps do not replace each other writes the query that results; see "Where a case is silent" in the README.
 
 #### `update.bulk/one-after-where`
 
@@ -18513,6 +19277,8 @@ Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p
   "targetId": "linked://tmp/entities/p1"
 }
 ```
+
+A library whose steps do not replace each other writes the query that results; see "Where a case is silent" in the README.
 
 ## upsert
 
@@ -19642,6 +20408,331 @@ Article.update({publishedOn: new Date('2024-01-02'), updatedAt: new Date('2024-0
   },
   "targetId": "linked://tmp/entities/a1"
 }
+```
+
+## validation.patterns
+
+What a pattern matches: the rules of JavaScript.
+
+#### `validation.patterns/blank-no-break`
+
+`\s` matches a no-break space.
+
+```ts
+Notice.create({blank: '\u00a0'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "blank": " "
+  }
+}
+```
+
+#### `validation.patterns/blank-byte-order-mark`
+
+And U+FEFF.
+
+```ts
+Notice.create({blank: '\ufeff'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "blank": "﻿"
+  }
+}
+```
+
+#### `validation.patterns/blank-line-separator`
+
+And U+2028.
+
+```ts
+Notice.create({blank: '\u2028'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "blank": " "
+  }
+}
+```
+
+#### `validation.patterns/blank-next-line`
+
+But not U+0085.
+
+```ts
+Notice.create({blank: '\u0085'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'blank' must match /^\s$/, but was given "".
+```
+
+#### `validation.patterns/blank-separator`
+
+Nor the ASCII separators.
+
+```ts
+Notice.create({blank: '\u001c'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'blank' must match /^\s$/, but was given "".
+```
+
+#### `validation.patterns/digits`
+
+`\d` is an ASCII digit.
+
+```ts
+Notice.create({digits: '\u0663'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'digits' must match /^\d+$/, but was given "٣".
+```
+
+#### `validation.patterns/digits-line-end`
+
+`$` is the very end, not before a last line end.
+
+```ts
+Notice.create({digits: '12\n'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'digits' must match /^\d+$/, but was given "12
+".
+```
+
+#### `validation.patterns/word`
+
+`\w` is ASCII too.
+
+```ts
+Notice.create({word: '\u00e9'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'word' must match /^\w+$/, but was given "é".
+```
+
+#### `validation.patterns/unit`
+
+`.` is one UTF-16 unit: an emoji has two.
+
+```ts
+Notice.create({unit: '🎻'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'unit' must match /^.$/, but was given "🎻".
+```
+
+#### `validation.patterns/unit-next-line`
+
+`.` matches U+0085.
+
+```ts
+Notice.create({unit: '\u0085'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "unit": ""
+  }
+}
+```
+
+#### `validation.patterns/unit-line-separator`
+
+But not U+2028.
+
+```ts
+Notice.create({unit: '\u2028'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'unit' must match /^.$/, but was given " ".
+```
+
+#### `validation.patterns/unit-return`
+
+Nor a carriage return.
+
+```ts
+Notice.create({unit: '\r'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'unit' must match /^.$/, but was given "".
+```
+
+#### `validation.patterns/point`
+
+With the flag `u` it is one code point.
+
+```ts
+Notice.create({point: '🎻'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "point": "🎻"
+  }
+}
+```
+
+#### `validation.patterns/dashed`
+
+`[\d-x]` holds digits, `-` and `x`.
+
+```ts
+Notice.create({dashed: '1-x'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "dashed": "1-x"
+  }
+}
+```
+
+#### `validation.patterns/dashed-other`
+
+And nothing between.
+
+```ts
+Notice.create({dashed: 'a'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'dashed' must match /^[\d-x]+$/, but was given "a".
+```
+
+#### `validation.patterns/letter`
+
+The flag `i`.
+
+```ts
+Notice.create({letter: 'S'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "letter": "S"
+  }
+}
+```
+
+#### `validation.patterns/letter-kelvin`
+
+Does not fold the Kelvin sign to `k`.
+
+```ts
+Notice.create({letter: '\u212a'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'letter' must match /^[ks]$/i, but was given "K".
+```
+
+#### `validation.patterns/letter-long-s`
+
+Nor the long s to `s`.
+
+```ts
+Notice.create({letter: '\u017f'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'letter' must match /^[ks]$/i, but was given "ſ".
+```
+
+#### `validation.patterns/line`
+
+The flag `m`: `^` and `$` at every line end.
+
+```ts
+Notice.create({line: 'no\u2028ok'})
+```
+
+```json
+{
+  "v": "1.10",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "data": {
+    "line": "no ok"
+  }
+}
+```
+
+#### `validation.patterns/line-other`
+
+Not elsewhere.
+
+```ts
+Notice.create({line: 'nok'})
+```
+
+Refused (serialize): 
+
+```text
+Property 'line' must match /^ok$/m, but was given "nok".
 ```
 
 ## count
@@ -20913,6 +22004,345 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()}))
         "hobby": "Chess"
       }
     ]
+  }
+}
+```
+
+#### `group-by/having-relation`
+
+A relation as the key: its plain path.
+
+```ts
+Person.select((p) => ({friend: p.bestFriend, n: Expr.count()})).groupBy('friend').having('friend', (f) => f.equals(entity('p2') as any))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "bestFriend": {
+        "customKey": "friend"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "friend"
+  ],
+  "having": {
+    "bestFriend": {
+      "@id": "linked://tmp/entities/p2"
+    }
+  }
+}
+```
+
+#### `group-by/having-set`
+
+A multi-valued relation too: each group has one value, so no quantifier.
+
+```ts
+Person.select((p) => ({friend: p.friends, n: Expr.count()})).groupBy('friend').having('friend', (f) => f.equals(entity('p2') as any))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": {
+        "customKey": "friend"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "friend"
+  ],
+  "having": {
+    "friends": {
+      "@id": "linked://tmp/entities/p2"
+    }
+  }
+}
+```
+
+#### `group-by/having-literals`
+
+A multi-valued literal.
+
+```ts
+Person.select((p) => ({nick: p.nickNames, n: Expr.count()})).groupBy('nick').having('nick', (n) => n.neq('Sem'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "nickNames": {
+        "customKey": "nick"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "nick"
+  ],
+  "having": {
+    "nickNames": {
+      "!=": "Sem"
+    }
+  }
+}
+```
+
+#### `group-by/having-type`
+
+The type.
+
+```ts
+Person.select((p) => ({kind: p.$type(), n: Expr.count()})).groupBy('kind').having('kind', (k) => k.equals(field('Person') as any))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "$type": {
+        "customKey": "kind"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "kind"
+  ],
+  "having": {
+    "$type": {
+      "@id": "https://example.org/field/Person"
+    }
+  }
+}
+```
+
+#### `group-by/having-class-relation`
+
+A relation with only a `class`: no cast.
+
+```ts
+Article.select((a) => ({topic: a.topics, n: Expr.count()})).groupBy('topic').having('topic', (t) => t.equals(field('Birds') as any))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    {
+      "topics": {
+        "customKey": "topic"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "topic"
+  ],
+  "having": {
+    "topics": {
+      "@id": "https://example.org/field/Birds"
+    }
+  }
+}
+```
+
+#### `group-by/having-subject`
+
+The subject.
+
+```ts
+Person.select((p) => ({person: p, n: p.friends.size()})).groupBy('person').having('person', (p) => p.equals(entity('p1') as any))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "": {
+        "customKey": "person"
+      }
+    },
+    {
+      "friends": {
+        "aggregation": "count",
+        "customKey": "n"
+      }
+    }
+  ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "person"
+  ],
+  "having": {
+    "": {
+      "@id": "linked://tmp/entities/p1"
+    }
+  }
+}
+```
+
+#### `group-by/having-cast`
+
+A cast path.
+
+```ts
+Person.select((p) => ({level: p.firstPet.as(Dog).guardDogLevel, n: Expr.count()})).groupBy('level').having('level', (l) => l.gt(1))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "firstPet.as(Dog).guardDogLevel": {
+        "customKey": "level"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "level"
+  ],
+  "having": {
+    "firstPet.as(Dog).guardDogLevel": {
+      ">": 1
+    }
+  }
+}
+```
+
+#### `group-by/having-literal-or-node`
+
+A property that takes nodes and literals, compared with a literal.
+
+```ts
+Notice.select((n) => ({about: n.about, n: Expr.count()})).groupBy('about').having('about', (a) => a.equals('x'))
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/field-notes/Notice",
+  "fields": [
+    {
+      "about": {
+        "customKey": "about"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "about"
+  ],
+  "having": {
+    "about": "x"
   }
 }
 ```
@@ -22569,6 +23999,110 @@ DraftGraph.replaceContent('urn:graph:d', turtle('<urn:a> <urn:b> 1 .'), {content
     "text": "<urn:a> <urn:b> 1 ."
   },
   "contentHash": "h"
+}
+```
+
+#### `graph-queries/patch-both`
+
+A patch in the order of the caller.
+
+```ts
+DraftGraph.patchContent('urn:graph:d', {insert: turtle('<urn:a> <urn:b> 1 .'), delete: turtle('<urn:a> <urn:b> 2 .')}).toGraphQuery()
+```
+
+```json
+{
+  "kind": "graph_patch",
+  "graph": "urn:graph:d",
+  "recordClass": "https://linked.cm/ont/core/DraftGraph",
+  "patch": {
+    "insert": {
+      "mediaType": "text/turtle",
+      "text": "<urn:a> <urn:b> 1 ."
+    },
+    "delete": {
+      "mediaType": "text/turtle",
+      "text": "<urn:a> <urn:b> 2 ."
+    }
+  }
+}
+```
+
+#### `graph-queries/patch-delete-first`
+
+The other order.
+
+```ts
+DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .'), insert: turtle('<urn:a> <urn:b> 1 .')}).toGraphQuery()
+```
+
+```json
+{
+  "kind": "graph_patch",
+  "graph": "urn:graph:d",
+  "recordClass": "https://linked.cm/ont/core/DraftGraph",
+  "patch": {
+    "delete": {
+      "mediaType": "text/turtle",
+      "text": "<urn:a> <urn:b> 2 ."
+    },
+    "insert": {
+      "mediaType": "text/turtle",
+      "text": "<urn:a> <urn:b> 1 ."
+    }
+  }
+}
+```
+
+Decoded and encoded again, core writes `{"kind":"graph_patch","graph":"urn:graph:d","recordClass":"https://linked.cm/ont/core/DraftGraph","patch":{"insert":{"mediaType":"text/turtle","text":"<urn:a> <urn:b> 1 ."},"delete":{"mediaType":"text/turtle","text":"<urn:a> <urn:b> 2 ."}}}`.
+
+#### `graph-queries/patch-delete-first-sent`
+
+What is sent has the same order.
+
+```ts
+DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .'), insert: turtle('<urn:a> <urn:b> 1 .')}).exec()
+```
+
+```json
+{
+  "kind": "graph_patch",
+  "graph": "urn:graph:d",
+  "recordClass": "https://linked.cm/ont/core/DraftGraph",
+  "patch": {
+    "delete": {
+      "mediaType": "text/turtle",
+      "text": "<urn:a> <urn:b> 2 ."
+    },
+    "insert": {
+      "mediaType": "text/turtle",
+      "text": "<urn:a> <urn:b> 1 ."
+    }
+  }
+}
+```
+
+Decoded and encoded again, core writes `{"kind":"graph_patch","graph":"urn:graph:d","recordClass":"https://linked.cm/ont/core/DraftGraph","patch":{"insert":{"mediaType":"text/turtle","text":"<urn:a> <urn:b> 1 ."},"delete":{"mediaType":"text/turtle","text":"<urn:a> <urn:b> 2 ."}}}`.
+
+#### `graph-queries/patch-delete`
+
+Only a delete.
+
+```ts
+DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .')}).toGraphQuery()
+```
+
+```json
+{
+  "kind": "graph_patch",
+  "graph": "urn:graph:d",
+  "recordClass": "https://linked.cm/ont/core/DraftGraph",
+  "patch": {
+    "delete": {
+      "mediaType": "text/turtle",
+      "text": "<urn:a> <urn:b> 2 ."
+    }
+  }
 }
 ```
 

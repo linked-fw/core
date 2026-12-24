@@ -1,19 +1,21 @@
 import {beforeAll, describe, expect, test} from '@jest/globals';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {ALL_QUERY_FEATURES} from '../queries/queryFeatures';
 import {WIRE_VERSION} from '../queries/wireVersion';
 import {
+  CONTRACT_DIR,
   contractFilesOnDisk,
   digestOf,
   generateContract,
   type GeneratedContract,
-  generatedFilesOnDisk,
-  HAND_WRITTEN,
   readContractFile,
+  unknownFilesOnDisk,
   writeContract,
 } from '../test-helpers/wire-contract/generate';
 import {allBuiltInShapes} from '../test-helpers/wire-contract/shapesLayer';
 import {builtInShapeIris} from '../utils/ShapeCatalog';
+import {readObjectKeys} from '../test-helpers/wire-contract/source';
 import {schemaErrors} from '../test-helpers/wire-contract/jsonSchema';
 
 /**
@@ -32,10 +34,13 @@ beforeAll(async () => {
 
 describe('the wire contract', () => {
   test('is what core writes today', () => {
-    const generated = [...contract.files.keys()].filter((path) => !HAND_WRITTEN.includes(path));
-    expect(generatedFilesOnDisk().sort()).toEqual(generated.sort());
-    const stale = generated.filter((path) => readContractFile(path) !== contract.files.get(path));
+    const stale = [...contract.files].flatMap(([path, content]) => {
+      const current = existsSync(join(CONTRACT_DIR, path)) ? readContractFile(path) : undefined;
+      return current === content ? [] : [path];
+    });
     if (stale.length > 0) throw new Error(`${STALE}\nChanged: ${stale.join(', ')}`);
+    const unknown = unknownFilesOnDisk(contract);
+    if (unknown.length > 0) throw new Error(`Not files of the contract, yet they change its digest; remove or rename them: ${unknown.join(', ')}`);
   });
 
   test('has the version of the wire and the digest of its files', () => {
@@ -91,7 +96,13 @@ describe('the wire contract', () => {
       {kind: 'triples_terms', subject: 'urn:s', predicates: ['urn:p'], objects: ['urn:o']},
       {kind: 'triples_terms', subject: 'urn:s', predicate: 'urn:p', objects: ['urn:o']},
       {v: WIRE_VERSION, op: 'update', shape: 'urn:s', mode: 'for', data: {}},
+      {v: WIRE_VERSION, shape: 'urn:s', graphs: ['graph/a']},
+      {v: WIRE_VERSION, op: 'create', shape: 'urn:s', data: {a: {'@id': 'urn:a', '@note': 1}}},
+      {kind: 'graph_patch', graph: 'urn:g', recordClass: 'urn:c', patch: {}},
+      {kind: 'graph_replace', graph: 'urn:g', recordClass: 'urn:c', content: {mediaType: 'application/ld+json', text: '{}'}},
     ];
+    // A label may start with `@`; only the tags are taken.
+    expect(schemaErrors(schema, {v: WIRE_VERSION, op: 'create', shape: 'urn:s', data: {'@note': 'x'}})).toEqual([]);
     expect(refused.filter((json) => schemaErrors(schema, json).length === 0)).toEqual([]);
   });
 
@@ -100,8 +111,11 @@ describe('the wire contract', () => {
   });
 
   test('hashes every kind of metadata a shape sync writes', () => {
-    const source = ['syncShapes', 'singleOwnerConstraint'].map((name) => readFileSync(`src/shapes/${name}.ts`, 'utf8')).join('\n');
-    const written = new Set([...source.matchAll(/\bd\.(\w+) = /g)].map(([, key]) => key));
+    const assigned = [...readFileSync('src/shapes/syncShapes.ts', 'utf8').matchAll(/\bd\.(\w+) = /g)].map(([, key]) => key);
+    // The generated constraints are written as objects, whole.
+    const generated = readObjectKeys('src/shapes/singleOwnerConstraint.ts', ['ownerShapeData', 'buildSingleOwnerConstraints'], ['iri', 'data', 'inv']);
+    expect(generated).toEqual(expect.arrayContaining(['targetObjectsOf', 'qualifiedMaxCount']));
+    const written = new Set([...assigned, ...generated]);
     expect(written.size).toBeGreaterThan(40);
     const canonical = contract.shapeResults.filter(({id}) => id.startsWith('shape-hash.shapes/')).map((c) => c.canonical).join('\n');
     expect([...written].filter((key) => !canonical.includes(`"${key}":`))).toEqual([]);

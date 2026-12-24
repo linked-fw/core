@@ -10,7 +10,7 @@ One line, no spaces, UTF-8. **Key order is part of the contract**: each envelope
 
 - **Strings**: `"` → `\"`, `\` → `\\`, U+0008 `\b`, U+0009 `\t`, U+000A `\n`, U+000C `\f`, U+000D `\r`, every other character below U+0020 → `\u00xx` with lowercase hex. A lone surrogate → `\udxxx`, lowercase (a language whose strings cannot hold one cannot express `values.strings/lone-surrogate`). Everything else is written raw: `/`, `<`, `>`, `&`, `'`, U+007F, U+2028, U+2029, all non-ASCII. Turn off the "HTML safe" and "ASCII only" options of your JSON library.
 - **Numbers**: every number is an IEEE double, printed as ECMAScript prints it: the shortest digits that read back as the same double. With `d` the digits and `e` the decimal exponent of the first one (`d.ddd × 10^e`): plain notation when `-7 < e < 21`, otherwise exponent notation `1.5e+300`, `1e-7` (sign always, no leading zeros, no `.0`). So `1.0` → `1`, `1e20` → `100000000000000000000`, `1e21` → `1e+21`, `0.000001` stays, `0.0000001` → `1e-7`. `-0` → `0`. (`values.numbers`)
-- **Dates**: `YYYY-MM-DDTHH:mm:ss.sssZ`, UTC, always three fraction digits, whatever the property's datatype (an `xsd:date` is a midnight). Years 0–9999 have four digits; others `±YYYYYY`. (`values.dates`)
+- **Dates**: `YYYY-MM-DDTHH:mm:ss.sssZ`, UTC, always three fraction digits, whatever the property's datatype. An `xsd:date` property is no exception: the time of day it is given is written, never cut off or set to midnight, in data and in conditions alike. (A value without a time, `2020-01-01`, is midnight UTC.) Years 0–9999 have four digits; others `±YYYYYY`. (`values.dates`)
 - **Booleans** as they are.
 
 ## 2. Shapes
@@ -86,7 +86,7 @@ White space between tokens is ignored; anything left over is an error. A step th
 
 A sub-shape may declare an inherited label again, to narrow it. What it leaves out it takes from the inherited property: `minCount`, `maxCount`, `nodeKind`, `datatype` (unless a datatype, class or value shape is given), `class` (unless a class or datatype is given), `valueShape` (unless a value shape or datatype is given), `contains`, `deactivated`, `list` with `listMemberKind`. Everything else (`pattern`, lengths, ranges, `in`, …) is **not** taken over. `shape.inheritance` has the refusals: lower `minCount`, higher `maxCount`, wider `nodeKind`, another datatype or path, a value shape that is not the same or a sub-shape, dropping `contains`, becoming a list, deactivating, and the same path under a second label.
 
-*Disallowing* an inherited property declares a copy of it on the sub-shape, under the sub-shape's own id. The copy has `maxCount: 0` **only when the declaration found (the nearest one) states a `maxCount` itself**. Otherwise it keeps what that declaration has: no `maxCount` when nobody stated one, `1` for a list, the inherited number for an override that left it out. Such a property is therefore not disallowed at all: its data is accepted and its shape says so. That is a mistake in core, but the hash depends on it, so write the same; a library may warn. (`shape-hash.shapes/Sealed`, `turtle.shapes/Sealed`)
+*Disallowing* an inherited property declares a copy of it on the sub-shape, under the sub-shape's own id. The copy has `maxCount: 0` **only when the declaration found (the nearest one) states a `maxCount` itself**. Otherwise it keeps what that declaration has: no `maxCount` when nobody stated one, `1` for a list, the inherited number for an override that left it out. A sub-shape that declares a disallowed property again without a `maxCount` keeps the 0. A property without the 0 is not disallowed at all: its data is accepted and its shape says so. That is a mistake in core, but the hash depends on it, so write the same; a library may warn. (`Sealed`, `Resealed` and `Reopened` in `shape-hash.shapes` and `turtle.shapes`)
 
 ## 3. Paths
 
@@ -177,7 +177,7 @@ Each `.and` and `.or` call makes one two-part node; nothing is flattened.
 | `Expr.not(condition)` | `["not",c]` |
 
 - Regex flags are any of `i`, `m`, `s`; others are refused, an empty string is the same as none.
-- "On" is what core's types offer. A property without a datatype offers the literal methods that fit the type of the TypeScript member: read it from the `ts` of the shape.
+- "On" is what core's types offer. A property without a datatype offers the literal methods that fit the type of the TypeScript member: read it from the `ts` of the shape. An untyped property (`@linkedProperty`) goes by its node kind: with `sh:Literal` it has the methods of a literal, one or many (`where.equals/literal-by-node-kind`); with any other, `IRIOrLiteral` included, it is a node, whose `equals` core refuses a literal, while its `oneOf` takes both (`where.one-of/nodes-and-literals`).
 - **Sets.** A multi-valued literal has `equals`, `size`, `min`, `max`. A multi-valued relation has `equals`, `some`, `every`, `none`, `size`, `where`, `as`, `select`, `selectAll`, `preloadFor` and the properties of its members. `set.size()` is `["count",{"@path":"set"}]` with the comparison methods of a number, against a plain number; it has no arithmetic, and a property or another count as the argument is refused.
 - **One node** has `equals`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `str`, `isIri`, `isBlank`, `countDistinct`, `as`, `$type`, `select`, `selectAll`, `preloadFor`.
 - **A list** (`list: true`) is only selected whole. Any method on it is refused (`select.list-refusals`).
@@ -253,7 +253,8 @@ The builder is immutable: every call gives a new query, and the call order does 
 
 - `select`, `where`, `orderBy`, `limit`, `offset`, `from` replace what was there; `minus` and `preload` add.
 - `.one()` sets `limit` 1.
-- `.for(node)` clears `subjects`; `.forAll(nodes)` and `.forAll()` clear `subject` and `one`; `.for(null)` writes `one` and `nullSubject` and no `subject`.
+- `.for(node)` clears `subjects`; `.forAll(nodes)` and `.forAll()` clear `subject` and `one`; `.for(null)` clears both and writes `one` and `nullSubject`. Nothing clears `nullSubject` again.
+- `.one()` and `.for()` keep a limit set before, and `.forAll` keeps the one of `.one()`. (`select.target`)
 - An empty `.forAll([])` writes nothing: the query reads **all** instances.
 
 **Ids in strings.** `.for`, `.forAll` and `exists` resolve a string: with `://` in it, or with one of the schemes `http https urn mailto did file data` before its first colon (any case), it is an IRI and stays. Otherwise the part before the first colon is a prefix, replaced by its namespace; an unknown prefix, or no colon at all, is refused. An `{id}` is never touched. (`select.target`)
@@ -287,7 +288,7 @@ Any **other item** is `{path: options}`, where options is
 
 (The key `as`, beside `customKey`, exists in the format. No DSL call writes it.)
 
-- An empty sub-select is a bare path. `null` or absent items in a sub-select list are skipped.
+- An empty sub-select is a bare path, and with a limit alone just that limit: the `shape` of a cast goes with the fields (`select.cast/subselect-empty`). `null` or absent items in a sub-select list are skipped.
 - `.selectAll()` is a sub-select, or a select, of `labels` (`shapes.json`).
 - A cast before a sub-select shows as `shape`, never in the key: `{"pets":{"shape":"…/Dog","fields":[…]}}`.
 - `.size()` drops a filter on the same path, and its label: `friends.where(…).size()` is `{"friends":{"aggregation":"count"}}`.
@@ -339,7 +340,7 @@ One entry per `.minus` call, in call order:
 
 `limit`, `offset`, `from` after grouping change the select, so they stand in their select positions.
 
-`having(name, condition)` gives the callback the field's expression: a key is its path, an aggregate is itself, `.size()` is `["count",{"@path":…}]`. A second `having` is joined with `and`. `orderBy` replaces. (`group-by`)
+`having(name, condition)` gives the callback the field's expression: a key is its **plain path**, whatever it holds, since a group has one value: a multi-valued relation, `$type` or a relation with only a `class` is `{"friends":{"@id":…}}`, never `.some` and never with a cast to `Shape`. A key takes a literal or a node. An aggregate is itself, `.size()` is `["count",{"@path":…}]`. A second `having` is joined with `and`. `orderBy` replaces. (`group-by`)
 
 What cannot be grouped, checked on `.groupBy()`: see `group-by.refusals`. Every field needs a name; a key is a plain path (not computed, aggregated, filtered, nested or a list); every other field is an aggregate that reads nothing outside its aggregates; no `for`, `one`, `orderBy` or `preload` before it; no aggregate in `where`.
 
@@ -411,7 +412,14 @@ For each property given (looked up by label, own first; the rules are those of t
   - **datatype**: `string`; `boolean`; `integer`, `long`: a finite whole number (`1.0` is whole); `decimal`, `float`, `double`: a finite number; `date`, `dateTime`: a date object; `time`: a string matching `^([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,3})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?$`. Other datatypes are not checked.
   - **range**, for numbers: `minInclusive`, `maxInclusive`, `minExclusive`, `maxExclusive`
   - **length**, for strings, in UTF-16 units
-  - **pattern**, for strings: a JavaScript regular expression, found anywhere in it (anchors are the pattern's own), with `patternFlags`
+  - **pattern**, for strings: a JavaScript regular expression, found anywhere in it (anchors are the pattern's own), with `patternFlags` (without `g` and `y`). Other engines differ, and data core accepts must not be refused (`validation.patterns`):
+    - `\s` is tab, LF, VT, FF, CR, space, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF; not U+0085, U+180E or U+001C–U+001F.
+    - `\d` is `[0-9]` and `\w` is `[A-Za-z0-9_]`; `\b` follows `\w`.
+    - `.` is anything but LF, CR, U+2028 and U+2029; with the flag `s` anything.
+    - `$` is the very end, not before a last line end; with the flag `m`, `^` and `$` are also at each of those four line ends.
+    - Without the flag `u` the pattern reads UTF-16 units, so an emoji is two; with it, code points.
+    - In a class, `-` beside `\d`, `\w` or `\s` is a plain `-`: `[\d-x]`.
+    - The flag `i` compares by simple upper case; without `u`, a character outside ASCII never equals one inside it (the Kelvin sign is no `k`).
   - **in**: the same literal, or the same node id
 - nested descriptions are checked against their own shape, to depth 10.
 
@@ -423,7 +431,16 @@ Not checked, though declared: `equals`, `disjoint`, `lessThan`, `lessThanOrEqual
 
 **Transactions.** `inTransaction(query, id)` adds `"txId":id` as the last key of the envelope. The same id again changes nothing; another id, or an empty one, is refused. (`transactions`)
 
-**Contexts.** `getQueryContext('user')` stands for a node known by name where the query runs, whether or not it has a value now: in a condition it is always `{"@ctx":"user"}`. So it is as a value in mutation data and among the ids of a delete. In `.for` of a select, update or upsert it is the reference only while it has **no** value; a context with a value gives its id (`context/subject`, `context/subject-set`). In `{remove}` it is always its id, so there it needs a value. A property read off it is `{"@ctx":"user","@path":"name"}`, which needs a value (the shape is known from it).
+**Contexts.** `getQueryContext('user')` stands for a node known by name where the query runs, whether or not it has a value now: in a condition it is always `{"@ctx":"user"}`. So it is as a value in mutation data and among the ids of a delete. It is written in another way in three places:
+
+| Place | Written | Decided |
+| --- | --- | --- |
+| `.for` of a select, update or upsert (and the count or ask of such a select) | its id when it has a value, else the reference | **at the call**: a value that is set or changed later does not count (`context/subject-then-changed`, `context/subject-then-set`) |
+| `.forAll` | its id (`context/subjects-then-changed`) | at the call when it has a value then; see section 19 when not |
+| `{remove}` | its id | when the query is **serialized** (`context/remove-then-changed`, `context/remove-then-set`) |
+
+Everywhere else it is the reference, whatever happens to its value: conditions, data, `{add}`, the ids of a delete.
+A property read off it is `{"@ctx":"user","@path":"name"}`, which needs a value (the shape is known from it).
 
 ## 16. Triples
 
@@ -453,7 +470,7 @@ Refused: a term that is no absolute IRI (as in section 15), `limit` not a whole 
 | `G.patchContent(graph, patch, …)` | `graph_patch` | the same, without `record` |
 | `G.delete(graph)` | `graph_drop` | |
 
-`recordClass` is the `targetClass` of `G`. A record is plain JSON as given: a node is `{"id":"…"}`, not `{"@id"}`, a list is an array, and `null` clears a field. A content is `{"mediaType":"text/turtle"|"application/n-triples","text":"…"}`; keys are written in the order the caller has them, so build it in this order (and a patch as `insert`, `delete`).
+`recordClass` is the `targetClass` of `G`. A record is plain JSON as given: a node is `{"id":"…"}`, not `{"@id"}`, a list is an array, and `null` clears a field. A content is `{"mediaType":"text/turtle"|"application/n-triples","text":"…"}`; write its keys in this order. A patch has `insert` and `delete` **in the order the caller gives them**, also when sent (`graph-queries/patch-delete-first`); it needs one of the two.
 
 When sent, not when built: the graph must be an absolute IRI and none of the portable names. `upsert`, `deleteAll`, `deleteWhere` do not exist on graph classes. Their records are read like any shape. (`graph-queries`)
 
@@ -476,12 +493,15 @@ What core does and a careful reader may take for a mistake in this contract. Rep
 - `count` and `ask` never carry `requires`.
 - An override of a property loses the pattern, lengths, ranges and `in` of the one it narrows.
 - `.forAll([])` reads everything.
-- `.for(null).for(id)` keeps `nullSubject`.
+- `.for(null).for(id)` keeps `nullSubject`, and so does `.for(null).forAll(ids)`.
+- A boolean property joined with `and` or `not` is `{"@path":…}`, which core cannot read back. Core refuses it alone, as the second part of an `and`, and as the predicate of a quantifier. There, refuse and point to `p.active.equals(true)`, which writes `{"active":true}`.
 - `@disallowProperty` does nothing for a property that states no `maxCount` (section 2).
 
 ### What a library may refuse
 
 Core writes the queries below, but loses or garbles a part of them without a word. No case shows them, and the schema does not allow the values that are no node or no count (`null` in a list of ids, a negative or fractional `limit`). A library refuses them, saying how to write the query instead, or writes exactly what core writes; it never writes a third thing ([`README.md`](README.md), "Where a case is silent").
+
+Size is no reason to refuse. Core overflows its stack on a list of 200,000 values in `oneOf` or a chain of 10,000 conditions; a library writes them by the rules above, or fails with an error, and does not crash the process.
 
 | Query | What core writes |
 | --- | --- |
@@ -489,13 +509,16 @@ Core writes the queries below, but loses or garbles a part of them without a wor
 | `.size().oneOf([…])`, `.notOneOf` | the same: `{"friends":{"oneOf":[1,2]}}` |
 | a relation as an argument of an `Expr` function | `{}` in its place |
 | a filter before a quantifier or a condition: `friends.where(…).some(…)`, `friends.where(…).name.equals(…)` | the condition without the filter |
+| a filter before `.size()` in a condition: `friends.where(…).size().gt(1)`, or further up the path of a count | the count without the filter |
 | a filter before `preloadFor` | the sub-select without the filter |
 | a filter, computed field, name, count or sub-select in a field set nested under a relation (`{bestFriend: fieldSet}`) | `whereIndex` one too high; the relation instead of the computed field; the bare path |
 | `FieldSet.merge` or `.add` with computed fields, or with one path filtered in two ways | `merge` keeps the first computed field and the first filter; `.add` leaves out a computed field when the set already has one, and a path it has with another filter |
 | `orderBy` of a sub-select by a path of more than one step, or a filtered one | the last label alone, `[{"name":"ASC"}]`, which is then read on the member itself |
 | `limit` or `offset` below 0 or not whole (`limit(-1)`, `offset(1.5)`) | the number as given |
 | named fields whose names are array indexes (`{'10': …, '2': …}`) | JavaScript's order, `2` before `10`, not the order written. A library that takes them must follow that order: names that are whole numbers from 0 to 4294967294 without leading zeros first, by value, then the others as written. The same goes for keys of a graph record. |
-| a context without a value in `{remove}` or `.forAll` | `null` in the list |
+| a context without a value in `{remove}` or `.forAll` | `null` in the list; in `.forAll`, the id when it has a value by the time the query is serialized |
+| a builder step after `inTransaction(query, id)` | the envelope without `txId`, so the query runs outside the transaction |
+| a field with an empty name (`{'': p.name}`) | the field without a name |
 
 Cases marked `reencoded` or `undecodable` show where core cannot read back exactly what it wrote. That matters only to a library that decodes.
 
@@ -623,6 +646,8 @@ Any may fail; the sync passes the failure on and sends nothing more for that sha
 
 **Writing a shape** is two envelopes, one after the other: the delete `{"v","op":"delete","shape":<NodeShape>,"mode":"ids","ids":[<iri>],"keepIncoming":true}` and the create of the data of section 21, with the generated shapes, and `shapeHash` as last key. The delete cascades over everything the shape owns, so a removed property needs nothing else; `keepIncoming` keeps the links of other shapes to it. (`shape-sync.data`)
 
+**Answer an empty read with `[]`.** The hash read also takes `null`; the read of the orphan sweep (below) fails on it in core. A library may take `null` for both.
+
 **The hash read** is `{"v","shape":<NodeShape>,"fields":["shapeHash"],"subjects":[…],"graphs":[<default graph>]}` with the IRIs in order. It is not sent for no shapes. Rows without a hash, or about other shapes, count as nothing.
 
 **One shape** (`shape-sync.one`): by class or IRI. Refused at once: an unknown IRI, a shape of `@_linked/core`, a collision (below). Then, unless forced, the hash read for this one; when the hash is equal it ends there; otherwise it is written.
@@ -634,5 +659,7 @@ Any may fail; the sync passes the failure on and sends nothing more for that sha
 3. Unless forced, the hash read for all of them.
 4. A task for each shape whose hash is not the stored one. Computing the hashes already refuses a shape that cannot be written, so nothing is written then; forced, only its own task fails.
 5. With `orphanScope` other than `none` (the default): a second read, `{"v","shape":<NodeShape>,"graphs":[<default graph>]}`, and a task for each row, in the order of the answer, that is neither one of the shapes nor a generated constraint of one. It sends a delete **without** `keepIncoming`. With `ownedNamespaces` only for IRIs whose namespace (up to the last `/` or `#`) is that of a synced shape that is not built in. (`shape-sync.orphans`)
+
+**The sweep deletes data, so say this in your documentation.** "Not registered" only means that this process did not load the shape. `all` is right only for the one writer of a store, with every shape loaded. `ownedNamespaces` protects other packages, not the rest of a package this process loaded in part. Neither may be a default, and a sweep with nothing but the built-in shapes registered would delete every shape: refuse it.
 
 A case lists `registered` (the fixtures after the built-in shapes), `plan` (the exchanges before there are tasks) and `tasks`; for one shape everything is in one task. Whether your library gives tasks, a stream or runs them itself is free. The envelopes and their order, when the tasks run one by one, are not.

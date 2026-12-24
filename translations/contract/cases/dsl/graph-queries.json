@@ -80,6 +80,36 @@
       "wire": "{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"},\"contentHash\":\"h\"}"
     },
     {
+      "id": "graph-queries/patch-both",
+      "title": "a patch in the order of the caller",
+      "kind": "graph_patch",
+      "ts": "DraftGraph.patchContent('urn:graph:d', {insert: turtle('<urn:a> <urn:b> 1 .'), delete: turtle('<urn:a> <urn:b> 2 .')}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"},\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"}}}"
+    },
+    {
+      "id": "graph-queries/patch-delete-first",
+      "title": "the other order",
+      "kind": "graph_patch",
+      "ts": "DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .'), insert: turtle('<urn:a> <urn:b> 1 .')}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"},\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}}",
+      "reencoded": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"},\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"}}}"
+    },
+    {
+      "id": "graph-queries/patch-delete-first-sent",
+      "title": "what is sent has the same order",
+      "kind": "graph_patch",
+      "ts": "DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .'), insert: turtle('<urn:a> <urn:b> 1 .')}).exec()",
+      "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"},\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}}",
+      "reencoded": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"},\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"}}}"
+    },
+    {
+      "id": "graph-queries/patch-delete",
+      "title": "only a delete",
+      "kind": "graph_patch",
+      "ts": "DraftGraph.patchContent('urn:graph:d', {delete: turtle('<urn:a> <urn:b> 2 .')}).toGraphQuery()",
+      "wire": "{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"}}}"
+    },
+    {
       "id": "graph-queries/patch",
       "title": "patch the content",
       "kind": "graph_patch",

@@ -7,6 +7,10 @@ export const entity = (name: string) => ({id: `${tmpEntityBase}${name}`});
 /** What a UI component that declares its own query looks like to `preloadFor` / `preload`. */
 export const PersonCard = {query: Person.select((p) => ({name: p.name, hobby: p.hobby}))};
 
+/** For a case whose steps replace each other in core. */
+export const RESULTING_QUERY =
+  'A library whose steps do not replace each other writes the query that results; see "Where a case is silent" in the README.';
+
 export {Person, Employee, Pet, Dog, Metric, PathNode} from '../../query-fixtures';
 export {
   field,
@@ -16,6 +20,7 @@ export {
   Article,
   PressReleaseShape,
   Route,
+  Notice,
   Part,
   linkedShape,
   FIELD_PACKAGE,

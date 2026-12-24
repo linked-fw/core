@@ -1903,6 +1903,106 @@
         "type"
       ],
       "ts": "@linkedShape\nexport class Sealed extends HalfSealed {\n  static targetClass = field('Sealed');\n\n  @disallowProperty\n  get stated(): string[] {\n    return [];\n  }\n\n  @disallowProperty\n  get unlimited(): string[] {\n    return [];\n  }\n\n  @disallowProperty\n  get listed(): string[] {\n    return [];\n  }\n\n  @disallowProperty\n  get narrowed(): string[] {\n    return [];\n  }\n}"
+    },
+    {
+      "name": "Restated",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Restated",
+      "extends": {
+        "id": "https://linked.cm/shape/field-notes/Unsealed"
+      },
+      "targetClass": {
+        "id": "https://example.org/field/Restated"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Restated.unlimited",
+          "label": "unlimited",
+          "path": {
+            "id": "https://example.org/field/unlimited"
+          },
+          "maxCount": 5,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "unlimited",
+        "stated",
+        "listed",
+        "narrowed",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Restated extends Unsealed {\n  static targetClass = field('Restated');\n\n  @literalProperty({path: field('unlimited'), maxCount: 5})\n  get unlimited(): string[] {\n    return [];\n  }\n}"
+    },
+    {
+      "name": "Resealed",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Resealed",
+      "extends": {
+        "id": "https://linked.cm/shape/field-notes/Restated"
+      },
+      "targetClass": {
+        "id": "https://example.org/field/Resealed"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Resealed.unlimited",
+          "label": "unlimited",
+          "path": {
+            "id": "https://example.org/field/unlimited"
+          },
+          "maxCount": 0,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "unlimited",
+        "stated",
+        "listed",
+        "narrowed",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Resealed extends Restated {\n  static targetClass = field('Resealed');\n\n  @disallowProperty\n  get unlimited(): string[] {\n    return [];\n  }\n}"
+    },
+    {
+      "name": "Reopened",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Reopened",
+      "extends": {
+        "id": "https://linked.cm/shape/field-notes/Sealed"
+      },
+      "targetClass": {
+        "id": "https://example.org/field/Reopened"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Reopened.stated",
+          "label": "stated",
+          "path": {
+            "id": "https://example.org/field/stated"
+          },
+          "maxLength": 4,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "maxCount": 0
+        }
+      ],
+      "labels": [
+        "stated",
+        "unlimited",
+        "listed",
+        "narrowed",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Reopened extends Sealed {\n  static targetClass = field('Reopened');\n\n  @literalProperty({path: field('stated'), maxLength: 4})\n  get stated(): string[] {\n    return [];\n  }\n}"
     }
   ],
   "data": [

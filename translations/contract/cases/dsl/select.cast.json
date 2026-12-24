@@ -45,8 +45,15 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.as(Employee).department\"]}"
     },
     {
+      "id": "select.cast/declaring-shape",
+      "title": "cast two levels down, read a property of the level between: the segment names that level",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.entries.as(PressReleaseShape).status)",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"entries.as(Article).status\"]}"
+    },
+    {
       "id": "select.cast/deeper-shape",
-      "title": "cast two levels down, read a property of the level between",
+      "title": "cast to a sub-shape, read a property it declares",
       "kind": "select",
       "ts": "Article.select((a) => a.related.as(PressReleaseShape).contacts)",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"related.as(PressRelease).contacts\"]}"
@@ -64,6 +71,20 @@
       "kind": "select",
       "ts": "Person.select((p) => p.pets.as(Dog).select((d) => [d.guardDogLevel, d.bestFriend]))",
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"shape\":\"https://linked.cm/shape/core/Dog\",\"fields\":[\"guardDogLevel\",\"bestFriend\"]}}]}"
+    },
+    {
+      "id": "select.cast/subselect-empty",
+      "title": "an empty sub-select is the bare relation: the cast is gone",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).select(() => []))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"pets\"]}"
+    },
+    {
+      "id": "select.cast/subselect-empty-limit",
+      "title": "also beside a limit",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).select(() => []).limit(2))",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"limit\":2}}]}"
     },
     {
       "id": "select.cast/subselect-named",
