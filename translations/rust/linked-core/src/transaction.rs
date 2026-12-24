@@ -36,6 +36,8 @@ struct State {
     /// `commit` or `rollback` was called: no query may start after it.
     ending: bool,
     rolling_back: bool,
+    /// A query failed, and its stores were told to roll back.
+    taken_back: bool,
     failure: Option<String>,
     stores: Vec<Reached>,
 }
@@ -60,6 +62,9 @@ pub enum TransactionState {
     RolledBack,
     /// It was committed in some of its stores and not in others.
     Failed,
+    /// A store broke off before it answered a commit, or a write outside a transaction. Whether it
+    /// carried that out is not known: read what is there.
+    Unknown,
 }
 
 /// Why a transaction did not do what was asked.
@@ -75,14 +80,21 @@ pub enum TransactionError {
         /// What the store that refused said.
         cause: DatasetError,
     },
+    /// A store broke off before it answered the commit, and may have carried it out.
+    Unknown {
+        /// Which store.
+        message: String,
+        /// What went wrong.
+        cause: DatasetError,
+    },
 }
 
 impl fmt::Display for TransactionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            TransactionError::Ended(message) | TransactionError::Partial { message, .. } => {
-                f.write_str(message)
-            }
+            TransactionError::Ended(message)
+            | TransactionError::Partial { message, .. }
+            | TransactionError::Unknown { message, .. } => f.write_str(message),
         }
     }
 }
@@ -91,7 +103,9 @@ impl std::error::Error for TransactionError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             TransactionError::Ended(_) => None,
-            TransactionError::Partial { cause, .. } => Some(&**cause),
+            TransactionError::Partial { cause, .. } | TransactionError::Unknown { cause, .. } => {
+                Some(&**cause)
+            }
         }
     }
 }
@@ -106,6 +120,10 @@ impl State {
             (TransactionState::Open, _) => "is ending: commit() or rollback() was called".to_owned(),
             (TransactionState::Committed, _) => "was committed".to_owned(),
             (TransactionState::Failed, _) => "failed to commit in every store".to_owned(),
+            (TransactionState::Unknown, Some(failure)) => {
+                format!("ended without an answer ({failure}), so its outcome is not known")
+            }
+            (TransactionState::Unknown, None) => "ended without an answer".to_owned(),
             (TransactionState::RolledBack, Some(failure)) => {
                 format!("was rolled back after a failed query ({failure})")
             }
@@ -123,6 +141,7 @@ impl Transaction {
             phase: TransactionState::Open,
             ending: false,
             rolling_back: false,
+            taken_back: false,
             failure: None,
             stores: Vec::new(),
         };
@@ -152,7 +171,9 @@ impl Transaction {
     /// Commits in every store it reached, one after the other, once the queries under way are done.
     ///
     /// When the first store refuses, all is rolled back and its error comes out. When a later one
-    /// does, what the earlier ones committed stays, and that is a [`TransactionError::Partial`].
+    /// does, what the earlier ones committed stays, and that is a [`TransactionError::Partial`]. When
+    /// a store breaks off before it answers, it may have committed: a
+    /// [`TransactionError::Unknown`], after which only a read tells what is there.
     pub async fn commit(&self) -> Result<(), ExecError> {
         {
             let mut state = self.lock();
@@ -170,14 +191,27 @@ impl Transaction {
             let Err(cause) = dataset.commit(id).await else { continue };
             // The store that refused is rolled back too, in case it did not do so itself.
             roll_back(&stores[index..]).await;
+            let committed: Vec<_> = stores[..index].iter().map(|(dataset, _)| dataset.name()).collect();
             let mut state = self.lock();
             state.failure = Some(cause.to_string());
+            if dataset.may_have_happened(&cause) {
+                state.phase = TransactionState::Unknown;
+                let before = match committed.is_empty() {
+                    true => String::new(),
+                    false => format!("The transaction committed in {}. ", committed.join(", ")),
+                };
+                let message = format!(
+                    "{before}{} may have committed it or not: {cause}. Read what is there before you write it \
+                     again.",
+                    dataset.name()
+                );
+                return Err(ExecError::Transaction(TransactionError::Unknown { message, cause }));
+            }
             if index == 0 {
                 state.phase = TransactionState::RolledBack;
                 return Err(ExecError::Dataset(cause));
             }
             state.phase = TransactionState::Failed;
-            let committed: Vec<_> = stores[..index].iter().map(|(dataset, _)| dataset.name()).collect();
             let message = format!(
                 "The transaction committed in {} and failed in {}: {cause}. The stores together were not atomic.",
                 committed.join(", "),
@@ -229,10 +263,17 @@ impl Transaction {
         };
         if self.state() == TransactionState::Open {
             self.commit().await?;
+        } else if self.state() == TransactionState::Unknown {
+            return Err(self.lock().ended("commit").into());
         } else if let Some(failure) = self.failed_with() {
+            let direct = self.direct();
+            let left = match direct.is_empty() {
+                true => "nothing it wrote is there".to_owned(),
+                false => format!("what it wrote to {} before stays", direct.join(", ")),
+            };
             let message = format!(
                 "The transaction was rolled back after a failed query ({failure}), and the function gave Ok all \
-                 the same: nothing it wrote is there."
+                 the same: {left}."
             );
             return Err(ExecError::Transaction(TransactionError::Ended(message)).into());
         }
@@ -245,7 +286,17 @@ impl Transaction {
             // Another query may have failed while the store was opening the transaction.
             _ if self.state() != TransactionState::Open => Err(self.lock().ended("run a query in")),
             Some(id) => resolve(&*dataset, &request.inside(&id)).await,
-            None => resolve(&*dataset, &request).await,
+            None => {
+                let result = resolve(&*dataset, &request).await;
+                if let Err(ExecError::Dataset(error)) = &result {
+                    if request.kind().is_write() && dataset.may_have_happened(error) {
+                        let mut state = self.lock();
+                        state.phase = TransactionState::Unknown;
+                        state.failure = Some(error.to_string());
+                    }
+                }
+                result
+            }
         }
     }
 
@@ -287,6 +338,13 @@ impl Transaction {
             Ok(Some(id))
         };
         reached.id.get_or_try_init(open).await.cloned()
+    }
+
+    /// The names of the stores that have no transactions and ran the queries at once.
+    fn direct(&self) -> Vec<String> {
+        let state = self.lock();
+        let direct = state.stores.iter().filter(|reached| matches!(reached.id.get(), Some(None)));
+        direct.map(|reached| reached.dataset.name()).collect()
     }
 
     /// The stores that have an open transaction, with its id.
@@ -332,11 +390,12 @@ impl Target for Transaction {
             if let Err(error) = &result {
                 let first = {
                     let mut state = self.lock();
-                    let first = state.phase == TransactionState::Open;
-                    if first {
+                    let first = !state.taken_back;
+                    if state.phase == TransactionState::Open {
                         state.phase = TransactionState::RolledBack;
                         state.failure = Some(error.to_string());
                     }
+                    state.taken_back = true;
                     first
                 };
                 if first {

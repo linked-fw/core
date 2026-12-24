@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use http::{closed, Reply, Server};
 use linked_core::{expr::count, fields, prelude::*, Dataset, ExecError, RemoteDataset, RemoteDatasetError};
-use linked_core::{Storage, TransactionState, UserToken};
+use linked_core::{Storage, TransactionError, TransactionState, UserToken};
 use serde_json::{json, Value};
 
 #[path = "support/http.rs"]
@@ -158,7 +158,15 @@ async fn what_goes_wrong_is_said_once_and_without_the_token() {
     let page = Server::start(|_| Reply::json(502, "x".repeat(100_000)));
     assert!(failure(&page).await.to_string().len() < 1000);
     let deep = Server::start(|_| Reply::json(200, format!("{}{}", "[".repeat(200_000), "]".repeat(200_000))));
-    assert!(failure(&deep).await.to_string().contains("a body that is not JSON"));
+    assert!(failure(&deep).await.to_string().contains("a body that nests too deep"));
+    for (body, problem) in [
+        (r#"[{"id": "\ud800"}]"#, "holds half a character"),
+        ("[1e400]", "holds a number that is too large"),
+        ("<html>", "is not JSON"),
+    ] {
+        let text = failure(&Server::start(move |_| Reply::json(200, body))).await.to_string();
+        assert!(text.contains(&format!("a body that {problem}")), "{text}");
+    }
     let nothing = Server::start(|_| Reply::json(200, "null"));
     assert!(matches!(failure(&nothing).await, ExecError::Answer(_)));
 
@@ -261,4 +269,99 @@ async fn a_shape_sync_over_the_wire_says_what_the_server_refused() {
     let error = tasks[0].run_on(&store).await.expect_err("refused");
     let error = error.to_string();
     assert!(error.contains("answered deleteQuery with 400: keepIncoming is not accepted"), "{error}");
+}
+
+/// A connection that was used before and closes before an answer: an HTTP client may take that for a
+/// request that never arrived and send it again. A write would be carried out twice.
+#[tokio::test]
+async fn a_write_on_a_used_connection_is_sent_once() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let url = format!("http://{}", listener.local_addr().expect("an address"));
+    let creates = Arc::new(AtomicUsize::new(0));
+    let count = creates.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let (mut stream, count) = (stream.expect("a connection"), count.clone());
+            std::thread::spawn(move || {
+                let mut buffer = [0; 8192];
+                loop {
+                    // Each request here is short enough for one or two reads.
+                    let mut text = String::new();
+                    while !text.ends_with("]}") {
+                        match stream.read(&mut buffer) {
+                            Ok(0) | Err(_) => return,
+                            Ok(length) => text += &String::from_utf8_lossy(&buffer[..length]),
+                        }
+                    }
+                    if text.contains("createQuery") {
+                        count.fetch_add(1, Ordering::SeqCst);
+                        return;
+                    }
+                    let answer = "HTTP/1.1 200 OK\r\ncontent-length: 1\r\n\r\n3";
+                    stream.write_all(answer.as_bytes()).expect("the client waits");
+                }
+            });
+        }
+    });
+    let store = RemoteDataset::new(url);
+    for round in 1..=5 {
+        assert_eq!(Person::count().exec_on(&store).await.expect("a count"), 3);
+        let error = Person::create(|p| p.name().set("Moa")).exec_on(&store).await.expect_err("no answer");
+        assert!(remote(&error).is_unreachable(), "{error}");
+        assert_eq!(creates.load(Ordering::SeqCst), round);
+    }
+}
+
+/// A server that breaks off before its answer to `method`, and lists `supports`.
+fn breaks_off(method: &'static str, supports: &'static str) -> Server {
+    Server::start(move |request| match request.path.rsplit('/').next().unwrap_or_default() {
+        last if last == method => Reply::Close,
+        "ping" => Reply::json(
+            200,
+            json!({"ok": true, "supports": serde_json::from_str::<Value>(supports).unwrap()}),
+        ),
+        "beginTransaction" => Reply::json(200, json!("tx-1")),
+        "createQuery" => Reply::json(200, json!({"id": "urn:a"})),
+        _ => Reply::json(200, json!({"deleted": [{"id": "urn:a"}], "count": 1})),
+    })
+}
+
+#[tokio::test]
+async fn a_commit_without_an_answer_has_an_unknown_outcome() {
+    let server = breaks_off("commit", r#"["transactions"]"#);
+    let storage = Storage::default();
+    storage.set_default_dataset(RemoteDataset::new(&server.url));
+    let tx = storage.begin();
+    Person::delete("urn:a").exec_on(&tx).await.expect("deleted");
+    let error = tx.commit().await.expect_err("no answer");
+    assert!(error.to_string().contains("may have committed it or not"), "{error}");
+    assert!(matches!(error, ExecError::Transaction(TransactionError::Unknown { .. })));
+    assert_eq!(tx.state(), TransactionState::Unknown);
+    let after = tx.rollback().await.expect_err("over").to_string();
+    assert!(after.contains("its outcome is not known"), "{after}");
+}
+
+/// The warning about such a store comes one time; what happens is the same every time.
+#[tokio::test]
+async fn a_store_without_transactions_behaves_the_same_each_time() {
+    let server = breaks_off("deleteQuery", "[]");
+    let storage = Storage::default();
+    storage.set_default_dataset(RemoteDataset::new(&server.url));
+    for _ in 0..2 {
+        let tx = storage.begin();
+        Person::create(|p| p.name().set("Moa")).exec_on(&tx).await.expect("created");
+        Person::delete("urn:a").exec_on(&tx).await.expect_err("no answer");
+        assert_eq!(tx.state(), TransactionState::Unknown);
+        let hidden = storage
+            .transaction(|tx| async move {
+                let _ = Person::delete("urn:a").exec_on(&tx).await;
+                Ok::<(), ExecError>(())
+            })
+            .await;
+        assert!(hidden.expect_err("not hidden").to_string().contains("its outcome is not known"));
+        let calls = methods(&server);
+        assert!(!calls.iter().any(|call| call == "beginTransaction" || call == "rollback"), "{calls:?}");
+        assert_eq!(calls.iter().filter(|call| *call == "deleteQuery").count(), 2);
+    }
 }

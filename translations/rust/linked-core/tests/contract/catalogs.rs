@@ -158,16 +158,10 @@ impl Run {
                     Some(name) => self.catalogs[name].shape(text(step, "shape")).ok(),
                     None => registry::shape(text(step, "shape")),
                 };
-                let mut properties = shape.map_or(Value::Null, |shape| {
+                let properties = shape.map_or(Value::Null, |shape| {
                     let properties = shape.all_properties().into_iter();
                     properties.map(|property| (property.label(), property.id())).collect()
                 });
-                // NodeShape narrows `type` in shapes-layer.json of the same contract, and the nearest
-                // declaration counts; this layer has that of its ancestor.
-                let narrowed = json!("https://linked.cm/shape/core/NodeShape.type");
-                if properties.get("type") == Some(&narrowed) {
-                    properties["type"] = json!("https://linked.cm/shape/core/Shape.type");
-                }
                 differs(properties)
             }
             "register" => {

@@ -215,3 +215,69 @@ fn writes() {
     let () = read(Person::delete_all(), json!({"deleted": [], "count": 0}));
     assert!(misfit(update().for_("urn:a"), Value::Null).contains("null where a node belongs"));
 }
+
+/// A server that answers something else than was asked is not believed.
+#[test]
+fn answers_that_hide_a_failure() {
+    let moa = "https://example.org/moa";
+    let other = || json!({"id": "https://example.org/kim", "name": "Kim"});
+    let about = "is <https://example.org/kim>, and the query is about <https://example.org/moa>";
+    assert!(misfit(Person::select(|p| p.name()).for_(moa), other()).contains(about));
+    assert!(misfit(Person::update(|p| p.name().set("Moa")).for_(moa), other()).contains(about));
+    let query = Person::select(|p| p.name()).for_(moa);
+    assert!(query.check_answer(other()).is_err());
+
+    for wrong in [json!({}), Value::Null, json!([]), json!({"deleted": {}, "count": 1})] {
+        assert!(misfit(Person::delete(moa), wrong).contains("\"deleted\" is"));
+    }
+    assert!(misfit(Person::delete(moa), json!({"deleted": [{"id": moa}]})).contains("\"count\" is"));
+    let friends = json!([{"id": moa, "friends": {}}]);
+    assert!(misfit(Person::select(|p| p.friends().name()), friends).contains("\"[0].friends\" is an object"));
+    let groups = || Person::select(|p| fields! { age: p.age(), people: expr::count() }).group_by(["age"]);
+    assert!(misfit(groups(), json!([{"age": 3}])).contains("\"[0].people\" is missing"));
+    let null = misfit(groups(), json!([{"age": 3, "people": null}]));
+    assert!(null.contains("\"[0].people\" is null where a count belongs"));
+}
+
+#[test]
+fn numbers_that_a_type_cannot_hold() {
+    #[derive(Shape)]
+    struct Numbers {
+        #[property(path = "https://example.org/long")]
+        long: Option<i64>,
+        #[property(path = "https://example.org/single")]
+        single: Option<f32>,
+    }
+    let long =
+        |number: Value| answer(Numbers::select(|n| n.long()), json!([{"id": "urn:n", "long": number}]));
+    assert_eq!(long(json!(i64::MAX)).unwrap()[0].fields, Some(i64::MAX));
+    assert_eq!(long(json!(-9_223_372_036_854_775_808.0)).unwrap()[0].fields, Some(i64::MIN));
+    for number in [json!(u64::MAX), json!(9_223_372_036_854_775_808.0), json!(1e300)] {
+        assert!(
+            long(number.clone()).unwrap_err().to_string().contains("which no `i64` can hold"),
+            "{number}"
+        );
+    }
+    let single = Numbers::select(|n| n.single());
+    assert!(misfit(single, json!([{"id": "urn:n", "single": 1e300}])).contains("which no `f32` can hold"));
+}
+
+/// A day is a day wherever the program runs: nothing in the library knows of a local time.
+#[test]
+fn days_stay_what_they_are() {
+    let day = Date::new(1990, 5, 17).unwrap();
+    let query = Person::select(|p| p.born()).where_(|p| p.born().equals(day));
+    assert!(query.to_json().unwrap().contains("1990-05-17T00:00:00.000Z"));
+    for written in
+        [json!({"__dt": "1990-05-17T00:00:00.000Z"}), json!("1990-05-17"), json!("1990-05-17T00:00:00Z")]
+    {
+        let query = Person::select(|p| p.born()).where_(|p| p.born().equals(day));
+        assert_eq!(read(query, json!([{"id": "urn:a", "born": written}]))[0].fields, Some(day));
+    }
+    // Beyond four digits a year has a sign, and is read back.
+    let far = Date::new(12_024, 1, 31).unwrap();
+    assert_eq!(far.to_string(), "+012024-01-31");
+    let query = Person::select(|p| p.born());
+    let stored = json!([{"id": "urn:a", "born": {"__dt": DateTime::from(far).to_string()}}]);
+    assert_eq!(read(query, stored)[0].fields, Some(far));
+}

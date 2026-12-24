@@ -300,6 +300,9 @@ impl Place {
         };
         match value {
             Value::Null if self.many => Ok(Value::Array(Vec::new())),
+            Value::Null if matches!(self.kind, Kind::Count) => {
+                Err(Misfit::new("is null where a count belongs"))
+            }
             Value::Null => Ok(Value::Null),
             Value::Array(items) if self.many => {
                 let check =
@@ -329,10 +332,11 @@ impl Place {
 }
 
 fn whole(value: &Value, from: i64) -> Option<i64> {
+    const LIMIT: f64 = 9_223_372_036_854_775_808.0;
     // JSON writers of other languages give whole numbers as `3.0` or `1e3` too.
     let float = || {
-        let float = value.as_f64()?;
-        (float.fract() == 0.0 && float.abs() < 9.3e18).then_some(float as i64)
+        let float = value.as_f64().filter(|_| value.is_f64())?;
+        (float.fract() == 0.0 && (-LIMIT..LIMIT).contains(&float)).then_some(float as i64)
     };
     value.as_i64().or_else(float).filter(|number| *number >= from)
 }
@@ -417,7 +421,11 @@ impl FromAnswer for f64 {
 
 impl FromAnswer for f32 {
     fn from_answer(value: &Value) -> Read<Self> {
-        f64::from_answer(value).map(|number| number as f32)
+        let number = f64::from_answer(value)? as f32;
+        number
+            .is_finite()
+            .then_some(number)
+            .ok_or_else(|| Misfit::new(format!("is {value}, which no `f32` can hold")))
     }
 }
 

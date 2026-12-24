@@ -68,8 +68,9 @@ fn execute<'t, A: Send + 'static, T: Target + ?Sized>(
     target: &'t T,
 ) -> BoxFuture<'t, Result<A, ExecError>> {
     Box::pin(async move {
-        let answer = target.run(request.map_err(ExecError::Query)?).await?;
-        read(answer).map_err(ExecError::Answer)
+        let request = request.map_err(ExecError::Query)?;
+        let answer = target.run(request.clone()).await?;
+        request.check_node(&answer).and_then(|()| read(answer)).map_err(ExecError::Answer)
     })
 }
 
@@ -233,6 +234,8 @@ macro_rules! impl_query {
                 self.answer_reader()
             }
             fn check_answer(&self, answer: $crate::Value) -> $crate::error::Result<$crate::Value, $crate::Misfit> {
+                // A query that is not valid was not sent, and has no answer to check.
+                self.to_request().map_or(Ok(()), |request| request.check_node(&answer))?;
                 self.checked(answer)
             }
         }

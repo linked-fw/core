@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use crate::answer::Misfit;
 use crate::answer::{describe, FromAnswer};
 use crate::error::Result;
 use crate::json::Json;
@@ -101,6 +102,13 @@ pub trait Dataset: Send + Sync {
         Box::pin(async { Err("this dataset has no transactions".into()) })
     }
 
+    /// Whether a write or a commit that failed with this error may have been carried out all the
+    /// same, as when a server broke off before its answer. A [`Transaction`](crate::Transaction)
+    /// then says that its outcome is unknown.
+    fn may_have_happened(&self, _error: &DatasetError) -> bool {
+        false
+    }
+
     /// Where the dataset itself is. An [`Arc`] of it is the same dataset.
     #[doc(hidden)]
     fn place(&self) -> *const () {
@@ -117,6 +125,9 @@ impl<D: Dataset + ?Sized> Dataset for Arc<D> {
     }
     fn init(&self) -> BoxFuture<'_, Result<(), DatasetError>> {
         (**self).init()
+    }
+    fn may_have_happened(&self, error: &DatasetError) -> bool {
+        (**self).may_have_happened(error)
     }
     fn read_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
         (**self).read_query(query)
@@ -281,6 +292,23 @@ impl Request {
         match self.entry("limit") {
             Some(Json::Number(limit)) => Some(*limit as usize),
             _ => None,
+        }
+    }
+
+    /// Refuses an answer about another node than the one node that the query names. A create is
+    /// left out: the contract has stores that answer it with an id of their own.
+    pub(crate) fn check_node(&self, answer: &Value) -> Result<(), Misfit> {
+        let asked = match self.kind {
+            QueryKind::Select => self.text_of("subject"),
+            QueryKind::Update | QueryKind::Upsert => self.text_of("targetId"),
+            _ => None,
+        };
+        let answered = answer.get("id").and_then(Value::as_str);
+        match (asked, answered) {
+            (Some(asked), Some(answered)) if asked != answered => {
+                Err(Misfit::new(format!("is <{answered}>, and the query is about <{asked}>")).inside("id"))
+            }
+            _ => Ok(()),
         }
     }
 

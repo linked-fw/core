@@ -244,6 +244,12 @@ impl Dataset for RemoteDataset {
         }
     }
 
+    /// No whole answer, or one of a gateway that waited in vain.
+    fn may_have_happened(&self, error: &DatasetError) -> bool {
+        let error = error.downcast_ref::<RemoteDatasetError>();
+        error.is_some_and(|error| matches!(error.status, 0 | 200..=299 | 502 | 504))
+    }
+
     /// Asks the server for its `ping`. A success is remembered; after a failure the next call asks
     /// again.
     fn init(&self) -> BoxFuture<'_, Result<(), DatasetError>> {
@@ -461,14 +467,16 @@ impl Remote {
         body: &[u8],
     ) -> Result<Option<Value>, RemoteDatasetError> {
         let is_ping = method == "ping";
-        let json = serde_json::from_slice::<Value>(body).ok();
+        let json = serde_json::from_slice::<Value>(body);
+        let unreadable = json.as_ref().err().map(|error| unreadable(error, body)).unwrap_or_default();
+        let json = json.ok();
         if status.is_success() {
             return match json {
                 Some(value) => Ok(Some(value)),
                 None if body.is_empty() && !is_ping => Ok(None),
                 None => {
                     let kind = if is_ping { Kind::Unreachable } else { Kind::Other };
-                    let what = format!("answered {method} with a body that is not JSON");
+                    let what = format!("answered {method} with a body that {unreadable}");
                     Err(self.error(kind, status.as_u16(), None, &what))
                 }
             };
@@ -495,6 +503,23 @@ impl Remote {
         let shown = code.as_ref().map(|code| format!(" ({code})")).unwrap_or_default();
         let what = format!("answered {method} with {}{shown}: {detail}", status.as_u16());
         Err(self.error(kind, status.as_u16(), code, &what))
+    }
+}
+
+/// What is wrong with a body. JSON that no program of ours can hold is still JSON.
+fn unreadable(error: &serde_json::Error, body: &[u8]) -> String {
+    let said = error.to_string();
+    let place = format!("at line {} column {}", error.line(), error.column());
+    if std::str::from_utf8(body).is_err() {
+        "is not UTF-8".to_owned()
+    } else if said.contains("recursion limit") {
+        format!("nests too deep, {place}")
+    } else if said.contains("surrogate") || said.contains("hex escape") {
+        format!("holds half a character (a lone surrogate), {place}")
+    } else if said.contains("out of range") {
+        format!("holds a number that is too large, {place}")
+    } else {
+        "is not JSON".to_owned()
     }
 }
 
