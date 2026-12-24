@@ -12,6 +12,14 @@ export type SparqlTriple = {
   subject: SparqlTerm;
   predicate: SparqlTerm;
   object: SparqlTerm;
+  /**
+   * On `?x rdf:type …`: this asks whether `?x` is an instance of one of these classes or of a
+   * subclass, and is not a read of its stored type. The object is the class, or for several a
+   * variable that a filter (`IN`) or `VALUES` of the same pattern limits to them and nothing else
+   * reads. A store that does not infer the superclasses follows the class hierarchy
+   * (`SparqlOptions.typeChecks`); without the mark a triple is always matched as it is written.
+   */
+  instanceOf?: readonly string[];
 };
 
 // --- Algebra node types ---
@@ -272,6 +280,8 @@ export type SparqlDeleteInsertPlan = {
   whereAlgebra: SparqlAlgebraNode;
   /** `WITH <graph>`: the one graph the templates and the WHERE run in. */
   graph?: string;
+  /** The templates are written in `GRAPH <templateGraph> { … }`; the WHERE names its own graphs. */
+  templateGraph?: string;
   /**
    * The templates and the WHERE run in the graph `?variable` binds to, one of `graphs` (store
    * names): the graph holding `subject` (a subject in none of them matches nothing), or, without a
@@ -280,7 +290,17 @@ export type SparqlDeleteInsertPlan = {
    * typed, or, with `untyped` (a shape without a targetClass, whose nodes carry no type), where
    * it has any triple.
    */
-  graphIn?: {variable: string; graphs: string[]; subject?: string; fallback?: string; untyped?: true};
+  graphIn?: {
+    variable: string;
+    graphs: string[];
+    subject?: string;
+    fallback?: string;
+    untyped?: true;
+    /** The WHERE names the graph variable itself, so it is not put in `GRAPH ?variable { … }`. */
+    placed?: true;
+    /** The default graph's name when `?variable` never binds it: the lookup of the subject names it too. */
+    unboundDefault?: string;
+  };
   /** INSERT template blocks in other graphs (see {@link SparqlGraphTriples}). */
   insertElsewhere?: SparqlGraphTriples[];
   /**

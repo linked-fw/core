@@ -56,12 +56,16 @@ function blankBranch(depth: number): string {
 /**
  * The update of `request` (see the module doc). Without namespaces and subjects it is the insert
  * alone; with an empty insert, the delete alone; with neither, `''` (nothing to send). Throws on an
- * IRI or namespace that is not safe in SPARQL.
+ * IRI or namespace that is not safe in SPARQL. `graph` is the default graph's own name in a store
+ * that has one (`SparqlOptions.defaultGraphName`): both operations then name it.
  */
 export function defaultGraphTermsToSparql(
   request: DefaultGraphTermsReplace,
   depth: number = DEFAULT_GRAPH_TERMS_DEPTH,
+  graph?: string,
 ): string {
+  if (graph !== undefined) assertSafeIri(graph);
+  const inGraph = (body: string) => (graph === undefined ? body : ` GRAPH <${graph}> {${body}} `);
   const namespaces = [...new Set(request.namespaces)].sort();
   const subjects = [...new Set(request.subjects)].sort();
   for (const iri of [...namespaces, ...subjects]) assertSafeIri(iri);
@@ -82,15 +86,15 @@ export function defaultGraphTermsToSparql(
     const branches = ['  {\n    ?r ?p ?o .\n  }'];
     for (let d = 1; d <= depth; d++) branches.push(blankBranch(d));
     operations.push(
-      'DELETE { ?r ?p ?o . ?d ?dp ?do }\n' +
-        'WHERE {\n' +
-        `  { SELECT DISTINCT ?r WHERE {\n${roots.join('\n      UNION\n')}\n  } }\n` +
-        `${branches.join('\n  UNION\n')}\n` +
-        '}',
+      `DELETE {${inGraph(' ?r ?p ?o . ?d ?dp ?do ')}}\n` +
+        `WHERE {${inGraph(
+          `\n  { SELECT DISTINCT ?r WHERE {\n${roots.join('\n      UNION\n')}\n  } }\n` +
+            `${branches.join('\n  UNION\n')}\n`,
+        )}}`,
     );
   }
 
   const insert = request.insert.trim();
-  if (insert) operations.push(`INSERT DATA {\n${insert}\n}`);
+  if (insert) operations.push(`INSERT DATA {${inGraph(`\n${insert}\n`)}}`);
   return operations.join(' ;\n');
 }

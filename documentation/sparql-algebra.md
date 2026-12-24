@@ -28,6 +28,7 @@ src/sparql/
   SparqlAlgebra.ts      — Algebra type definitions (terms, nodes, expressions, plans)
   irToAlgebra.ts        — IR → SPARQL algebra conversion (Layer 1)
   algebraToString.ts    — Algebra → SPARQL string serialization (Layer 2)
+  storeForm.ts          — Rewrites a plan for a store that declares how it reads graphs and types
   resultMapping.ts      — SPARQL JSON results → DSL result types (Layer 3)
   SparqlStore.ts        — Abstract base class wiring the full pipeline (IR → string → execute → map)
   sparqlUtils.ts        — Shared helpers (URI formatting, literal serialization, prefix collection)
@@ -500,8 +501,62 @@ Echoes back the updated fields from `IRUpdateMutation.data` as an `UpdateResult`
 interface SparqlOptions {
   dataRoot?: string;       // Base URI for generated entities (default: DATA_ROOT env or http://example.org/data)
   prefixes?: Record<string, string>;  // Additional prefix mappings (reserved for future use)
+  // and what a store declares about itself, below
 }
 ```
+
+### What a store may declare
+
+By default core writes for a store where a pattern outside `GRAPH` reads the default graph only, and
+where `?x a <C>` finds instances of the subclasses of `C` in every graph and in the `WHERE` of an
+update. A store that works otherwise says so in its options; each is independent, and without any of
+them the text does not change.
+
+| Option | Declare it when | Effect |
+|---|---|---|
+| `mapGraphName` | the store has its own names for the default or the union graph | `graphs.default` in a set with other graphs, and `graphs.union`, are read under that name |
+| `defaultGraphName: string` | the default graph is itself a named graph, and a pattern outside `GRAPH` reads every graph | everything meant for the default graph is written in `GRAPH <name> { … }`, in patterns and templates; no `WITH`; `graphs.default` maps to the name, and a graph variable that binds it means the default graph |
+| `typeChecks: 'hierarchy'` | types are not inferred inside `GRAPH`, or not in an update | a class check is the stored type in the graph, then the class itself or `rdfs:subClassOf` steps up to it outside `GRAPH`; `VALUES` replaces `FROM NAMED` |
+| `hierarchyGraphs: string[]` | with `typeChecks: 'hierarchy'`, a pattern outside `GRAPH` does not read every graph that holds `rdfs:subClassOf` triples | the hierarchy is read from these graphs together; none of them need name a class that has instances and no subclass. A chain of subclasses may go on in another of them: before a query is sent, the store is asked (once per class, kept for 30 seconds) where one does |
+| `graphVariables: 'named-graphs'` | with `defaultGraphName`, `GRAPH ?g` never binds the default graph though `GRAPH <name>` reads and writes it (Jena over TDB2) | a pattern over several graphs, the default graph among them, is written once for the named graphs and once for the default graph |
+| `unionGraph: 'default-dataset'` | the union has no name, a pattern outside `GRAPH` reads it | `graphs.union` is read without `GRAPH` (graphs the store derives included) |
+| `derivedGraphs: string[]` | the store keeps what it derives in graphs `GRAPH ?g` can bind | the shapeless delete and the owned-link check skip them; they are never written |
+| `reservedGraphPrefixes: string[]` | the store keeps graph names for itself | `.into()`, graph queries, routes and the process's graph targets refuse them, as they refuse `urn:x-arq:`, `defaultGraphName` and `derivedGraphs` |
+| `isolateLinkedTypeChecks`, `namedGraphUriParameter` | see their comments in `sparqlUtils.ts` | |
+
+```ts
+super({
+  defaultGraphName: 'urn:store:default',
+  typeChecks: 'hierarchy',
+  unionGraph: 'default-dataset',
+  derivedGraphs: ['urn:store:derived'],
+  reservedGraphPrefixes: ['urn:store:'],
+});
+```
+
+```sparql
+# Person.select((p) => p.name)
+SELECT DISTINCT ?a0 ?a0_name
+WHERE {
+  {
+    SELECT DISTINCT ?a0 WHERE {
+      GRAPH <urn:store:default> { ?a0 rdf:type ?type_a0 . }
+      ?type_a0 rdfs:subClassOf* ex:Person .
+    }
+  }
+  OPTIONAL { GRAPH <urn:store:default> { ?a0 ex:name ?a0_name . } }
+}
+```
+
+A node with two types below `C` is still one solution, so counts, aggregates and pages hold: the
+check is a `SELECT DISTINCT` where it finds the nodes (above), and `FILTER(EXISTS { … })` where
+another pattern of the group, or a filter on the node's IRI, already names them. The hierarchy is
+read from every graph a pattern outside `GRAPH` reads, whatever the registry says of it
+(`core:feedsHierarchy`).
+
+Only class checks follow the hierarchy: the triples core marks as one (`SparqlTriple.instanceOf`), so a
+plan you build yourself has to mark them too. A read of the `type` property itself, a condition on it, or
+a triples read of `rdf:type` (`TriplesBuilder.toNode({id: C}).withPredicate(type)`) sees the stored types.
 
 ---
 
@@ -630,9 +685,9 @@ A minimal example implementation for Apache Jena Fuseki exists in `src/test-help
 
 ## Known limitations
 
-1. **Named graphs** — `SparqlGraph` algebra node type and `graph` fields on plans are defined but not produced by the IR conversion. The current pipeline operates on the default graph.
+1. **DELETE WHERE** — `deleteWherePlanToSparql` writes its pattern as its template, so a class check in it matches the stored type only, also with `typeChecks: 'hierarchy'`. No query compiles to it.
 
-2. **VALUES / SERVICE** — not supported in the algebra or serialization.
+2. **SERVICE** — not supported in the algebra or serialization.
 
 3. **Update functions** — the IR does not capture function expressions in update mutations (e.g., computed values). Update values must be concrete.
 

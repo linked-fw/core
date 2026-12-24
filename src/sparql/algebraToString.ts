@@ -22,6 +22,14 @@ import {
   sanitizeVarName,
   assertSafeIri,
 } from './sparqlUtils.js';
+import {
+  askPlanForStore,
+  deleteInsertPlanForStore,
+  deleteWherePlanForStore,
+  hasStoreForm,
+  insertDataPlanForStore,
+  selectPlanForStore,
+} from './storeForm.js';
 
 // ---------------------------------------------------------------------------
 // URI collector — gathers all IRIs encountered during serialization so that
@@ -352,6 +360,9 @@ function indent(text: string, level: number = 1): string {
     .join('\n');
 }
 
+/** Without the empty lines an empty pattern leaves (a line break in a literal is escaped). */
+const withoutBlankLines = (sparql: string): string => sparql.replace(/\n(?:[ ]*\n)+/g, '\n');
+
 function buildPrefixBlock(usedUris: Set<string>): string {
   const prefixes = collectPrefixes([...usedUris]);
   const lines = Object.entries(prefixes)
@@ -384,8 +395,9 @@ function datasetClauseLines(dataset: SparqlDatasetClause | undefined): string[] 
 
 export function selectPlanToSparql(
   plan: SparqlSelectPlan,
-  _options?: SparqlOptions,
+  options?: SparqlOptions,
 ): string {
+  if (hasStoreForm(options)) return withoutBlankLines(selectPlanToSparql(selectPlanForStore(plan, options)));
   const collector: UriCollector = {uris: new Set()};
 
   // 1. Serialize WHERE body
@@ -460,8 +472,9 @@ export function selectPlanToSparql(
  */
 export function askPlanToSparql(
   plan: SparqlAskPlan,
-  _options?: SparqlOptions,
+  options?: SparqlOptions,
 ): string {
+  if (hasStoreForm(options)) return withoutBlankLines(askPlanToSparql(askPlanForStore(plan, options)));
   const collector: UriCollector = {uris: new Set()};
 
   // 1. Serialize WHERE body (collects the URIs the prefix block is built from)
@@ -485,8 +498,9 @@ export function askPlanToSparql(
 
 export function insertDataPlanToSparql(
   plan: SparqlInsertDataPlan,
-  _options?: SparqlOptions,
+  options?: SparqlOptions,
 ): string {
+  if (hasStoreForm(options)) return withoutBlankLines(insertDataPlanToSparql(insertDataPlanForStore(plan, options)));
   const collector: UriCollector = {uris: new Set()};
 
   let triplesStr: string;
@@ -531,12 +545,17 @@ function serializeGraphTriples(
 
 export function deleteInsertPlanToSparql(
   plan: SparqlDeleteInsertPlan,
-  _options?: SparqlOptions,
+  options?: SparqlOptions,
 ): string {
+  if (hasStoreForm(options)) return withoutBlankLines(deleteInsertPlanToSparql(deleteInsertPlanForStore(plan, options)));
   const collector: UriCollector = {uris: new Set()};
   const graphIn = plan.graphIn;
   const g = graphIn ? `?${sanitizeVarName(graphIn.variable)}` : '';
-  const inGraphVar = (body: string) => (graphIn ? `GRAPH ${g} {\n${indent(body)}\n}` : body);
+  if (plan.templateGraph) collectUri(collector, plan.templateGraph);
+  const templateGraph = graphIn ? g : plan.templateGraph ? formatUri(plan.templateGraph) : '';
+  const inGraphVar = (body: string) => 
+    // An empty template needs no block; a graph variable keeps its own.
+    graphIn || (templateGraph && body) ? `GRAPH ${templateGraph} {\n${indent(body)}\n}` : body;
 
   // DELETE block
   const deleteTriples = serializeTriples(plan.deletePatterns, collector);
@@ -607,7 +626,18 @@ function graphInWhere(
       return formatUri(iri);
     })
     .join(' ');
-  const inGraph = `GRAPH ?${v} {\n${indent(whereBody)}\n}`;
+  // The graph that holds the subject; the default graph by name where a graph variable never binds it.
+  const heldIn = (variable: string, pattern: string): string => {
+    const lookup = `VALUES ?${variable} { ${values} } GRAPH ?${variable} { ${pattern} }`;
+    const name = graphIn.unboundDefault;
+    if (!name || !graphIn.graphs.includes(name)) return lookup;
+    const iri = formatUri(name);
+    return (
+      `{ ${lookup} FILTER(?${variable} != ${iri}) } UNION ` +
+      `{ VALUES ?${variable} { ${iri} } GRAPH ${iri} { ${pattern} } }`
+    );
+  };
+  const inGraph = graphIn.placed ? whereBody : `GRAPH ?${v} {\n${indent(whereBody)}\n}`;
   if (!graphIn.subject) return `VALUES ?${v} { ${values} }\n${inGraph}`;
   collectUri(collector, graphIn.subject);
   const subject = formatUri(graphIn.subject);
@@ -621,23 +651,24 @@ function graphInWhere(
   }
   if (graphIn.fallback === undefined) {
     return (
-      `{ SELECT DISTINCT ?${v} WHERE { VALUES ?${v} { ${values} } GRAPH ?${v} { ${typed} } } }\n` +
+      `{ SELECT DISTINCT ?${v} WHERE { ${heldIn(v, typed)} } }\n` +
       inGraph
     );
   }
   collectUri(collector, graphIn.fallback);
   return (
-    `OPTIONAL { SELECT DISTINCT ?${v}_found WHERE { VALUES ?${v}_found { ${values} } ` +
-    `GRAPH ?${v}_found { ${typed} } } }\n` +
+    `OPTIONAL { SELECT DISTINCT ?${v}_found WHERE { ${heldIn(`${v}_found`, typed)} } }\n` +
     `BIND(COALESCE(?${v}_found, ${formatUri(graphIn.fallback)}) AS ?${v})\n` +
-    `OPTIONAL {\n${indent(inGraph)}\n}`
+    // An upsert's WHERE is a chain of OPTIONALs: with the graph named inside them it needs no other.
+    (graphIn.placed ? inGraph : `OPTIONAL {\n${indent(inGraph)}\n}`)
   );
 }
 
 export function deleteWherePlanToSparql(
   plan: SparqlDeleteWherePlan,
-  _options?: SparqlOptions,
+  options?: SparqlOptions,
 ): string {
+  if (hasStoreForm(options)) return withoutBlankLines(deleteWherePlanToSparql(deleteWherePlanForStore(plan, options)));
   const collector: UriCollector = {uris: new Set()};
 
   const body = serializeAlgebraNode(plan.patterns, collector);

@@ -1,5 +1,6 @@
 import {Prefix} from '../utils/Prefix.js';
 import type {ShapeGraphRouting} from '../utils/graphRouting.js';
+import {graphs} from '../ontologies/graphs.js';
 import {ulid} from 'ulid';
 
 export interface SparqlOptions {
@@ -28,6 +29,72 @@ export interface SparqlOptions {
    * false.
    */
   namedGraphUriParameter?: boolean;
+  /**
+   * The store's own name for its default graph, for a quad store whose default graph is itself a
+   * named graph and where a pattern outside `GRAPH` reads all graphs together. Everything core
+   * means for the default graph (reads without `.from()` or `.from(graphs.default)`, creates,
+   * updates, deletes, checks before a write) is then written inside `GRAPH <name> { … }`, `WITH`
+   * is never used, and `graphs.default` maps to this name whatever `mapGraphName` answers. A graph
+   * variable that binds the name is reported as the default graph. The name itself is never a
+   * write target (`.into()`, graph queries). Unset: the default graph is written as patterns
+   * outside `GRAPH`.
+   */
+  defaultGraphName?: string;
+  /**
+   * With `defaultGraphName`: what a graph variable binds, in a pattern whose graphs include the
+   * default graph.
+   * - `'every-graph'` (default): the default graph too, under that name.
+   * - `'named-graphs'`: never the default graph, though `GRAPH <name>` reads and writes it (Jena
+   *   over TDB2). Such a pattern is then written twice, for the named graphs and for the default
+   *   graph, both binding the variable.
+   */
+  graphVariables?: 'every-graph' | 'named-graphs';
+  /**
+   * How a class check `?x a <C>` finds instances of the subclasses of `C`:
+   * - `'inferred'` (default): `?x a <C>`; the store infers it, in every graph and in the WHERE of
+   *   an update.
+   * - `'hierarchy'`: the stored type of `?x` in its graph, which is `C` or leads to it by
+   *   `rdfs:subClassOf` outside the `GRAPH` block, so the hierarchy may live in any graph a pattern outside `GRAPH` reads. A
+   *   node with several matching types is still one solution. Reads across several named graphs then
+   *   use `VALUES` instead of `FROM NAMED`, which would hide the hierarchy.
+   */
+  typeChecks?: 'inferred' | 'hierarchy';
+  /**
+   * With `typeChecks: 'hierarchy'`: the graphs the `rdfs:subClassOf` triples are read from, by the
+   * store's own names, for a store where a pattern outside `GRAPH` does not read every graph that
+   * holds them. They are read as one hierarchy: a chain of subclasses may go on in another of the
+   * graphs (`SparqlDataset` asks where it does before it sends a query, `hierarchyGraphs.ts`).
+   * They need not name a class whose instances are stored. Unset: the hierarchy is read outside `GRAPH`.
+   */
+  hierarchyGraphs?: string[];
+  /**
+   * With `hierarchyGraphs`: the classes below a class where a chain of subclasses enters another of
+   * those graphs. Set by `SparqlDataset` for each query, not by a store.
+   */
+  chainClasses?: (classIri: string) => readonly string[];
+  /**
+   * `'default-dataset'`: the store has no name for the union of its graphs, a pattern outside
+   * `GRAPH` reads it. A read of `graphs.union` is then written without `GRAPH`. Unset: `graphs.union`
+   * is read under its `mapGraphName`, and refused without one.
+   */
+  unionGraph?: 'default-dataset';
+  /**
+   * Prefixes of graph names the store keeps for itself, never writable as a graph target
+   * (`.into()`, graph queries, routes, and the process's ontology and shape graph targets), besides
+   * `urn:x-arq:`.
+   */
+  reservedGraphPrefixes?: string[];
+  /**
+   * Graphs that hold what the store derives, not what was written. Never matched where core lets
+   * `GRAPH ?g` range over every graph, and never a write target.
+   */
+  derivedGraphs?: string[];
+}
+
+/** The store's own name for a portable graph name (`graphs.default`, `graphs.union`), or `null`. */
+export function storeGraphName(options: SparqlOptions | undefined, iri: string): string | null {
+  if (iri === graphs.default && options?.defaultGraphName) return options.defaultGraphName;
+  return options?.mapGraphName?.(iri) ?? null;
 }
 
 /**

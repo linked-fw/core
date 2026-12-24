@@ -16,7 +16,7 @@
  * property itself is `contains`, declares a value shape and has a simple path. A plain property
  * on a predicate another shape declares `contains` owns nothing and is not checked. The accepted
  * classes are the value shape's targetClass and the property's `sh:class`: the store infers
- * `rdf:type` through `rdfs:subClassOf`, so a subclass instance carries the expected class among
+ * `rdf:type` through `rdfs:subClassOf` (or the query follows it, `typeChecks: 'hierarchy'`), so a subclass instance carries the expected class among
  * its types (core requires an inferring store with the ontology hierarchy synced). A node is
  * refused only when the store holds at least one `rdf:type` for it and none of them is accepted;
  * an id that does not exist yet, or has no type, is allowed (`rdf:nil`, a node another request
@@ -40,7 +40,8 @@ import {
 } from '../utils/ShapeClass.js';
 import {rdf} from '../ontologies/rdf.js';
 import {graphs} from '../ontologies/graphs.js';
-import {assertSafeIri} from './sparqlUtils.js';
+import {assertSafeIri, type SparqlOptions} from './sparqlUtils.js';
+import {throughHierarchy} from './storeForm.js';
 import {isBareNodeReference} from './irToAlgebra.js';
 import {getSimplePathId} from '../paths/normalizePropertyPath.js';
 import {isSparqlSelectResults, type SparqlQueryResults} from './resultMapping.js';
@@ -165,30 +166,59 @@ export function collectOwnedLinks(ir: OwnedLinkMutation): OwnedLink[] {
 /**
  * `SELECT ?id ?type WHERE { VALUES ?id { … } ?id rdf:type ?type }` for the distinct ids: the
  * check without graph routing, where every node is in the default graph (under routing,
- * {@link ownedLinkGraphTypesQuery}).
+ * {@link ownedLinkGraphTypesQuery}). With `SparqlOptions.defaultGraphName` that graph is named,
+ * and with `typeChecks: 'hierarchy'` `?type` is a stored type or a class above one.
  */
-export function ownedLinkTypesQuery(ids: string[]): string {
-  const distinct = [...new Set(ids)];
-  for (const id of distinct) assertSafeIri(id);
-  const values = distinct.map((id) => `<${id}>`).join(' ');
-  return `SELECT ?id ?type WHERE { VALUES ?id { ${values} } ?id <${RDF_TYPE}> ?type }`;
+export function ownedLinkTypesQuery(ids: string[], options?: SparqlOptions): string {
+  const {select, typeIn} = typeReading(options);
+  const graph = options?.defaultGraphName;
+  if (graph) assertSafeIri(graph);
+  return `${select} ?id ?type WHERE { ${valuesOf(ids)} ${typeIn(graph ? `<${graph}>` : undefined)} }`;
 }
 
 /**
  * Under graph routing: the `rdf:type`s of `ids` in every graph, the default graph included (its
- * rows have no `?g`), in one SELECT.
+ * rows have no `?g`, or the store's own name for it), in one SELECT. The graphs of
+ * `SparqlOptions.derivedGraphs` are left out.
  */
-export function ownedLinkGraphTypesQuery(ids: string[]): string {
+export function ownedLinkGraphTypesQuery(ids: string[], options?: SparqlOptions): string {
+  const {select, typeIn} = typeReading(options);
+  const derived = options?.derivedGraphs ?? [];
+  derived.forEach(assertSafeIri);
+  const stored = derived.length ? ` FILTER(?g NOT IN (${derived.map((g) => `<${g}>`).join(', ')}))` : '';
+  const named = `{ ${typeIn('?g')}${stored} }`;
+  // Where the default graph is a named graph, `GRAPH ?g` reads it, and a pattern outside GRAPH every graph.
+  const name = options?.defaultGraphName;
+  const unbound = name && options?.graphVariables === 'named-graphs' ? `<${name}>` : undefined;
+  const where = name && !unbound ? named : `${named} UNION { ${typeIn(unbound)} }`;
+  return `${select} ?id ?type ?g WHERE { ${valuesOf(ids)} ${where} }`;
+}
+
+function valuesOf(ids: string[]): string {
   const distinct = [...new Set(ids)];
   for (const id of distinct) assertSafeIri(id);
-  const values = distinct.map((id) => `<${id}>`).join(' ');
-  const typeTriple = `?id <${RDF_TYPE}> ?type`;
-  return `SELECT ?id ?type ?g WHERE { VALUES ?id { ${values} } { GRAPH ?g { ${typeTriple} } } UNION { ${typeTriple} } }`;
+  return `VALUES ?id { ${distinct.map((id) => `<${id}>`).join(' ')} }`;
+}
+
+/** How the `rdf:type`s of `?id` are read in a graph (a SPARQL term; without one, outside `GRAPH`). */
+function typeReading(options: SparqlOptions | undefined): {select: string; typeIn: (graph?: string) => string} {
+  const inGraph = (graph: string | undefined, triple: string) => (graph ? `GRAPH ${graph} { ${triple} }` : triple);
+  if (options?.typeChecks !== 'hierarchy') {
+    return {select: 'SELECT', typeIn: (graph) => inGraph(graph, `?id <${RDF_TYPE}> ?type`)};
+  }
+  return {
+    select: 'SELECT DISTINCT',
+    typeIn: (graph) => {
+      const triple = `?id <${RDF_TYPE}> ?stored`;
+      return throughHierarchy(graph ? inGraph(graph, triple) : `${triple} .`, 'stored', '?type', options);
+    },
+  };
 }
 
 /** Graph (`graphs.default` for the default graph) → id → `rdf:type`s, from {@link ownedLinkGraphTypesQuery}. */
 export function ownedLinkGraphTypesFromResults(
   json: SparqlQueryResults,
+  options?: SparqlOptions,
 ): Map<string, Map<string, Set<string>>> {
   if (!isSparqlSelectResults(json)) {
     throw new Error(
@@ -200,7 +230,8 @@ export function ownedLinkGraphTypesFromResults(
     const id = binding.id?.value;
     const type = binding.type?.value;
     if (!id || !type) continue;
-    const graph = binding.g?.value ?? graphs.default;
+    const bound = binding.g?.value;
+    const graph = bound === undefined || bound === options?.defaultGraphName ? graphs.default : bound;
     let ids = out.get(graph);
     if (!ids) out.set(graph, (ids = new Map()));
     let set = ids.get(id);

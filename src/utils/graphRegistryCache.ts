@@ -160,7 +160,8 @@ export type ExpandedReadGraphs = {defaultGraph: true} | {defaultGraph: false; gr
  *   through `VALUES` with the store's name for the default graph (Jena's `FROM NAMED
  *   <urn:x-arq:DefaultGraph>` matches nothing); refused (`unsupported-query-kind`) when the store
  *   has no name for it (`mapGraphName`);
- * - `graphs.union` alone → the store's name for it (`mapGraphName`); without one the read is
+ * - `graphs.union` alone → the store's name for it (`mapGraphName`), or itself with `unionGraph:
+ *   'default-dataset'` (the generator reads it without `GRAPH`); without either the read is
  *   refused (`unsupported-query-kind`); with other graphs it is refused (it holds them already);
  * - any other IRI (`graphs.registry` included) → itself.
  *
@@ -171,6 +172,8 @@ export async function expandReadGraphs(
   context: {
     registry: () => Promise<GraphRegistrySnapshot>;
     mapGraphName?: (iri: string) => string | null;
+    /** `SparqlOptions.unionGraph`: keeps `graphs.union` for the generator, which reads it without `GRAPH`. */
+    unionGraph?: 'default-dataset';
   },
 ): Promise<ExpandedReadGraphs> {
   names = followGraphTargets(names, getGraphTargets());
@@ -206,7 +209,12 @@ export async function expandReadGraphs(
           name,
         );
       }
-      const mapped = context.mapGraphName ? context.mapGraphName(name) : null;
+      const mapped =
+        name === graphs.union && context.unionGraph === 'default-dataset'
+          ? name
+          : context.mapGraphName
+            ? context.mapGraphName(name)
+            : null;
       if (!mapped) {
         throw new GraphQueryError(
           'unsupported-query-kind',
