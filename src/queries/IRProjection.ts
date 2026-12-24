@@ -15,7 +15,8 @@ export type InlineFilterCallback = (
 
 export type ProjectionPathLoweringOptions = {
   rootAlias: string;
-  resolveTraversal: (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number) => string;
+  /** The traversal of a step; `where` is the step's own inline filter, which only the same filter shares. */
+  resolveTraversal: (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number, where?: DesugaredWhere) => string;
   /** A traversal of its own, never shared with another path: what a filtered count reads. */
   createTraversal?: (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number) => string;
 };
@@ -69,7 +70,7 @@ export const lowerSelectionPathExpression = (
     if (step.kind === 'property_step') {
       if (step.where && onInlineFilter) {
         // Force traversal creation for step with inline where
-        currentAlias = options.resolveTraversal(currentAlias, step.propertyShapeId, step.pathExpr, step.maxCount);
+        currentAlias = options.resolveTraversal(currentAlias, step.propertyShapeId, step.pathExpr, step.maxCount, step.where);
         onInlineFilter(currentAlias, step.where);
         if (isLast) {
           return {kind: 'alias_expr', alias: currentAlias};
@@ -154,3 +155,22 @@ export const buildCanonicalProjection = (
     resultMap: entries,
   };
 };
+
+/** The entity a projected field belongs to: the one its path reads (`a1` for `?a1_name` and for `?a1`), or the one it names. */
+export function fieldEntityAlias({expression, entity}: IRProjectionItem): string | undefined {
+  if (entity !== undefined) return entity;
+  if (expression.kind === 'property_expr') return expression.sourceAlias;
+  return expression.kind === 'alias_expr' ? expression.alias : undefined;
+}
+
+/** The entities an ungrouped select's rows are nested by: those its fields belong to, and those above them. */
+export function projectedEntityAliases(
+  projection: readonly IRProjectionItem[],
+  traverses: ReadonlyMap<string, {from: string}>,
+): Set<string> {
+  const aliases = new Set<string>();
+  for (const item of projection) {
+    for (let alias = fieldEntityAlias(item); alias; alias = traverses.get(alias)?.from) aliases.add(alias);
+  }
+  return aliases;
+}

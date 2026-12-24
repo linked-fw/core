@@ -51,7 +51,8 @@ describe('.size() of a filtered path', () => {
     );
     sameAfterRoundTrip(q);
     const beside = sparql(P.select((p: any) => ({m: p.friends.where(moa).name, n: p.friends.size()})));
-    expect(beside).toContain('COUNT(DISTINCT ?a0_friends)');
+    expect(beside).toContain('COUNT(DISTINCT ?a2)');
+    expect(beside).toMatch(/\?a0 <[^>]*hasFriend> \?a2 \.\n  \}/);
   });
 
   test('in a sub-select it lands on the member, also when its alias is renamed', () => {

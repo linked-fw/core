@@ -121,6 +121,8 @@ export type IRCountQuery = {
 export type IRProjectionItem = {
   alias: IRAlias;
   expression: IRExpression;
+  /** The entity a computed field of a sub-select belongs to; absent on the root. A path's is its own. */
+  entity?: IRAlias;
 };
 
 export type IROrderByItem = {
@@ -156,6 +158,8 @@ export type IRTraversePattern = {
   pathExpr?: PathExpr;
   filter?: IRExpression;
   maxCount?: number;
+  /** Read by one aggregate only (`.size()` beside a field on the same path); no other path shares it. */
+  apart?: true;
   /**
    * Inner LIMIT/OFFSET/ORDER BY for a nested select on this traversal's
    * related collection. When set, the root→child traverse is wrapped in a

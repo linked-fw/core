@@ -4,6 +4,7 @@ import type {
   IRGraphPattern,
   IRFieldValue,
   IRNodeData,
+  IRSetModificationValue,
   IRCountQuery,
   IRSelectQuery,
   IRUpdateMutation,
@@ -59,7 +60,8 @@ export type SparqlBinding = Record<
 >;
 
 import {xsd} from '../ontologies/xsd.js';
-import {listCellVars, projectedEntityAliases, sanitizeVarName} from './sparqlUtils.js';
+import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
+import {projectedEntityAliases} from '../queries/IRProjection.js';
 import {rdf} from '../ontologies/rdf.js';
 import {propertyLabelOf} from '../shapes/nodeShapeData.js';
 
@@ -94,13 +96,13 @@ const traverseKey = (alias: string, property: string): string => `${alias}::${pr
 /**
  * Every traverse of the query, at any depth, as (from, property) → target alias: the bindings
  * `irToAlgebra`'s variable registry makes for them (a later traverse of the same pair wins, and
- * a filtered one is left out, as it is there).
+ * a filtered one and one apart are left out, as there).
  */
 function collectTraverseVars(patterns: readonly IRGraphPattern[], out = new Map<string, string>()): Map<string, string> {
   for (const pattern of patterns) {
     switch (pattern.kind) {
       case 'traverse':
-        if (!pattern.filter) out.set(traverseKey(pattern.from, pattern.property), pattern.to);
+        if (!pattern.filter && !pattern.apart) out.set(traverseKey(pattern.from, pattern.property), pattern.to);
         break;
       case 'join':
         collectTraverseVars(pattern.patterns, out);
@@ -299,7 +301,7 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   };
 
   const resultMap = query.resultMap ?? [];
-  const fieldAliases = projectedEntityAliases(query, traverseMap);
+  const fieldAliases = projectedEntityAliases(query.projection, traverseMap);
   const projectionByAlias = new Map(
     query.projection.map((p) => [p.alias, p]),
   );
@@ -334,19 +336,17 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
     } else if (expression.kind === 'alias_expr') {
       sourceAlias = expression.alias;
     } else if (expression.kind === 'aggregate_expr') {
-      // An aggregate over a traversed entity's property (e.g. a sub-select
-      // `f.friends.size()`) is grouped per that entity — anchor the field to
-      // the argument's source alias, not the root. A filtered count reads the counted
-      // traversal's own alias, which hangs from that entity.
+      // Grouped per the entity it reads when the result holds that entity (a sub-select's
+      // `f.friends.size()`), else per the one it was selected on. A filtered count reads the
+      // counted traversal's own alias, which hangs from the entity.
       const arg = expression.args.find((a) => a.kind === 'property_expr' || a.kind === 'alias_expr');
-      sourceAlias =
+      const read =
         arg?.kind === 'property_expr' ? arg.sourceAlias
-        : arg?.kind === 'alias_expr' ? traverseMap.get(arg.alias)?.from ?? rootAlias
-        : rootAlias;
-      // Renamed over an entity no field reads: `irToAlgebra` groups it by the root alone.
-      if (entry.alias !== projItem.alias && !fieldAliases.has(sourceAlias)) sourceAlias = rootAlias;
+        : arg?.kind === 'alias_expr' ? traverseMap.get(arg.alias)?.from
+        : undefined;
+      sourceAlias = read !== undefined && fieldAliases.has(read) ? read : projItem.entity ?? rootAlias;
     } else {
-      sourceAlias = rootAlias;
+      sourceAlias = projItem.entity ?? rootAlias;
     }
 
     const field: FieldDescriptor = {key: resultKey, sparqlVar, expression};
@@ -370,17 +370,40 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
     }
   }
 
-  // Validate: no duplicate keys at the flat level
-  const flatKeys = descriptor.flatFields.map((f) => f.key);
-  const dupFlat = flatKeys.find((k, i) => flatKeys.indexOf(k) !== i);
-  if (dupFlat) {
-    throw new Error(
-      `Duplicate result key "${dupFlat}" in projection. ` +
-      `Two properties with the same local name cannot appear in the same projection.`,
-    );
-  }
-
+  refuseDuplicateKeys(descriptor);
   return descriptor;
+}
+
+/** Refuses two fields one entity's row would hold under the same key, at every depth: one would overwrite the other. */
+function refuseDuplicateKeys(
+  {flatFields, nestedGroups}: {flatFields: FieldDescriptor[]; nestedGroups: NestedGroup[]},
+  path = '',
+): void {
+  flatFields.forEach(({key, sparqlVar}, i) => {
+    if (flatFields.some((other, j) => j < i && other.key === key && (path === '' || other.sparqlVar !== sparqlVar))) {
+      throw new Error(
+        `Duplicate result key "${path}${key}" in projection. ` +
+        `Two properties with the same local name cannot appear in the same projection.`,
+      );
+    }
+  });
+  nestedGroups.forEach((group, i) => {
+    if (nestedGroups.some((other, j) => j < i && other.key === group.key)) {
+      throw new Error(
+        `Duplicate result key "${path}${group.key}" in projection. Fields through one relation are ` +
+        `answered under its own name, so a select cannot hold two different filters of it, or a filtered ` +
+        `and an unfiltered one. Select them in two queries.`,
+      );
+    }
+    // The relation itself beside fields through it (`[p.friends, p.friends.name]`) reads the same members.
+    if (flatFields.some((field) => field.key === group.key && field.sparqlVar !== group.traverseAlias)) {
+      throw new Error(
+        `Duplicate result key "${path}${group.key}" in projection. Fields through a relation are answered under ` +
+        `its own name: give the other field a name of its own, such as {count: p.${path}${group.key}.size()}.`,
+      );
+    }
+    refuseDuplicateKeys(group, `${path}${group.key}.`);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -854,6 +877,11 @@ function fieldValueToResult(value: IRFieldValue): ResultFieldValue {
   return null;
 }
 
+const isSetModification = (value: IRFieldValue): value is IRSetModificationValue =>
+  typeof value === 'object' && value !== null && ('add' in value || 'remove' in value);
+
+const resultRows = (values: IRFieldValue[] = []): ResultRow[] => fieldValueToResult(values) as ResultRow[];
+
 // ---------------------------------------------------------------------------
 // mapSparqlUpdateResult
 // ---------------------------------------------------------------------------
@@ -944,7 +972,9 @@ export function mapSparqlUpdateResult(
 
   for (const field of query.data.fields) {
     const key = propertyLabelOf(field.property);
-    result[key] = fieldValueToResult(field.value);
+    result[key] = isSetModification(field.value)
+      ? {added: resultRows(field.value.add), removed: resultRows(field.value.remove)}
+      : fieldValueToResult(field.value);
   }
 
   return result;

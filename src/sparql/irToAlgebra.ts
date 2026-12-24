@@ -43,7 +43,8 @@ import type {
   SparqlFilter,
   SparqlGraphTriples,
 } from './SparqlAlgebra.js';
-import {type SparqlCompileOptions, assertSafeIri, fieldEntityAlias, generateEntityUri, listCellVars, projectedEntityAliases} from './sparqlUtils.js';
+import {type SparqlCompileOptions, assertSafeIri, generateEntityUri, listCellVars} from './sparqlUtils.js';
+import {projectedEntityAliases} from '../queries/IRProjection.js';
 import {referringGraphsForShape, sortGraphSet, type ShapeGraphRouting} from '../utils/graphRouting.js';
 import {
   selectPlanToSparql,
@@ -441,18 +442,12 @@ function collectDirectProjectionAliases(
 ): Set<string> {
   const aliases = new Set<string>();
   for (const item of query.projection) {
-    const alias = fieldEntityAlias(item.expression);
-    if (alias !== undefined && alias !== rootAlias) aliases.add(alias);
-    for (const counted of countedAliases(item.expression)) aliases.add(counted);
+    // What a computed value or an aggregate reads is optional too: an instance without it is kept.
+    collectExpressionAliases(item.expression, aliases);
+    if (item.entity !== undefined) aliases.add(item.entity);
   }
+  aliases.delete(rootAlias);
   return aliases;
-}
-
-/** The traversals a filtered `.size()` counts (`COUNT(DISTINCT ?a1)`): read by the count alone. */
-function countedAliases(expr: IRExpression): string[] {
-  return expr.kind === 'aggregate_expr'
-    ? expr.args.flatMap((arg) => (arg.kind === 'alias_expr' ? [arg.alias] : []))
-    : [];
 }
 
 function collectExpressionAliases(
@@ -935,16 +930,6 @@ export function selectToAlgebra(
 
   const projectedTraversalAliases = new Set<string>();
   const directProjectionAliases = collectDirectProjectionAliases(query, rootAlias);
-  if (grouped) {
-    // The paths an aggregate reads (`p.bestFriend.birthDate.max()`) are optional too: a member
-    // without them is still a member of its group, and is still counted by `Expr.count()`.
-    for (const item of query.projection) {
-      if (item.expression.kind === 'property_expr' || item.expression.kind === 'alias_expr') continue;
-      const aliases = new Set<string>();
-      collectExpressionAliases(item.expression, aliases);
-      for (const alias of aliases) if (alias !== rootAlias) directProjectionAliases.add(alias);
-    }
-  }
   // A sort path's traversal is OPTIONAL like a projected one: an instance without it is kept
   // and sorts last. (A grouped select sorts by its fields, which the projection covers.)
   if (!grouped) {
@@ -1278,11 +1263,6 @@ export function selectToAlgebra(
 
   // Collect traversal aliases upfront to detect aggregate alias collisions
   const traversalAliasSet = new Set(collectTraversalAliases(query.patterns));
-  // Track traversal aliases consumed by aggregate renames (should not be
-  // re-projected as plain variables, which would alter GROUP BY semantics). An alias that a
-  // field reads and the aggregate does not only shares its name: the result groups by it.
-  const fieldAliases = projectedEntityAliases(query, traversePatternMap);
-  const aggregateRenamedAliases = new Set<string>();
 
   for (const item of query.projection) {
     const sparqlExpr = convertExpression(item.expression, registry, optionalPropertyTriples);
@@ -1293,9 +1273,6 @@ export function selectToAlgebra(
       // rename it so SPARQL doesn't produce duplicate variable bindings
       let aggAlias = item.alias;
       if (traversalAliasSet.has(aggAlias)) {
-        if (!fieldAliases.has(aggAlias) || expressionVariables(sparqlExpr).has(aggAlias)) {
-          aggregateRenamedAliases.add(aggAlias);
-        }
         aggAlias = `${aggAlias}_agg`;
         // Update resultMap so result mapping uses the renamed alias
         for (const rm of query.resultMap) {
@@ -1347,14 +1324,16 @@ export function selectToAlgebra(
   //     mapping needs the traversal alias variable (?a1) in the bindings to
   //     group nested rows by entity. Without this, mapNestedRows() can't
   //     identify which nested fields belong to which traversed entity.
+  const fieldAliases = projectedEntityAliases(query.projection, traversePatternMap);
   const projectedNames = new Set<string>();
   for (const p of projection) {
     if (p.kind === 'variable') projectedNames.add(p.name);
     else if (p.kind === 'aggregate' || p.kind === 'expression') projectedNames.add(p.alias);
   }
-  const counted = new Set(query.projection.flatMap((item) => countedAliases(item.expression)));
+  //     Beside an aggregate each variable is a key of its group, so only the entities the
+  //     fields belong to are included: another (`{n: p.name, m: p.friends.name.max()}`) splits it.
   for (const alias of grouped ? [] : collectTraversalAliases(query.patterns)) {
-    if (!projectedNames.has(alias) && !aggregateRenamedAliases.has(alias) && !counted.has(alias)) {
+    if (!projectedNames.has(alias) && (!hasAggregates || fieldAliases.has(alias))) {
       projection.push({kind: 'variable', name: alias});
       projectedNames.add(alias);
     }
@@ -1904,8 +1883,8 @@ function processPattern(
 
     case 'traverse': {
       // Register the traverse variable: (from, property) → to. A filtered traversal holds only
-      // the members its filter keeps, so the bare path never reads it.
-      if (!pattern.filter) registry.set(pattern.from, pattern.property, pattern.to);
+      // the members its filter keeps, and one apart is an aggregate's: the bare path never reads them.
+      if (!pattern.filter && !pattern.apart) registry.set(pattern.from, pattern.property, pattern.to);
       // Traversals wrapped in a sub-SELECT (inner LIMIT/OFFSET) are emitted
       // separately — don't add their triple to the required BGP here.
       if (subSelectAliases?.has(pattern.to)) {
