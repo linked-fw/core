@@ -67,14 +67,8 @@ class Transaction:
         """Makes the changes permanent, in one store after the other."""
         with self._lock:
             self._check_open("commit")
-            if self._awaiting:
-                self._stop(
-                    DatasetError(
-                        f"{len(self._awaiting)} of its queries did not end before the commit: a "
-                        "coroutine or task that was not awaited"
-                    )
-                )
-                self._check_open("commit")
+            self._refuse_unfinished()
+            self._check_open("commit")
             opened = self._opened()
             # What is known while it is on its way, also to a task that no longer waits for it.
             self._state = "unknown"
@@ -105,6 +99,13 @@ class Transaction:
                 self._awaiting.discard(number)
 
         return waiting()
+
+    def _refuse_unfinished(self) -> None:
+        if self._awaiting and self._cancelled is None:
+            self._cancelled = DatasetError(
+                f"{len(self._awaiting)} of its queries did not end before the commit: a coroutine "
+                "or task that was not awaited"
+            )
 
     def _stop(self, error: BaseException) -> None:
         self._roll_back(error)
@@ -318,8 +319,10 @@ class TransactionScope:
             self._end(None)
         elif transaction.failed_with is not None:
             kept = "only a part" if transaction.state == "failed" else "nothing"
+            failure = transaction.failed_with
             raise TransactionEndedError(
-                f"a query of this transaction failed, so {kept} of it was kept, and the block "
+                f"a query of this transaction failed ({str(failure) or type(failure).__name__}), "
+                f"so {kept} of it was kept, and the block "
                 "went on as if all was"
             ) from transaction.failed_with
 
@@ -330,5 +333,8 @@ class TransactionScope:
         self, _: type[BaseException] | None, error: BaseException | None, __: TracebackType | None
     ) -> None:
         _current.set(self._outer)
+        if error is None and self._transaction is not None:
+            # Here, as a task that nobody awaited may end while a thread is on its way.
+            self._transaction._refuse_unfinished()
         # It is sent, also when the task is cancelled now: nobody else would end the transaction.
         await finished(lambda: self._end(error))

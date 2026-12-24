@@ -111,7 +111,9 @@ def test_a_query_that_nobody_waited_for(slow: Slow, as_task: bool) -> None:
         with pytest.raises(DatasetError, match="1 of its queries did not end before the commit"):
             asyncio.run(work())
         gc.collect()
-    assert slow.done == ["write", "rollback"]
+    # The task may have sent its query, which is undone then.
+    assert slow.done[-1] == "rollback"
+    assert "commit" not in slow.done
 
 
 def test_a_cancelled_commit_is_unknown(slow: Slow) -> None:
