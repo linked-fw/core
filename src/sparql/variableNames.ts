@@ -5,7 +5,7 @@
  */
 import type {IRProjectionItem} from '../queries/IntermediateRepresentation.js';
 import {propertyLabelOf} from '../shapes/nodeShapeData.js';
-import {sanitizeVarName} from './sparqlUtils.js';
+import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
 
 /**
  * The SPARQL variables of one query, by the node and property each is read of. One read has one name
@@ -32,16 +32,24 @@ export class VariableNames {
     if (name === undefined) {
       const plain = sanitizeVarName(`${alias}_${propertyLabelOf(property)}`);
       name = plain;
-      for (let n = 2; this.taken.has(name); n++) name = `${plain}_${n}`;
-      this.taken.add(name);
+      // With the names of its cells, should it be the head of a list.
+      const all = (head: string) => [head, ...Object.values(listCellVars(head))];
+      for (let n = 2; all(name).some((one) => this.taken.has(one)); n++) name = `${plain}_${n}`;
+      for (const one of all(name)) this.taken.add(one);
       this.names.set(key, name);
     }
     return name;
   }
 }
 
-/** Names the fields of a select first, in order, so that the result mapper finds each value by the same name. */
+/**
+ * Names the fields of a select first, in order, so that the result mapper finds each value by the same name.
+ * A computed field has its alias for a name, which no property may take.
+ */
 export function projectedNames(projection: readonly IRProjectionItem[], names = new VariableNames()): VariableNames {
+  for (const {alias, expression} of projection) {
+    if (expression.kind !== 'property_expr' && expression.kind !== 'alias_expr') names.take(sanitizeVarName(alias));
+  }
   for (const {expression} of projection) {
     if (expression.kind === 'property_expr') names.of(expression.sourceAlias, expression.property);
   }

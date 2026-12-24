@@ -27,6 +27,10 @@ class Member extends Shape {
   @literalProperty({path: ex('name'), maxCount: 1}) get name(): string { return ''; }
   @literalProperty({path: ex('dash'), maxCount: 1}) get 'a-b'(): string { return ''; }
   @literalProperty({path: ex('line'), maxCount: 1}) get a_b(): string { return ''; }
+  @literalProperty({path: ex('expr1'), maxCount: 1}) get expr(): string { return ''; }
+  @literalProperty({path: ex('expr2'), maxCount: 1}) get 'expr-'(): string { return ''; }
+  @literalProperty({path: ex('steps'), list: true}) get steps(): string[] { return []; }
+  @literalProperty({path: ex('cell'), maxCount: 1}) get steps__cell(): string { return ''; }
   @literalProperty({path: ex('one'), maxCount: 1}) get one(): string { return ''; }
   @literalProperty({path: ex('two'), maxCount: 1}) get two(): string { return ''; }
   @objectProperty({path: ex('friend'), shape: Member, maxCount: 1}) get friend(): Member { return null; }
@@ -110,6 +114,24 @@ describe('the fields of a select', () => {
   test('the keys of a grouped select, in another order than the fields', async () => {
     const fields = (p: any) => ({a: p.name, b: p.as(Alias).name, last: p.one.max()});
     expect(await M.select(fields).groupBy('b', 'a').exec(store)).toEqual([{a: 'xn', b: 'xa', last: 'old'}]);
+  });
+
+  test('beside a computed field whose name a label becomes', async () => {
+    store.add(ex('y').id, ex('Other').id, {[ex('expr1').id]: 'e1', [ex('expr2').id]: 'e2'});
+    const row = {id: ex('y').id, c: 'y name!', p: 'e2', q: 'e1'};
+    const fields = [(f: any) => ({c: f.name.concat('!'), p: f['expr-'], q: f.expr}), (f: any) => ({p: f['expr-'], q: f.expr, c: f.name.concat('!')})];
+    for (const read of fields) expect(await M.select((p: any) => [p.friends.select(read)]).for(x).exec(store)).toEqual({id: x.id, friends: [row]});
+  });
+
+  test('beside a list whose cells a label becomes', async () => {
+    const [first, second] = [ex('l1'), ex('l2')];
+    const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
+    store.add(x.id, ex('Member').id, {[ex('steps').id]: first, [ex('cell').id]: 'c'});
+    store.add(first.id, `${RDF}List`, {[`${RDF}first`]: 's1', [`${RDF}rest`]: second});
+    store.add(second.id, `${RDF}List`, {[`${RDF}first`]: 's2', [`${RDF}rest`]: {id: `${RDF}nil`}});
+    const want = {id: x.id, steps: ['s1', 's2'], steps__cell: 'c'};
+    expect(await M.select((p: any) => [p.steps, p.steps__cell]).for(x).exec(store)).toEqual(want);
+    expect(await M.select((p: any) => [p.steps__cell, p.steps]).for(x).exec(store)).toEqual(want);
   });
 
   test('under one key, are refused', async () => {
