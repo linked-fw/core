@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import warnings
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -36,8 +36,9 @@ from linked import (
     sync_shape_graphs_routed,
     sync_shapes,
 )
+from linked._graph_sync import graph_sync_targets
 from linked.metamodel import NodeShape, PropertyShape
-from linked.shape_graphs import graph_sync_targets
+from linked.named_graphs import OntologyGraph
 from stores import Stub, routing
 
 SYNCS = contract.layer("sync")
@@ -78,7 +79,7 @@ def graph_targets(shape_graph: str = "package") -> Iterator[None]:
 
 
 def shape_named(name: str) -> Any:
-    built_in = {"NodeShape": NodeShape, "PropertyShape": PropertyShape}
+    built_in = {one.__name__: one for one in (NodeShape, PropertyShape, OntologyGraph)}
     return built_in.get(name) or ALL[name]
 
 
@@ -96,7 +97,11 @@ def as_wire(result: ShapeGraphsResult) -> dict[str, Any]:
     return {name: value for name, value in found.items() if value is not None}
 
 
-def routed_as_wire(result: RoutedSyncResult, failed: tuple[Exception, ...]) -> dict[str, Any]:
+def routed_as_wire(
+    result: RoutedSyncResult[Any],
+    failed: tuple[Exception, ...],
+    one_as_wire: Callable[[Any], dict[str, Any]] = as_wire,
+) -> dict[str, Any]:
     def graphs(found: Any) -> list[dict[str, str]]:
         return [
             {"dataset": f'Store "{one.dataset.name}"', "package": one.package, "graph": one.graph}
@@ -105,7 +110,7 @@ def routed_as_wire(result: RoutedSyncResult, failed: tuple[Exception, ...]) -> d
 
     return {
         "targets": [
-            {"dataset": f'Store "{store.name}"', "result": as_wire(done)}  # type: ignore[attr-defined]
+            {"dataset": f'Store "{store.name}"', "result": one_as_wire(done)}  # type: ignore[attr-defined]
             for store, done in result.targets
         ],
         "pruned": graphs(result.pruned),

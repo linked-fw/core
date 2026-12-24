@@ -18,6 +18,7 @@ query.to_json()
 
 from . import metamodel, ontologies, paths
 from ._encode import VERSION as WIRE_VERSION
+from ._graph_sync import RoutedGraph, RoutedSyncError, RoutedSyncResult
 from ._hash import shape_hash
 from ._turtle import package_to_turtle, shapes_to_turtle, single_owner_turtle
 from .catalog import ShapeCatalog
@@ -60,6 +61,7 @@ from .named_graphs import (
 )
 from .nodes import Node, Prefix, create_name_space
 from .ontology import OntologyDeclaration, get_registered_ontologies, suggested_prefixes
+from .ontology_sync import OntologiesResult, sync_ontologies, sync_ontologies_routed
 from .properties import (
     Many,
     One,
@@ -94,9 +96,6 @@ from .results import Changed, DeleteResult, GraphResult, LiteralTerm, Row, Tripl
 from .shape import Shape
 from .shape_graphs import (
     AppShapes,
-    RoutedGraph,
-    RoutedSyncError,
-    RoutedSyncResult,
     ShapeGraphsResult,
     sync_shape_graphs,
     sync_shape_graphs_routed,
@@ -135,6 +134,7 @@ __all__ = [
     "NamedGraph",
     "Node",
     "One",
+    "OntologiesResult",
     "OntologyDeclaration",
     "OntologyGraph",
     "Ordered",
@@ -201,6 +201,8 @@ __all__ = [
     "sub_shapes",
     "suggested_prefixes",
     "super_shapes",
+    "sync_ontologies",
+    "sync_ontologies_routed",
     "sync_shape",
     "sync_shape_graphs",
     "sync_shape_graphs_routed",

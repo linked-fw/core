@@ -10,6 +10,9 @@ Python 3.11 or later, no dependencies. Not published yet; install it from a chec
 pip install -e translations/python
 ```
 
+Only [writing ontologies to a store](#ontologies-in-a-store) needs more, a parser of Turtle:
+`pip install -e "translations/python[ontologies]"`.
+
 A whole program, which needs only a data server to run its query:
 
 ```python
@@ -846,6 +849,34 @@ Person.__shape__.properties  # what a shape says, as data
 linked.shape_hash(Person)  # changes when the shape does
 ```
 
+## Ontologies in a store
+
+A store that has the ontologies knows what is a subclass of what. A select of a shape then also finds
+the nodes of the subclasses of its target class. A package says which files it has with
+`register_ontologies()`, [as above](#terms-and-ontologies); the sync writes those of each package to a
+named graph of their own:
+
+```python
+from linked import sync_ontologies_routed
+
+
+def write_ontologies() -> None:
+    done = sync_ontologies_routed()
+    for dataset, result in done.targets:
+        print(dataset, "wrote", result.written, "had", result.skipped)
+```
+
+Import the packages first: only what is imported is registered. The ontologies of a package go to the
+stores of its shapes, to those of the shapes with a target class from its namespaces, and to the
+default store. A graph is replaced as a whole, and only when a file changed. A package with a file that
+is missing or that is no Turtle is skipped, with a warning. `sync_ontologies(dataset)` does it for one
+store. Errors, `packages=`, `force=` and `orphans=` are as for shapes, and so is
+`LINKED_ONTOLOGY_GRAPH`, except that `default` is refused: only a server can write ontologies there.
+
+Before the first write to a store the sync tries whether it uses such graphs, with two small ones that
+it deletes again. If not, there is a warning, and the ontologies are written all the same. A store that
+has no queries of whole graphs is refused.
+
 ## Shape catalogs
 
 There is one declared shape for an IRI. A server for several projects, or several versions of one, has
@@ -894,9 +925,8 @@ and the like look in the catalog, in that block of that thread or task only.
 
 ## What there is
 
-[`FEATURES.md`](FEATURES.md) lists every feature with how it reads here. Not here: ontologies are
-registered but not written to a store (so `LINKED_ONTOLOGY_GRAPH` has no use yet), and queries are not
-read back from JSON.
+[`FEATURES.md`](FEATURES.md) lists every feature with how it reads here. Not here: queries are
+not read back from JSON.
 
 ## Types
 
@@ -907,7 +937,7 @@ text and that `p.name.plus(1)` does not exist, and it knows which keywords `Pers
 ## Development
 
 ```bash
-pip install -e . pytest mypy pyright ruff
+pip install -e ".[ontologies]" pytest mypy pyright ruff
 pytest && mypy && pyright && ruff check . && ruff format --check .
 ```
 

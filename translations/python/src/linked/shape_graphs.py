@@ -2,32 +2,41 @@
 
 from __future__ import annotations
 
-import hashlib
-import re
-from collections.abc import Generator, Iterable, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Literal, TypeAlias
+from typing import Any, Literal
 
 from . import registry
 from ._calls import warn
-from ._identity import ByIdentity
-from ._json import utf16
-from ._shape_data import single_owner_shapes
+from ._graph_sync import (
+    Records,
+    RoutedSyncResult,
+    graph_sync_targets,
+    has_graphs,
+    in_order,
+    is_in,
+    is_of_package,
+    names_only,
+    package_graphs,
+    package_in,
+    put_graph,
+    read_records,
+    sha256,
+    shared_graphs,
+    sync_routed,
+)
 from ._turtle import package_to_turtle, single_owner_turtle
-from .dataset import Dataset, name_of
+from .dataset import Dataset
 from .errors import GraphQueryError, QueryError, ShapeError
-from .graph_targets import DEFAULT, PACKAGE, get_graph_targets, is_shared
-from .named_graphs import GraphWrite, ShapesGraph, turtle
+from .graph_targets import DEFAULT, OF_A_PACKAGE, PACKAGE, get_graph_targets, is_shared
+from .named_graphs import ShapesGraph, turtle
 from .nodes import Node
-from .ontologies import shacl
-from .shape import Shape
-from .storage import LinkedStorage, execute
+from .query import Query
+from .storage import execute
 from .sync import delete_from_default_graph, refuse_catalog, stored_hashes, sync_shapes
 
 #: What a record says the shapes of a package come from. Core's build writes such a file.
 _SOURCE = "data/shapes.ttl"
-_OF_A_PACKAGE = re.compile(r"/pkg/[^/]+/graph/shapes\Z")
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,8 +101,6 @@ def sync_shape_graphs(
 
 # --- one store ------------------------------------------------------------------------------
 
-_Records: TypeAlias = dict[str, ShapesGraph]
-
 
 @dataclass(slots=True)
 class _Run:
@@ -122,7 +129,7 @@ class _Run:
         if target == DEFAULT:
             self._tell_other_graphs(target)
             return self._to_default_graph(target, fallback=False)
-        if self.dataset is not None and not _has_graphs(self.dataset):
+        if self.dataset is not None and not has_graphs(self.dataset):
             return self._to_default_graph(target, fallback=True)
         try:
             return self._shared(target) if is_shared(target) else self._by_package()
@@ -147,8 +154,8 @@ class _Run:
     # A graph for each package
 
     def _by_package(self) -> ShapeGraphsResult:
-        records = read_records(self.dataset)
-        _tell(PACKAGE, _shared_graphs(records))
+        records = read_records(ShapesGraph, self.dataset)
+        _tell(PACKAGE, _shared_ones(records))
         done: dict[bool, list[str]] = {True: [], False: []}
         names = self._names()
         for name in names:
@@ -164,8 +171,8 @@ class _Run:
         cleaned = self._clean(names)
         pruned = tuple(self._prune(records)) if self.orphans == "all" else ()
         return ShapeGraphsResult(
-            written=_sorted(done[True]),
-            skipped=_sorted(done[False]),
+            written=in_order(done[True]),
+            skipped=in_order(done[False]),
             cleaned=cleaned,
             pruned=pruned,
             app_graph=None if app is None else "written" if app else "skipped",
@@ -181,7 +188,7 @@ class _Run:
             self.texts[package] = text
         return self.texts[package]
 
-    def _write(self, records: _Records, graph: str, text: str, record: dict[str, str]) -> bool:
+    def _write(self, records: Records, graph: str, text: str, record: dict[str, str]) -> bool:
         hash = graph_hash(text)
         stored = records.get(graph)
         if stored is not None:
@@ -189,44 +196,47 @@ class _Run:
                 return False
             record.pop("package", None)  # stays as it is
             query = ShapesGraph.update(**record).for_(graph)
-            execute(query.replace_content(turtle(text), content_hash=hash), self.dataset)
+            self._send(query.replace_content(turtle(text), content_hash=hash))
         else:
             created = ShapesGraph.create(id=graph, **record)
-            execute(created.with_content(turtle(text), content_hash=hash), self.dataset)
-        self.wrote = True
+            self._send(created.with_content(turtle(text), content_hash=hash))
         return True
+
+    def _send(self, query: Query[Any]) -> None:
+        execute(query, self.dataset)
+        self.wrote = True
 
     def _clean(self, packages: list[str]) -> int:
         """Deletes from the default graph the shapes that now have a graph."""
         shapes = [shape.__shape__ for name in packages for shape in registry.shapes_of(name)]
-        found = _sorted(stored_hashes(shapes, self.dataset))
+        found = in_order(stored_hashes(shapes, self.dataset))
         for iri in found:
             delete_from_default_graph(iri, self.dataset)
         return len(found)
 
-    def _prune(self, records: _Records) -> Iterable[str]:
+    def _prune(self, records: Records) -> Iterable[str]:
         if self.only is not None:
             return
         declared = declared_packages()
-        for graph in _sorted(records):
+        for graph in in_order(records):
             package = records[graph].package
             app = self.app_shapes is not None and graph == str(self.app_shapes.graph)
-            if package and package not in declared and _is_of_package(records, graph) and not app:
+            if package and package not in declared and is_of_package(records, graph) and not app:
                 execute(ShapesGraph.delete(graph), self.dataset)
                 yield package
 
     # One graph for all packages
 
     def _shared(self, graph: str) -> ShapeGraphsResult:
-        records = read_records(self.dataset)
-        names = _sorted(self._names())
+        records = read_records(ShapesGraph, self.dataset)
+        names = in_order(self._names())
         texts = [self._text(name) for name in names]
         app_text = _app_text()
         self._tell_other_graphs(graph, records)
 
         hashes = [f"{name} {graph_hash(text)}" for name, text in zip(names, texts, strict=True)]
         parts = "\n".join(hashes) + f"\n\n{graph_hash(app_text)}"
-        hash = _sha256(f"linked-shape-graph-shared/1\n{parts}")
+        hash = sha256(f"linked-shape-graph-shared/1\n{parts}")
         stored = records.get(graph)
         app = self.app_shapes is not None
         if stored is not None and stored.content_hash == hash and not self.force:
@@ -234,62 +244,40 @@ class _Run:
                 skipped=names, app_graph="skipped" if app else None, target=graph
             )
         record = {"sources": [f"{name}/{_SOURCE}" for name in names], "package_hashes": hashes}
-        self._write_shared(graph, record, "\n".join([*texts, app_text]), hash, stored is not None)
-        before = set() if stored is None else {_package_in(line) for line in stored.package_hashes}
+        put_graph(
+            self._send,
+            ShapesGraph,
+            graph,
+            turtle("\n".join([*texts, app_text])),
+            hash,
+            exists=stored is not None,
+            fields=record,
+            dropped_as=ShapesGraph,
+        )
+        before = set() if stored is None else {package_in(line) for line in stored.package_hashes}
         return ShapeGraphsResult(
             written=names,
-            pruned=_sorted(before - {*names, ""}),
+            pruned=in_order(before - {*names, ""}),
             app_graph="written" if app else None,
             target=graph,
         )
 
-    def _write_shared(
-        self, graph: str, record: dict[str, list[str]], text: str, hash: str, exists: bool
-    ) -> None:
-        def send(query: GraphWrite) -> None:
-            execute(query, self.dataset)
-            self.wrote = True
-
-        create = ShapesGraph.create(id=graph, **record).with_content(
-            turtle(text), content_hash=hash
-        )
-        replace = (
-            ShapesGraph.update(**record)
-            .for_(graph)
-            .replace_content(turtle(text), content_hash=hash)
-        )
-        if exists:
-            return send(replace)
-        try:
-            send(create)
-        except GraphQueryError as error:
-            if error.code != "graph-exists":
-                raise
-            try:
-                send(replace)
-            except GraphQueryError as error:
-                if error.code != "graph-not-registered":
-                    raise
-                # It has data but no record, so nothing says whose: it is made anew.
-                send(ShapesGraph.delete(graph))
-                send(create)
-
-    def _tell_other_graphs(self, target: str, records: _Records | None = None) -> None:
+    def _tell_other_graphs(self, target: str, records: Records | None = None) -> None:
         """A warning for what a sync with another target left. It stays: a sync never moves it."""
         if records is None:
             try:
-                records = read_records(self.dataset)
+                records = read_records(ShapesGraph, self.dataset)
             except (
                 Exception
             ):  # without graphs there is nothing to tell; the sync says what is wrong
                 return
-        found = [f"the shapes of one package in <{graph}>" for graph in _package_graphs(records)]
-        found += _shared_graphs(records, target)
+        found = [f"the shapes of one package in <{graph}>" for graph in package_graphs(records)]
+        found += _shared_ones(records, target)
         found += [
             f"the shapes of an app in <{graph}>"
-            for graph in _sorted(records)
+            for graph in in_order(records)
             if graph != target
-            and not _OF_A_PACKAGE.search(graph)
+            and not OF_A_PACKAGE.search(graph)
             and not records[graph].package_hashes
         ]
         if target != DEFAULT:
@@ -297,30 +285,6 @@ class _Run:
             if count := len(stored_hashes(shapes, self.dataset)):
                 found.append(f"{count} shapes in the default graph")
         _tell(target, found)
-
-
-def read_records(dataset: Dataset | None) -> _Records:
-    """The records of all graphs of shapes in a store."""
-    query = ShapesGraph.select(
-        lambda graph: [graph.package, graph.content_hash, graph.package_hashes]
-    )
-    return {str(row.id): row for row in query._read(execute(query, dataset) or [])}
-
-
-def _package_graphs(records: _Records) -> list[str]:
-    return [graph for graph in _sorted(records) if _is_of_package(records, graph)]
-
-
-def _is_of_package(records: _Records, graph: str) -> bool:
-    return bool(_OF_A_PACKAGE.search(graph)) and not records[graph].package_hashes
-
-
-def _shared_graphs(records: _Records, target: str | None = None) -> list[str]:
-    return [
-        f"the shapes of several packages in <{graph}>"
-        for graph in _sorted(records)
-        if graph != target and records[graph].package_hashes
-    ]
 
 
 def _tell(target: str, found: list[str]) -> None:
@@ -332,6 +296,10 @@ def _tell(target: str, found: list[str]) -> None:
         )
 
 
+def _shared_ones(records: Records, target: str | None = None) -> list[str]:
+    return [f"the shapes of several packages in <{one}>" for one in shared_graphs(records, target)]
+
+
 def declared_packages() -> tuple[str, ...]:
     return tuple(package.name for package in registry.packages())
 
@@ -339,9 +307,7 @@ def declared_packages() -> tuple[str, ...]:
 def _chosen(packages: Iterable[str] | None) -> frozenset[str] | None:
     if packages is None:
         return None
-    if isinstance(packages, str):
-        raise QueryError(f"packages is a list of names: [{packages!r}]")
-    chosen = frozenset(packages)
+    chosen = names_only(packages)
     if unknown := chosen - {*declared_packages()}:
         raise QueryError(
             f"no shapes are declared for the package {min(unknown)!r}; import the modules that "
@@ -356,65 +322,11 @@ def _app_text() -> str:
     return single_owner_turtle(shapes) or ""
 
 
-def _package_in(line: str) -> str:
-    return line.partition(" ")[0]
-
-
 def graph_hash(text: str) -> str:
-    return _sha256(f"linked-shape-graph/1\n{text}")
-
-
-def _sha256(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()
-
-
-def _sorted(texts: Iterable[str]) -> tuple[str, ...]:
-    return tuple(sorted(texts, key=utf16))
-
-
-def _has_graphs(dataset: Dataset) -> bool:
-    return type(dataset).graph_query is not Dataset.graph_query
+    return sha256(f"linked-shape-graph/1\n{text}")
 
 
 # --- every store ----------------------------------------------------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class RoutedGraph:
-    """The graph of a package in a store that does not get the shapes of that package anymore."""
-
-    dataset: Dataset
-    package: str
-    graph: str
-
-
-@dataclass(frozen=True, slots=True)
-class RoutedSyncResult:
-    """What a sync did in the stores of the program."""
-
-    targets: tuple[tuple[Dataset, ShapeGraphsResult], ...] = ()
-    #: Deleted from the default store.
-    pruned: tuple[RoutedGraph, ...] = ()
-    #: Still there in another store, where another program may use them.
-    leftovers: tuple[RoutedGraph, ...] = ()
-
-
-class RoutedSyncError(ExceptionGroup[Exception]):
-    """Some stores failed. Each error has a note that names the store; `result` is what was done
-    in the others."""
-
-    result: RoutedSyncResult
-
-    def __new__(cls, errors: list[Exception], result: RoutedSyncResult) -> RoutedSyncError:
-        self = super().__new__(cls, "shapes were not synced to every store", errors)
-        self.result = result
-        return self
-
-    def __init__(self, errors: list[Exception], result: RoutedSyncResult) -> None:
-        super().__init__("shapes were not synced to every store", errors)
-
-    def derive(self, errors: Sequence[Exception], /) -> RoutedSyncError:  # type: ignore[override]
-        return RoutedSyncError(list(errors), self.result)
 
 
 def sync_shape_graphs_routed(
@@ -424,7 +336,7 @@ def sync_shape_graphs_routed(
     force: bool = False,
     orphans: Literal["none", "all"] = "none",
     prune: bool = True,
-) -> RoutedSyncResult:
+) -> RoutedSyncResult[ShapeGraphsResult]:
     """Writes the declared shapes to every store of the program, as `sync_shape_graphs()` does
     for one.
 
@@ -440,111 +352,18 @@ def sync_shape_graphs_routed(
     goes = graph_sync_targets()
     names = declared_packages()
     texts: dict[str, str] = {}
-    done: list[tuple[Dataset, ShapeGraphsResult]] = []
-    failed: ByIdentity[Dataset, Exception] = ByIdentity()
-    for dataset in goes.datasets:
-        members = frozenset(name for name in names if _is_in(dataset, goes.shapes[name]))
-        gets_app = _is_in(dataset, goes.app_shapes)
+
+    def sync(dataset: Dataset) -> ShapeGraphsResult | None:
+        members = frozenset(name for name in names if is_in(dataset, goes.shapes.get(name, ())))
+        gets_app = is_in(dataset, goes.app_shapes)
         if not members and not gets_app:
-            continue
+            return None
         chosen = members if len(members) < len(names) else None
         if only is not None:
             chosen = members & only
         app = app_shapes if gets_app else None
-        with _noting(dataset, failed):
-            run = _Run(dataset, chosen, app, force, orphans, texts)
-            done.append((dataset, run.run()))
+        return _Run(dataset, chosen, app, force, orphans, texts).run()
 
-    moved: list[RoutedGraph] = []
-    if prune and get_graph_targets().shape_graph == PACKAGE:
-        for dataset in goes.datasets:
-            if dataset not in failed and _has_graphs(dataset):
-                with _noting(dataset, failed):
-                    moved += _moved(dataset, goes, only)
-    default = LinkedStorage.get_default_dataset()
-    result = RoutedSyncResult(
-        tuple(done),
-        tuple(graph for graph in moved if graph.dataset is default),
-        tuple(graph for graph in moved if graph.dataset is not default),
-    )
-    if result.leftovers:
-        left = "; ".join(f"<{one.graph}> in {name_of(one.dataset)}" for one in result.leftovers)
-        warn(
-            f"these shapes are in another store now, and a sync only cleans the default one: "
-            f"{left}. Delete them there when no other program reads them"
-        )
-    if failed:
-        raise RoutedSyncError(list(failed.values()), result)
-    return result
-
-
-def _is_in(dataset: Dataset, datasets: Iterable[Dataset]) -> bool:
-    return any(dataset is one for one in datasets)
-
-
-@contextmanager
-def _noting(dataset: Dataset, failed: ByIdentity[Dataset, Exception]) -> Generator[None]:
-    try:
-        yield
-    except Exception as error:
-        error.add_note(f"while syncing shapes to {dataset!r}")
-        failed[dataset] = error
-
-
-def _moved(
-    dataset: Dataset, goes: GraphSyncTargets, only: frozenset[str] | None
-) -> Iterable[RoutedGraph]:
-    """The graphs here of packages that go elsewhere. Those in the default store are deleted."""
-    try:
-        records = read_records(dataset)
-    except GraphQueryError as error:
-        if error.code == "unsupported-query-kind":
-            return
-        raise
-    for graph in _package_graphs(records):
-        package = records[graph].package
-        if (
-            package is None
-            or package not in goes.shapes
-            or (only is not None and package not in only)
-        ):
-            continue
-        if graph != str(ShapesGraph.iri_for(package)) or _is_in(dataset, goes.shapes[package]):
-            continue
-        if dataset is LinkedStorage.get_default_dataset():
-            execute(ShapesGraph.delete(graph), dataset)
-        yield RoutedGraph(dataset, package, graph)
-
-
-@dataclass(frozen=True, slots=True)
-class GraphSyncTargets:
-    """Which stores get what."""
-
-    datasets: tuple[Dataset, ...] = ()
-    shapes: Mapping[str, tuple[Dataset, ...]] = field(default_factory=dict)
-    app_shapes: tuple[Dataset, ...] = ()
-
-
-def graph_sync_targets() -> GraphSyncTargets:
-    """The stores that `sync_shape_graphs_routed()` writes the shapes of each package to."""
-    default = LinkedStorage.get_default_dataset()
-    if default is None:
-        return GraphSyncTargets(shapes=dict.fromkeys(declared_packages(), ()))
-    datasets = LinkedStorage.get_datasets()
-
-    def of(shapes: Iterable[type[Shape]]) -> list[Dataset]:
-        return [LinkedStorage.get_dataset_for_shape_class(shape) or default for shape in shapes]
-
-    def in_order(found: list[Dataset]) -> tuple[Dataset, ...]:
-        return tuple(dataset for dataset in datasets if _is_in(dataset, found))
-
-    declared = tuple(registry.declared())
-    describing = {str(shacl.NodeShape), str(shacl.PropertyShape)}
-    described = of(shape for shape in declared if registry.target_of(shape) in describing)
-    owning = [shape for shape in declared if any(single_owner_shapes(shape.__shape__))]
-    owners = [shape for shape in declared if any(issubclass(shape, owner) for owner in owning)]
-    return GraphSyncTargets(
-        datasets,
-        {name: in_order(of(registry.shapes_of(name)) + described) for name in declared_packages()},
-        in_order(of(owners) + described),
-    )
+    is_by_package = get_graph_targets().shape_graph == PACKAGE
+    clean = (names if only is None else only) if prune and is_by_package else ()
+    return sync_routed("shapes", ShapesGraph, goes.datasets, goes.shapes, sync, clean=clean)

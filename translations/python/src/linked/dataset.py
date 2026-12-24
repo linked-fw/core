@@ -38,6 +38,9 @@ class Dataset:
     """
 
     supports: Collection[Feature] = ()
+    #: The IRI that the data of the store is under. The sync of ontologies makes two graphs under it
+    #: for a moment. Without one it is `DATA_ROOT` of the environment.
+    data_root: str | None = None
 
     def init(self) -> Any:
         """Gets ready, such as by asking a server what it supports. `LinkedStorage.init()` calls it,

@@ -8,6 +8,7 @@ import shapes_corpus
 import test_catalogs
 import test_config
 import test_ontologies
+import test_ontology_sync
 import test_results
 import test_routing
 import test_shape_graphs
@@ -38,6 +39,8 @@ def test_statuses() -> None:
         test_config.CASES,
         test_shape_graphs.TARGETS,
         test_shape_graphs.CASES,
+        test_ontology_sync.CASES,
+        test_ontology_sync.TURTLE,
         test_catalogs.CASES,
     )
     for row in ROWS:

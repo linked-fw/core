@@ -2,7 +2,8 @@
 summary: >
   `translations/python/`: a typed Python library that reads like core: shapes with restrictions,
   ontology modules, queries as functions with core's JSON, routing over datasets, the store of a data
-  server, typed results, datasets from a file, shape catalogs, and shapes synced as graphs. Ontology sync is not in it.
+  server, typed results, datasets from a file, shape catalogs, and shapes and
+  ontologies synced as graphs.
 packages: [core]
 ---
 
@@ -109,7 +110,7 @@ from office.shapes import Person
 }
 ```
 
-Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothing outside `translations/python/` but its workflow. It builds on the contract in `translations/contract/`.
+Python 3.11 to 3.14, no dependencies; only writing ontologies to a store needs `pyoxigraph`, as the extra `linked-core[ontologies]`. Nothing is published, and this adds nothing outside `translations/python/` but its workflow. It builds on the contract in `translations/contract/`.
 
 ### Changes
 
@@ -120,6 +121,17 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 - **Typed results**: a `Person`, a `date`, a `Decimal`. An answer that does not fit is an error that names the field.
 - **`load_stores()`** reads core's `linked.datasets.json`. **`ShapeCatalog`** holds other shapes under the same IRIs, for a server of several projects.
 - **Shapes** can be listed, hashed and written as Turtle, as before. `sync_shape_graphs_routed()` now writes them as whole graphs to every store that has them, which works through a data server.
+- **Ontologies in a store**: `sync_ontologies_routed()` writes the Turtle files of the registered ontologies, each package as a graph, so that a select also finds the nodes of a subclass:
+
+```python
+from linked import sync_ontologies_routed
+
+
+def write_ontologies() -> None:
+    done = sync_ontologies_routed()
+    for dataset, result in done.targets:
+        print(dataset, "wrote", result.written, "had", result.skipped)
+```
 
 ### For reviewers
 
@@ -128,7 +140,8 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 - An answer with another node than the one asked for, or without a count, is an error. Core gives it to the caller.
 - After `change()` the relation is `person["knows"]`, a `Changed(added, removed)`; `person.knows` is an error, as what it holds is not known.
 - `sync_shapes()`, which writes shape by shape, does not work through a data server: the server refuses its deletes and creates. The error and the README say so, and name `sync_shape_graphs()`.
-- Not here: writing ontologies to a store, and reading a query back from its JSON.
+- Before its first write to a store the ontology sync makes two small graphs there, to try whether the store infers from such graphs, and deletes them. Core does the same.
+- Not here: reading a query back from its JSON.
 
 ### Verification
 
@@ -136,7 +149,7 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 | Run | Tests |
 | --- | --- |
-| Contract 1.10.5 | 2648 passed |
+| Contract 1.10.5 | 2742 passed |
 
 | Cases of contract 1.10.5 | Count |
 | --- | --- |
@@ -146,10 +159,12 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 | Queries: `where.quantifier-logic/condition-first`, `condition-first-or`, written with the quantifier first | 2 |
 | Shapes: registry, Turtle, hashes, syncing | 179 of 179 |
 | Ontologies, results, stores, routing, config | 415 of 415 |
-| Sync of shapes as graphs | 31 of 31; the other 49 of `sync` are of ontologies, as are the 33 of Turtle |
+| Sync of shapes as graphs | 31 of 31 |
+| Sync of ontologies | 49 of 49 |
+| Turtle files | 33 of 33; `turtle.other/graph` is refused, which the contract allows |
 | Shape catalogs | 23 of 28; the other 5 read a query from its JSON |
 
-`RemoteDataset` and the example run against local HTTP servers that check every request. The results and the sync of shapes also ran against the reference server of the contract.
+`RemoteDataset` and the example run against local HTTP servers that check every request. The results and the syncs of shapes and of ontologies also ran against the reference server of the contract.
 
 ## Details
 
@@ -206,6 +221,9 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 ### Smaller decisions
 
+- **Turtle is read by `pyoxigraph`**, from version 0.4. It passes all Turtle cases; `rdflib` changes the order of triples, the spelling of numbers and the case of languages. Without the extra the sync stops before it sends anything, and says what to install.
+- **A trial in a store that goes wrong is a warning**, and the ontologies are written, as in core. `Dataset.data_root`, or `DATA_ROOT` of the environment, says where its two graphs are.
+- **`sync_ontologies(orphans="all")` with only the library's own ontologies registered is refused**, as it is for shapes. A name in `packages=` that has no ontologies is no error, as in core.
 - **Graph content is `turtle(...)` or `ntriples(...)`**, or a dictionary with the keys of the JSON, which keeps their order.
 - **Three functions sync shapes.** `sync_shapes()` does everything and gathers failures in an `ExceptionGroup`. `plan_sync()` gives the tasks, to look first. `sync_shape()` writes one shape. With only the built-in shapes declared, `orphans="all"` is refused, as it would delete every stored shape.
 - **Patterns have the meaning they have in JavaScript**, down to UTF-16 units. `_patterns.py` translates them. The few that Python cannot run accept every value, with a warning. The README names them.
@@ -231,6 +249,8 @@ Against the reference server of the contract, on core's SPARQL store:
 - `sync_shape_graphs()` wrote the packages of core and of the example and the graph of the app, and a second sync skipped all three. `sync_shape_graphs_routed()` found nothing to do after it.
 - `sync_shape()` was refused, as it must be (`keepIncoming`).
 
+- `sync_ontologies()` wrote the packages of core and of the example. A second sync skipped both, and nothing of the trial was left. With one shared graph the same. A select then found a node of a subclass, which it did not find before.
+
 With `--store memory` the server has no queries of whole graphs, so a sync of shapes fails there with an error for each shape. A transaction ran and was committed.
 
 ### Beyond core
@@ -246,8 +266,8 @@ Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON o
 
 ### Open points
 
-- Ontology sync is not started. `LINKED_ONTOLOGY_GRAPH` is read and checked by `graph_targets_from_env()`, and has no use until then. `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
+- `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
 - `routing.transactions/unsupported` of the contract expects `rolledBack` where this library says `"failed"`. The test expects that until the contract marks it.
 - After a sync through a data server, shapes that an older sync left in the default graph stay, and `sync_shape_graphs()` ends with an error that names the first. They have to be removed on the server. Core has the same.
 - The five cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
-- `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes.
+- `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes. Two programs with different copies that share a store each write the graph of `@_linked/core` again.

@@ -24,6 +24,7 @@ from linked import (
     create_name_space,
     get_registered_ontologies,
     ontologies,
+    ontology,
     suggested_prefixes,
 )
 from linked.nodes import is_absolute_iri
@@ -37,10 +38,12 @@ MODULES = {
 
 
 @pytest.fixture(autouse=True)
-def prefixes_as_before() -> Iterator[None]:
-    before = Prefix.to_map()
+def registry_as_before() -> Iterator[None]:
+    prefixes, registered = Prefix.to_map(), dict(ontology._registered)
     yield
-    Prefix.load(before)
+    Prefix.load(prefixes)
+    ontology._registered.clear()
+    ontology._registered.update(registered)
 
 
 def terms_of(module: ModuleType) -> dict[str, Node]:

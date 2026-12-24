@@ -38,10 +38,13 @@ class OntologyRegistration:
     terms: Mapping[str, Node]
     files: tuple[Path, ...] = ()
     suggested_prefix: str | None = None
+    #: The files as a store records them: as declared, without `./` and `../` before them.
+    sources: tuple[str, ...] = ()
 
     def load(self) -> tuple[str, ...]:
         """The text of its Turtle files."""
-        return tuple(file.read_text(encoding="utf-8") for file in self.files)
+        # As bytes, for reading as text would change the ends of lines, and so the hash.
+        return tuple(file.read_bytes().decode("utf-8") for file in self.files)
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,7 +93,13 @@ def register(
         terms = vars(declared.terms) if isinstance(declared.terms, ModuleType) else declared.terms
         nodes = {key: term for key, term in terms.items() if isinstance(term, Node)}
         found[name] = OntologyRegistration(
-            package_name, name, declared.namespace, nodes, files, prefix
+            package_name,
+            name,
+            declared.namespace,
+            nodes,
+            files,
+            prefix,
+            tuple(re.sub(r"\A(?:\.\.?/)+", "", file) for file in declared.data or ()),
         )
     _registered.update({(package_name, name): entry for name, entry in found.items()})
 

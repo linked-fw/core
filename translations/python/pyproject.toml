@@ -24,8 +24,11 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+ontologies = ["pyoxigraph>=0.4"]
+
 [dependency-groups]
-dev = ["pytest>=8", "mypy>=1.13", "pyright>=1.1.390", "ruff>=0.8"]
+dev = ["pyoxigraph>=0.4", "pytest>=8", "mypy>=1.13", "pyright>=1.1.390", "ruff>=0.8"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/linked"]

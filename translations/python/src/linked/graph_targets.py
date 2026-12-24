@@ -14,7 +14,8 @@ from .ontologies import graphs
 
 PACKAGE: Final = "package"
 DEFAULT: Final = "default"
-_OF_A_PACKAGE = re.compile(r"/pkg/[^/]+/graph/(ontology|shapes)\Z")
+#: The name of the graph of one package.
+OF_A_PACKAGE = re.compile(r"/pkg/[^/]+/graph/(ontology|shapes)\Z")
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +73,7 @@ def _checked(name: str, target: object) -> str:
         )
     if Node(target) in graphs.PORTABLE or target.startswith("urn:x-arq:"):
         raise DatasetError(f"{name}: <{target}> can be read, but not written")
-    if _OF_A_PACKAGE.search(target):
+    if OF_A_PACKAGE.search(target):
         raise DatasetError(f"{name}: <{target}> is the graph of one package, not of all")
     return target
 

@@ -184,34 +184,34 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `config.file` | done | `load_stores("linked.datasets.json")`, `parse_datasets_config()` | `test_config.py` |
 | `config.variables` | done | `"${TOKEN}"`, `"${URL:-http://localhost:4000}"` | `test_config.py` |
 | `config.refused` | done | `DatasetError` | `test_config.py` |
-| `config.graph-targets` | done | `set_graph_targets(graph_targets_from_env())`; only the target of shapes is used | `test_shape_graphs.py` |
+| `config.graph-targets` | done | `set_graph_targets(graph_targets_from_env())` | `test_shape_graphs.py` |
 
 ## Reading Turtle
 
 | Feature | Status | In this library | Tests |
 | --- | --- | --- | --- |
-| `turtle.data` | todo | reading data files, for the sync of ontologies |  |
-| `turtle.blank-nodes` | todo | reading data files, for the sync of ontologies |  |
-| `turtle.other` | todo | reading data files, for the sync of ontologies |  |
-| `turtle.refused` | todo | reading data files, for the sync of ontologies |  |
+| `turtle.data` | done | the files of a registered ontology, read with `pyoxigraph` | `test_ontology_sync.py` |
+| `turtle.blank-nodes` | done | as above; the triples of a list can come in another order | `test_ontology_sync.py` |
+| `turtle.other` | done | as above; a graph with a name is refused | `test_ontology_sync.py` |
+| `turtle.refused` | done | the package is skipped, with a warning that names the file | `test_ontology_sync.py` |
 
 ## Ontologies and shapes as graphs
 
 | Feature | Status | In this library | Tests |
 | --- | --- | --- | --- |
-| `ontology-sync.package` | todo | the sync of ontologies |  |
-| `ontology-sync.orphans` | todo | the sync of ontologies |  |
-| `ontology-sync.shared` | todo | the sync of ontologies |  |
-| `ontology-sync.default` | todo | the sync of ontologies |  |
-| `ontology-sync.other-modes` | todo | the sync of ontologies |  |
-| `ontology-sync.probe` | todo | the sync of ontologies |  |
-| `ontology-sync.failures` | todo | the sync of ontologies |  |
+| `ontology-sync.package` | done | `sync_ontologies(store, packages=[...], force=True)` | `test_ontology_sync.py` |
+| `ontology-sync.orphans` | done | `sync_ontologies(store, orphans="all")` | `test_ontology_sync.py` |
+| `ontology-sync.shared` | done | `set_graph_targets(GraphTargets(ontology_graph=iri))` | `test_ontology_sync.py` |
+| `ontology-sync.default` | done | `ontology_graph="default"` is a `DatasetError` | `test_ontology_sync.py` |
+| `ontology-sync.other-modes` | done | a warning | `test_ontology_sync.py` |
+| `ontology-sync.probe` | done | tried once for each store; a warning when it does not infer | `test_ontology_sync.py` |
+| `ontology-sync.failures` | done | a store without queries of whole graphs is a `DatasetError` | `test_ontology_sync.py` |
 | `shape-graphs.package` | done | `sync_shape_graphs(dataset)` | `test_shape_graphs.py` |
 | `shape-graphs.app` | done | `sync_shape_graphs(dataset, app_shapes=AppShapes(...))` | `test_shape_graphs.py` |
 | `shape-graphs.shared` | done | `GraphTargets(shape_graph=iri)` | `test_shape_graphs.py` |
 | `shape-graphs.default` | done | `GraphTargets(shape_graph="default")` | `test_shape_graphs.py` |
 | `shape-graphs.failures` | done | the error of the store, or a `DatasetError` | `test_shape_graphs.py` |
-| `routed-sync.ontologies` | todo | the sync of ontologies |  |
+| `routed-sync.ontologies` | done | `sync_ontologies_routed()`, `RoutedSyncError` | `test_ontology_sync.py` |
 | `routed-sync.shapes` | done | `sync_shape_graphs_routed()`, `RoutedSyncError` | `test_shape_graphs.py` |
 
 ## Shape catalogs
@@ -232,5 +232,5 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | A store of your own | `class Store(Dataset)`, `supports` | `test_routing.py`, `test_running.py` |
 | All of it in one app | `examples/office` | `test_example.py` |
 
-Not there yet: writing ontologies to a store. Not planned: reading a query from its JSON, SPARQL, live
+Not planned: reading a query from its JSON, SPARQL, live
 queries, stores other than the data server.
