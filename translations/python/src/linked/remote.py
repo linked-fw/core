@@ -136,7 +136,9 @@ class RemoteDataset(Dataset):
     @property
     def supports(self) -> Collection[Feature]:  # type: ignore[override]
         holds = (self._info or {}).get("supports")
-        supported: list[Feature] = ["ask"]
+        # Whether the store behind the server can group is for the server to say; the query names
+        # what it `requires`, so an older one refuses it too.
+        supported: list[Feature] = ["ask", "groupBy", "min", "max"]
         if isinstance(holds, list) and "transactions" in holds:
             supported.append("transactions")
         return supported

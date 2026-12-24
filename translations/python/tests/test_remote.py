@@ -9,6 +9,7 @@ import threading
 import time
 import traceback
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -20,6 +21,7 @@ from fixtures.people import Metric, Person
 from linked import (
     AnswerError,
     DatasetError,
+    Expr,
     LinkedStorage,
     QueryError,
     RemoteDataset,
@@ -172,6 +174,22 @@ def test_a_sync_through_a_data_server_says_what_is_wrong(server: DataServer) -> 
     server.answer = lambda _: json_answer(400, "{}")
     with pytest.raises(DatasetError, match="refuses `keepIncoming`"):
         sync_shape(Topic, RemoteDataset(server.url), force=True)
+
+
+def test_a_grouped_query_is_for_the_server_to_judge(server: DataServer) -> None:
+    query = Person.select(
+        lambda p: {"hobby": p.hobby, "n": Expr.count(), "last": p.birth_date.max()}
+    ).group_by("hobby")
+    last = '{"__dt":"1990-04-01T00:00:00.000Z"}'
+    server.answer = lambda _: json_answer(200, f'[{{"hobby":"Go","n":2,"last":{last}}}]')
+    assert query.exec(RemoteDataset(server.url)) == [
+        {"hobby": "Go", "n": 2, "last": datetime(1990, 4, 1, tzinfo=UTC)}
+    ]
+    assert json.loads(server.requests[0].body)["args"][0]["requires"] == ["groupBy", "max"]
+
+    server.answer = lambda _: json_answer(400, '{"error":"the store cannot do: groupBy"}')
+    with pytest.raises(RemoteDatasetError, match="the store cannot do: groupBy"):
+        query.exec(RemoteDataset(server.url))
 
 
 def test_headers_add_and_do_not_replace(server: DataServer) -> None:

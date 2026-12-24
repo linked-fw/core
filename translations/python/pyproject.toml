@@ -35,28 +35,28 @@ include = ["src", "README.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "tests"]
+pythonpath = ["src", "tests", "examples"]
 addopts = "-ra --strict-markers --strict-config"
 filterwarnings = ["error"]
 
 [tool.mypy]
 strict = true
 python_version = "3.11"
-files = ["src", "tests"]
-mypy_path = ["src", "tests"]
+files = ["src", "tests", "examples"]
+mypy_path = ["src", "tests", "examples"]
 warn_unreachable = true
 exclude = ["tests/typing_cases/"]
 
 [tool.pyright]
-include = ["src", "tests/typing_cases/accepted.py"]
-extraPaths = ["src"]
+include = ["src", "examples", "tests/typing_cases/accepted.py"]
+extraPaths = ["src", "examples"]
 pythonVersion = "3.11"
 typeCheckingMode = "standard"
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src", "tests"]
+src = ["src", "tests", "examples"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "N", "C4", "PIE", "PT", "RET", "TC"]
