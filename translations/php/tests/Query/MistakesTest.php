@@ -21,6 +21,7 @@ use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
 use Linked\Tests\Fixtures\PlainString;
+use Linked\Tests\Fixtures\Weighed;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -56,6 +57,14 @@ final class MistakesTest extends TestCase
         yield 'a property of a class relation' => [static fn() => Article::select(static fn($a) => self::read($a->topics, 'name')), '->as(Topic::class)'];
         yield 'a name returned from the closure' => [static fn() => Person::select(static fn($p) => 'name'), 'Return $p->name'];
         yield 'some fields named and some not' => [static fn() => Person::select(static fn($p) => [$p->name, 'n' => $p->friends->size()]), 'Name them all, or none'];
+        yield 'a field called id' => [static fn() => Person::select(static fn($p) => ['id' => $p->name]), 'cannot be called "id"'];
+        yield 'a field called id, of related nodes' => [static fn() => Person::select(static fn($p) => $p->friends->select(fn($f) => ['id' => $f->name])), 'cannot be called "id"'];
+        yield 'a text for a number, in data' => [static fn() => Weighed::create(['weight' => 'heavy']), 'Weighed.weight takes a number, not "heavy"'];
+        yield 'a text for a number' => [static fn() => Metric::select()->where(static fn($m) => $m->count->equals('7')), 'Metric.count', 'takes a number, not "7"']; // @phpstan-ignore argument.type
+        yield 'a text for a number, in a list' => [static fn() => Metric::select()->where(static fn($m) => $m->count->oneOf([7, '8'])), 'takes a number, not "8"']; // @phpstan-ignore argument.type
+        yield 'a number for a text' => [static fn() => Person::select()->where(static fn($p) => $p->name->gt(7)), 'takes a string, not int'];
+        yield 'a text for one of many numbers' => [static fn() => Metric::select()->where(static fn($m) => $m->scores->equals('high')), 'takes a number, not "high"']; // @phpstan-ignore argument.type
+        yield 'a text for a boolean' => [static fn() => Person::select()->where(static fn($p) => $p->isRealPerson->equals('yes')), 'takes true or false, not "yes"']; // @phpstan-ignore argument.type
         yield 'the name another library has' => [static fn() => Person::select(static fn($p) => self::call($p->name, 'eq', 'Moa')), 'Write equals().'];
         yield 'a long name of core' => [static fn() => Metric::select(static fn($m) => self::call($m->count, 'greaterThan', 1)), 'Write gt().'];
         yield 'writing in a query' => [static fn() => Person::select(static function ($p) {

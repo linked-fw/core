@@ -151,6 +151,47 @@ final class RemoteDatasetTest extends TestCase
     }
 
     #[Test]
+    public function an_answer_that_is_cut_off_in_its_headers_is_none(): void
+    {
+        $dataset = new RemoteDataset($this->server->url());
+        $this->server->answer('cut', 'cut', 'cut');
+        foreach ([
+            static fn() => Person::select()->for('urn:a')->exec($dataset),
+            static fn() => Person::update(['name' => 'Moa'])->forAll()->exec($dataset),
+            static fn() => $dataset->commit('t-1'),
+        ] as $i => $send) {
+            try {
+                $send();
+                self::fail('It was read.');
+            } catch (RemoteDatasetUnreachableException $error) {
+                self::assertStringContainsString('broke off', $error->getMessage());
+                self::assertSame([0, $i > 0], [$error->status, $error->outcomeUnknown]);
+            }
+        }
+    }
+
+    #[Test]
+    public function an_empty_body_does_not_say_that_there_is_no_such_node(): void
+    {
+        $dataset = new RemoteDataset($this->server->url());
+        $this->server->answer(['status' => 200, 'body' => 'null'], ['status' => 200, 'body' => '']);
+
+        self::assertNull(Person::select()->for('urn:a')->exec($dataset));
+        $this->expectException(RemoteDatasetException::class);
+        Person::select()->for('urn:a')->exec($dataset);
+    }
+
+    #[Test]
+    public function what_is_short_is_not_hidden(): void
+    {
+        $dataset = new RemoteDataset($this->server->url(), headers: static fn() => ['X-Tenant' => 'data', 'X-Linked-User-Token' => 'DPoP user-secret', 'DPoP' => 'proof-secret']);
+        $this->server->answer(['status' => 400, 'body' => '{"error":"the DPoP data user-secret"}']);
+
+        $this->expectExceptionMessage('the DPoP data ***');
+        Person::count($dataset);
+    }
+
+    #[Test]
     public function an_answer_can_be_too_long(): void
     {
         $this->server->answer(['status' => 200, 'body' => '"' . str_repeat('x', 5000) . '"']);
@@ -314,6 +355,9 @@ final class RemoteDatasetTest extends TestCase
         yield 'a number' => [['X-User' => 7], '"X-User" is int'];
         yield 'no value' => [['X-User' => null], '"X-User" is null'];
         yield 'a list' => [['X-User: moa'], '"0" is no name'];
+        yield 'the host' => [['host' => 'other.example'], 'host for a data server is not one to choose'];
+        yield 'the length' => [['Content-Length' => '3'], 'Content-Length for a data server is not one to choose'];
+        yield 'the encoding' => [['Transfer-Encoding' => 'chunked'], 'Transfer-Encoding for a data server is not one to choose'];
         yield 'a wrong name' => [['X User' => 'moa'], 'HTTP does not allow'];
     }
 

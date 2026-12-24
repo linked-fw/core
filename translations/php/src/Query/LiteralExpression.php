@@ -190,6 +190,11 @@ abstract class LiteralExpression implements Operand, Selectable
         return !$this->isComputed && ($this->value instanceof ContextId || $this->value instanceof Path && $this->value->segments !== []);
     }
 
+    protected function refuseOtherKind(mixed $value, string $method): void
+    {
+        Values::refuseOtherKind($this->type(), $value, $method);
+    }
+
     protected function operand(mixed $value, string $method): Value
     {
         return $this->isProperty() ? Values::of($value, $method) : Values::besideComputed($value, $method);

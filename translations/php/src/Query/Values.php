@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Exception\QueryException;
+use Linked\Meta\LiteralType;
 use Linked\Meta\PropertyShape;
 use Linked\Model\ContextId;
 use Linked\Model\Count;
@@ -56,6 +57,15 @@ final class Values
         }
 
         return self::of($value, $method);
+    }
+
+    /** Refuses what no value of this kind can equal, or be ordered with: a store finds nothing then, and says nothing. */
+    public static function refuseOtherKind(LiteralType $type, mixed $value, string $method): void
+    {
+        $value = $value instanceof \BackedEnum && !$value instanceof NodeReference ? $value->value : $value;
+        if ((\is_scalar($value) || $value instanceof \DateTimeInterface) && !$type->has($value)) {
+            throw new QueryException(\sprintf('%s takes %s, not %s.', $method, $type->describe(), \is_string($value) ? '"' . $value . '"' : get_debug_type($value)));
+        }
     }
 
     /** Whether a value is computed from how many values a property has. */

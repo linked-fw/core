@@ -55,6 +55,10 @@ final class Fields
             if ($name === null) {
                 continue;
             }
+            $key = substr($name, (int) strrpos('.' . $name, '.'));
+            if ($key === 'id' && !($field instanceof PathField && $field->path->segments === [])) {
+                throw new QueryException(\sprintf('A field of %s cannot be called "id": each row has the IRI of its node there. Give it another name.', $shape->name));
+            }
             $other = $known[$name] ??= $field;
             if ($field->name === null && $other->name === null) {
                 continue;

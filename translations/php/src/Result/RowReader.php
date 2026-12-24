@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Linked\Result;
 
 use Linked\Meta\NodeShape;
+use Linked\Model\NodeData;
 use Linked\Model\NodeId;
 use Linked\Model\SelectQuery;
+use Linked\Model\SetChange;
 use Linked\Shape;
 
 /**
@@ -47,17 +49,22 @@ final class RowReader
      *
      * @return Row<TShape>
      */
-    public static function written(NodeShape $shape, mixed $answer, ?string $asked): Row
+    public static function written(NodeShape $shape, mixed $answer, ?string $asked, NodeData $data): Row
     {
-        $row = self::ofWritten($shape, $answer, '');
+        $changed = array_filter($data->values, static fn(array $value) => $value[1] instanceof SetChange);
+        $row = self::ofWritten($shape, $answer, '', array_values(array_map(static fn(array $value) => $value[0]->label, $changed)));
         $asked === null || Values::asked([$asked], $row, 'id');
 
         /** @var Row<TShape> */
         return $row;
     }
 
-    /** The node of a mutation, or one that was made with it. It has what the answer has, under the names of the shape. */
-    public static function ofWritten(NodeShape $shape, mixed $answer, string $where): Row
+    /**
+     * The node of a mutation, or one that was made with it. It has what the answer has, under the names of the shape.
+     *
+     * @param list<string> $changed the properties that values were added to or removed from
+     */
+    public static function ofWritten(NodeShape $shape, mixed $answer, string $where, array $changed = []): Row
     {
         $row = RowShape::of($shape, [])->read($answer, $where);
         \assert(\is_array($answer));
@@ -70,7 +77,7 @@ final class RowReader
             }
         }
 
-        return new Row($shape->name, $values, $names);
+        return new Row($shape->name, $values, $names, array_values(array_filter($changed, static fn(string $label) => ($values[$label] ?? null) === null)));
     }
 
     /** @return list<mixed> */

@@ -6,7 +6,6 @@ namespace Linked\Query;
 
 use Linked\Exception\ValidationException;
 use Linked\Json\JsonWriter;
-use Linked\Meta\LiteralType;
 use Linked\Meta\NodeKind;
 use Linked\Meta\PropertyShape;
 use Linked\Model\Cleared;
@@ -133,8 +132,8 @@ final class Validator
     private static function literalProblem(PropertyShape $property, string|int|float|bool|\DateTimeInterface $value): ?string
     {
         return self::datatypeProblem($property->datatype, $value) ?? match (true) {
-            // The PHP type says so, also where the shape gives no datatype.
-            $property->datatype === null && $property->literalType === LiteralType::String && !\is_string($value) => \sprintf('takes a string, not %s.', self::show($value)),
+            // The PHP type says so, also where the shape gives no datatype, or one of its own.
+            !$property->literalType->has($value) => \sprintf('takes %s, not %s.', $property->literalType->describe(), self::show($value)),
             \is_int($value), \is_float($value) => self::rangeProblem($property, $value),
             \is_string($value) => self::textProblem($property, $value),
             default => null,

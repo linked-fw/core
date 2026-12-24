@@ -75,15 +75,39 @@ final class TransactionTest extends TestCase
         self::assertCount(3, $server->requests());
     }
 
-    /** @return iterable<string, array{array{status: int, body: string}|'closed'}> */
+    #[Test]
+    public function what_a_store_without_transactions_has_written_is_not_called_undone(): void
+    {
+        LinkedStorage::setDefaultDataset(new RemoteDataset(($server = new Server())->url()));
+        $server->answer(['status' => 200, 'body' => '{"ok":true}'], self::MADE, ['status' => 400, 'body' => '{"error":"no"}']);
+        $transaction = LinkedStorage::begin();
+        @Person::create(['name' => 'Moa'])->exec($transaction);
+        try {
+            Person::create(['name' => 'Jinx'])->exec($transaction);
+            self::fail('It was carried out.');
+        } catch (RemoteDatasetException) {
+        }
+        try {
+            $transaction->commit();
+            self::fail('It was committed.');
+        } catch (TransactionEndedException $error) {
+            self::assertStringContainsString("what it wrote to RemoteDataset {$server->url()} stays", $error->getMessage());
+            self::assertStringNotContainsString('rolled back', $error->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{array{status: int, body: string}|'closed'|'cut'}> */
     public static function lostCommits(): iterable
     {
         yield 'no answer' => ['closed'];
         yield 'a gateway that waited too long' => [['status' => 504, 'body' => 'Gateway Timeout']];
+        yield 'an answer that ends in its headers' => ['cut'];
+        yield 'an answer without a body' => [['status' => 200, 'body' => '']];
+        yield 'a failure that is not of the data server' => [['status' => 503, 'body' => '<html>']];
         yield 'something that is no answer' => [['status' => 200, 'body' => '<html>']];
     }
 
-    /** @param array{status: int, body: string}|'closed' $answer */
+    /** @param array{status: int, body: string}|'closed'|'cut' $answer */
     #[Test]
     #[DataProvider('lostCommits')]
     public function a_commit_without_an_answer_is_not_called_rolled_back(array|string $answer): void

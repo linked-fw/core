@@ -40,6 +40,7 @@ final class LiteralSet implements Operand, Selectable
     public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
         $method = 'equals() on ' . $this->describe();
+        Values::refuseOtherKind($this->type, $value, $method);
 
         return new BooleanExpression(new Operation('=', Days::together([Values::usable($this->path, $method), Values::besideComputed($value, $method)])));
     }

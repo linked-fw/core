@@ -102,7 +102,7 @@ class Update extends Query
         $answer = $this->send($to);
 
         // @phpstan-ignore return.type (the queries on graphs have an exec() of their own)
-        return $this->target === null ? null : RowReader::written($this->shape, $answer, $this->target instanceof NodeId ? $this->target->id : null);
+        return $this->target === null ? null : RowReader::written($this->shape, $answer, $this->target instanceof NodeId ? $this->target->id : null, $this->requireData());
     }
 
     public function shape(): ?NodeShape

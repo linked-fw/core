@@ -24,24 +24,29 @@ final readonly class Row implements NodeReference, \JsonSerializable
      *
      * @param array<array-key, mixed>  $values
      * @param array<array-key, string> $names  other names for some of them: that of the PHP property, or the one the query gave
+     * @param list<string>             $unsaid fields of which the answer does not say what they have now
      */
     public function __construct(
         private string $shape,
         private array $values,
         private array $names = [],
+        private array $unsaid = [],
     ) {}
 
-    /** The IRI of the node. The rows of a grouped select have none. */
+    /** The IRI of the node. The rows of a grouped select have none, and so stand for no node. */
     public function iri(): string
     {
-        $id = $this->__get('id');
+        $id = $this->values['id'] ?? null;
 
-        return \is_string($id) ? $id : '';
+        return \is_string($id) ? $id : throw new ResultException(\sprintf('This row of %s is a group, and stands for no node.', $this->shape), 'id');
     }
 
     public function __get(string $name): mixed
     {
         $key = $this->key($name);
+        if (\in_array($key, $this->unsaid, true)) {
+            throw new ResultException(\sprintf('Values were added to or removed from "%s" of this %s, and the answer does not say which it has now. Read the node again.', $name, $this->shape), $name);
+        }
         if (\array_key_exists($key, $this->values)) {
             return $this->values[$key];
         }

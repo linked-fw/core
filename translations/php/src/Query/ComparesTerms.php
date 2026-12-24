@@ -20,7 +20,7 @@ use Linked\NodeReference;
  */
 trait ComparesTerms
 {
-    private const COMPARISONS = ['=', '!=', '>', '>=', '<', '<='];
+    private const COMPARISONS = ['=', '!=', '>', '>=', '<', '<=', 'in', 'not-in'];
 
     /** @param TValue $value */
     public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
@@ -87,6 +87,9 @@ trait ComparesTerms
 
     abstract protected function operand(mixed $value, string $method): Value;
 
+    /** Refuses a value that this one is never equal to. Of a node, {@see operand()} does so. */
+    protected function refuseOtherKind(mixed $value, string $method): void {}
+
     abstract protected function method(string $name): string;
 
     /** The operation of a method on this value and the arguments given to it. */
@@ -99,6 +102,9 @@ trait ComparesTerms
         }
         $operands = [$value];
         foreach ($arguments as $argument) {
+            if (\in_array($operation, self::COMPARISONS, true)) {
+                $this->refuseOtherKind($argument, $method);
+            }
             // Core can compute with a count only as the first value, so what follows one is written as it is meant.
             $isCount = $argument instanceof Operand && $argument->toValue() instanceof Count && Values::startsFromCount($value);
             if ($isCount) {

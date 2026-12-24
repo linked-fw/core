@@ -496,6 +496,9 @@ Customer::deleteAll()->exec();
 Shape::delete('https://bookshop.example/data/old')->exec();   // whatever it is
 ```
 
+After `add` or `remove`, the row of the answer does not know which values there are now: reading that property throws. Read the
+node again.
+
 An update, an upsert and a delete are told once which nodes they are for: a second `for()` or `forAll()`, or a `where()`
 beside one, is an error, since forgetting either could change far more than was meant.
 
@@ -564,7 +567,8 @@ $server = new RemoteDataset('https://data.bookshop.example', token: 'secret', tr
 ```
 
 It verifies TLS and follows no redirects. With `headers:`, a function, the headers of the user who is signed in go along with
-each query. The token and these headers are left out of every message and dump.
+each query. It cannot set those of the connection, like `Host`. The token and these headers are left out of every message and
+dump, but for values under eight characters, which are part of too many words.
 
 Each query is sent once, on a connection of its own: a client that keeps connections open sends a request again when one of them
 turns out to be closed, and a write would then be done twice. To use your own HTTP client, give it

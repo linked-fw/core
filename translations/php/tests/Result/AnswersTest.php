@@ -8,6 +8,7 @@ use Linked\Exception\ResultException;
 use Linked\Node;
 use Linked\Query\Expr;
 use Linked\Query\Query;
+use Linked\Result\Row;
 use Linked\Testing\RecordingDataset;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
@@ -66,6 +67,58 @@ final class AnswersTest extends TestCase
             self::assertSame($field, $error->field, $error->getMessage());
             self::assertStringContainsString($shown, $error->getMessage());
         }
+    }
+
+    #[Test]
+    public function a_row_stands_for_its_node(): void
+    {
+        $read = Person::select(fn($p) => [$p->name, $p->bestFriend->name, $p->friends])->exec(new RecordingDataset('[{"id":"urn:a","name":"Moa","bestFriend":{"id":"urn:b","name":"Jinx"},"friends":[{"id":"urn:c"}]}]'))[0];
+        $made = Person::create(['name' => 'Moa'])->exec(new RecordingDataset('{"id":"urn:d","name":"Moa"}'));
+        \assert($read->bestFriend !== null);
+        foreach ([$read, $read->bestFriend, $read->friends[0], $made] as $row) {
+            $node = new Node($row->iri());
+            foreach ([
+                static fn(Row|Node $it) => Person::select()->for($it),
+                static fn(Row|Node $it) => Person::select()->forAll([$it]),
+                static fn(Row|Node $it) => Person::select()->for($it)->toAsk(),
+                static fn(Row|Node $it) => Person::select()->where(fn($p) => $p->bestFriend->equals($it)),
+                static fn(Row|Node $it) => Person::select()->where(fn($p) => $p->friends->some(fn($f) => $f->oneOf([$it]))),
+                static fn(Row|Node $it) => Person::create(['bestFriend' => $it, 'friends' => [$it]]),
+                static fn(Row|Node $it) => Person::update(['friends' => ['add' => $it, 'remove' => [$it]]])->for($it),
+                static fn(Row|Node $it) => Person::delete([$it]),
+            ] as $query) {
+                self::assertSame($query($node)->toJson(), $query($row)->toJson());
+            }
+        }
+        self::assertSame(['urn:a', 'urn:b', 'urn:c', 'urn:d'], [$read->iri(), $read->bestFriend->iri(), $read->friends[0]->iri(), $made->iri()]);
+    }
+
+    #[Test]
+    public function a_group_stands_for_no_node(): void
+    {
+        $group = Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->groupBy('hobby')->exec(new RecordingDataset('[{"hobby":"Chess","n":1}]'))[0];
+
+        $this->expectException(ResultException::class);
+        $this->expectExceptionMessage('stands for no node');
+        Person::select()->for($group);
+    }
+
+    #[Test]
+    public function a_property_that_was_added_to_is_not_null(): void
+    {
+        $row = Person::update(['name' => 'Moa', 'friends' => ['add' => new Node('urn:b')]])->for('urn:a')->exec(new RecordingDataset('{"id":"urn:a","name":"Moa","friends":null}'));
+
+        self::assertSame('Moa', $row?->name);
+        self::assertFalse(isset($row->friends));
+        $this->expectException(ResultException::class);
+        $this->expectExceptionMessage('Read the node again');
+        self::assertSame([], $row->friends);
+    }
+
+    #[Test]
+    public function an_update_of_many_nodes_has_no_row(): void
+    {
+        self::assertNull(Person::update(['name' => 'Moa'])->forAll()->exec(new RecordingDataset('{"id":"","name":"Moa"}')));
     }
 
     #[Test]

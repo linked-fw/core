@@ -31,7 +31,7 @@ final class CurlTransport implements Transport
     public function post(string $url, #[\SensitiveParameter] array $headers, string $body): Response
     {
         $reason = $answer = '';
-        $isTooLong = false;
+        $isTooLong = $hasHeaders = false;
         $handle = curl_init() ?: throw new TransportException('curl does not start');
         curl_setopt_array($handle, [
             \CURLOPT_URL => $url !== '' ? $url : throw new \InvalidArgumentException('A request needs an address.'),
@@ -48,10 +48,11 @@ final class CurlTransport implements Transport
             \CURLOPT_TIMEOUT_MS => (int) ceil($this->timeout * 1000),
             \CURLOPT_CONNECTTIMEOUT_MS => (int) ceil($this->connectTimeout * 1000),
             \CURLOPT_NOSIGNAL => true,
-            \CURLOPT_HEADERFUNCTION => static function (\CurlHandle $handle, string $line) use (&$reason): int {
+            \CURLOPT_HEADERFUNCTION => static function (\CurlHandle $handle, string $line) use (&$reason, &$hasHeaders): int {
                 if (preg_match('~^HTTP/\S+ \d+ ?(.*)$~s', $line, $match) === 1) {
                     $reason = trim($match[1]);
                 }
+                $hasHeaders = $line === "\r\n" || $line === "\n";
 
                 return \strlen($line);
             },
@@ -69,6 +70,11 @@ final class CurlTransport implements Transport
             throw $isTooLong
                 ? new TransportException(\sprintf('the answer is longer than %d bytes', $this->maxBytes))
                 : new TransportException($error, wasSent: curl_getinfo($handle, \CURLINFO_PRETRANSFER_TIME) > 0, brokeOff: $status > 0);
+        }
+
+        // curl takes a connection that is closed between two headers for an answer without a body.
+        if (!$hasHeaders) {
+            throw new TransportException('the connection was closed in the middle of the headers', brokeOff: true);
         }
 
         return new Response($status, $answer, $reason);

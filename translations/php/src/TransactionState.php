@@ -8,6 +8,7 @@ enum TransactionState: string
 {
     case Open = 'open';
     case Committed = 'committed';
+    /** Ended without a commit. A dataset without transactions keeps what was written to it: {@see Transaction::warnings()}. */
     case RolledBack = 'rolledBack';
     /** Committed in some datasets, and not in others. */
     case Failed = 'failed';

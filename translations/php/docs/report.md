@@ -198,9 +198,9 @@ PHP 8.2 or later; no dependencies.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `Tests: 1910, Assertions: 3977, Skipped: 10`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
+- PHPUnit: `Tests: 1932, Assertions: 4061, Skipped: 10`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
 
-The same tests against the next version of the contract (commit `6e63293`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2307 of the 2316 tests pass. The other nine wait for the update of the pin: the digest, the rows of `FEATURES.md` for the new features, two new queries with a day, which three tests ask for, the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run, how two cases with dates and one about a built-in shape are read by the tests.
+The same tests against the next version of the contract (commit `ba27a9f`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2330 of the 2336 tests pass. The other six wait for the update of the pin: the digest, the rows of `FEATURES.md` for the new features, the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run, how two cases with dates and one about a built-in shape are read by the tests.
 
 A run against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
 
@@ -282,6 +282,8 @@ Core writes something for each of these, but not what was asked. The message say
 | A property of the outer node in `some`, `every`, `none`, or in the condition, the fields or the order of related nodes | the property of the related node |
 | The outer node in `oneOf()` inside such a condition | the related node itself |
 | Two different fields with one name, of which one was given it | both |
+| A field that is called `id` | it; its value takes the place of the IRI of the row |
+| A literal of another kind than the property it is compared with | it, and nothing is found |
 | A negative `limit` or `offset` | the number, which a store refuses |
 | The time of change of a graph record | it, although its own check refuses it when it is sent |
 
@@ -385,7 +387,7 @@ Core writes something for each of these, but not what was asked. The message say
 | 75 | Syncs | `dropOrphans` with only the built-in shapes registered | Refused | Drop all | The same rule as for `ShapeSync` |
 | 76 | Syncs | Text of a package from a file it was built with (`turtleFor`) | Always made from the shapes | Take it from the caller | No PHP package is built with one, and the text is the same |
 | 77 | Syncs | A data server that refuses a shape by itself | A `ShapeException` that names the sync to use, with the error of the server | The error of the server alone | "keepIncoming" says nothing to who did not write it |
-| 78 | Dates | The day of an `xsd:date` | The day and the time on the clock of the value's own zone, written as if in UTC; read back as that day | Convert to UTC; cut off the time | A day must not move with the zone of the server. The contract says that a time of day is never cut off |
+| 78 | Dates | The day of an `xsd:date` | The day and the time on the clock of the value's own zone, written as if in UTC; read back as that day | Convert to UTC; cut off the time | A day must not move with the zone of the server. The contract asks for the day in the zone of the value |
 | 79 | Data server | Connections | A new one for each request | Keep them open | curl sends a request again when an open one turns out to be closed, and a write would be done twice |
 | 80 | Data server | A write or a commit without an answer | `outcomeUnknown` on the exception, `TransactionState::Unknown` | Call it failed, or rolled back | Nobody knows it, and who repeats it may do it twice |
 | 81 | Queries | A query that was never sent | Reading a field, `json_encode()` and a loop throw; PHPStan reports a query that is a statement of its own | Send it when it is read | Sending has to be visible |
@@ -394,6 +396,11 @@ Core writes something for each of these, but not what was asked. The message say
 | 84 | Answers | `$count` of a change of many nodes that the server does not count | 0, and the README says so | `null` | The contract has it so |
 | 85 | Transactions | Warnings where a framework makes exceptions of them | Shown once, never thrown out of a transaction; `warnings()` has them each time | Let them be thrown | Half of the work would be done, and only the first time |
 | 86 | Example | Its servers | `server.php` in its folder, with fixed answers | Docker and a real store | One command, and nothing to install |
+| 87 | Answers | A property after `add` and `remove`, which core answers with `null` | Reading it throws and says to read the node again; `toArray()` has the `null` | `null` | It would read as "no friends" |
+| 88 | Fields | A field that is called `id` | Refused, unless it is the node itself | Overwrite the IRI of the row | The row stands for its node, and the next query would change another one |
+| 89 | Conditions | A literal of another kind than the property, `$m->count->equals('7')` | Refused, also in data | Send it | A store finds nothing then, and says nothing |
+| 90 | Transactions | The state after a failure in a store without transactions | `RolledBack`, as the contract has it, with a message that says what stays | A state of its own | The bytes and the states are those of the contract |
+| 91 | Data server | An empty body | No answer for a commit and for a query on one node; elsewhere no value, as in the contract | Always no value | It would pass for "committed" and for "no such node" |
 
 ### Limits
 

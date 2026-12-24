@@ -190,6 +190,14 @@ final class Transaction
         }
     }
 
+    /** What a rollback did: nothing, where a dataset has no transactions. */
+    private function undone(): string
+    {
+        $kept = array_filter($this->reached, static fn(array $reached) => $reached[1] === null);
+
+        return $kept === [] ? 'rolled back' : \sprintf('ended without a commit, and what it wrote to %s stays', implode(', ', array_map(static fn(array $reached) => Dispatch::nameOf($reached[0]), $kept)));
+    }
+
     private function warn(string $warning, bool $isKnown = false): void
     {
         $this->warnings[] = $warning;
@@ -203,8 +211,8 @@ final class Transaction
                 $this->state === TransactionState::Committed => 'was committed',
                 $this->state === TransactionState::Failed => 'failed to commit in every dataset',
                 $this->state === TransactionState::Unknown => 'ended without an answer to its commit, so it is not known whether it was committed',
-                $this->failure !== null => \sprintf('was rolled back after a failure (%s)', $this->failure->getMessage()),
-                default => 'was rolled back',
+                $this->failure !== null => \sprintf('was %s after a failure (%s)', $this->undone(), $this->failure->getMessage()),
+                default => 'was ' . $this->undone(),
             }, $what), previous: $this->failure);
         }
     }
