@@ -150,6 +150,7 @@ export const graphSyncFeatures = (): DataFeature<GraphSyncCaseDefinition>[] => [
     shapes('changed', 'another hash: the whole graph is replaced', one, {shapeGraphs: [shapesRecord(FIELD_PACKAGE, OLD)]}),
     shapes('force', 'written though unchanged', one, {shapeGraphs: [fieldRecord(one)]}, {runs: [{...FIELD_ONLY, force: true}]}),
     shapes('every-package', "every package, core's own shapes too", two, {}, {runs: [{}]}),
+    shapes('order', 'packages go by name and their shapes by IRI, however they were registered', classes(Part, Topic, Section), {}, {runs: [{}]}),
     shapes('left-in-default', 'shapes an earlier sync left in the default graph are removed', one, {shapeGraphs: [fieldRecord(one)], defaultGraphShapes: [{id: (Topic as unknown as ShapeClass).shape.id, shapeHash: OLD}]}),
     shapes('orphans', '`all` drops the graphs of packages that are gone', one, {
       shapeGraphs: [fieldRecord(one), shapesRecord('@example/old', OLD), {id: 'https://data.example.org/graph/shapes', package: '@example/older', contentHash: OLD}],

@@ -32,6 +32,6 @@ module.exports = {
     // (`src/test-helpers/wire-contract/published`) and the contract's reference server.
     '^@_linked/core$': '<rootDir>/src/index.ts',
     '^@_linked/core/(.*)$': '<rootDir>/src/$1',
-    '^@_linked/server-utils/utils/Server$': '<rootDir>/src/test-helpers/wire-contract/published/server-utils.js',
+    '^@_linked/server-utils/utils/(.*)$': '<rootDir>/src/test-helpers/wire-contract/published/server-utils/$1.js',
   },
 };

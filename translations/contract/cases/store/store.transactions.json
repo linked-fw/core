@@ -417,7 +417,8 @@
             "message": "RemoteDataset: the data server at {base} answered commit with 409 (transaction-unknown): Unknown transaction",
             "url": "{base}",
             "status": 409,
-            "code": "transaction-unknown"
+            "code": "transaction-unknown",
+            "detail": "Unknown transaction"
           }
         }
       ]

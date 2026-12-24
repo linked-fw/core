@@ -6,7 +6,7 @@ import type {ResultCaseResult} from '../test-helpers/wire-contract/results';
 import type {CaseResult} from '../test-helpers/wire-contract/run';
 
 /**
- * The reference server of the wire contract, as a library uses it: the published store talks to it
+ * The reference server of the wire contract, as a library uses it: the store of `@_linked/server` talks to it
  * over HTTP. No shape is registered here, so the server knows only those of the contract's files.
  */
 const CONTRACT = 'translations/contract';
@@ -25,7 +25,7 @@ let server: Server;
 let url: string;
 let store: any;
 
-/** Send an envelope with the published store, as core's query would be. */
+/** Send an envelope with the store of `@_linked/server`, as core's query would be. */
 const send = (wire: string, txId?: string): Promise<unknown> => {
   const json = {...JSON.parse(wire), ...(txId && {txId})};
   return store[METHODS[json.op] ?? 'readQuery']({__queryKind: json.op ?? 'select', toJSON: () => json});
@@ -36,9 +36,10 @@ const post = (path: string, body: unknown, token = TOKEN) =>
 const call = (method: string, ...args: unknown[]) => post(`/call/@_linked/server/${method}`, {args});
 const reset = () => post('/reset', {});
 
-/** Sorted at every level: the server promises no order nobody asked for. */
+/** Sorted at every level, as the server promises no order nobody asked for; a date as the server writes it. */
 const unordered = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(unordered).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  if (value instanceof Date) return {__dt: value.toISOString()};
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, item]) => [key, unordered(item)]));
 };
@@ -52,7 +53,8 @@ beforeAll(async () => {
   url = await listen(server);
   store = new RemoteDataset({url, token: TOKEN});
   await store.init();
-});
+  // Compiling core for the first time can take longer than the default.
+}, 60_000);
 afterAll(() => new Promise<void>((resolve) => {
   jest.restoreAllMocks();
   server.close(() => resolve());
@@ -105,7 +107,7 @@ describe('the reference server', () => {
   test('ends a transaction with a failed query, and refuses a commit after another write', async () => {
     await reset();
     const failed = await store.beginTransaction();
-    await expect(send(wireOf('group-by/count'), failed)).rejects.toMatchObject({status: 501});
+    await expect(send(wireOf('group-by/count'), failed)).rejects.toMatchObject({status: 501, code: 'unsupported-query-feature', detail: expect.stringContaining('groupBy')});
     await expect(send(wireOf('count/shape'), failed)).rejects.toMatchObject({status: 409, code: 'transaction-unknown'});
     const late = await store.beginTransaction();
     await send(wireOf('delete/all'), late);

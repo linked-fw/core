@@ -335,7 +335,8 @@
             "name": "RemoteDatasetUnreachableError",
             "message": "RemoteDataset: the data server at {base} answered ping with 503: starting",
             "url": "{base}",
-            "status": 503
+            "status": 503,
+            "detail": "starting"
           }
         },
         {
@@ -426,7 +427,8 @@
             "name": "RemoteDatasetUnauthorizedError",
             "message": "RemoteDataset: the data server at {base} answered ping with 401: no token",
             "url": "{base}",
-            "status": 401
+            "status": 401,
+            "detail": "no token"
           }
         },
         {
@@ -459,7 +461,8 @@
             "message": "RemoteDataset: the data server at {base} answered ping with 403 (no-access): wrong token",
             "url": "{base}",
             "status": 403,
-            "code": "no-access"
+            "code": "no-access",
+            "detail": "wrong token"
           }
         }
       ]
@@ -544,7 +547,8 @@
             "name": "RemoteDatasetUnreachableError",
             "message": "RemoteDataset: the data server at {base} answered ping with 404: gone",
             "url": "{base}",
-            "status": 404
+            "status": 404,
+            "detail": "gone"
           }
         },
         {
@@ -576,7 +580,8 @@
             "name": "RemoteDatasetUnreachableError",
             "message": "RemoteDataset: the data server at {base} answered ping with 501: gone",
             "url": "{base}",
-            "status": 501
+            "status": 501,
+            "detail": "gone"
           }
         },
         {
@@ -608,7 +613,8 @@
             "name": "RemoteDatasetUnreachableError",
             "message": "RemoteDataset: the data server at {base} answered ping with 502: gone",
             "url": "{base}",
-            "status": 502
+            "status": 502,
+            "detail": "gone"
           }
         },
         {
@@ -640,7 +646,8 @@
             "name": "RemoteDatasetUnreachableError",
             "message": "RemoteDataset: the data server at {base} answered ping with 503: gone",
             "url": "{base}",
-            "status": 503
+            "status": 503,
+            "detail": "gone"
           }
         },
         {
@@ -672,7 +679,8 @@
             "name": "RemoteDatasetUnreachableError",
             "message": "RemoteDataset: the data server at {base} answered ping with 504: gone",
             "url": "{base}",
-            "status": 504
+            "status": 504,
+            "detail": "gone"
           }
         }
       ]
@@ -713,7 +721,8 @@
             "name": "RemoteDatasetError",
             "message": "RemoteDataset: the data server at {base} answered ping with 500: internal server error",
             "url": "{base}",
-            "status": 500
+            "status": 500,
+            "detail": "internal server error"
           }
         }
       ]

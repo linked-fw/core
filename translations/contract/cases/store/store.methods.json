@@ -164,7 +164,7 @@
       "steps": [
         {
           "call": "query",
-          "query": "create/with-id",
+          "query": "create/literals",
           "exchanges": [
             {
               "request": {
@@ -174,7 +174,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 200,

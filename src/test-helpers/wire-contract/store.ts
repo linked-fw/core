@@ -1,32 +1,37 @@
-/** The `store` layer: what the published `RemoteDataset` sends to a data server, and what it makes of each answer. */
+/** The `store` layer: what the `RemoteDataset` of `@_linked/server` sends to a data server, and what it makes of each answer. */
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createServer, type IncomingMessage, type Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import {assertQuerySupported} from '../../queries/queryDispatch';
-import type {QueryFeature} from '../../queries/queryFeatures';
 import {type Corpus, decode, methodOf, wireOf} from './decode';
+import {given} from './results';
 
-const FILE = 'src/test-helpers/wire-contract/published/shapes/quadstores/RemoteDataset.js';
-/** The published store the cases record; `published/README.md` says how to take another. */
+const PUBLISHED = 'src/test-helpers/wire-contract/published/';
+/** The store the cases record: the build of `commit`, which has no release yet. `published/README.md` says how to take another. */
 export const STORE_SOURCE = {
   package: '@_linked/server',
   version: '4.0.2',
+  commit: '89c32300ca401713bd29c07e736c362934e0081f',
   file: 'lib/esm/shapes/quadstores/RemoteDataset.js',
-  sha256: '120cd3c6f4dc8338eeec890fd167e94f6f4ce1631bb33cb0bd604d65891f5cae',
+  sha256: 'c62e3239aeb284409f655e8f7310b461e921df2d96eabfb1986a84b3a4f45e13',
 };
 
-/**
- * What a store of a data server lists. The copy in `published/` does not list grouping, `min` and `max` yet, so the
- * cases take the list from here until it is replaced.
- */
+/** Every file of `published/` that is a copy, with its hash. */
+const COPIES = {
+  'shapes/quadstores/RemoteDataset.js': STORE_SOURCE.sha256,
+  'server-utils/JSONParser.js': '831cf503988fd24221da287c7ead9a7a16fbfb6ae1be6c3d6450e8d481a9ba6a',
+  'server-utils/ServerCallError.js': '1bc11ef003cd8e111f79ebc10eae64b3676a0face5bf57b8354b29bbedb5debf',
+};
+
+/** What a store of a data server lists; every step of the cases is checked against it. */
 export const STORE_SUPPORTS = {always: ['ask', 'groupBy', 'min', 'max'], whenListedByPing: ['transactions']} as const;
 
 /** The headers the cases state. One that is not in a request must not be sent. */
 export const STATED_HEADERS = ['content-type', 'accept', 'authorization', 'x-linked-user-token', 'dpop'];
 
-/** What the server does with a request: an answer, or `'closed'`, a connection cut before one. */
-export type Answer = {status: number; headers?: Record<string, string>; body?: string} | 'closed';
+/** What the server does with a request: an answer, `cut` when the connection ends after this much of the body, or `'closed'`, a connection cut before one. */
+export type Answer = {status: number; headers?: Record<string, string>; body?: string; cut?: true} | 'closed';
 
 export interface StoreStep {
   call: 'init' | 'query' | 'beginTransaction' | 'commit' | 'rollback';
@@ -100,7 +105,13 @@ class ScriptedServer {
     const headers = STATED_HEADERS.flatMap((name) => (request.headers[name] === undefined ? [] : [[name, String(request.headers[name])]]));
     this.exchanges.push({request: {method: request.method, path: request.url, headers: Object.fromEntries(headers), body}, answer});
     if (answer === undefined || answer === 'closed') return request.socket.destroy();
-    response.writeHead(answer.status, {'content-type': 'application/json', ...answer.headers});
+    const headersOfAnswer = {'content-type': 'application/json', ...answer.headers};
+    if (answer.cut) {
+      response.writeHead(answer.status, {...headersOfAnswer, 'content-length': Buffer.byteLength(answer.body) + 100});
+      response.write(answer.body, () => request.socket.end());
+      return;
+    }
+    response.writeHead(answer.status, headersOfAnswer);
     response.end(answer.body ?? '');
   });
 
@@ -141,9 +152,9 @@ function installUserToken(userToken: UserToken | undefined): () => void {
 }
 
 const describeError = (error: any): Record<string, unknown> => {
-  const fields = ['url', 'status', 'code', 'graph'].filter((key) => error[key] !== undefined).map((key) => [key, error[key]]);
-  // Without an answer, the end of the message is what the runtime calls the failure.
-  const [, start] = /^(RemoteDataset: cannot reach the data server at .* \(\w+\)): /.exec(error.message) ?? [];
+  const fields = ['url', 'status', 'code', 'detail', 'graph'].filter((key) => error[key] !== undefined).map((key) => [key, error[key]]);
+  // Without a whole answer, the end of the message is what the runtime calls the failure.
+  const [, start] = /^(RemoteDataset: (?:cannot reach the data server at .*|the answer of the data server at .* broke off) \(\w+\)): /.exec(error.message) ?? [];
   return {
     name: error.name,
     ...(start ? {messageStart: start} : {message: error.message}),
@@ -152,12 +163,16 @@ const describeError = (error: any): Record<string, unknown> => {
   };
 };
 
-const supportsOf = (published: readonly string[]): QueryFeature[] =>
-  [...STORE_SUPPORTS.always, ...STORE_SUPPORTS.whenListedByPing.filter((feature) => published.includes(feature))];
+function checkSupports(id: string, supports: readonly string[]): void {
+  const expected = [...STORE_SUPPORTS.always, ...STORE_SUPPORTS.whenListedByPing.filter((feature) => supports.includes(feature))];
+  if ([...supports].sort().join() !== expected.sort().join()) throw new Error(`${id}: the store lists ${supports.join(', ')}, not what STORE_SUPPORTS says.`);
+}
 
 async function loadStore(): Promise<new (config: unknown) => any> {
-  const hash = createHash('sha256').update(readFileSync(FILE)).digest('hex');
-  if (hash !== STORE_SOURCE.sha256) throw new Error(`${FILE} is not the file of ${STORE_SOURCE.package} ${STORE_SOURCE.version}.`);
+  for (const [file, sha256] of Object.entries(COPIES)) {
+    const hash = createHash('sha256').update(readFileSync(PUBLISHED + file)).digest('hex');
+    if (hash !== sha256) throw new Error(`${PUBLISHED}${file} is not the copy whose hash is stated.`);
+  }
   return (await import('./published/shapes/quadstores/RemoteDataset.js' as string)).RemoteDataset;
 }
 
@@ -183,20 +198,21 @@ export async function runStoreCase(id: string, definition: StoreCaseDefinition, 
         if (step.call !== 'query') return store[step.call](...(step.args ?? []));
         const wire = wireOf(corpus, step.query);
         const query = decode(wire);
-        if (methodOf(wire) === 'readQuery' && !('kind' in JSON.parse(wire))) assertQuerySupported({supports: supportsOf(store.supports)}, query);
+        if (methodOf(wire) === 'readQuery' && !('kind' in JSON.parse(wire))) assertQuerySupported(store, query);
         return store[methodOf(wire)](query);
       };
       try {
         const [value] = await Promise.all(Array.from({length: step.together ?? 1}, call));
         if (value === undefined) result.nothing = true;
-        else result.value = value;
+        else result.value = given(value);
       } catch (error) {
         result.error = describeError(error);
       }
       if (server.answers.length > 0) throw new Error(`${id} sent fewer requests than it has answers.`);
       if (server.exchanges.length !== answers.length) throw new Error(`${id} sent more requests than it has answers.`);
       result.exchanges = server.exchanges;
-      result.supports = supportsOf(store.supports);
+      checkSupports(id, store.supports);
+      result.supports = [...store.supports];
       results.push(portable(result));
     }
     return {id, title, config, ...(userToken && {userToken}), steps: results, ...(note && {note})};

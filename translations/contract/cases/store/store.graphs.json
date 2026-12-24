@@ -295,6 +295,43 @@
                 "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
               },
               "answer": {
+                "status": 400,
+                "body": "{\"error\":\"refused\",\"code\":\"graph-not-routed\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 400 (graph-not-routed): refused",
+            "code": "graph-not-routed",
+            "graph": "urn:graph:d",
+            "cause": {
+              "name": "RemoteDatasetError",
+              "status": 400
+            }
+          }
+        },
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
                 "status": 501,
                 "body": "{\"error\":\"refused\",\"code\":\"unsupported-query-kind\"}"
               }
@@ -427,40 +464,6 @@
                 "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
               },
               "answer": {
-                "status": 400,
-                "body": "{\"error\":\"refused\",\"code\":\"graph-not-routed\"}"
-              }
-            }
-          ],
-          "supports": [
-            "ask",
-            "groupBy",
-            "min",
-            "max"
-          ],
-          "error": {
-            "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered graphQuery with 400 (graph-not-routed): refused",
-            "url": "{base}",
-            "status": 400,
-            "code": "graph-not-routed"
-          }
-        },
-        {
-          "call": "query",
-          "query": "graph-queries/drop",
-          "exchanges": [
-            {
-              "request": {
-                "method": "POST",
-                "path": "/call/@_linked/server/graphQuery",
-                "headers": {
-                  "content-type": "application/json",
-                  "accept": "application/json"
-                },
-                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
-              },
-              "answer": {
                 "status": 404,
                 "body": "{\"error\":\"refused\",\"code\":\"other\"}"
               }
@@ -477,7 +480,8 @@
             "message": "RemoteDataset: the data server at {base} answered graphQuery with 404 (other): refused",
             "url": "{base}",
             "status": 404,
-            "code": "other"
+            "code": "other",
+            "detail": "refused"
           }
         }
       ]
@@ -520,7 +524,8 @@
             "message": "RemoteDataset: the data server at {base} answered graphQuery with 403 (no-access): refused",
             "url": "{base}",
             "status": 403,
-            "code": "no-access"
+            "code": "no-access",
+            "detail": "refused"
           }
         }
       ]
@@ -562,7 +567,8 @@
             "name": "RemoteDatasetError",
             "message": "RemoteDataset: the data server at {base} answered graphQuery with 500: internal server error",
             "url": "{base}",
-            "status": 500
+            "status": 500,
+            "detail": "internal server error"
           }
         }
       ]

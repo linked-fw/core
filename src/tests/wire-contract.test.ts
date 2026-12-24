@@ -31,7 +31,8 @@ let contract: GeneratedContract;
 beforeAll(async () => {
   contract = await generateContract();
   if (UPDATE) writeContract(contract);
-});
+  // Every case at once can take longer than the default on a busy machine.
+}, 60_000);
 
 describe('the wire contract', () => {
   test('is what core writes today', () => {

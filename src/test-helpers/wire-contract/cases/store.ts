@@ -25,6 +25,10 @@ const store = (
 
 const TOKENS = {'x-linked-user-token': 'user-token', DPoP: 'proof'};
 const created = json({id: 'linked://tmp/entities/p1', name: 'Semmy'});
+const CHOSEN_ID = json({error: 'Query not permitted: the server assigns the ids of new nodes'}, 403);
+/** As the data server refuses a feature its store lacks. */
+const unsupported = (feature: string): Answer =>
+  json({error: `The store does not support ${feature}.`, code: 'unsupported-query-feature'}, 501);
 const refusal = (code: string, status = 400): Answer => json({error: 'refused', code}, status);
 
 export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
@@ -33,7 +37,7 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     store('count', 'a count', [query('count/where', json(3))]),
     store('ask', 'an ask', [query('ask/by-id', json(true))]),
     store('ask-shapeless', 'an ask without a shape', [query('ask/shapeless', json(false))]),
-    store('create', 'a create', [query('create/with-id', created)]),
+    store('create', 'a create', [query('create/literals', created)]),
     store('update', 'an update', [query('update/several', created)]),
     store('upsert', 'an upsert is an update', [query('upsert/one', created)]),
     store('delete', 'a delete', [query('delete/several', json({deleted: [{id: 'linked://tmp/entities/p1'}], count: 1}))]),
@@ -58,6 +62,10 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
       init(json({ok: true, supports: ['groupBy']})),
       query('group-by/count', json([])),
     ]),
+    store('unsupported', 'the server refuses what its own store cannot do', [
+      query('group-by/count', unsupported('groupBy')),
+      query('expr.aggregates/where', unsupported('max')),
+    ]),
   ]),
   dataFeature('store.graphs', 'Queries of whole graphs', [
     store('create', 'a create', [query('graph-queries/create', json({graph: 'https://example.org/g', changed: true}))]),
@@ -68,6 +76,7 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
       query('graph-queries/drop', refusal('graph-not-registered')),
       query('graph-queries/drop', refusal('graph-name-read-only')),
       query('graph-queries/create', refusal('graph-exists', 409)),
+      query('graph-queries/drop', refusal('graph-not-routed')),
       query('graph-queries/drop', refusal('unsupported-query-kind', 501)),
     ]),
     store('no-method', '404 or 501 without a code: the server has no graph queries', [
@@ -75,7 +84,6 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
       query('graph-queries/drop', json({error: 'no such method'}, 501)),
     ]),
     store('other-code', 'another code is an ordinary error', [
-      query('graph-queries/drop', refusal('graph-not-routed')),
       query('graph-queries/drop', refusal('other', 404)),
     ]),
     store('unauthorized', 'a refused token stays that', [query('graph-queries/drop', refusal('no-access', 403))]),
@@ -85,7 +93,7 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     store('path', 'a url with a path', [query(SELECT, ROWS)], {config: {url: '{base}/data/api'}}),
     store('slashes', 'slashes at the end are dropped', [query(SELECT, ROWS)], {config: {url: '{base}/data///'}}),
     store('spaces', 'so is white space around it', [query(SELECT, ROWS)], {config: {url: ' \t{base}/data/ \n'}}),
-    store('empty', 'an empty url: nothing is sent, and it says so', [init(), query(SELECT), query('create/with-id'), begin()], {config: {url: ''}}),
+    store('empty', 'an empty url: nothing is sent, and it says so', [init(), query(SELECT), query('create/literals'), begin()], {config: {url: ''}}),
     store('blank', 'also when only spaces and slashes are left', [init()], {config: {url: ' // '}}),
     store('token', 'a token', [init(PONG), query(SELECT, ROWS)], {config: {url: '{base}', token: 'secret-1'}}),
     store('token-trimmed', 'white space around the token', [query(SELECT, ROWS)], {config: {url: '{base}', token: ' secret-1\n'}}),
@@ -115,17 +123,31 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     store('empty', 'an empty body is no value', [query(SELECT, {status: 200, body: ''}), query('update/several', {status: 204})]),
     store('no-json', 'a body that is not JSON', [query(SELECT, text(200, 'ok'))]),
     store('content-type', 'the type of the answer does not matter', [query(SELECT, text(200, '[]'))]),
-    store('created', 'every status of success', [query('create/with-id', json({id: 'linked://tmp/entities/p1'}, 201))]),
+    store('created', 'every status of success', [query('create/literals', json({id: 'linked://tmp/entities/p1'}, 201))]),
     store('refused', 'a status with `error`', [query(SELECT, json({error: 'Invalid query'}, 400))]),
     store('code', 'a status with `error` and `code`', [query(SELECT, json({error: 'The transaction is gone', code: 'transaction-unknown'}, 409))]),
     store('text', 'a status with text', [query(SELECT, text(500, 'Oops'))]),
     store('nothing-said', 'a status without a body', [query(SELECT, {status: 500, body: ''})]),
     store('other-json', 'a status with other JSON', [query(SELECT, json({message: 'x', code: 7}, 400)), query(SELECT, json('no', 400))]),
-    store('unauthorized', '401 and 403', [query(SELECT, json({error: 'no token'}, 401)), query('create/with-id', json({error: 'read only', code: 'read-only'}, 403))]),
+    store('unauthorized', '401 and 403', [query(SELECT, json({error: 'no token'}, 401)), query('create/literals', json({error: 'read only', code: 'read-only'}, 403))]),
+    store('chosen-id', 'the server refuses an id the client chose for a new node, also a nested one', [
+      query('create/with-id', CHOSEN_ID),
+      query('create.nested/id', CHOSEN_ID),
+    ]),
     store('not-found', '404 and 503 are plain errors here', [query(SELECT, text(404, 'Not Found')), query(SELECT, json({error: 'busy'}, 503))]),
     store('redirect', 'a redirect is not followed', [query(SELECT, {status: 302, headers: {location: '{base}/elsewhere'}, body: ''})], {config: {url: '{base}', token: 'secret-1'}}),
     store('redirect-ping', 'nor from `init`', [init({status: 307, headers: {location: '{base}/elsewhere'}, body: ''})]),
-    store('closed', 'the connection is cut: nothing is sent again', [query('create/with-id', 'closed')]),
+    store('closed', 'the connection is cut: nothing is sent again', [query('create/literals', 'closed')]),
+    store('cut-off', 'the answer breaks off in its body: a write may have been carried out', [
+      query(SELECT, {status: 200, body: '[{"id":', cut: true}),
+      query('create/literals', {status: 200, body: '{"id":', cut: true}),
+    ]),
+    store('cut-off-status', 'also that of a failure, whatever its status', [query(SELECT, {status: 500, body: '{"error":', cut: true})]),
+    store('cut-off-ping', 'and that of `ping`', [init({status: 200, body: '{"ok":', cut: true})]),
+    store('date', 'a date is a date, at any depth', [
+      query(SELECT, json([{id: 'linked://tmp/entities/p1', born: {__dt: '1990-05-17T08:30:00.250Z'}, friends: [{born: {__dt: '1985-01-01T00:00:00.000Z'}}]}])),
+      query('update/several', json({birthDate: {updatedTo: [{__dt: '2020-01-01T00:00:00.000Z'}]}})),
+    ]),
   ]),
   dataFeature('store.transactions', 'Transactions', [
     store('commit', 'begin, a query, commit', [init(PONG), begin(json('t-1')), query('transactions/create', created), commit('t-1', json(null))]),

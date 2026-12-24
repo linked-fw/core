@@ -63,7 +63,7 @@ function typed(answer: unknown, tagged: unknown): unknown {
 }
 
 /** A write answers with the values it was given, so a number is what the caller wrote. */
-function given(answer: unknown): unknown {
+export function given(answer: unknown): unknown {
   if (answer instanceof Date) return literal(xsd.dateTime.id, answer.toISOString());
   if (Array.isArray(answer)) return answer.map(given);
   return answer && typeof answer === 'object' ? entriesOf(answer, given) : answer;

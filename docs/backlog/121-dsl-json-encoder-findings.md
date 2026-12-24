@@ -140,9 +140,9 @@ Syncs and configuration:
 
 The store and the server:
 
-79. **A date from the store with a `url` is `{__dt: …}`, not a `Date`**: it reads with `JSON.parse`, where the form without a url uses `JSONParser`.
-80. **The server refuses a delete with `keepIncoming` (400)**, so `syncShapes` through it cannot replace a stored shape.
-81. `supports` of the store lacks `groupBy`, `min`, `max` and `shapelessDelete`, so these are always refused before they are sent, whatever the server can do. The next version of `@_linked/server` lists the first three; the contract follows it already.
-82. `graph-not-routed` of the server is not among the codes the store knows as a refusal; it arrives as an ordinary error.
+79. *(Fixed in `@_linked/server`, branch `fix/remote-dataset-gaps`.)* **A date from the store with a `url` is `{__dt: …}`, not a `Date`**: it reads with `JSON.parse`, where the form without a url uses `JSONParser`.
+80. **The server refuses a delete with `keepIncoming` (400) and a create with a chosen id (403)**, so `syncShapes` cannot write any shape through it. Both stay refused there (its backlog 007); core should write shapes through a server as graphs, or refuse with that advice. The clean-up of `syncShapeGraphs` sends the same delete.
+81. *(Fixed on the same branch but for the last.)* `supports` of the store lacks `groupBy`, `min`, `max` and `shapelessDelete`, so these are always refused before they are sent, whatever the server can do. A delete without a shape stays refused (its backlog 009).
+82. *(Fixed on the same branch.)* `graph-not-routed` of the server is not among the codes the store knows as a refusal; it arrives as an ordinary error.
 83. The store has no `replaceDefaultGraphTerms`, so the ontology mode `default` cannot work through a data server.
-84. An answer that breaks off while its body is read is not made a `RemoteDatasetUnreachableError`. Read from the code, not run.
+84. *(Fixed on the same branch.)* An answer that breaks off while its body is read is not made a `RemoteDatasetUnreachableError`. Read from the code, not run.

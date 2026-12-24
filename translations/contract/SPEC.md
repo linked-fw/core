@@ -638,7 +638,7 @@ Two libraries with the same shapes must agree, or each rewrites what the other s
 
 ## 24. Sync
 
-Writes registered shapes to a store as DSL-JSON. The store is anything with three operations, each given one envelope:
+Writes registered shapes to a store as DSL-JSON. It does not work through a data server, which refuses both envelopes of a shape (section 28); section 32 does. The store is anything with three operations, each given one envelope:
 
 | Operation | Receives | Answers |
 | --- | --- | --- |
@@ -731,7 +731,7 @@ Values that JSON does not tell apart are written with their datatype, `{"@type":
 
 A computed value has no property, so no declared datatype. Give it the type its function has (`YEAR` an integer, `CONTAINS` a boolean, `/` a decimal or double), or a plain number.
 
-**Dates.** The JSON of the data server has `{"__dt": "<ISO text>"}` for a date, not a text. The code that writes it is `sendJson` in `lib/esm/shapes/LinkedServer.js` of `@_linked/server` 4.0.2 (line 2276): `let jsonObject = JSONWriter.toJsObject(obj); res.json(jsonObject);`. `JSONWriter.toJsObject` is in `lib/esm/utils/JSONWriter.js` of `@_linked/server-utils` 2.1.1: `if (object instanceof Date) { return { __dt: object.toISOString() }; }`. Its counterpart is `lib/esm/utils/JSONParser.js` in the same package (line 83): an object with `__dt` becomes `new Date(object.__dt)`. A server that writes a date with a plain `JSON.stringify` gives the ISO text alone; read that as well (`results.lenient`).
+**Dates.** The JSON of the data server has `{"__dt": "<ISO text>"}` for a date, not a text. The code that writes it is `sendJson` in `lib/esm/shapes/LinkedServer.js` of `@_linked/server` 4.0.2 (line 2276): `let jsonObject = JSONWriter.toJsObject(obj); res.json(jsonObject);`. `JSONWriter.toJsObject` is in `lib/esm/utils/JSONWriter.js` of `@_linked/server-utils` 2.1.1: `if (object instanceof Date) { return { __dt: object.toISOString() }; }`. Its counterpart is `lib/esm/utils/JSONParser.js` in the same package (line 83), with which the store reads every answer: an object with `__dt` becomes `new Date(object.__dt)`. The store knows no shapes, so there a day is a moment too; the `datatype` of the field makes it a day. A server that writes a date with a plain `JSON.stringify` gives the ISO text alone; read that as well (`results.lenient`).
 
 ### What a library does with a wrong answer
 
@@ -798,9 +798,9 @@ What the published `RemoteDataset` sends and makes of each answer (`store.*`; `s
 | `commit`, `rollback` | the id | nothing |
 
 - **Url and token**: white space around both is dropped, and so are slashes at the end of the url. Without a url nothing is sent: that is an "unreachable" error with status 0. An empty token is none.
-- **Nothing is sent twice.** A write that got no answer may have been carried out.
+- **Nothing is sent twice.** A write that ends as unreachable with status 0 may have been carried out; say so in your documentation.
 - **A redirect is not followed**: the token belongs to this server and to no other. A 3xx is an ordinary error.
-- **`supports`** is always `ask`, `groupBy`, `min` and `max`, also before `init`, and `transactions` once a `ping` listed them; nothing else is taken from that list. So grouped selects and `min`/`max` are sent (`store.features`). Triples and terms are refused without a request. The graph names `graphs.allOntologies` and `.allShapes` are sent as they are; the published store may expand them itself from the graph registry, which is an optimisation.
+- **`supports`** is always `ask`, `groupBy`, `min` and `max`, also before `init`, and `transactions` once a `ping` listed them; nothing else is taken from that list. So grouped selects and `min`/`max` are sent (`store.features`). The server checks each against the store it routes the query to, and refuses what that one lacks with 501 and the code `unsupported-query-feature` (`store.features/unsupported`). Triples and terms are refused without a request. The graph names `graphs.allOntologies` and `.allShapes` are sent as they are; the store of `@_linked/server` may expand them itself from the graph registry, which is an optimisation.
 - **`init`** sends `ping` and gives its object. A success is remembered, a failure is not, and two calls at once make one request. An answer of 200 that is no object counts as an empty one.
 
 **The answer**, in this order:
@@ -808,7 +808,8 @@ What the published `RemoteDataset` sends and makes of each answer (`store.*`; `s
 | Answer | Outcome |
 | --- | --- |
 | none (no connection, cut off) | unreachable, status 0 |
-| 2xx with JSON, whatever its `Content-Type` | the value; `null` is a value |
+| one that breaks off in its body, whatever its status | unreachable, status 0 (`store.answers/cut-off`) |
+| 2xx with JSON, whatever its `Content-Type` | the value, with each `{"__dt"}` in it as a date (section 26); `null` is a value |
 | 2xx, empty | no value |
 | 2xx, no JSON | an error |
 | `ping` with 2xx and no JSON, or empty | unreachable |
@@ -816,9 +817,9 @@ What the published `RemoteDataset` sends and makes of each answer (`store.*`; `s
 | `ping` with 404, 501, 502, 503 or 504, or another status without JSON | unreachable |
 | any other status | an error |
 
-These are three kinds of error: `RemoteDatasetError` and, below it, `…UnreachableError` and `…UnauthorizedError`. Each has the url, the status, and the `code` of a body `{"error": "…", "code": "…"}`. The message names the method, status, code, and `error`, else the text of the body, else the status text. HTTP/2 has no status text, so do not count on it. Never put the token in a message.
+These are three kinds of error: `RemoteDatasetError` and, below it, `…UnreachableError` and `…UnauthorizedError`. Each has the url, the status, and of a body `{"error": "…", "code": "…"}` the `code` and the `detail`: its `error`, the server's own words without the url. The message names the method, status, code, and `error`, else the text of the body, else the status text. HTTP/2 has no status text, so do not count on it. Never put the token in a message.
 
-**Whole-graph queries**: a failure with the code `unsupported-query-kind`, `graph-not-registered`, `graph-name-read-only` or `graph-exists` is a refusal of the graph query with that code. So is 404 or 501 without any code, as `unsupported-query-kind`: a server that does not know the method. (`store.graphs`)
+**Whole-graph queries**: a failure with the code `unsupported-query-kind`, `graph-not-registered`, `graph-not-routed`, `graph-name-read-only` or `graph-exists` is a refusal of the graph query with that code. So is 404 or 501 without any code, as `unsupported-query-kind`: a server, or a gateway before it, that does not know the method. (`store.graphs`)
 
 **The user** (`store.user-token`): a server that queries for a signed-in user adds `x-linked-user-token` and `DPoP`, both from a hook of the app, asked anew for every request since a proof is good for one. Not outside a request of a user, not when `forwardUserToken` is `false`, not when either is missing. When the hook fails, the query goes without them, with one warning. In a library this is a function that adds headers.
 
@@ -828,12 +829,18 @@ These are three kinds of error: `RemoteDatasetError` and, below it, `…Unreacha
 | --- | --- |
 | 400 | an envelope that does not decode or belongs to another method; triples and terms; a context reference (`@ctx`); a delete with `keepIncoming`; a graph query with a `txId`; `graph-name-read-only`, `graph-not-routed` |
 | 401 | no or a wrong token |
-| 403 | `transaction-not-yours` |
+| 403 | a query the access rules do not allow; a create or update that chooses the id of a new node, also a nested one (`store.answers/chosen-id`); `transaction-not-yours` |
 | 409 | `transaction-unknown` (also an expired one), `graph-exists`, `graph-not-registered` |
 | 500 | anything unexpected, without its message |
-| 501 | `transactions-unsupported`, `unsupported-query-kind` |
+| 501 | `transactions-unsupported`, `unsupported-query-kind`, `unsupported-query-feature` |
 
-Two consequences. A delete with `keepIncoming` is refused, so the shape sync of section 24 cannot replace a shape through such a server; the syncs of sections 31 and 32 write whole graphs instead. And since the store does not list `shapelessDelete`, a delete without a shape is refused before it is sent.
+A query that is refused ends the transaction it names.
+
+What follows from it:
+
+- **A create with a chosen id** (`create/with-id`) is answered with 403: the server assigns the ids of new nodes, since a chosen one could be that of a node that exists.
+- **The shape sync of section 24 cannot write any shape through such a server**, not even a new one: its delete with `keepIncoming` is answered with 400, and its create with the shape's IRI would be with 403. Sync shapes as graphs there (section 32). Say so where a library offers the sync of section 24.
+- **A delete without a shape** is refused before it is sent, since the store does not list `shapelessDelete`.
 
 `server/` holds a server for tests that speaks this protocol.
 
@@ -915,9 +922,10 @@ The outcome changes no write, only whether there is a warning. In the cases the 
 
 The same for shapes (`shape-graphs.*`): the Turtle of section 22 instead of the envelopes of section 24. It works through a data server, which section 24 does not.
 
-- **The graph of a package** is `{base}pkg/{slug}/graph/shapes`, its record a `ShapesGraph` with `package` and the source `data/shapes.ttl`. The content is the `text/turtle` of the package's shapes. The hash is that of `linked-shape-graph/1\n` and that text. Packages go in the order of registration.
+- **The graph of a package** is `{base}pkg/{slug}/graph/shapes`, its record a `ShapesGraph` with `package` and the source `data/shapes.ttl`. The content is the `text/turtle` of the package's shapes. The hash is that of `linked-shape-graph/1\n` and that text. Packages go sorted by name and the shapes of one by IRI, whatever the order of registration; both compare code units, as everywhere in these syncs, so `@…` and capitals come before small letters (`shape-graphs.package/order`).
 - **The graph of the app** (`appShapes`, with a graph name and optionally a package) holds the shapes made for `contains` (section 21), which depend on everything that is registered. The built-in shapes have such properties as well, so the graph is never empty in practice. Without `appShapes` those shapes are not written.
 - **Then the clean-up**: the hash read of section 24 for the shapes of these packages in the default graph, and for each row, sorted by IRI, a delete with `keepIncoming`. The graphs hold them now.
+  A data server refuses that delete (400), so shapes an earlier sync left in the default graph have to be removed on the server itself.
 - **`orphanScope: 'all'`** as in section 31; never the graph of the app.
 - **One shared graph**: the texts of the packages, sorted by name, and the shapes made for `contains` last, joined with `\n`. The hash is that of `linked-shape-graph-shared/1\n` and the lines `{package} {hash}`, then an empty line and the hash of those last shapes. `packages` names all the graph is to hold: a package left out leaves the graph. There is no clean-up, only a warning.
 - **The default graph** is the sync of section 24. It is also the way out when the store has no graph queries, or refuses the first with `unsupported-query-kind`; the answer then has `fallback`.

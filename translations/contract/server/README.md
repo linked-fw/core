@@ -28,7 +28,7 @@ From JavaScript, `createReferenceServer({token, seed})` and `listen(server, port
 
 `ping`, `beginTransaction`, `commit`, `rollback`, `readQuery`, `createQuery`, `updateQuery` and `deleteQuery`. The cases of the layer `results` with `"reference": true` get the same answer from it as from a SPARQL store, but for the order of rows and values that nobody sorted, and of the keys.
 
-`InMemoryDataset` answers a part of what can be asked, and refuses the rest with status 501 rather than answer a part of it. Refused are:
+`InMemoryDataset` answers a part of what can be asked, and refuses the rest with status 501 rather than answer a part of it: grouping, `min` and `max` with the code `unsupported-query-feature`, as the real server does for a store that lacks them, the others without a code. Refused are:
 
 - fields of another node: paths of more than one step, sub-selects, `preloadFor`; and properties with a complex path;
 - `.size()`, computed fields, and `min` and `max`;
@@ -46,6 +46,7 @@ It refuses what the real data server refuses: reads of triples and terms, a cont
 ## Where it differs from the real server
 
 - The real server checks access by the rules of its application, and the token of the signed-in user. This one ignores that token.
+- The real server refuses a create or update that chooses the id of a new node (403). This one takes it, so that tests can make the data they ask for.
 - The real server hides the message of an unexpected error (`internal server error`, 500). This one shows it. A commit after another write, which undoes neither, is such an error: 500 on both.
 - A transaction belongs to the token here, to the user there (403 `transaction-not-yours`).
 - An idle transaction ends after 30 seconds.

@@ -170,7 +170,7 @@
         },
         {
           "call": "query",
-          "query": "create/with-id",
+          "query": "create/literals",
           "exchanges": [],
           "supports": [
             "ask",

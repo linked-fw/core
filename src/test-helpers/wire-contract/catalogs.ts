@@ -4,7 +4,7 @@ import {CreateBuilder} from '../../queries/CreateBuilder';
 import {DeleteBuilder} from '../../queries/DeleteBuilder';
 import {SelectBuilder} from '../../queries/QueryBuilder';
 import {UpdateBuilder} from '../../queries/UpdateBuilder';
-import {getPropertyShapes} from '../../shapes/nodeShapeData';
+import {getUniquePropertyShapes} from '../../shapes/nodeShapeData';
 import type {NodeShapeWire} from '../../shapes/nodeShapeWire';
 import {LinkedStorage} from '../../utils/LinkedStorage';
 import {ShapeCatalog} from '../../utils/ShapeCatalog';
@@ -143,7 +143,7 @@ class CatalogRun {
         return {
           value: withShapeCatalog(scope, () => {
             const shape = getNodeShape(step.shape);
-            return shape ? Object.fromEntries(getPropertyShapes(shape, true).map(({label, id}) => [label, id])) : null;
+            return shape ? Object.fromEntries(getUniquePropertyShapes(shape).map(({label, id}) => [label, id])) : null;
           }),
         };
       case 'register':

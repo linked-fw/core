@@ -85,10 +85,12 @@
             {
               "hobby": "Chess",
               "first": {
-                "__dt": "1985-01-01T00:00:00.000Z"
+                "@type": "xsd:dateTime",
+                "@value": "1985-01-01T00:00:00.000Z"
               },
               "last": {
-                "__dt": "1990-05-17T08:30:00.250Z"
+                "@type": "xsd:dateTime",
+                "@value": "1990-05-17T08:30:00.250Z"
               }
             }
           ]
@@ -241,6 +243,85 @@
             "max"
           ],
           "value": []
+        }
+      ]
+    },
+    {
+      "id": "store.features/unsupported",
+      "title": "the server refuses what its own store cannot do",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "group-by/count",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}]}"
+              },
+              "answer": {
+                "status": 501,
+                "body": "{\"error\":\"The store does not support groupBy.\",\"code\":\"unsupported-query-feature\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 501 (unsupported-query-feature): The store does not support groupBy.",
+            "url": "{base}",
+            "status": 501,
+            "code": "unsupported-query-feature",
+            "detail": "The store does not support groupBy."
+          }
+        },
+        {
+          "call": "query",
+          "query": "expr.aggregates/where",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}]}"
+              },
+              "answer": {
+                "status": 501,
+                "body": "{\"error\":\"The store does not support max.\",\"code\":\"unsupported-query-feature\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 501 (unsupported-query-feature): The store does not support max.",
+            "url": "{base}",
+            "status": 501,
+            "code": "unsupported-query-feature",
+            "detail": "The store does not support max."
+          }
         }
       ]
     }

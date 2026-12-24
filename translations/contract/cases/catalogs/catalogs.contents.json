@@ -631,7 +631,7 @@
           "value": {
             "properties": "https://linked.cm/shape/core/NodeShape.properties",
             "description": "https://linked.cm/shape/core/NodeShape.description",
-            "type": "https://linked.cm/shape/core/Shape.type",
+            "type": "https://linked.cm/shape/core/NodeShape.type",
             "targetClass": "https://linked.cm/shape/core/NodeShape.targetClass",
             "targetNode": "https://linked.cm/shape/core/NodeShape.targetNode",
             "extends": "https://linked.cm/shape/core/NodeShape.extends",

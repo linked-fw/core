@@ -15,6 +15,7 @@ import '@_linked/core';
 import {InMemoryDataset} from '@_linked/core/memory/InMemoryDataset';
 import {fromJSON} from '@_linked/core/queries/fromJSON';
 import {parseGraphQuery} from '@_linked/core/queries/graphQuery';
+import {assertQuerySupported} from '@_linked/core/queries/queryDispatch';
 import {readKindOf, readKindOfJSON} from '@_linked/core/queries/readQuery';
 import {fromWire} from '@_linked/core/shapes/nodeShapeWire';
 import {Prefix} from '@_linked/core/utils/Prefix';
@@ -88,6 +89,16 @@ function decodeWrite(method, json, catalog) {
   return decode(json, catalog);
 }
 
+/** Refuse a feature the store does not list, as the data server does before it hands the query on. */
+function supported(dataset, query) {
+  try {
+    assertQuerySupported(dataset, query);
+  } catch (error) {
+    throw new Refusal(501, error.message, 'unsupported-query-feature');
+  }
+  return query;
+}
+
 /** The same status and code for a failure as the data server of `@_linked/server`. */
 function refusalOf(error) {
   if (error instanceof Refusal) return error;
@@ -137,7 +148,7 @@ class Store {
   }
 
   readQuery(json) {
-    return this.query(json, async () => this.dataset.readQuery(decodeRead(json, this.catalog)));
+    return this.query(json, async () => this.dataset.readQuery(supported(this.dataset, decodeRead(json, this.catalog))));
   }
 
   createQuery(json) {
