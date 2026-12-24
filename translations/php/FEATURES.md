@@ -1,6 +1,6 @@
 # What this library can express
 
-Every feature of the wire contract, version 1.10.7, and how it reads in PHP. `done` means that every case of
+Every feature of the wire contract, version 1.10.8, and how it reads in PHP. `done` means that every case of
 the feature gives the same text, byte for byte, or is refused where core refuses it.
 
 ## Shapes and queries
