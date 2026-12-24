@@ -40,6 +40,17 @@ class UnknownPrefixError(QueryError):
         super().__init__(f"{known}; add the prefix with Prefix.load(), or write the full IRI")
 
 
+class UnresolvedContextError(QueryError):
+    """A query needs the node of a context, and nothing is set for it. Nothing was sent."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        super().__init__(
+            f"nothing is set for the context {name!r}, so this query was not sent; set it with "
+            "use_query_context() or set_query_context()"
+        )
+
+
 class DatasetError(LinkedError):
     """A query cannot run where it should."""
 

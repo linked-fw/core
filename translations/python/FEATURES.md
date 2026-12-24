@@ -136,6 +136,7 @@ here.
 | Running | `query.exec()`, `await query`, `query.exec(dataset)`, `query.exec(tx)`, `await query.exec_async(tx)` | `test_running.py` |
 | Routing by shape | `LinkedStorage.set_default_dataset()`, `.set_dataset_for_shapes()`, `.init()` | `test_routing.py` |
 | A store of your own | `class Store(Dataset)`, `supports` | `test_routing.py`, `test_running.py` |
+| Contexts through a data server | sent as the node they stand for | `test_remote_contexts.py` |
 | Transactions | `with LinkedStorage.transaction() as tx:`, `LinkedStorage.begin()` | `test_routing.py` |
 | Data servers | `RemoteDataset(url, token, headers=..., timeout=...)`, `RemoteDatasetError` | `test_store_cases.py`, `test_remote.py` |
 | Typed results | instances of the shape, `Row`, `DeleteResult`, `GraphResult`, `Triple`; `AnswerError` | `test_results.py` |

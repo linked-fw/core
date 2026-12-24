@@ -14,9 +14,11 @@ from urllib.parse import quote, urlsplit
 from . import _model as m
 from ._answers import loads
 from ._calls import warn
+from ._contexts import with_nodes
+from ._encode import envelope
 from ._json import dumps
 from .dataset import Dataset, Feature
-from .errors import DatasetError, GraphQueryError, QueryError
+from .errors import DatasetError, GraphQueryError, QueryError, UnresolvedContextError
 
 if TYPE_CHECKING:
     from .query import Query
@@ -40,7 +42,7 @@ _GRAPH_REFUSALS = frozenset(
     }
 )
 #: What a proxy answers when the server behind it did not.
-_GATEWAY = frozenset({502, 504})
+_GATEWAY = frozenset({408, 502, 504, 524})
 #: An empty answer to these says nothing: only `null` is "no match", and "committed".
 _MUST_ANSWER = frozenset({"readQuery", "commit"})
 #: Headers that belong to the connection, or to the body of another request.
@@ -205,21 +207,36 @@ class RemoteDataset(Dataset):
     def read_query(self, query: Query[Any]) -> Any:
         if isinstance(query._model, (m.TriplesQuery, m.TermsQuery)):
             raise DatasetError("a data server does not answer reads of triples")
-        return self._post("readQuery", query.to_json())
+        try:
+            wire = self._wire(query)
+        except UnresolvedContextError:
+            # As in core: a read that waits for a context finds nothing, and how many nodes meet a
+            # condition that cannot be asked is not 0.
+            if isinstance(query._model, m.SelectQuery):
+                return None if query._model.one else []
+            if query._model.select.subject is None:
+                raise
+            return 0 if query._model.operation == "count" else False
+        return self._post("readQuery", wire)
+
+    @staticmethod
+    def _wire(query: Query[Any]) -> str:
+        """The JSON, with the nodes of the caller: a server has contexts of its own."""
+        return envelope(with_nodes(query._model))
 
     def create_query(self, query: Query[Any]) -> Any:
-        return self._post("createQuery", query.to_json())
+        return self._post("createQuery", self._wire(query))
 
     def update_query(self, query: Query[Any]) -> Any:
-        return self._post("updateQuery", query.to_json())
+        return self._post("updateQuery", self._wire(query))
 
     def delete_query(self, query: Query[Any]) -> Any:
-        return self._post("deleteQuery", query.to_json())
+        return self._post("deleteQuery", self._wire(query))
 
     def graph_query(self, query: Query[Any]) -> Any:
         graph: str = query._model.graph
         try:
-            return self._post("graphQuery", query.to_json())
+            return self._post("graphQuery", self._wire(query))
         except RemoteDatasetError as error:
             if error.code in _GRAPH_REFUSALS:
                 raise GraphQueryError(error.code, str(error), graph) from error
@@ -321,9 +338,11 @@ class RemoteDataset(Dataset):
         words = record.get("error")
         words = _without_secrets(words, headers) if isinstance(words, str) else None
         detail = words if words is not None else body if isinstance(body, str) and body else reason
-        said = f"{answered} with {status}{f' ({code[:80]})' if code else ''}"
+        code = code and _without_secrets(code, headers)
+        # A secret that was cut would not be found.
         detail = _without_secrets(detail, headers)[:1000]
-        message = _without_secrets(said, headers) + (f": {detail}" if detail else "")
+        message = f"{answered} with {status}{f' ({code[:80]})' if code else ''}"
+        message += f": {detail}" if detail else ""
         kind = RemoteDatasetError
         if status in (401, 403):
             kind = RemoteDatasetUnauthorizedError
@@ -333,7 +352,7 @@ class RemoteDataset(Dataset):
             message,
             self.url,
             status,
-            code and _without_secrets(code, headers),
+            code,
             words,
             outcome_unknown=status in _GATEWAY,
         )

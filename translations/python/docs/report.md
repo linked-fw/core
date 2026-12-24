@@ -134,8 +134,8 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 
 | Run | Tests |
 | --- | --- |
-| Pinned contract 1.10.4 | 2040 passed; the cases of the new layers are skipped |
-| The newer contract, with the cases of the new layers | 2487 passed (commit 920c074 of core) |
+| Pinned contract 1.10.4 | 2073 passed; the cases of the new layers are skipped |
+| The newer contract, with the cases of the new layers | 2520 passed (commit 920c074 of core) |
 
 | Cases of contract 1.10.4 | Count |
 | --- | --- |
@@ -169,6 +169,9 @@ Python 3.11 to 3.14, no dependencies. Nothing is published, and this adds nothin
 | An update of many nodes gives `None` | Core gives a node with an empty id. |
 | Reading a relation after `change()` is an error | The property is typed as a sequence, and what it holds is not known. |
 | `await query.exec_async(tx)` | `await query` has no place for a transaction, and `exec(tx)` would hold up the event loop. |
+| `RemoteDataset` sends the node a context stands for, also in conditions | A server refuses contexts, as its own are not the caller's. Without a node a read gives nothing (`None`, and `[]` where core gives null for a list) and a write is an `UnresolvedContextError`. |
+| A cancelled query makes its transaction fail; a block that ends with queries nobody awaited fails too, core waits for them | A commit without one of its queries would be wrong without a word, and a coroutine that never began cannot be waited for. |
+| A pattern that is long, deep, or repeats a repeat is not checked, with a warning | Python cannot stop a pattern that runs. |
 | A value must have the type of its annotation, also when the shape states no datatype | `Book.create(title=3)` would make every later read of a title fail. |
 | A query in a transaction block that is not given the transaction gives a warning | It is easy to forget, and runs outside it. |
 | The `timeout` is not for the `headers` function | Python cannot stop a function, and in a thread of its own it would lose the thread-locals that say who is signed in. |

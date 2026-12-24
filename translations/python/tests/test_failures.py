@@ -161,6 +161,27 @@ def test_an_answer_has_a_largest_size() -> None:
             names.exec(RemoteDataset(server.url, max_answer_size=100_000))
 
 
+@pytest.mark.parametrize("status", [408, 502, 504, 524])
+def test_a_proxy_that_did_not_wait(status: int) -> None:
+    with data_server() as server:
+        server.answer = always(status, "<html>")
+        with pytest.raises(RemoteDatasetError) as raised:
+            Person.create(name="Moa").exec(RemoteDataset(server.url))
+    assert raised.value.outcome_unknown
+
+
+def test_a_secret_that_would_be_cut() -> None:
+    with data_server() as server:
+        store = RemoteDataset(server.url, "t0ken-secret")
+        for key, length in (("error", 1000), ("code", 80)):
+            said = "x" * (length - 6) + "t0ken-secret"
+            server.answer = always(500, json.dumps({"error": "e", key: said}))
+            with pytest.raises(RemoteDatasetError) as raised:
+                names.exec(store)
+            error = raised.value
+            assert "t0k" not in f"{error} {error.code} {error.detail}"
+
+
 def test_a_message_is_one_line() -> None:
     problem = {"error": "a\r\nERROR b\x1b[2J\u202ec", "code": "x\ny"}
     with data_server() as server:
@@ -568,6 +589,20 @@ def test_a_catalog_without_a_shape_that_is_extended() -> None:
     }
     with pytest.warns(UserWarning, match=r"Task> without the shape <.*Item> that it extends"):
         ShapeCatalog.from_([task])
+
+
+@pytest.mark.parametrize("pattern", ["(" * 100 + ")" * 100, "(a+)+$", r"^(?:\w*)*$", "a" * 6000])
+def test_a_pattern_that_python_should_not_run(pattern: str) -> None:
+    task = {
+        "id": "https://example.org/shape/Task",
+        "label": "Task",
+        "propertyShapes": [
+            {"label": "title", "path": {"id": "https://example.org/title"}, "pattern": pattern}
+        ],
+    }
+    shape = ShapeCatalog.from_([task])["https://example.org/shape/Task"]
+    with pytest.warns(UserWarning, match="values are not checked against"):
+        shape.create(title="a" * 40 + "!")
 
 
 # --- arguments

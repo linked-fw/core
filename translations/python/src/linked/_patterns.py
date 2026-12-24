@@ -66,6 +66,24 @@ _MEMBER = re.compile(
 )
 
 
+# A shape can come from outside, and Python cannot stop a pattern that runs.
+_MOST_CHARACTERS = 5_000
+_MOST_GROUPS = 50
+_REPEATED_TWICE = re.compile(
+    r"\((?:\?:|\?<\w+>)?(?:\\.|\[(?:\\.|[^\]\\])*\]|[^()\[\]\\])(?:[+*]|\{\d+,\})\)(?:[+*]|\{\d+,\})",
+    re.DOTALL,
+)
+
+
+def _depth(source: str) -> int:
+    """How many groups are within each other, at most."""
+    depth = deepest = 0
+    for bracket in re.findall(r"\\.|\[(?:\\.|[^\]\\])*\]|[()]", source, re.DOTALL):
+        depth += (bracket == "(") - (bracket == ")")
+        deepest = max(deepest, depth)
+    return deepest
+
+
 @lru_cache
 def matcher(source: str, flags: str) -> re.Pattern[str] | None:
     """The pattern for `matches()`; `None`, with a warning, when `re` cannot say the same."""
@@ -73,10 +91,15 @@ def matcher(source: str, flags: str) -> re.Pattern[str] | None:
     try:
         if by_character and re.search(r"\\[pP]\{", source):
             raise re.error("Python has no \\p{...}")
+        if len(source) > _MOST_CHARACTERS or _depth(source) > _MOST_GROUPS:
+            raise re.error("it is too long, or has too many groups within groups")
+        if _REPEATED_TWICE.search(source):
+            raise re.error("a repeated group of a repeat, such as (a+)+, can take forever")
         pattern = source if by_character else _units(source)
         return re.compile("".join(_translated(pattern, flags)))
-    except (re.error, OverflowError) as error:
-        warn(f"values are not checked against /{source}/{flags}, which Python cannot run: {error}")
+    except (re.error, OverflowError, RecursionError) as error:
+        shown = source if len(source) <= 200 else f"{source[:200]}..."
+        warn(f"values are not checked against /{shown}/{flags}, which Python cannot run: {error}")
         return None
 
 

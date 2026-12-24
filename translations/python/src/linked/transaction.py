@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
 import threading
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager, suppress
 from contextvars import ContextVar
+from itertools import count
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, Literal, TypeAlias
 from weakref import ReferenceType, ref
 
-from ._calls import in_thread, warn
+from ._calls import finished, warn
 from ._identity import ByIdentity
 from .dataset import Dataset, name_of, send
-from .errors import AnswerError, DatasetError, TransactionEndedError
+from .errors import AnswerError, DatasetError, TransactionEndedError, UnresolvedContextError
 
 if TYPE_CHECKING:
     from .query import Query
@@ -44,6 +46,11 @@ class Transaction:
         self._stores: ByIdentity[Dataset, str | None] = ByIdentity()
         #: Datasets without transactions that have written: that stays.
         self._kept: ByIdentity[Dataset, None] = ByIdentity()
+        #: The queries that were begun with `exec_async()` and did not end, by number.
+        self._awaiting: set[int] = set()
+        self._numbers = count()
+        #: Why it cannot commit any more, when a query was cancelled.
+        self._cancelled: BaseException | None = None
         # Its queries run one after the other, whichever threads they come from.
         self._lock = threading.RLock()
 
@@ -60,7 +67,17 @@ class Transaction:
         """Makes the changes permanent, in one store after the other."""
         with self._lock:
             self._check_open("commit")
+            if self._awaiting:
+                self._stop(
+                    DatasetError(
+                        f"{len(self._awaiting)} of its queries did not end before the commit: a "
+                        "coroutine or task that was not awaited"
+                    )
+                )
+                self._check_open("commit")
             opened = self._opened()
+            # What is known while it is on its way, also to a task that no longer waits for it.
+            self._state = "unknown"
             done: list[str] = []
             for position, (dataset, transaction) in enumerate(opened):
                 try:
@@ -70,6 +87,28 @@ class Transaction:
                     raise
                 done.append(name_of(dataset))
             self._state = "committed"
+
+    def _awaited(self) -> AbstractContextManager[None]:
+        """Goes around a query that a task waits for. Without that query there is no commit."""
+        number = next(self._numbers)
+        self._awaiting.add(number)
+
+        @contextmanager
+        def waiting() -> Iterator[None]:
+            try:
+                yield
+            except (asyncio.CancelledError, GeneratorExit) as error:
+                # The thread that sends it goes on, and has the lock: whoever is next rolls back.
+                self._cancelled = error
+                raise
+            finally:
+                self._awaiting.discard(number)
+
+        return waiting()
+
+    def _stop(self, error: BaseException) -> None:
+        self._roll_back(error)
+        self._failure = error
 
     def _not_committed(
         self, left: list[tuple[Dataset, str]], done: list[str], error: BaseException
@@ -105,7 +144,8 @@ class Transaction:
         with self._lock:
             if self._undone:
                 return
-            self._check_open("roll back")
+            if self._state != "open":
+                self._check_open("roll back")
             self._state = "failed" if self._kept else "rolled_back"
             self._undone = True
             _tell(self._undo(self._opened()), cause)
@@ -134,12 +174,16 @@ class Transaction:
                 if sent:
                     self._kept[dataset] = None
                 return answer
+            except UnresolvedContextError:
+                raise  # nothing was sent, so it goes on, as in core
             except BaseException as error:
                 if sent and dataset is not None and _may_be_done(error):
                     self._kept[dataset] = None
-                self._roll_back(error)
-                self._failure = error
+                self._stop(error)
                 raise
+            finally:
+                if self._cancelled is not None and self._state == "open":
+                    self._stop(self._cancelled)
 
     def _reach(self, dataset: Dataset) -> str | None:
         if dataset in self._stores:
@@ -175,19 +219,31 @@ class Transaction:
             f"{name_of(dataset)} has no transactions, so what this one wrote there stays"
             for dataset in self._kept
         ]
+        interrupted = None
         for dataset, transaction in stores:
             try:
                 dataset.rollback(transaction)
-            except Exception as error:  # the store ends this one itself
+            except BaseException as error:  # the store ends this one itself
+                if not isinstance(error, Exception):
+                    interrupted = error
                 problems.append(
                     f"{name_of(dataset)} could not roll back a transaction, which will expire "
-                    f"there: {error}"
+                    f"there: {str(error) or type(error).__name__}"
                 )
+        if interrupted is not None:
+            _tell(problems, interrupted)
+            raise interrupted
         return problems
 
     def _check_open(self, what: str) -> None:
+        if self._cancelled is not None and self._state == "open":
+            self._stop(self._cancelled)
         if self._state != "open":
-            reason = f" after {self._failure}" if self._failure is not None else ""
+            reason = (
+                f" after {str(self._failure) or type(self._failure).__name__}"
+                if self._failure is not None
+                else ""
+            )
             raise TransactionEndedError(
                 f"cannot {what} this transaction: it is {self._state.replace('_', ' ')}{reason}"
             ) from self._failure
@@ -255,8 +311,11 @@ class TransactionScope:
         if error is not None:
             if transaction.state == "open":
                 transaction._roll_back(error)
-        elif transaction.state == "open":
+        elif transaction.state == "open" and transaction._cancelled is None:
             transaction.commit()
+        elif transaction.state == "open":
+            transaction._stop(transaction._cancelled or DatasetError("a query was cancelled"))
+            self._end(None)
         elif transaction.failed_with is not None:
             kept = "only a part" if transaction.state == "failed" else "nothing"
             raise TransactionEndedError(
@@ -271,4 +330,5 @@ class TransactionScope:
         self, _: type[BaseException] | None, error: BaseException | None, __: TracebackType | None
     ) -> None:
         _current.set(self._outer)
-        await in_thread(self._end, error)
+        # It is sent, also when the task is cancelled now: nobody else would end the transaction.
+        await finished(lambda: self._end(error))

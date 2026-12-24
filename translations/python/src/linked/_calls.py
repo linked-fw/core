@@ -6,12 +6,12 @@ import asyncio
 import sys
 import warnings
 from collections.abc import Callable, Coroutine
-from contextvars import ContextVar
+from contextlib import AbstractContextManager, nullcontext
+from contextvars import ContextVar, copy_context
 from pathlib import Path
 from types import FrameType
-from typing import Any, ParamSpec, TypeVar
+from typing import Any, TypeVar
 
-ParamsT = ParamSpec("ParamsT")
 ResultT = TypeVar("ResultT")
 
 _OWN = str(Path(__file__).parent)
@@ -41,16 +41,31 @@ def warn(message: str) -> None:
 
 
 def in_thread(
-    function: Callable[ParamsT, ResultT], *args: ParamsT.args, **kwargs: ParamsT.kwargs
+    function: Callable[[], ResultT], around: AbstractContextManager[None] | None = None
 ) -> Coroutine[Any, Any, ResultT]:
-    """Calls a function in a thread, with the context variables of the task."""
+    """Calls a function in a thread, with the context variables of the task. `around` is entered
+    by the task that waits for it."""
     caller = _find_caller()
 
     async def run() -> ResultT:
         before = _caller.set(caller)
         try:
-            return await asyncio.to_thread(function, *args, **kwargs)
+            with around or nullcontext():
+                return await asyncio.to_thread(function)
         finally:
             _caller.reset(before)
 
     return run()
+
+
+async def finished(function: Callable[[], None]) -> None:
+    """Calls a function in a thread, all of it, also when the task that waits is cancelled."""
+    before = _caller.set(_find_caller())
+    try:
+        context = copy_context()
+    finally:
+        _caller.reset(before)
+    work = asyncio.get_running_loop().run_in_executor(None, context.run, function)
+    # A failure that nobody waits for any more is not one to report.
+    work.add_done_callback(lambda done: done.cancelled() or done.exception())
+    await asyncio.shield(work)

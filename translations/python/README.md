@@ -10,6 +10,27 @@ Python 3.11 or later, no dependencies. Not published yet; install it from a chec
 pip install -e translations/python
 ```
 
+A whole program, which needs only a data server to run its query:
+
+```python
+from linked import One, RemoteDataset, Shape, create_name_space, literal_property
+
+ns = create_name_space("https://example.org/")
+
+
+class Task(Shape, target_class=ns("Task")):
+    title: One[str] = literal_property(path=ns("title"), required=True)
+
+
+open_tasks = Task.select(lambda t: t.title).order_by(lambda t: t.title)
+print(open_tasks)  # the JSON it is sent as
+
+
+def main() -> None:
+    for task in open_tasks.exec(RemoteDataset("http://localhost:4000", "t0ken")):
+        print(task.title)
+```
+
 ## An app
 
 This is [`examples/office`](examples/office): people in one store, invoices in another. It runs from a
@@ -588,7 +609,9 @@ async def pay_and_look(invoice: Invoice) -> list[Person]:
     return await people
 ```
 
-A task that is cancelled stops waiting for the query, not the query: a write that was sent is done.
+A task that is cancelled, or runs out of time, stops waiting for the query, not the query: a write that
+was sent is done. In a transaction it is undone: the transaction fails and is rolled back. So it is when
+a query of it was not awaited at the end of the block.
 
 | Query | Result |
 | --- | --- |
@@ -612,6 +635,9 @@ What a write gives is an echo of what was asked, not a new read. An update of a 
 gives the same answer as one that is, a computed value is `None`, reading a relation after `change()` is
 an error that says to read it again, and `count` of `delete_where()` and
 `delete_all()` is 0 whatever they deleted. Only a read says what is in the store.
+
+A context without a node is an `UnresolvedContextError` for a write through a `RemoteDataset`. A read
+waits for its node: `None`, or `[]` for a list.
 
 `print(query)` shows the JSON, and `query.exec(dataset)` runs it in that dataset, whatever its shape.
 
@@ -643,6 +669,10 @@ server gave no answer of its own: a write may have been carried out, and only a 
 is in no message, nor is a header of eight characters or more. `headers=` is a function that gives more
 headers for each request, such as those of the signed-in user. `timeout` is for the server and not for
 that function, and `max_answer_size` limits what is read.
+
+A data server does not know the contexts of this program, so a `RemoteDataset` sends the node each one
+stands for at that moment, in that thread or task. A property of a context, `me.name`, cannot be sent:
+read the value first.
 
 A grouped query is sent too, and names what it needs. When the store behind the server cannot group,
 the server refuses it, and the error has its reason. A server chooses the IRIs of new nodes itself: it
@@ -703,6 +733,8 @@ commit, nobody knows whether it was carried out: that is a `DatasetError`, and `
 warning says that they are not one whole. A store without transactions runs the queries at once, with
 a warning. What it wrote stays, so after an error the state is `"failed"`: only a part was kept.
 `"rolled_back"` says that nothing was.
+
+When the task is cancelled during the commit the state is `"unknown"` until the server has answered.
 
 A query in the block that is not given `tx` runs outside the transaction, at once. A warning says so.
 
@@ -822,6 +854,10 @@ draft[TASK].create(title="Tune the piano")
 `_` after a name that Python or shapes use. A query keeps to its catalog wherever it goes, and the JSON
 has only IRIs. A catalog never changes. It has core's own shapes, and no other declared shape. All its
 shapes are in the default dataset.
+
+A shape can come from outside, and with it a `pattern`. One that is too long, too deep, or repeats a
+repeat, such as `(a+)+`, gives a warning and is not checked. Others can still be slow, which Python cannot
+stop: do not take shapes from just anyone.
 
 For code that finds shapes by itself, `with shape_catalog(draft):` makes `shape_by_iri()`, `shapes()`
 and the like look in the catalog, in that block of that thread or task only.

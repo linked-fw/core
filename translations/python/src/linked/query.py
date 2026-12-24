@@ -54,8 +54,14 @@ class Query(Generic[AnswerT_co]):
         self, dataset: Dataset | Transaction | None = None
     ) -> Coroutine[Any, Any, AnswerT_co]:
         """`exec()` for asyncio: `await query.exec_async(tx)`. It runs in a thread, with the context
-        variables of the task. A task that is cancelled stops waiting; what was sent is done."""
-        return in_thread(self.exec, dataset)
+        variables of the task. A task that is cancelled stops waiting; what was sent is done, and
+        a transaction it is part of fails."""
+        from .transaction import Transaction
+
+        return in_thread(
+            lambda: self.exec(dataset),
+            dataset._awaited() if isinstance(dataset, Transaction) else None,
+        )
 
     def _read(self, answer: Any) -> Any:
         """The result, of what the store answers."""

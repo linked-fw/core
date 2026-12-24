@@ -13,7 +13,7 @@ from typing import Any, Literal
 from . import _model as m
 from . import registry
 from ._json import Json, date_text, dumps
-from .errors import QueryError, refuses_deep
+from .errors import QueryError, UnresolvedContextError, refuses_deep
 from .metadata import TYPES, PropertyInfo
 from .query_context import Context
 
@@ -374,7 +374,7 @@ def _known(node: m.NodeRef | m.ContextRef) -> str:
         return node.iri
     known = Context(node.name).node
     if known is None:
-        raise QueryError(f"nothing is set for the context {node.name!r}, so it cannot be removed")
+        raise UnresolvedContextError(node.name)
     return known.id
 
 
