@@ -69,6 +69,23 @@ final class RemoteDatasetTest extends TestCase
     }
 
     #[Test]
+    public function groups_are_sent_and_the_server_says_when_it_has_none(): void
+    {
+        $dataset = new RemoteDataset($this->server->url());
+        $oldest = Person::select(fn($p) => ['hobby' => $p->hobby, 'youngest' => $p->birthDate->max()])->groupBy('hobby');
+        $this->server->answer(
+            ['status' => 200, 'body' => '[{"hobby":"Chess","youngest":{"__dt":"1990-05-01T00:00:00.000Z"}}]'],
+            ['status' => 400, 'body' => '{"error":"The store does not support groupBy"}'],
+        );
+
+        self::assertSame('Chess', $oldest->exec($dataset)[0]->hobby);
+        self::assertSame('{"args":[' . $oldest->toJson() . ']}', $this->server->requests()[0]['body']);
+        $this->expectException(RemoteDatasetException::class);
+        $this->expectExceptionMessage('answered readQuery with 400: The store does not support groupBy');
+        $oldest->exec($dataset);
+    }
+
+    #[Test]
     public function a_redirect_is_not_followed(): void
     {
         $other = new Server();

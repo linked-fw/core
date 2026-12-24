@@ -32,6 +32,8 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
     /** The name of this store in the file that {@see DatasetsConfig} reads, the same for every Linked library. */
     public const STORE = '@_linked/server/shapes/quadstores/RemoteDataset';
 
+    private const ALWAYS_SENT = [QueryFeature::Ask, QueryFeature::GroupBy, QueryFeature::Min, QueryFeature::Max];
+
     private const PACKAGE = '@_linked/server';
 
     /** Statuses with which a ping says that there is no data server. */
@@ -104,13 +106,18 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
         return $this->info;
     }
 
+    /**
+     * Transactions only once {@see init()} has heard that the server has them. Groups are always sent: a server
+     * whose own store cannot make them says so, and that is what the exception then has.
+     */
     public function supports(): array
     {
         $listed = $this->info['supports'] ?? null;
 
-        return \is_array($listed) && \in_array(QueryFeature::Transactions->value, $listed, true)
-            ? [QueryFeature::Ask, QueryFeature::Transactions]
-            : [QueryFeature::Ask];
+        return [
+            ...self::ALWAYS_SENT,
+            ...\is_array($listed) && \in_array(QueryFeature::Transactions->value, $listed, true) ? [QueryFeature::Transactions] : [],
+        ];
     }
 
     public function readQuery(Query $query): mixed

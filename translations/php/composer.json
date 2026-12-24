@@ -29,6 +29,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Bookshop\\": "examples/bookshop/src/",
             "Linked\\Tests\\": "tests/"
         },
         "files": ["tests/Corpus/functions.php"]

@@ -10,6 +10,7 @@ parameters:
     paths:
         - src
         - tests
+        - examples
     excludePaths:
         # Read by InferenceTest.
         - tests/Types/data
