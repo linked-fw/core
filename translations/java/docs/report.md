@@ -178,11 +178,12 @@ What is in it:
 - **Transactions**, which say so when the outcome of a commit is not known.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync of shape graphs that also works through a data server,
   and catalogs of shapes that are read at run time.
+- **A sync of ontologies**: `new OntologyGraphSync().runRouted()` writes the Turtle files of each package to the datasets
+  that use its terms, and nothing when they did not change.
 - **Safe by default.** One request for one write, no redirects, no token in a message, limits on what is read, and no
   class loaded by a name in a file.
-- No dependencies at run time. Tested on JDK 17 and 21 with every warning an error.
-
-Not in it yet: the sync of ontologies.
+- No dependencies at run time. Only the sync of ontologies needs one, to read Turtle, in an artifact of its own. Tested on
+  JDK 17 and 21 with every warning an error.
 
 Start reading at `README.md`, then `FEATURES.md`.
 
@@ -194,6 +195,7 @@ Start reading at `README.md`, then `FEATURES.md`.
   reading of answers), `storage` (routing, `RemoteDataset`, transactions, the file) and `wire` (the encoder and the reader
   of JSON, which know nothing of the DSL and are not exported).
 - `processor`: reads the annotations, applies the rules of `core` and writes `Customer_` for `Customer`.
+- `turtle`, optional: reads Turtle with RDF4J for `OntologyGraphSync`, which finds it through `ServiceLoader`.
 - `examples`: the bike shop. `conformance`: the tests.
 
 ### Where it differs from the core, and why
@@ -248,6 +250,12 @@ Start reading at `README.md`, then `FEATURES.md`.
 | A forgotten `exec()` | `@CheckReturnValue`, which Error Prone, SpotBugs and IntelliJ IDEA know |
 | Sets without an order (`HashSet`) | written in the order of their texts, so that the JSON is the same every time |
 | Patterns | those of JavaScript, rewritten for Java |
+| Reading Turtle | RDF4J Rio 5.3.3, which passes every case. Version 6 needs Java 25. It brings about 8 MB of libraries, so it is an artifact of its own. Jena was not tried after it. The N-Triples are written here, so that the same files give the same text |
+| Ontologies without something that reads Turtle | an error before anything is sent, which names the artifact |
+| Ontologies in the default graph | refused: no query of the contract replaces only the terms of an ontology there |
+| `packages(…)` with a name nobody registered | nothing to do for ontologies, as the case says; refused for shapes |
+| Half a character (a lone surrogate) or a triple about a triple in a Turtle file | the package is unreadable, as N-Triples cannot hold it |
+| The class hierarchy in memory, which the core keeps after a sync | left out: nothing here reads it |
 | A sync of shapes one by one through a data server | refused there with 400; the message says so |
 
 ### Refused, where the core loses something silently
@@ -302,3 +310,7 @@ The cases record these, or they turned up on the way:
 - The name given to a relation is lost when another path goes through the same relation, and for sub-selects and filtered
   relations always. Java reads those under the label.
 - Two sub-selects of one relation with names of their own make SPARQL that a store refuses ("Duplicated variable name").
+- The test server of the contract does not know the shape `ClassAxioms`, which the trial of the ontology sync writes when a
+  store finds nothing through the graphs: it answers 400. It does find instances through them, so its own runs are not
+  touched. The core then leaves the two graphs of its trial behind, and Java removes them.
+- Five routing cases answer a delete by id with nothing deleted. Java checks that answer, so its tests put the ids in.

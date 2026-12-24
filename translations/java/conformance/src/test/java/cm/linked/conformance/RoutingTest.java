@@ -262,15 +262,11 @@ class RoutingTest {
     }
 
     /**
-     * The cases have one answer for every write, and say so by naming other ids than were asked for. This library checks
-     * the ids, so here the answer has those of the query.
+     * The cases answer every delete with nothing deleted. This library checks that the ids it asked for are in the
+     * answer, so here they are.
      */
     private static JsonNode standIn(JsonNode answer, JsonNode query) {
-        JsonNode id =
-                query.path("op").asText().equals("create") ? query.path("data").path("__id") : query.path("targetId");
-        if (answer.has("id") && id.isTextual()) {
-            return ((ObjectNode) answer.deepCopy()).set("id", id);
-        } else if (answer.has("deleted") && query.has("ids")) {
+        if (answer.has("deleted") && query.has("ids")) {
             ObjectNode deleted = answer.deepCopy();
             ArrayNode nodes = deleted.putArray("deleted");
             query.get("ids").forEach(one -> nodes.addObject().set("id", one));

@@ -53,6 +53,15 @@ public interface Dataset {
         return Set.of();
     }
 
+    /**
+     * What the IRIs of the data in this dataset start with, such as {@code https://data.acme.example/}, or {@code null}
+     * when it does not say: then it is the environment variable {@code DATA_ROOT}, else {@code https://linked.cm/}. The
+     * sync of ontologies names the graphs of its trial after it.
+     */
+    default String dataRoot() {
+        return null;
+    }
+
     /** Gets ready. {@link LinkedStorage} calls it before the first query of a transaction, and for the default dataset. */
     default void init() {}
 

@@ -1,5 +1,7 @@
 package cm.linked.conformance;
 
+import static cm.linked.conformance.SyncCases.names;
+import static cm.linked.conformance.SyncCases.texts;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -7,21 +9,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 import cm.linked.Prefix;
+import cm.linked.conformance.SyncCases.Store;
 import cm.linked.fixtures.FakeDataset;
 import cm.linked.fixtures.inventory.Part_;
 import cm.linked.fixtures.notes.Route_;
 import cm.linked.fixtures.notes.Section_;
 import cm.linked.fixtures.notes.Topic_;
 import cm.linked.graph.GraphTargets;
-import cm.linked.query.GraphQueryException;
-import cm.linked.query.Query;
+import cm.linked.graph.RoutedResult;
 import cm.linked.shacl.NodeShape_;
 import cm.linked.shacl.PropertyShape_;
 import cm.linked.shape.ShapeCatalog;
 import cm.linked.shape.ShapeGraphSync;
 import cm.linked.shape.ShapeRegistry;
 import cm.linked.shape.ShapeSource;
-import cm.linked.storage.Dataset;
 import cm.linked.storage.LinkedStorage;
 import cm.linked.storage.RemoteDataset;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -32,11 +33,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.logging.Handler;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DynamicTest;
@@ -80,10 +77,6 @@ class ShapeGraphSyncTest {
                         one.get("id").textValue() + ": " + one.get("title").textValue(), () -> check(one)));
     }
 
-    private static Stream<String> texts(JsonNode list) {
-        return StreamSupport.stream(list.spliterator(), false).map(JsonNode::asText);
-    }
-
     private static ShapeRegistry registry(JsonNode names) {
         return new ShapeRegistry().register(texts(names).map(SHAPES::get).toArray(ShapeSource[]::new));
     }
@@ -95,14 +88,7 @@ class ShapeGraphSyncTest {
                     GraphTargets.PACKAGE, one.at("/targets/shapeGraph").textValue()));
         }
         Deque<JsonNode> expected = new ArrayDeque<>();
-        Map<String, Store> stores = new TreeMap<>();
-        one.get("stores")
-                .fields()
-                .forEachRemaining(entry -> stores.put(
-                        entry.getKey(),
-                        entry.getValue().path("graphQueries").asText().equals("missing")
-                                ? new Store(entry.getKey(), expected)
-                                : new GraphStore(entry.getKey(), expected)));
+        Map<String, Store> stores = SyncCases.stores(one, expected);
         JsonNode routed = one.path("routed");
         ShapeGraphSync sync = new ShapeGraphSync(registry(one.path("registered")));
         if (!routed.isMissingNode()) {
@@ -129,7 +115,7 @@ class ShapeGraphSyncTest {
                             run.get("result"),
                             asked.run(stores.values().iterator().next()));
                 } else {
-                    checkRouted(run.get("result"), asked.runRouted());
+                    SyncCases.checkRouted(run.get("result"), asked.runRouted(), ShapeGraphSyncTest::checkResult);
                 }
             });
             assertEquals(List.of(), List.copyOf(expected), "Not all of this was sent");
@@ -164,10 +150,6 @@ class ShapeGraphSyncTest {
         assertEquals(texts(goesTo.get("appShapes")).toList(), names(routes.appGraph()));
     }
 
-    private static List<String> names(List<Dataset> stores) {
-        return stores.stream().map(Object::toString).toList();
-    }
-
     private static void checkResult(JsonNode expected, ShapeGraphSync.Result result) {
         assertEquals(texts(expected.get("written")).toList(), result.written());
         assertEquals(texts(expected.get("skipped")).toList(), result.unchanged());
@@ -186,131 +168,8 @@ class ShapeGraphSyncTest {
         assertEquals(expected.path("fallback").asBoolean(), result.fallback());
     }
 
-    private static void checkRouted(JsonNode expected, ShapeGraphSync.RoutedResult result) {
-        assertEquals(expected.get("targets").size(), result.synced().size());
-        for (int i = 0; i < result.synced().size(); i++) {
-            JsonNode target = expected.get("targets").get(i);
-            ShapeGraphSync.Synced synced = result.synced().get(i);
-            assertEquals(target.get("dataset").textValue(), "Store \"" + synced.dataset() + "\"");
-            checkResult(target.get("result"), synced.result());
-        }
-        checkGraphs(expected.get("pruned"), result.dropped());
-        checkGraphs(expected.get("leftovers"), result.leftovers());
-        assertEquals(expected.get("failed").size(), result.failed().size());
-        for (int i = 0; i < result.failed().size(); i++) {
-            assertEquals(
-                    expected.get("failed").get(i).get("dataset").textValue(),
-                    "Store \"" + result.failed().get(i).dataset() + "\"");
-        }
-        if (result.failed().isEmpty()) {
-            result.orThrow();
-        } else {
-            assertThrows(IllegalStateException.class, result::orThrow);
-        }
-    }
-
-    private static void checkGraphs(JsonNode expected, List<ShapeGraphSync.PackageGraph> graphs) {
-        assertEquals(expected.size(), graphs.size());
-        for (int i = 0; i < graphs.size(); i++) {
-            assertEquals(
-                    expected.get(i).get("dataset").textValue(),
-                    "Store \"" + graphs.get(i).dataset() + "\"");
-            assertEquals(
-                    expected.get(i).get("package").textValue(), graphs.get(i).packageName());
-            assertEquals(expected.get(i).get("graph").textValue(), graphs.get(i).graph());
-        }
-    }
-
     private static List<String> warnings(Runnable code) {
-        List<String> warnings = new ArrayList<>();
-        Handler log = new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                warnings.add(record.getMessage());
-            }
-
-            @Override
-            public void flush() {}
-
-            @Override
-            public void close() {}
-        };
-        Logger logger = Logger.getLogger(ShapeGraphSync.class.getName());
-        logger.addHandler(log);
-        logger.setUseParentHandlers(false);
-        try {
-            code.run();
-        } finally {
-            logger.removeHandler(log);
-            logger.setUseParentHandlers(true);
-        }
-        return warnings;
-    }
-
-    /** A store that checks what it is sent against the next entry of a case. It leaves out queries on graphs. */
-    private static class Store implements Dataset {
-
-        private final String name;
-        private final Deque<JsonNode> expected;
-
-        private Store(String name, Deque<JsonNode> expected) {
-            this.name = name;
-            this.expected = expected;
-        }
-
-        Object take(String method, Query<?> query) {
-            JsonNode next = expected.poll();
-            if (next == null) {
-                throw new AssertionError("Not expected: " + method + " " + query);
-            }
-            assertEquals(next.get("method").textValue(), method);
-            assertEquals(next.get("wire").textValue(), query.toJson());
-            assertEquals(next.path("store").asText(name), name);
-            if (next.has("fails")) {
-                String message = next.at("/fails/message").textValue();
-                String code = next.at("/fails/code").textValue();
-                throw code == null ? new IllegalStateException(message) : new GraphQueryException(code, message);
-            }
-            String answer = next.path("answer").toString();
-            return Dataset.parse(answer.isEmpty() ? "null" : answer);
-        }
-
-        @Override
-        public Object readQuery(Query<?> query) {
-            return take("readQuery", query);
-        }
-
-        @Override
-        public Object createQuery(Query<?> query) {
-            return take("createQuery", query);
-        }
-
-        @Override
-        public Object updateQuery(Query<?> query) {
-            return take("updateQuery", query);
-        }
-
-        @Override
-        public Object deleteQuery(Query<?> query) {
-            return take("deleteQuery", query);
-        }
-
-        @Override
-        public String toString() {
-            return name;
-        }
-    }
-
-    private static final class GraphStore extends Store {
-
-        private GraphStore(String name, Deque<JsonNode> expected) {
-            super(name, expected);
-        }
-
-        @Override
-        public Object graphQuery(Query<?> query) {
-            return take("graphQuery", query);
-        }
+        return SyncCases.warnings(ShapeGraphSync.class, code);
     }
 
     @TestFactory
@@ -353,7 +212,7 @@ class ShapeGraphSyncTest {
             return new TestServer.Answer(200, Map.of(), request.path().endsWith("readQuery") ? "[]" : "{}");
         })) {
             LinkedStorage.setDefaultDataset(new RemoteDataset(server.url(), "T"));
-            ShapeGraphSync.RoutedResult result = new ShapeGraphSync(new ShapeRegistry().register(Topic_.SHAPE))
+            RoutedResult<ShapeGraphSync.Result> result = new ShapeGraphSync(new ShapeRegistry().register(Topic_.SHAPE))
                     .packages("@example/Field_Notes")
                     .runRouted();
             result.orThrow();

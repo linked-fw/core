@@ -269,8 +269,8 @@ public class Main {
 }
 ```
 
-`mvn compile` builds it. The server that `DATA_URL` names must know the shapes: [Shapes as data](#shapes-as-data). All
-other code on this page needs these imports, which an editor finds: `cm.linked.*`, `cm.linked.query.*`,
+`mvn compile` builds it. The server that `DATA_URL` names must know the shapes:
+[Shapes and ontologies as data](#shapes-and-ontologies-as-data). All other code on this page needs these imports, which an editor finds: `cm.linked.*`, `cm.linked.query.*`,
 `cm.linked.shape.*`, `cm.linked.storage.*`, `cm.linked.ontology.*`, and as `import static` `cm.linked.query.Linked.*`,
 `cm.linked.query.Expr.*` and `cm.linked.query.Order.*`. A build with `-Xlint:all -Werror` also needs `-Xlint:-processing`:
 the compiler warns there about every annotation that no processor claims.
@@ -287,7 +287,8 @@ Person_.select(p -> p.name).where(p -> p.rdfType().eq(Schema.ns("Person")));
 ```
 
 `@LinkedOntology` registers the class, so that `Ontologies.registered()` lists it, with its terms and its Turtle files.
-`Rdf`, `Rdfs`, `Xsd`, `Shacl`, `Owl`, `Prov`, `Sd` and `LinkedCore` come with the library.
+`Rdf`, `Rdfs`, `Xsd`, `Shacl`, `Owl`, `Prov`, `Sd` and `LinkedCore` come with the library. `OntologyGraphSync` writes the files to
+your datasets: see [Shapes and ontologies as data](#shapes-and-ontologies-as-data).
 
 **Prefixes** are one map for each application, and it starts empty. A `suggestedPrefix` is only a suggestion: nothing
 uses it until you load it.
@@ -474,7 +475,7 @@ gave is in a message or a log. Make one for a server and keep it; `close()` ends
 - `update(…).forId(id)` of a node that does not exist answers with a row all the same.
 - `deleteWhere` and `deleteAll` do not know how many nodes they deleted: the `count()` of their result is 0, whatever they did.
 - Grouped queries and `min` and `max` depend on the store behind the server, which answers 501 when it has none of it.
-- `ShapeSync` cannot store shapes one by one through it (400). `ShapeGraphSync` can: see [Shapes as data](#shapes-as-data).
+- `ShapeSync` cannot store shapes one by one through it (400). `ShapeGraphSync` can: see [Shapes and ontologies as data](#shapes-and-ontologies-as-data).
 
 ### Transactions
 
@@ -886,7 +887,7 @@ code inside and its thread only: what you start on another thread does not see i
 models always mean their own shape, the built-in shapes always come from the library, and a shape that the catalog
 should have and does not is an error.
 
-## Shapes as data
+## Shapes and ontologies as data
 
 `ShapeRegistry` knows every shape on the class path.
 
@@ -925,6 +926,32 @@ sync.routes().packages().forEach((name, datasets) -> System.out.println(name + "
 - The variable `LINKED_SHAPE_GRAPH` says which graphs: `package` for one each, `default` for the default graph, or the IRI
   of one graph for all. In code: `GraphTargets.set(…)`.
 
+**`OntologyGraphSync` does the same for the Turtle files of your ontologies** (`@LinkedOntology(data = "shop.ttl")`), so that
+your datasets know which class is a subclass of which: a query on `Pet` then finds every `Dog`.
+
+```java
+OntologyGraphSync ontologies = new OntologyGraphSync();
+ontologies.runRouted().orThrow();                         // each ontology where shapes use its terms
+OntologyGraphSync.Result done = ontologies.packages("@acme/crm").run(dataset);
+System.out.println(done.written() + " written, " + done.unchanged() + " unchanged, " + done.unreadable() + " unreadable");
+```
+
+- **It needs one more dependency**, `cm.linked:linked-turtle`, which reads Turtle with
+  [Eclipse RDF4J](https://rdf4j.org) and brings its libraries. SLF4J is one of them, and says so on the console when your
+  application has no logger for it. On the module path, start Java with
+  `--add-modules cm.linked.turtle,org.apache.commons.io`: RDF4J does not name what it needs there. With a library for RDF
+  of your own, implement `TurtleReader` and give it to `readBy(…)`.
+- A file that is missing or is no Turtle is no reason to stop: the log names it, what is stored of its package stays, and the
+  package is in `unreadable()`.
+- **Before its first write the sync tries the dataset**: it writes a class and an instance in two graphs of their own, asks
+  for them, and removes them. The log warns when the dataset does not find instances through these graphs. This is done once
+  for each dataset in the life of the program; `withoutTrial()` leaves it out.
+- `forced()`, `dropUnregistered()`, `keepMoved()` and `routes()` are as above. The variable is `LINKED_ONTOLOGY_GRAPH`:
+  `package`, or the IRI of one graph for all. `default` is refused, as no query replaces only the terms of an ontology in the
+  default graph.
+- The library writes its own ontology, `@_linked/core`, too. Two applications with different versions of the library on one
+  dataset each write their own at every start.
+
 **One by one.** `ShapeSync` stores the shapes in the default graph of a dataset that your application owns. It gives a task
 for each shape that changed. **It cannot write through a data server**, which lets no client replace a stored shape.
 `ShapeGraphSync` does the same in a dataset without graph queries.
@@ -945,13 +972,14 @@ on the class path, the second only for the one application that writes to the da
 ```bash
 ./mvnw verify            # compile, test, check the format
 ./mvnw spotless:apply    # format
-./mvnw -pl core,processor package javadoc:javadoc -DskipTests
+./mvnw -pl core,processor,turtle package javadoc:javadoc -DskipTests
 ```
 
 | Module | Holds |
 | --- | --- |
 | `core` | shapes, the query model, the JSON encoder |
 | `processor` | reads `@LinkedShape` and writes the models |
+| `turtle` | reads Turtle, for the sync of ontologies; optional |
 | `examples` | the bike shop; never published |
 | `conformance` | the tests; never published |
 

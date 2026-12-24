@@ -11,5 +11,6 @@ module cm.linked.core {
     exports cm.linked.storage;
 
     uses cm.linked.ontology.OntologyProvider;
+    uses cm.linked.ontology.TurtleReader;
     uses cm.linked.shape.ShapeProvider;
 }

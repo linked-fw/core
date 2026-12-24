@@ -3,16 +3,16 @@ package cm.linked.shape;
 import cm.linked.Ref;
 import cm.linked.graph.GraphContent;
 import cm.linked.graph.GraphTargets;
+import cm.linked.graph.RoutedResult;
 import cm.linked.graph.ShapesGraph;
 import cm.linked.graph.ShapesGraph_;
 import cm.linked.ontology.Shacl;
 import cm.linked.query.GraphQueryException;
 import cm.linked.query.Linked;
-import cm.linked.query.Query;
 import cm.linked.shacl.NodeShape_;
 import cm.linked.storage.Dataset;
 import cm.linked.storage.LinkedStorage;
-import cm.linked.storage.RemoteDataset;
+import cm.linked.sync.GraphSyncs;
 import cm.linked.wire.Internals;
 import java.lang.System.Logger.Level;
 import java.util.ArrayList;
@@ -108,63 +108,6 @@ public final class ShapeGraphSync {
      * @param appGraph the datasets of the graph of {@link ShapeGraphSync#appGraph}: those of the shapes that own others
      */
     public record Routes(Map<String, List<Dataset>> packages, List<Dataset> appGraph) {}
-
-    /**
-     * What a sync did in all datasets.
-     *
-     * @param synced the datasets that were synced
-     * @param failed the datasets where that failed, or where a graph could not be dropped
-     * @param dropped graphs in the default dataset of packages that are kept elsewhere now
-     * @param leftovers such graphs in another dataset. They stay, as another application may read them there
-     */
-    public record RoutedResult(
-            List<Synced> synced, List<Failed> failed, List<PackageGraph> dropped, List<PackageGraph> leftovers) {
-
-        /**
-         * Does nothing when all went well.
-         *
-         * @throws IllegalStateException when something failed, with the first problem as its cause and the others with it
-         */
-        public void orThrow() {
-            if (failed.isEmpty()) {
-                return;
-            }
-            IllegalStateException problem = new IllegalStateException(
-                    "The shapes were not synced in "
-                            + failed.stream()
-                                    .map(one -> name(one.dataset()) + ": "
-                                            + one.problem().getMessage())
-                                    .collect(Collectors.joining("; ")),
-                    failed.get(0).problem());
-            failed.stream().skip(1).forEach(one -> problem.addSuppressed(one.problem()));
-            throw problem;
-        }
-    }
-
-    /**
-     * A dataset and what was done there.
-     *
-     * @param dataset the dataset
-     * @param result what was done
-     */
-    public record Synced(Dataset dataset, Result result) {}
-
-    /**
-     * A dataset where the sync stopped. The others went on.
-     *
-     * @param dataset the dataset
-     * @param problem what went wrong
-     */
-    public record Failed(Dataset dataset, RuntimeException problem) {}
-
-    /**
-     * The graph of a package in a dataset.
-     *
-     * @param dataset the dataset
-     * @param packageName the package
-     * @param graph the name of the graph
-     */
-    public record PackageGraph(Dataset dataset, String packageName, String graph) {}
 
     private final ShapeRegistry registry;
     private final Options options;
@@ -288,62 +231,55 @@ public final class ShapeGraphSync {
      *
      * @throws IllegalStateException as {@link #run}, or when there is no default dataset
      */
-    public RoutedResult runRouted() {
+    public RoutedResult<Result> runRouted() {
         check();
         return new ShapeGraphSync(registry, options).syncAll();
     }
 
-    private RoutedResult syncAll() {
+    private RoutedResult<Result> syncAll() {
         Routes routes = routes();
-        List<Synced> synced = new ArrayList<>();
-        List<Failed> failed = new ArrayList<>();
-        List<Dataset> usable = new ArrayList<>();
-        for (Dataset dataset : LinkedStorage.getDatasets()) {
-            Set<String> members = routes.packages.entrySet().stream()
-                    .filter(one -> isAmong(one.getValue(), dataset))
-                    .map(Map.Entry::getKey)
-                    .collect(Collectors.toSet());
-            boolean app = isAmong(routes.appGraph, dataset);
-            if (!members.isEmpty() || app) {
-                boolean every = options.packages == null && members.size() == routes.packages.size();
-                Options here = new Options(
+        Map<String, List<Dataset>> covered = new TreeMap<>(routes.packages);
+        covered.keySet().removeIf(name -> !options.covers(name));
+        boolean looks =
+                !options.keepsMoved && GraphTargets.current().shapeGraph().equals(GraphTargets.PACKAGE);
+        return GraphSyncs.run(
+                dataset -> runHere(dataset, routes),
+                looks
+                        ? new GraphSyncs.Moved(
+                                covered,
+                                this::graphOf,
+                                dataset -> records(dataset).values().stream()
+                                        .map(record -> new GraphSyncs.Stored(
+                                                record.id(),
+                                                record.packageName(),
+                                                !record.packageHashes().isEmpty()))
+                                        .toList(),
+                                (dataset, graph) -> dataset.graphQuery(ShapesGraph_.delete(graph)),
+                                "shapes",
+                                LOG)
+                        : null);
+    }
+
+    /** Syncs what goes to this dataset. */
+    private Optional<Result> runHere(Dataset dataset, Routes routes) {
+        Set<String> members = routes.packages.entrySet().stream()
+                .filter(one -> GraphSyncs.isAmong(one.getValue(), dataset))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
+        boolean app = GraphSyncs.isAmong(routes.appGraph, dataset);
+        if (members.isEmpty() && !app) {
+            return Optional.empty();
+        }
+        boolean every = options.packages == null && members.size() == routes.packages.size();
+        return Optional.of(run(
+                dataset,
+                new Options(
                         every ? null : members.stream().filter(options::covers).collect(Collectors.toSet()),
                         app ? options.appGraph : null,
                         options.appPackage,
                         options.forced,
                         options.orphans,
-                        options.keepsMoved);
-                try {
-                    synced.add(new Synced(dataset, run(dataset, here)));
-                } catch (RuntimeException e) {
-                    failed.add(new Failed(dataset, e));
-                    continue;
-                }
-            }
-            usable.add(dataset);
-        }
-        List<PackageGraph> dropped = new ArrayList<>();
-        List<PackageGraph> leftovers = new ArrayList<>();
-        if (!options.keepsMoved && GraphTargets.current().shapeGraph().equals(GraphTargets.PACKAGE)) {
-            for (Dataset dataset : usable) {
-                try {
-                    dropMoved(dataset, routes, dropped, leftovers);
-                } catch (RuntimeException e) {
-                    failed.add(new Failed(dataset, e));
-                }
-            }
-        }
-        if (!leftovers.isEmpty()) {
-            LOG.log(
-                    Level.WARNING,
-                    "These graphs hold the shapes of packages that are kept elsewhere now: "
-                            + leftovers.stream()
-                                    .map(one -> "<" + one.graph + "> in " + name(one.dataset))
-                                    .collect(Collectors.joining(", "))
-                            + ". Only those in the default dataset are dropped here. Drop them by hand when no other "
-                            + "application reads them.");
-        }
-        return new RoutedResult(List.copyOf(synced), List.copyOf(failed), List.copyOf(dropped), List.copyOf(leftovers));
+                        options.keepsMoved)));
     }
 
     /**
@@ -378,36 +314,8 @@ public final class ShapeGraphSync {
 
     private static List<Dataset> inOrder(List<Dataset> datasets, List<Dataset> some, List<Dataset> more) {
         return datasets.stream()
-                .filter(one -> isAmong(some, one) || isAmong(more, one))
+                .filter(one -> GraphSyncs.isAmong(some, one) || GraphSyncs.isAmong(more, one))
                 .toList();
-    }
-
-    private static boolean isAmong(List<Dataset> datasets, Dataset one) {
-        return datasets.stream().anyMatch(dataset -> dataset == one);
-    }
-
-    /** Looks for the graphs of packages that the routes do not send here. */
-    private void dropMoved(Dataset dataset, Routes routes, List<PackageGraph> dropped, List<PackageGraph> leftovers) {
-        if (hasNoGraphs(dataset)) {
-            return;
-        }
-        for (ShapesGraph stored : records(dataset).values()) {
-            List<Dataset> right = routes.packages.get(stored.packageName());
-            if (right == null
-                    || isAmong(right, dataset)
-                    || !options.covers(stored.packageName())
-                    || !stored.packageHashes().isEmpty()
-                    || !stored.id().equals(graphOf(stored.packageName()))) {
-                continue;
-            }
-            PackageGraph graph = new PackageGraph(dataset, stored.packageName(), stored.id());
-            if (dataset == LinkedStorage.getDefaultDataset()) {
-                dataset.graphQuery(ShapesGraph_.delete(stored.id()));
-                dropped.add(graph);
-            } else {
-                leftovers.add(graph);
-            }
-        }
     }
 
     private void check() {
@@ -433,7 +341,7 @@ public final class ShapeGraphSync {
                 // A dataset without records has no such graphs. One that is out of order fails below.
             }
             return oneByOne(dataset, here, target, false);
-        } else if (hasNoGraphs(dataset)) {
+        } else if (GraphSyncs.hasNoGraphs(dataset)) {
             return oneByOne(dataset, here, target, true);
         }
         Run run = new Run(dataset, here);
@@ -455,15 +363,6 @@ public final class ShapeGraphSync {
                 List.of(), List.of(), List.of(), 0, Optional.empty(), OptionalInt.of(tasks.size()), target, fallback);
     }
 
-    /** Whether the dataset leaves out queries on graphs, which each dataset can. */
-    private static boolean hasNoGraphs(Dataset dataset) {
-        try {
-            return dataset.getClass().getMethod("graphQuery", Query.class).getDeclaringClass() == Dataset.class;
-        } catch (NoSuchMethodException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     private String turtle(String name) {
         return texts.computeIfAbsent(
                 name, one -> new ShapeTurtle().writePackage(one, registry).orElseThrow());
@@ -480,13 +379,13 @@ public final class ShapeGraphSync {
     }
 
     private static String hash(String turtle) {
-        return ShapeHash.sha256("linked-shape-graph/1\n" + turtle);
+        return GraphSyncs.sha256("linked-shape-graph/1\n" + turtle);
     }
 
     /** The records of the graphs with shapes, by the name of the graph. */
     private static Map<String, ShapesGraph> records(Dataset dataset) {
         Map<String, ShapesGraph> records = new TreeMap<>();
-        for (ShapesGraph record : ShapeSync.stored(
+        for (ShapesGraph record : GraphSyncs.stored(
                 dataset, ShapesGraph_.select(r -> Linked.fields(r.packageName, r.contentHash, r.packageHashes)))) {
             records.put(record.id(), record);
         }
@@ -514,13 +413,6 @@ public final class ShapeGraphSync {
                             + String.join(", ", found)
                             + ". They stay as they are. Remove them when the setting changed for good.");
         }
-    }
-
-    /** What messages call a dataset. Another class may show in its text what is secret. */
-    private static String name(Dataset dataset) {
-        return dataset instanceof RemoteDataset
-                ? dataset.toString()
-                : dataset.getClass().getSimpleName();
     }
 
     /** One sync into graphs of one dataset. */
@@ -643,7 +535,7 @@ public final class ShapeGraphSync {
                     record -> !record.id().equals(graph),
                     ShapeSync.storedHashes(dataset, shapes(registered)).size());
 
-            String hash = ShapeHash.sha256("linked-shape-graph-shared/1\n" + String.join("\n", hashes)
+            String hash = GraphSyncs.sha256("linked-shape-graph-shared/1\n" + String.join("\n", hashes)
                     + generated.map(text -> "\n\n" + hash(text)).orElse(""));
             ShapesGraph stored = records.get(graph);
             boolean same = !here.forced && stored != null && hash.equals(stored.contentHash());
@@ -668,7 +560,7 @@ public final class ShapeGraphSync {
             if (stored != null) {
                 replace.run();
             } else {
-                createOrReplace(graph, create, replace);
+                GraphSyncs.createOrReplace(create, replace, () -> drop(graph));
             }
             written.addAll(chosen);
             if (stored != null) {
@@ -680,26 +572,6 @@ public final class ShapeGraphSync {
                         .forEach(dropped::add);
             }
             return result(graph, 0);
-        }
-
-        /** The graph may be there after all, with a record that was made since or without one. */
-        private void createOrReplace(String graph, Runnable create, Runnable replace) {
-            try {
-                create.run();
-            } catch (GraphQueryException exists) {
-                if (!GraphQueryException.EXISTS.equals(exists.code())) {
-                    throw exists;
-                }
-                try {
-                    replace.run();
-                } catch (GraphQueryException unknown) {
-                    if (!GraphQueryException.NOT_REGISTERED.equals(unknown.code())) {
-                        throw unknown;
-                    }
-                    drop(graph);
-                    create.run();
-                }
-            }
         }
     }
 }

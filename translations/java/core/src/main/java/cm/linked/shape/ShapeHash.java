@@ -1,16 +1,13 @@
 package cm.linked.shape;
 
 import cm.linked.shacl.NodeShape_;
+import cm.linked.sync.GraphSyncs;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.Internals;
 import cm.linked.wire.Json;
 import cm.linked.wire.MutationModel.Data;
 import cm.linked.wire.Term;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeMap;
@@ -43,16 +40,7 @@ public final class ShapeHash {
     }
 
     static String of(String iri, Data.Description data) {
-        return sha256(text(iri, data));
-    }
-
-    static String sha256(String text) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Every Java platform has SHA-256.", e);
-        }
+        return GraphSyncs.sha256(text(iri, data));
     }
 
     /** The text that is hashed: the data in one form, whatever the order it was given in. */

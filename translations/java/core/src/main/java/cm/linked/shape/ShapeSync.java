@@ -4,10 +4,10 @@ import cm.linked.Ref;
 import cm.linked.UnknownPrefixException;
 import cm.linked.ontology.Graphs;
 import cm.linked.query.Mutation;
-import cm.linked.query.Query;
 import cm.linked.shacl.NodeShape;
 import cm.linked.shacl.NodeShape_;
 import cm.linked.storage.Dataset;
+import cm.linked.sync.GraphSyncs;
 import cm.linked.wire.Internals;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -186,8 +186,8 @@ public final class ShapeSync {
         }
         List<Ref> iris = shapes.stream().map(shape -> Ref.of(shape.id())).toList();
         Map<String, String> hashes = new HashMap<>();
-        for (NodeShape stored :
-                stored(dataset, NodeShape_.select(n -> n.shapeHash).forIds(iris).from(Graphs.default_))) {
+        for (NodeShape stored : GraphSyncs.stored(
+                dataset, NodeShape_.select(n -> n.shapeHash).forIds(iris).from(Graphs.default_))) {
             if (stored.shapeHash() != null) {
                 hashes.put(stored.id(), stored.shapeHash());
             }
@@ -206,19 +206,13 @@ public final class ShapeSync {
                 .map(shape -> namespace(shape.id()))
                 .collect(Collectors.toSet());
         List<String> found = new ArrayList<>();
-        for (NodeShape stored : stored(dataset, NodeShape_.select().from(Graphs.default_))) {
+        for (NodeShape stored : GraphSyncs.stored(dataset, NodeShape_.select().from(Graphs.default_))) {
             String iri = stored.id();
             if (!known.contains(iri) && (orphans == OrphanScope.ALL || own.contains(namespace(iri)))) {
                 found.add(iri);
             }
         }
         return found;
-    }
-
-    /** Rows, where a dataset may answer null when there are none. */
-    static <T> List<T> stored(Dataset dataset, Query<List<T>> query) {
-        Object answer = dataset.readQuery(query);
-        return answer == null ? List.of() : Internals.read(query, answer);
     }
 
     private static String namespace(String iri) {

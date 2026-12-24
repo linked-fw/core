@@ -1,5 +1,6 @@
 package cm.linked.ontology;
 
+import cm.linked.shape.PackageInfo;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -20,7 +21,7 @@ public final class Ontology {
     private static final Pattern NAME = Pattern.compile("[a-z0-9]+(?:[-_][a-z0-9]+)*");
     private static final Pattern PREFIX = Pattern.compile("[A-Za-z](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?");
 
-    private final String packageName;
+    private final PackageInfo packageInfo;
     private final String name;
     private final String namespace;
     private final Map<String, String> terms;
@@ -29,14 +30,14 @@ public final class Ontology {
     private final Function<String, InputStream> resources;
 
     private Ontology(
-            String packageName,
+            PackageInfo packageInfo,
             String name,
             String namespace,
             Map<String, String> terms,
             String suggestedPrefix,
             List<String> files,
             Function<String, InputStream> resources) {
-        this.packageName = Objects.requireNonNull(packageName, "The name of the package must not be null.");
+        this.packageInfo = Objects.requireNonNull(packageInfo, "The package must not be null.");
         this.name = name;
         this.namespace = namespace;
         this.terms = terms;
@@ -67,8 +68,13 @@ public final class Ontology {
      * @param terms the IRIs of the terms by name
      */
     public static Ontology of(String packageName, String name, String namespace, Map<String, String> terms) {
+        return of(new PackageInfo(packageName), name, namespace, terms);
+    }
+
+    /** As {@link #of(String, String, String, Map)}, for a package that can have a root of its own for its IRIs. */
+    public static Ontology of(PackageInfo packageInfo, String name, String namespace, Map<String, String> terms) {
         return new Ontology(
-                packageName,
+                packageInfo,
                 name,
                 namespace,
                 Collections.unmodifiableMap(new TreeMap<>(terms)),
@@ -79,7 +85,7 @@ public final class Ontology {
 
     /** The same with a prefix that applications may use for the namespace. */
     public Ontology withSuggestedPrefix(String prefix) {
-        return new Ontology(packageName, name, namespace, terms, prefix, files, resources);
+        return new Ontology(packageInfo, name, namespace, terms, prefix, files, resources);
     }
 
     /**
@@ -93,12 +99,17 @@ public final class Ontology {
             throw new IllegalArgumentException("The data of the ontology \"" + name
                     + "\" needs a file; leave it out for " + "an ontology without data.");
         }
-        return new Ontology(packageName, name, namespace, terms, suggestedPrefix, List.of(files), resources);
+        return new Ontology(packageInfo, name, namespace, terms, suggestedPrefix, List.of(files), resources);
     }
 
     /** The name of the linked package that has the ontology. */
     public String packageName() {
-        return packageName;
+        return packageInfo.name();
+    }
+
+    /** The linked package that has the ontology. */
+    public PackageInfo packageInfo() {
+        return packageInfo;
     }
 
     /** The name of the ontology in its package. */
@@ -141,7 +152,7 @@ public final class Ontology {
                 texts.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             } catch (IOException e) {
                 throw new UncheckedIOException(
-                        "Cannot read the data file " + file + " of the ontology \"" + name + "\" of " + packageName
+                        "Cannot read the data file " + file + " of the ontology \"" + name + "\" of " + packageName()
                                 + ": " + e.getMessage(),
                         e);
             }
@@ -151,6 +162,6 @@ public final class Ontology {
 
     @Override
     public String toString() {
-        return packageName + " " + name + " <" + namespace + ">";
+        return packageName() + " " + name + " <" + namespace + ">";
     }
 }

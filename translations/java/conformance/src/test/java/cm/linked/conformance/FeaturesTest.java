@@ -58,6 +58,7 @@ class FeaturesTest {
             import cm.linked.shacl.*;
             import cm.linked.shape.*;
             import cm.linked.storage.*;
+            import cm.linked.turtle.*;
             import java.util.*;
 
             abstract class Examples {

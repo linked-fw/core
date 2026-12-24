@@ -151,23 +151,23 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `config.variables` | done | `${NAME}` in the text of the file | `ConfigTest` |
 | `config.refused` | done | refused with the place in the file | `ConfigTest` |
 | `config.graph-targets` | done | `GraphTargets.fromEnvironment(variables)` | `ConfigTest` |
-| `turtle.data` | todo | comes with the sync of ontologies | — |
-| `turtle.blank-nodes` | todo | comes with the sync of ontologies | — |
-| `turtle.other` | todo | comes with the sync of ontologies | — |
-| `turtle.refused` | todo | comes with the sync of ontologies | — |
-| `ontology-sync.package` | todo | comes with the sync of ontologies | — |
-| `ontology-sync.orphans` | todo | comes with the sync of ontologies | — |
-| `ontology-sync.shared` | todo | comes with the sync of ontologies | — |
-| `ontology-sync.default` | todo | comes with the sync of ontologies | — |
-| `ontology-sync.other-modes` | todo | comes with the sync of ontologies | — |
-| `ontology-sync.probe` | todo | comes with the sync of ontologies | — |
-| `ontology-sync.failures` | todo | comes with the sync of ontologies | — |
+| `turtle.data` | done | `new Rdf4jTurtleReader().read("<urn:a> <urn:b> 1 .")`, in the artifact `linked-turtle` | `OntologyGraphSyncTest` |
+| `turtle.blank-nodes` | done | the same labels for the same files | `OntologyGraphSyncTest` |
+| `turtle.other` | done | all of Turtle; a graph in braces is refused | `OntologyGraphSyncTest` |
+| `turtle.refused` | done | the package is in `unreadable()` of the result, and the log says why | `OntologyGraphSyncTest` |
+| `ontology-sync.package` | done | `new OntologyGraphSync().run(dataset)`; `.packages("@acme/crm")`, `.forced()` | `OntologyGraphSyncTest` |
+| `ontology-sync.orphans` | done | `new OntologyGraphSync().dropUnregistered()` | `OntologyGraphSyncTest` |
+| `ontology-sync.shared` | done | `LINKED_ONTOLOGY_GRAPH` is an IRI | `OntologyGraphSyncTest` |
+| `ontology-sync.default` | done | refused before anything is sent | `OntologyGraphSyncTest` |
+| `ontology-sync.other-modes` | done | a warning in the log, and nothing is touched | `OntologyGraphSyncTest` |
+| `ontology-sync.probe` | done | once for each dataset; `.withoutTrial()` leaves it out | `OntologyGraphSyncTest` |
+| `ontology-sync.failures` | done | `new OntologyGraphSync().run(dataset).unreadable()`; what the dataset throws is passed on | `OntologyGraphSyncTest` |
 | `shape-graphs.package` | done | `new ShapeGraphSync().run(dataset)` | `ShapeGraphSyncTest` |
 | `shape-graphs.app` | done | the shapes that `contains` made, in the graph of your app | `ShapeGraphSyncTest` |
 | `shape-graphs.shared` | done | `LINKED_SHAPE_GRAPH` is an IRI | `ShapeGraphSyncTest` |
 | `shape-graphs.default` | done | `LINKED_SHAPE_GRAPH` is `default` | `ShapeGraphSyncTest` |
 | `shape-graphs.failures` | done | each package has its outcome in the report | `ShapeGraphSyncTest` |
-| `routed-sync.ontologies` | todo | comes with the sync of ontologies | — |
+| `routed-sync.ontologies` | done | `new OntologyGraphSync().runRouted()`, `.routes()`, `.keepMoved()` | `OntologyGraphSyncTest` |
 | `routed-sync.shapes` | done | `new ShapeGraphSync().runRouted()` | `ShapeGraphSyncTest` |
 | `catalogs.contents` | done | `ShapeCatalog.fromJson(name, json).shape(iri)` | `CatalogsTest`, `ShapeCatalogTest` |
 | `catalogs.queries` | done | `withShapeCatalog(catalog, () -> …)` | `CatalogsTest` |

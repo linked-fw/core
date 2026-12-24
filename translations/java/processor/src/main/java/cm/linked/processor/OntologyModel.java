@@ -40,7 +40,7 @@ record OntologyModel(TypeElement type, Ontology ontology, List<String> files) {
         constants.values().removeIf(term -> !term.startsWith(namespace));
         Annotations.Values values = Annotations.find(type, Annotations.LINKED_ONTOLOGY);
         try {
-            Ontology ontology = Ontology.of(info.name(), values.text("name"), namespace, constants);
+            Ontology ontology = Ontology.of(info, values.text("name"), namespace, constants);
             String prefix = values.text("suggestedPrefix");
             return new OntologyModel(
                     type, prefix == null ? ontology : ontology.withSuggestedPrefix(prefix), values.texts("data"));
@@ -51,6 +51,14 @@ record OntologyModel(TypeElement type, Ontology ontology, List<String> files) {
 
     String name() {
         return ontology.name();
+    }
+
+    private String packageInfo() {
+        PackageInfo info = ontology.packageInfo();
+        return info.baseUri().equals(PackageInfo.DEFAULT_BASE_URI)
+                ? Source.string(info.name())
+                : "new cm.linked.shape.PackageInfo(" + Source.string(info.name()) + ", " + Source.string(info.baseUri())
+                        + ")";
     }
 
     /** What no other ontology may have. */
@@ -87,7 +95,7 @@ record OntologyModel(TypeElement type, Ontology ontology, List<String> files) {
                 .append(Source.string(iri))
                 .append(");\n"));
         out.append("            return cm.linked.ontology.Ontology.of(")
-                .append(Source.string(ontology.packageName()))
+                .append(packageInfo())
                 .append(", ")
                 .append(Source.string(ontology.name()))
                 .append(", ")
