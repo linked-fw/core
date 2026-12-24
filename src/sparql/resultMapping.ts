@@ -371,16 +371,18 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   return descriptor;
 }
 
-/** Refuses two fields one entity's row would hold under the same key, at every depth: one would overwrite the other. */
+/** Refuses two fields one entity's row would hold under the same key, at every depth: one would overwrite the other. The same value twice is one. */
 function refuseDuplicateKeys(
   {flatFields, nestedGroups}: {flatFields: FieldDescriptor[]; nestedGroups: NestedGroup[]},
   path = '',
 ): void {
   flatFields.forEach(({key, sparqlVar}, i) => {
-    if (flatFields.some((other, j) => j < i && other.key === key && (path === '' || other.sparqlVar !== sparqlVar))) {
+    if (flatFields.some((other, j) => j < i && other.key === key && other.sparqlVar !== sparqlVar)) {
       throw new Error(
         `Duplicate result key "${path}${key}" in projection. ` +
-        `Two properties with the same local name cannot appear in the same projection.`,
+        (key === 'expr'
+          ? 'Computed fields share the name "expr": give each a name of its own, such as {long: p.name.strlen()}.'
+          : 'Two properties with the same local name cannot appear in the same projection.'),
       );
     }
   });

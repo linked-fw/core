@@ -121,6 +121,9 @@ describe('fields', () => {
 
   test('two fields over one path', async () => {
     expect(await of(P.select((p: any) => ({a: p.hobby, b: p.hobby})), 'ann')).toEqual({id: 'ann', a: 'Chess', b: 'Chess'});
+    expect(await of(P.select((p: any) => [p.name, p.name, p.friends.name, p.friends.name]), 'moa'))
+      .toEqual({id: 'moa', name: 'Moa', friends: [{id: 'jinx', name: 'Jinx'}, {id: 'mo2', name: 'Moa'}]});
+    await expect(rows(P.select((p: any) => [p.name.strlen(), p.hobby.ucase()]))).rejects.toThrow(/give each a name of its own/);
   });
 });
 
