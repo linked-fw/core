@@ -128,7 +128,7 @@ The tests are `tests/Corpus/shapes/<feature>.php`, run by `tests/Corpus/ShapesLa
 | shape-sync.orphans | done | `ShapeSync::all(orphans: OrphanScope::OwnedNamespaces)` | [cases](tests/Corpus/shapes/shape-sync.orphans.php) |
 | shape-sync.failures | done | exceptions, those of the dataset as they are | [cases](tests/Corpus/shapes/shape-sync.failures.php) |
 
-## Vocabularies, stores, answers, configuration and catalogs
+## Vocabularies, stores, answers, configuration, syncs and catalogs
 
 These have no cases in version 1.10.4 of the contract; its next version has them, and the tests are ready for them.
 
@@ -168,11 +168,17 @@ These have no cases in version 1.10.4 of the contract; its next version has them
 | The file that names the stores | `DatasetsConfig::fromFile($path)->loadStores()` | [Configuration](tests/Contract/ConfigTest.php) |
 | Variables of the environment in a text | the environment, or `DatasetsConfig::parse($json, ['NAME' => …])` | [Configuration](tests/Contract/ConfigTest.php) |
 | A file that is refused | a `DatasetsConfigException` | [Configuration](tests/Contract/ConfigTest.php) |
+| Where ontologies and shapes go: `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH` | `LINKED_SHAPE_GRAPH` and `LINKED_ONTOLOGY_GRAPH`, or `GraphTargets::set(new GraphTargets(shapeGraph: 'https://…'))`. Nothing uses the second one yet | [Configuration](tests/Contract/ConfigTest.php) |
+| Shapes, each package in a graph of its own | `ShapeGraphs::sync($dataset, dropOrphans: true)` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| The graph of the app, with the shapes made for `contains` | `ShapeGraphs::sync($dataset, appGraph: 'https://…', appPackage: 'my-app')` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| One shared graph | `LINKED_SHAPE_GRAPH=https://…` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| The default graph: the shape sync of the layer `shapes` | `LINKED_SHAPE_GRAPH=default`; a dataset that is no `GraphDataset` gets it too | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| What goes wrong | exceptions, those of the dataset as they are | [Syncs](tests/Contract/ShapeGraphsTest.php) |
+| Shapes along the routing | `ShapeGraphs::syncRouted()` | [Syncs](tests/Contract/ShapeGraphsTest.php) |
 | What a catalog holds | `ShapeCatalog::from($shapes)->get($iri)`; there is no scope to register in | [Catalogs](tests/Contract/CatalogsTest.php) |
 | Queries made in a catalog | `Select::of($catalog->get($iri))` | [Catalogs](tests/Contract/CatalogsTest.php) |
 | A query keeps the catalog it was made in | a catalog is a value; none is active | [Catalogs](tests/Contract/CatalogsTest.php) |
 | Reading JSON with a catalog | nothing here reads the JSON of a query | [Catalogs](tests/Contract/CatalogsTest.php) |
 | The store of a query made in a catalog | the default store | [Catalogs](tests/Contract/CatalogsTest.php) |
 
-Not here yet: writing ontologies and whole graphs of shapes to a store (`syncOntologies`, `syncShapeGraphs` in core), and with
-them the settings `LINKED_ONTOLOGY_GRAPH` and `LINKED_SHAPE_GRAPH`.
+Not here yet: writing ontologies to a store (`syncOntologies` in core).

@@ -173,7 +173,7 @@ Nothing outside the folder changes, except for one new workflow.
 - **Stores**: `LinkedStorage` routes each query by its shape, with transactions over several stores. `RemoteDataset` speaks to a data server, over curl or an HTTP client of yours (PSR-18). `DatasetsConfig` reads the stores from the file that core uses too.
 - **Answers**: rows with the types of the shape. A field that was not selected is an error, not `null`.
 - **Shape catalogs**: shapes as data, several with one IRI, and queries on them.
-- **The shapes themselves**: list, print as Turtle, hash, and sync to a store.
+- **The shapes themselves**: list, print as Turtle, hash, and sync to every store that has nodes of them, as whole graphs, which works through a data server.
 - **Tooling**: a PHPStan extension, so `$b->titel`, a text method on a date or a wrong field of a row is an error before the program runs. `bin/linked-ide-helper` writes a file that lets editors complete the properties.
 - `FEATURES.md` lists each feature and how it reads in PHP; `README.md` is the guide. The code of both the guide and this text is run by the tests.
 - `.github/workflows/translations-php.yml`: tests and PHPStan on PHP 8.2 to 8.5. All actions are pinned to commits.
@@ -190,8 +190,7 @@ PHP 8.2 or later; no dependencies.
 
 ### Not in this package yet
 
-- Writing ontologies and whole graphs of shapes to a store (`syncOntologies`, `syncShapeGraphs`).
-- The sync shape by shape works on a store that lets it replace a shape and keep what points to it. The data server does not take that from a client; it answers with 400, and nothing is written.
+- Writing ontologies to a store (`syncOntologies`).
 - The package is not published.
 
 ### Verification
@@ -199,9 +198,9 @@ PHP 8.2 or later; no dependencies.
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `Tests: 1822, Assertions: 3654, Skipped: 8`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
+- PHPUnit: `Tests: 1832, Assertions: 3682, Skipped: 10`, with `1006 cases produce the same JSON, 165 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `175 cases give the same`. The skipped tests are those of the new layers, which the pinned contract has no cases for.
 
-The same tests against the next version of the contract (commit `5f7fbbc`), which has cases for ontologies, answers, the data server, routing, the configuration file and catalogs: 2167 of the 2170 tests pass. The other three fail on what the update of the pin changes: the digest, the rows of `FEATURES.md` for the new features, and the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run.
+The same tests against the next version of the contract (commit `5f7fbbc`), which has cases for ontologies, answers, the data server, routing, the configuration file, the sync of whole graphs and catalogs: 2218 of the 2222 tests pass. One of the others is `store.graphs/other-code`, where the server's code `graph-not-routed` is an ordinary error; here it is a refusal of the graph, as in the next version of the data server. Three fail on what the update of the pin changes: the digest, the rows of `FEATURES.md` for the new features, and the cases of the shape `Sparse`, which give the same hash and Turtle in a separate run.
 
 A run against the contract's reference server: 41 of the 42 cases that it can answer were answered and read. The last, a delete without a shape, is refused here because the server does not list it.
 
@@ -284,6 +283,7 @@ Core writes something for each of these, but not what was asked. The message say
 
 ### Findings about core and the contract
 
+- **SPEC section 32** says that the packages of a sync go in the order of registration. Core sorts them by name, and so does PHP.
 - **`@disallowProperty` has no effect on a property whose nearest declaration states no `maxCount`.** The contract settles it so since 1.10.2, and PHP does the same. A PHP type of one value states a `maxCount` of 1.
 - **Prefixed paths are stored as they are written.** `path: 'ex:name'` becomes `sh:path <ex:name>` in the store and in Turtle, and `sh:targetObjectsOf <ex:name>` in a constraint, which match no data. PHP writes the same; the README tells people to write full IRIs in shapes that they sync.
 - **Case `fixtures.counts/count-by-context-subject`**: its JSON has the id of a context that core's fixture file sets. Neither `ts` nor a note says so; the PHP case sets it.
@@ -369,19 +369,26 @@ Core writes something for each of these, but not what was asked. The message say
 | 63 | Data server | Its address | Only `http` and `https`, without a user or a query | Take any | A token belongs in the header |
 | 64 | Data server | Grouping, `min` and `max` | Always sent; what the server says is shown | Refuse unless `ping` lists them | The server knows what its store can do |
 | 65 | Configuration | Names of stores | Looked up among those that the application gives; never loaded as a class | Load the class of that name | A file must not choose what code runs |
-| 66 | Configuration | The settings for graphs | A warning that they do nothing yet | Pass over them | The sync that uses them is not here yet |
+| 66 | Configuration | The settings for graphs | A warning that nothing reads them there | Pass over them | As in core: where shapes go is said for the process, not for a store |
 | 67 | Catalogs | How a query gets its catalog | From the shape: `Select::of($catalog->get($iri))` | `withShapeCatalog()`, active for a function | Nothing can leak between requests or fibers |
 | 68 | Catalogs | Two catalogs in one query | Refused | The first one counts | Two versions of a shape would be mixed |
 | 69 | Catalogs | Shapes registered at run time | A catalog | `registerRuntimeShape()` | One way, and one that also works in nested data |
 | 70 | Catalogs | A wrong shape in the data | Refused when the catalog is made; a pattern that cannot be used, when it is used | Everything when it is used | One pattern should not make a whole project unreadable |
 | 71 | Tests | The code in the documentation | Run, or compared with the file it is from | Copied by hand | It cannot get out of date |
+| 72 | Syncs | The call | `ShapeGraphs::sync()` for one dataset, `syncRouted()` for all | Functions named as in core | PHP has no modules to put a function in |
+| 73 | Syncs | Where the setting for graphs is read | From the environment when it is first needed; `GraphTargets::set()` goes before it | Only when the application sets it, as in core | In PHP the application is the host that core leaves this to |
+| 74 | Syncs | A package without shapes in `packages` | Refused | Pass over it, as in core | In one graph for all packages, a wrong name drops the shapes of the right one |
+| 75 | Syncs | `dropOrphans` with only the built-in shapes registered | Refused | Drop all | The same rule as for `ShapeSync` |
+| 76 | Syncs | Text of a package from a file it was built with (`turtleFor`) | Always made from the shapes | Take it from the caller | No PHP package is built with one, and the text is the same |
+| 77 | Syncs | A data server that refuses a shape by itself | A `ShapeException` that names the sync to use, with the error of the server | The error of the server alone | "keepIncoming" says nothing to who did not write it |
 
 ### Limits
 
 - A query can be nested 20,000 deep; what is deeper is refused.
 - The helper file was checked for valid PHP and for its content, not in PhpStorm or Intelephense.
 - PHPStan does not know the type of the field that `having()` gives its closure; write it: `fn(NumberExpression $n) => …`.
-- The sync was compared with core's by its queries. Over a data server it was tried, and is refused.
+- The syncs were compared with core's by their queries, and not run against a store that has named graphs. Shape by shape, a data server refuses it.
+- After a sync shape by shape, shapes are left in the default graph. `ShapeGraphs` removes them, but a data server does not take that: the graphs are written, and then it fails, saying so. A program with direct access to the store has to run it once.
 - PHPStan does not know the properties of a shape from a catalog or of one that is looked up by its IRI.
 - A relation to a shape that is kept in another store gives the IRIs of its nodes only; no query goes to two stores for one row.
 - Patterns still differ from JavaScript in this: what a group matched in an earlier round of a repetition stays known; a value is not checked when the pattern has a lookbehind whose length varies, which PCRE cannot run; more steps than `pcre.backtrack_limit` are an error; letters that are newer than the Unicode version of PCRE have no upper case for the flag `i`. With the flag `u`, Node also finds an empty match inside an emoji, and `\p{…}` takes general categories, scripts and ten other properties; any other is refused when the shape is read.

@@ -39,7 +39,7 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
     /** Statuses with which a ping says that there is no data server. */
     private const NOT_THERE = [404, 501, 502, 503, 504];
 
-    private const GRAPH_REFUSALS = ['unsupported-query-kind', 'graph-not-registered', 'graph-name-read-only', 'graph-exists'];
+    private const GRAPH_REFUSALS = ['unsupported-query-kind', 'graph-not-registered', 'graph-name-read-only', 'graph-exists', 'graph-not-routed'];
 
     private readonly string $url;
     private readonly \SensitiveParameterValue $token;

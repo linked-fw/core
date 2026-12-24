@@ -6,6 +6,8 @@ namespace Linked\Tests\Contract;
 
 use Linked\DatasetsConfig;
 use Linked\Exception\DatasetsConfigException;
+use Linked\Exception\ShapeException;
+use Linked\GraphTargets;
 use Linked\Tests\Contract;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -18,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class ConfigTest extends TestCase
 {
-    /** @return iterable<string, array{array<mixed>}> those with a file; the others are about the graphs a sync writes to */
+    /** @return iterable<string, array{array<mixed>}> those with a file */
     public static function files(): iterable
     {
         foreach (Contract::provide('config') as $id => [$case]) {
@@ -46,6 +48,34 @@ final class ConfigTest extends TestCase
         $config = DatasetsConfig::parse($json, $case['env']);
 
         self::assertSame($case['result'] ?? null, $config->toArray());
+    }
+
+    /** @return iterable<string, array{array<mixed>}> */
+    public static function targets(): iterable
+    {
+        foreach (Contract::provide('config') as $id => [$case]) {
+            if ($case === [] || !\array_key_exists('file', $case)) {
+                yield $id => [$case];
+            }
+        }
+    }
+
+    /** @param array{env: array<string, string>, result?: array<string, string>, error?: array{message: string}}|array{} $case */
+    #[Test]
+    #[DataProvider('targets')]
+    public function theEnvironmentSaysWhichGraphsShapesGoTo(array $case): void
+    {
+        if ($case === []) {
+            self::markTestSkipped('The contract of contract.lock.json has no such cases yet.');
+        }
+        if (isset($case['error'])) {
+            $this->expectException(ShapeException::class);
+            $this->expectExceptionMessageMatches('/^' . preg_quote($case['error']['message'], '/') . '$/D');
+        }
+
+        $targets = GraphTargets::fromEnvironment($case['env']);
+
+        self::assertEquals(($case['result'] ?? []) + ['ontologyGraph' => 'package', 'shapeGraph' => 'package'], ['ontologyGraph' => $targets->ontologyGraph, 'shapeGraph' => $targets->shapeGraph]);
     }
 
     /** @param array<mixed> $case */

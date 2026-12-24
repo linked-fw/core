@@ -7,7 +7,7 @@ namespace Linked\Exception;
 /** A dataset does not do what a query on a whole graph asks. */
 final class GraphQueryException extends QueryException
 {
-    /** @param string $errorCode 'unsupported-query-kind', 'graph-not-registered', 'graph-name-read-only' or 'graph-exists' */
+    /** @param string $errorCode 'unsupported-query-kind', 'graph-not-registered', 'graph-name-read-only', 'graph-exists' or 'graph-not-routed' */
     public function __construct(
         string $message,
         public readonly string $errorCode,

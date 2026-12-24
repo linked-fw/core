@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked\Shacl;
 
 use Linked\Dataset;
+use Linked\Exception\RemoteDatasetException;
 use Linked\Exception\ShapeException;
 use Linked\Meta;
 use Linked\Ontology\Graphs;
@@ -14,7 +15,9 @@ use Linked\Shape;
 use Linked\Shapes;
 
 /**
- * Writes the registered shapes to a store, so that others can read them there.
+ * Writes the registered shapes to the default graph of a store, one by one. {@see ShapeGraphs} is the sync to use
+ * first: it writes them as whole graphs, which works through a data server too. This one is for a dataset with
+ * direct access to its store.
  *
  *     ShapeSync::one(Person::class);
  *
@@ -25,8 +28,8 @@ use Linked\Shapes;
  * With each shape goes a hash of what was written, and one that has not changed is not written again. The hash
  * does not notice when something else changed the shape in the store; `force: true` writes it whatever it says.
  *
- * A write first deletes the shape and keeps what points to it (`keepIncoming`). The data server behind
- * {@see RemoteDataset} does not take that delete today: it answers with 400, and nothing is written.
+ * A write first deletes the shape and keeps what points to it (`keepIncoming`). The data server behind a
+ * {@see RemoteDataset} takes that from no client. The error says so, and nothing is written.
  */
 final class ShapeSync
 {
@@ -96,16 +99,32 @@ final class ShapeSync
     {
         $data = ShapeData::of($shape)->complete();
         $create = NodeShape::create([...$data, 'shapeHash' => ShapeHash::ofData($data, $shape->id)])->withId($shape->id);
-        NodeShape::delete($shape->id)->keepingIncoming()->send($dataset);
+        self::deleteKeepingIncoming($shape->id, $dataset);
         $create->send($dataset);
     }
 
+    /** @internal */
+    public static function deleteKeepingIncoming(string $iri, ?Dataset $dataset): void
+    {
+        try {
+            NodeShape::delete($iri)->keepingIncoming()->send($dataset);
+        } catch (RemoteDatasetException $error) {
+            throw \in_array($error->status, [400, 403], true) ? new ShapeException(\sprintf(
+                'A data server lets no client take <%s> out of the default graph and keep what points to it, so that shape is as it was. ShapeGraphs::sync() writes shapes through a data server, as whole graphs. What is in the default graph can only be changed by a program with direct access to the store. The server said: %s',
+                $iri,
+                $error->getMessage(),
+            ), previous: $error) : $error;
+        }
+    }
+
     /**
+     * @internal
+     *
      * @param list<Meta\NodeShape> $shapes
      *
      * @return array<string, string> the hashes in the store, by the IRI of the shape
      */
-    private static function storedHashes(array $shapes, ?Dataset $dataset): array
+    public static function storedHashes(array $shapes, ?Dataset $dataset): array
     {
         if ($shapes === []) {
             return [];

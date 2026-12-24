@@ -52,14 +52,36 @@ final class ExampleTest extends TestCase
         self::assertSame([['Book'], ['Customer']], [self::shapes($books), self::shapes($customers)]);
     }
 
+    #[Test]
+    public function itsShapesGoToBothStoresOnce(): void
+    {
+        [$books, $customers] = [new Server(), new Server()];
+        $environment = ['BOOKS_URL' => $books->url(), 'CUSTOMERS_URL' => $customers->url(), 'LINKED_SHAPE_GRAPH' => ''];
+        [$none, $done] = [['status' => 200, 'body' => '[]'], ['status' => 200, 'body' => '{"graph":"urn:g","changed":true}']];
+        $books->answer($none, $done, $done, $done, $none, $none);
+        $customers->answer($none, $done, $none, $none);
+
+        [$output, $errors, $status] = self::program($environment, 'sync-shapes.php');
+
+        self::assertSame(['', 0], [$errors, $status]);
+        self::assertSame("RemoteDataset {$books->url()}: wrote @_linked/core, bookshop\nRemoteDataset {$customers->url()}: wrote bookshop\n", $output);
+        $graphs = static fn(Server $server) => array_values(array_filter(array_map(static fn(array $request) => preg_match('~"graph_create","graph":"([^"]+)"~', $request['body'], $match) === 1 ? $match[1] : null, $server->requests())));
+        self::assertSame(['https://linked.cm/pkg/core/graph/shapes', 'https://linked.cm/pkg/bookshop/graph/shapes', 'https://bookshop.example/graph/shapes'], $graphs($books));
+        self::assertSame(['https://linked.cm/pkg/bookshop/graph/shapes'], $graphs($customers));
+
+        $customers->answer('closed');
+        $books->answer('closed');
+        self::assertSame(1, self::program($environment, 'sync-shapes.php')[2]);
+    }
+
     /**
      * @param array<string, string> $environment
      *
      * @return array{string, string, int} what it wrote, the errors, and how it ended
      */
-    private static function program(array $environment): array
+    private static function program(array $environment, string $file = 'run.php'): array
     {
-        $program = proc_open([\PHP_BINARY, '-d', 'display_errors=stderr', \dirname(__DIR__) . '/examples/bookshop/run.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, env_vars: [...getenv(), ...$environment]);
+        $program = proc_open([\PHP_BINARY, '-d', 'display_errors=stderr', \dirname(__DIR__) . '/examples/bookshop/' . $file], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, env_vars: [...getenv(), ...$environment]);
         self::assertIsResource($program);
         $output = [(string) stream_get_contents($pipes[1]), (string) stream_get_contents($pipes[2])];
 

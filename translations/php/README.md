@@ -540,33 +540,58 @@ A shape is known to the program once it is used. To list or sync them, all have 
 `Shapes::discover()` takes a directory, `Shapes::register()` names. `discover()` fails when a shape in the directory cannot
 be loaded, so that a sync never takes it for one that is gone.
 
-A sync writes them to a store as SHACL, so that other programs can read them there. It stores a hash with each shape and
-writes only those that changed:
+A sync writes them to a store as SHACL, so that other programs can read them there. Each package has a graph of its own,
+with a hash, and only those that changed are written. Run it when you deploy, as
+[`sync-shapes.php`](examples/bookshop/sync-shapes.php) of the bookshop does:
 
 ```php
-use Linked\Shacl\OrphanScope;
-use Linked\Shacl\ShapeSync;
+// examples/bookshop/sync-shapes.php
+// Run it at every deployment: it writes the shapes that changed to each store that has nodes of them.
+$sync = ShapeGraphs::syncRouted(appGraph: 'https://bookshop.example/graph/shapes', appPackage: 'bookshop');
 
-ShapeSync::one(Book::class);           // true when it was written, false when nothing had changed
+foreach ($sync->targets as ['dataset' => $store, 'result' => $result]) {
+    echo $store, ': wrote ', implode(', ', $result->written) ?: 'nothing', "\n";
+}
+foreach ($sync->failed as ['dataset' => $store, 'error' => $error]) {
+    fwrite(STDERR, "$store: {$error->getMessage()}\n");
+}
+exit($sync->failed === [] ? 0 : 1);
+```
+
+`syncRouted()` follows `LinkedStorage`: the shapes of a package go to every store that has nodes of one of them, and to where shapes
+themselves are kept. A store that fails does not stop the others and throws nothing: look at `failed`. `sync()` writes to
+one store:
+
+```php
+use Linked\Shacl\ShapeGraphs;
+
+$result = ShapeGraphs::sync($dataset, packages: ['bookshop']);
+echo implode(', ', $result->written);
+```
+
+- `appGraph` is a graph for what follows from `contains`: that a chapter has one book. It depends on every shape that is
+  registered, so it belongs to the application and to no package.
+- `LINKED_SHAPE_GRAPH` in the environment, or `GraphTargets::set()`, says where shapes go: `package`, a graph for each package,
+  when it says nothing; the IRI of one graph for all of them; or `default`, the default graph. Every program that shares the store
+  needs the same setting. Shapes that another setting left there are reported, not moved.
+- A sync covers what is registered at that moment, and nothing says so when something is missing. `dropOrphans: true` drops the
+  graphs of all packages that are not registered, so it is only for the one program that registers every package.
+- In one graph for all, `packages` names everything that is to be in it: the others are gone afterwards.
+
+`ShapeSync` writes shapes one by one into the default graph, and keeps what points to each of them. It needs direct access
+to the store. A data server takes that from no client: the error says so, and nothing is written.
+
+```php
+use Linked\Shacl\ShapeSync;
 
 foreach (ShapeSync::all() as $task) {  // reads the store; writes nothing before you run a task
     echo $task->isDelete ? 'delete ' : 'write ', $task->shape, "\n";
     $task->run();
 }
-
-// Also delete what is in the store in the namespaces of your packages, and no longer in the program.
-// Only do this where every shape of those packages is registered.
-$tasks = ShapeSync::all(orphans: OrphanScope::OwnedNamespaces);
 ```
 
-- **The data server of today refuses it.** A write replaces the stored shape and keeps what points to it (`keepIncoming`),
-  and `@_linked/server` does not take that from a client. `RemoteDataset` then throws with the words of the server, and nothing
-  is written. A `Dataset` that has direct access to its store can do it.
-- A sync covers what is registered at that moment, and nothing says so when something is missing. To see it,
-  look at the tasks before you run any: `ShapeSync::all(force: true)` has one for every shape.
-- `OrphanScope::All` deletes every shape that is not registered, so it is only for the one program that
-  writes to a store and registers every shape in it. It is refused while only the shapes that Linked brings itself are
-  registered.
+Its `OrphanScope::OwnedNamespaces` also deletes what is in the store in the namespaces of your packages and no longer
+in the program, and `OrphanScope::All` every shape that is not registered.
 
 Stored shapes are nodes like any other: `Linked\Shacl\NodeShape::select(fn($s) => [$s->name, $s->properties->path])` reads
 them. In tests, `Shapes::with([Book::class], fn() => …)` runs something with only those shapes registered.
