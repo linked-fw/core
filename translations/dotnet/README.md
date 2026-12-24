@@ -322,7 +322,10 @@ The TypeScript library writes the same, so a select is not refused. The conditio
 
 ```csharp
 var ids = new List<NodeId>();
-var found = ids.Count == 0 ? null : Linked<Person>.SelectAll().ForAll(ids);
+if (ids.Count > 0)
+{
+    var found = Linked<Person>.SelectAll().ForAll(ids);
+}
 ```
 
 **A property of a context.** Avoid `p.Name == Node.Context<Person>("user").Name`. The server looks `name` up on the shape you query, not on the shape of the context. When the two differ, it may refuse the query or read another property. Compare nodes instead where you can, `p.Spouse == Node.Context<Person>("user")`, or read the value first.
