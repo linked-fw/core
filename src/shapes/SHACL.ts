@@ -27,6 +27,7 @@ import {
 } from './nodeShapeData.js';
 import {
   inheritedSamePath,
+  nearestInherited,
   overrideWidenings,
   samePathReason,
   valueShapeNarrows,
@@ -781,28 +782,35 @@ export function registerPropertyShape(
   }
   // Not fatal, but the author needs to hear it here rather than from the field tracer.
   warnOnReservedPropertyLabel(propertyShape.label, shape.label, shape.id);
-  const inherited = getPropertyShapeData(shape, propertyShape.label, true);
   const existing = getPropertyShapeData(shape, propertyShape.label, false);
-  if (!existing && inherited) {
-    const listProblem = listOverrideProblem(inherited, propertyShape);
-    if (listProblem) throwOverrideError(shape, propertyShape, listProblem);
-    inheritOmittedConstraints(inherited, propertyShape);
-    validateOverrideTightening(shape, inherited, propertyShape);
-  } else if (!existing) {
-    const other = inheritedSamePath(getSuperShapes(shape), propertyShape);
-    if (other) {
-      throwOverrideError(shape, propertyShape, samePathReason(other));
-    }
+  // A second declaration on one accessor is merged into the first. The merged copy is checked, so
+  // one that is refused leaves the registered property as it was.
+  const declared = existing ? mergeDeclarations(existing, propertyShape) : propertyShape;
+  const ancestors = getSuperShapes(shape);
+  const inherited = nearestInherited(ancestors, propertyShape.label);
+  if (inherited) {
+    const listProblem = listOverrideProblem(inherited, declared);
+    if (listProblem) throwOverrideError(shape, declared, listProblem);
+    inheritOmittedConstraints(inherited, declared);
+    validateOverrideTightening(shape, inherited, declared);
+  } else {
+    const other = inheritedSamePath(ancestors, declared);
+    if (other) throwOverrideError(shape, declared, samePathReason(other));
   }
-  if (existing) {
-    Object.assign(existing, propertyShape);
-    if (inherited) validateOverrideTightening(shape, inherited, existing);
-    return existing;
-  }
+  if (existing) return Object.assign(existing, declared);
   propertyShape.id = childIri(shape.id, propertyShape.label);
   addPropertyShapeData(shape, propertyShape);
   return propertyShape;
 }
+
+/** `later` on top of `first`, with the identity of `first` and what either of them stated. */
+const mergeDeclarations = (first: PropertyShapeData, later: PropertyShapeData): PropertyShapeData => {
+  const merged = {...first, ...later, id: first.id, parentNodeShape: first.parentNodeShape};
+  for (const flag of [EXPLICIT_MIN_COUNT_SYMBOL, EXPLICIT_MAX_COUNT_SYMBOL, EXPLICIT_NODE_KIND_SYMBOL] as const) {
+    if ((first as unknown as ExplicitFlags)[flag]) (merged as unknown as ExplicitFlags)[flag] = true;
+  }
+  return merged;
+};
 
 /**
  * An override inherits every constraint it does not restate: the cardinality and node kind, the
