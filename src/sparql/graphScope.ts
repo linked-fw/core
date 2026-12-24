@@ -247,7 +247,7 @@ class SubjectGraphScoper {
     };
     const nodes = [
       ...[...scope.linked].map(([variable, set]) => [`?${variable}`, set] as const),
-      ...[...(scope.contexts ?? [])].map(([iri, set]) => [`<${iri}>`, set] as const),
+      ...[...(scope.contexts ?? [])].map(([iri, set]) => [contextKey(iri), set] as const),
     ];
     for (const [key, set] of nodes) {
       const one = set.length === 1 ? set[0] : undefined;
@@ -500,12 +500,14 @@ function isTypeCheck(triple: SparqlTriple): boolean {
   return triple.predicate.kind === 'iri' && triple.predicate.value === RDF_TYPE;
 }
 
+const contextKey = (iri: string): string => `@<${iri}>`;
+
 function subjectKey(term: SparqlTerm): string {
   switch (term.kind) {
     case 'variable':
       return `?${term.name}`;
     case 'iri':
-      return `<${term.value}>`;
+      return term.context ? contextKey(term.value) : `<${term.value}>`;
     case 'blank':
       return `_:${term.label}`;
     default:

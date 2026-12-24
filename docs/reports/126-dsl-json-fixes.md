@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 177 suites passed, 19 skipped; 3161 tests passed, 628 skipped, 0 failed (`main`: 162 and
+- `npm test`: 177 suites passed, 19 skipped; 3181 tests passed, 628 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -296,6 +296,21 @@ Numbered as in the review. Each has a test that failed before.
 - 15: a prebuilt condition in a nested quantifier could hold a path of the outermost node; it is refused.
 - 16: an `exists_expr` with `member` keeps a type check joined to its path. The builders write no such form.
 - 17: not changed, see the backlog.
+- 18: `{"@ctx", "@path"}` as the value of a decoded write was read as the context node and written. It is the property now, in both readers.
+  The builders write it only inside a computed value (`user.name.ucase()`), and lowering refused that as a context that is not set.
+- 19: an id given twice in `forAll` or `subjects` doubled a `sum` or an `avg` of an envelope. The ids are read once.
+- 20: two counts in one quantifier of properties with one label (`f.tags`, `f.as(Other).tags`) shared a variable.
+- 21: `["count", 1]` in an envelope failed to compile. It counts one row.
+- 22: `p.bestFriend.hobby.isDefined().equals(false)` left out a node without a best friend, also in a write.
+- 23: an `exists_expr` with `member` keeps a `union` or `optional` beside its path. The builders write no such form.
+- 24: two inline filters, on a `Date` and on its text, were taken for one.
+- 25: the changeset says to upgrade readers with writers.
+- 26: on a store with shape graphs, an update by id of the query context's own node read the context's property in the graph it wrote. With the
+  property in another graph, the old value was deleted and nothing was written. The context is now read in every graph, whether or not it is
+  the target. Updates and deletes by a condition, and of all, did so already.
+- 27: not changed, see the backlog.
+- From the last independent review: `null` in `where`, `targetId` or `ids` no longer counts as absent, and each builder's `fromJSON` checks
+  `op`. `DeleteBuilder.fromJSON` made a delete of an update's envelope.
 - An inline filter on a property with several values also limited a count of that property
   (`p.friends.where((f) => f.nickNames.equals('n1')).select((f) => ({n: f.nickNames.size()}))`). The count is computed apart now.
 
@@ -403,7 +418,7 @@ Seen while fixing; none of them gives a wrong answer that is new.
     `InMemoryDataset` tests each apart. Two `some(…)` on a relation work. The README says what the store does.
 11. A condition on a relation also limits a field that reads the same relation
     (`select((p) => p.friends.name).where((p) => p.friends.name.equals('Moa'))` answers only the friends called Moa). Its negation
-    does not. As on `main`.
+    does not. As on `main`. The same holds for an inline filter and a field on the property it reads. The README says so.
 12. A count inside a quantifier is slow on an engine that evaluates each sub-select on its own (oxigraph). Such an engine needs the
     count joined once outside the EXISTS, which Jena needs the other way round.
 13. `@disallowProperty` on a property the parent requires keeps the parent's `minCount`, so no data conforms. Dropping it would let
@@ -412,3 +427,6 @@ Seen while fixing; none of them gives a wrong answer that is new.
     property optional in the parent.
 14. `forAll([])` on a select, count or ask reads every instance, as on `main`, and the wire has no form for "none of them". An empty list
     should read nobody.
+15. An `exists_expr` whose `member` is the outer node drops every `shape_scan` of that node when its filter needs a property of it. The
+    lowering writes only the query's own type check there, which the query makes outside as well (a cast writes none). A type check of another
+    shape, which only hand-written IR can hold, is lost.

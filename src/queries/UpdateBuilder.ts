@@ -16,7 +16,7 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import {type WhereClause, type WherePath, processWhereClauses} from './SelectQuery.js';
 import type {ExpressionUpdateProxy, ExpressionUpdateResult} from '../expressions/ExpressionMethods.js';
 import {
-  assertMutationTarget,
+  assertMutationOp, assertMutationTarget,
   encodeNodeData,
   decodeNodeDataToRaw,
   type UpdateMutationJSON,
@@ -134,6 +134,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
   static fromJSON(json: UpdateMutationJSON | UpsertMutationJSON): UpdateBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'UpdateBuilder');
+    assertMutationOp(json, 'update', 'upsert');
     assertMutationTarget(json);
     const resolved = resolveShape(json.shape);
     const data = decodeNodeDataToRaw(json.data, resolved.shape) as any;

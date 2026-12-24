@@ -335,12 +335,15 @@ function propertyBlock(triple: SparqlTriple, registry: VariableRegistry): Sparql
  */
 function entityAggregateBlock(expr: IREntityAggregateExpression, registry: VariableRegistry): SparqlAlgebraNode {
   const ids = registry.subjects?.alias === expr.entity ? registry.subjects.iris : undefined;
-  const {values, expression} = aggregatedValues(expr, registry, ids ? {type: 'values', variable: expr.entity, iris: ids} : null);
+  const own = new VariableRegistry();
+  const {values, expression} = aggregatedValues(expr, own, ids ? {type: 'values', variable: expr.entity, iris: ids} : null);
+  registry.include(own);
   return {
     type: 'subselect',
     projection: [expr.entity],
     expressions: [{alias: expr.alias, expression}],
-    inner: values,
+    // A constant reads nothing and has one row.
+    inner: values ?? {type: 'bgp', triples: []},
     groupBy: [expr.entity],
   };
 }
@@ -358,11 +361,14 @@ function memberAggregateBlock(
 ): SparqlAlgebraNode {
   const block = (together: IREntityAggregateExpression[]): SparqlAlgebraNode => {
     let inner = path;
+    // One source of names, so two properties with one label get two variables.
+    const names = new VariableRegistry();
     const expressions = together.map((expr) => {
-      const {values, expression} = aggregatedValues(expr, registry, null);
-      inner = wrapOptional(inner, values);
+      const {values, expression} = aggregatedValues(expr, expr.patterns.length > 0 ? names.scope() : names, null);
+      if (values) inner = wrapOptional(inner, values);
       return {alias: expr.alias, expression};
     });
+    registry.include(names);
     return {type: 'subselect', projection: keys, expressions, inner, groupBy: keys};
   };
   const repeats = ({aggregate}: IREntityAggregateExpression) => aggregate.name === 'sum' || aggregate.name === 'avg';
@@ -371,11 +377,13 @@ function memberAggregateBlock(
     .map(block).reduce((left, right) => joinNodes(left, right));
 }
 
-/** The pattern of the values an aggregate reads, joined to `start`, and the aggregate over them. */
+/**
+ * The pattern of the values an aggregate reads, joined to `start`, and the aggregate over them. `own` names
+ * them; without a pattern, it had them all already or the aggregate reads none.
+ */
 function aggregatedValues(
-  expr: IREntityAggregateExpression, registry: VariableRegistry, start: SparqlAlgebraNode | null,
-): {values: SparqlAlgebraNode; expression: SparqlExpression} {
-  const own = new VariableRegistry();
+  expr: IREntityAggregateExpression, own: VariableRegistry, start: SparqlAlgebraNode | null,
+): {values: SparqlAlgebraNode | null; expression: SparqlExpression} {
   let inner = start;
   const filters: IRExpression[] = [];
   for (const pattern of expr.patterns) {
@@ -394,8 +402,7 @@ function aggregatedValues(
     for (const triple of reads) inner = wrapOptional(inner!, propertyBlock(triple, ofFilters));
     inner = {type: 'filter', expression: convertCondition(filter, ofFilters), inner: inner!};
   }
-  registry.include(own);
-  return {values: inner!, expression: convertExpression(expr.aggregate, own, [])};
+  return {values: inner, expression: convertExpression(expr.aggregate, own, [])};
 }
 
 function bindingKey(alias: string, property: string): string {
@@ -840,7 +847,7 @@ export function selectToAlgebra(
   }
   const registry = new VariableRegistry();
   const subjectIris = query.subjectIds?.length ? query.subjectIds : query.subjectId ? [query.subjectId] : undefined;
-  if (subjectIris && query.root) registry.subjects = {alias: query.root.alias, iris: subjectIris};
+  if (subjectIris && query.root) registry.subjects = {alias: query.root.alias, iris: [...new Set(subjectIris)]};
 
   // A grouped select (`groupBy`): its rows are groups. The root is not projected, GROUP BY is
   // the key variables (not inferred), and HAVING is its group filter.
@@ -1313,7 +1320,7 @@ export function selectToAlgebra(
   if (query.subjectIds && query.subjectIds.length > 0) {
     // Multiple subjects: use VALUES clause for efficient filtering
     algebra = joinNodes(
-      {type: 'values', variable: rootAlias, iris: query.subjectIds},
+      {type: 'values', variable: rootAlias, iris: [...new Set(query.subjectIds)]},
       algebra,
     );
   } else if (query.subjectId) {
@@ -2083,7 +2090,7 @@ function processExpressionForProperties(
       if (!registry.has(ctxKey, expr.property)) {
         const varName = registry.getOrCreate(ctxKey, expr.property);
         const triple = tripleOf(
-          iriTerm(contextIri),
+          {kind: 'iri', value: contextIri, context: true},
           resolvePropertyPredicateTerm(expr.property),
           varTerm(varName),
         );
@@ -2128,7 +2135,7 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
       return new Set([bindingKey(contextAliasKey(resolvedContextIri(expr.contextIri, expr.contextName)), expr.property)]);
     case 'in_expr':
       // The tested value must be bound; an element of the list need not be, as another may match.
-      return requiredBindings(expr.value);
+      return requiredValues(expr.value);
     case 'binary_expr':
       return mergeKeySets(requiredValues(expr.left), requiredValues(expr.right));
     case 'function_expr': {
@@ -2148,9 +2155,10 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
   }
 }
 
-/** The bindings an operand has no value without. What it negates or combines may still be missing. */
+/** The bindings an operand has no value without. What it negates, combines or tests with BOUND may still be missing. */
 const requiredValues = (operand: IRExpression): Set<string> =>
-  operand.kind === 'not_expr' || operand.kind === 'logical_expr' ? new Set() : requiredBindings(operand);
+  operand.kind === 'not_expr' || operand.kind === 'logical_expr' ||
+  (operand.kind === 'function_expr' && operand.name.toUpperCase() === 'BOUND') ? new Set() : requiredBindings(operand);
 
 /** Whether an expression always has a value, whatever its node lacks. */
 function alwaysHasValue(expr: IRExpression): boolean {
@@ -2412,13 +2420,17 @@ function convertExpression(
       const others = traversals.filter((t) => !onPath.has(t.to));
       const inner = registry.scope();
       const aggregates = entityAggregatesIn(filter);
-      const scans = shapeScansOf(expr.pattern);
-      const typed = () => convertExistsPattern({kind: 'join', patterns: scans}, registry);
+      const rest = patternsBesideTraversals(expr.pattern);
+      const typed = (patterns = rest) => convertExistsPattern({kind: 'join', patterns}, registry);
       let node: SparqlAlgebraNode;
       if (path.length > 0) {
         node = {type: 'bgp', triples: path.map(buildTraverseTriple)};
-        if (scans.length > 0) node = joinNodes(node, typed());
-      } else node = aggregates.length === 0 && requiresTripleOf(member, filter, others) ? {type: 'bgp', triples: []} : typed();
+        if (rest.length > 0) node = joinNodes(node, typed());
+      } else {
+        // The type of the member is not asked for beside a triple of its own.
+        const untyped = aggregates.length === 0 && requiresTripleOf(member, filter, others);
+        node = typed(untyped ? rest.filter((p) => p.kind !== 'shape_scan') : rest);
+      }
       if (aggregates.length > 0) {
         node = memberAggregateBlock(aggregates, node, [...path.map((t) => t.from), member], inner);
         for (const {alias} of aggregates) inner.setBlock(alias, node);
@@ -2457,9 +2469,9 @@ function entityAggregatesIn(expr: IRExpression): IREntityAggregateExpression[] {
   }
 }
 
-/** The type checks a condition's pattern holds. */
-const shapeScansOf = (pattern: IRGraphPattern): IRGraphPattern[] =>
-  pattern.kind === 'shape_scan' ? [pattern] : pattern.kind === 'join' ? pattern.patterns.flatMap(shapeScansOf) : [];
+/** What a condition's pattern holds beside those: its type checks, and any `union` or `optional` as it stands. */
+const patternsBesideTraversals = (pattern: IRGraphPattern): IRGraphPattern[] =>
+  pattern.kind === 'traverse' ? [] : pattern.kind === 'join' ? pattern.patterns.flatMap(patternsBesideTraversals) : [pattern];
 
 /** Whether `condition` cannot hold without a triple of `alias` itself, so that its pattern binds it. */
 function requiresTripleOf(alias: string, condition: IRExpression, traversals: readonly IRTraversePattern[]): boolean {
@@ -3286,7 +3298,7 @@ function readsWithSubject(subject: MutationSubjectGraph, set: readonly string[])
  */
 function readLinkedNodesInTheirGraphs(
   plan: SparqlDeleteInsertPlan,
-  query: Parameters<typeof mutationTraversals>[0] & {id?: string},
+  query: Parameters<typeof mutationTraversals>[0],
   subjectAliases: readonly string[],
   options: SparqlCompileOptions | undefined,
 ): SparqlDeleteInsertPlan {
@@ -3296,8 +3308,7 @@ function readLinkedNodesInTheirGraphs(
   const subjectGraph = planSubjectGraph(plan);
   // A query context's node may be of any shape, so it is read wherever the routing writes, as in a select.
   const everywhere = options.routing.allGraphs();
-  const contexts = readsWithSubject(subjectGraph, everywhere) ? []
-    : contextIrisIn(query).filter((iri) => iri !== query.id);
+  const contexts = readsWithSubject(subjectGraph, everywhere) ? [] : contextIrisIn(query);
   const elsewhere = (variable: string): boolean => {
     const set = linked.get(variable);
     return set !== undefined && !readsWithSubject(subjectGraph, set);

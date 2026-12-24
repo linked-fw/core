@@ -860,7 +860,8 @@ describe('EXISTS pattern conversion', () => {
     }
   });
 
-  test('a filtered EXISTS about a member keeps the type check joined to its path', () => {
+  test('a filtered EXISTS about a member keeps what is joined to its path', () => {
+    const typed = (shape: string): any => ({kind: 'shape_scan', shape, alias: 'a1'});
     const sparql = selectToSparql({
       kind: 'select',
       root: {kind: 'shape_scan', shape: P, alias: 'a0'},
@@ -874,13 +875,14 @@ describe('EXISTS pattern conversion', () => {
           patterns: [
             {kind: 'traverse', from: 'a0', to: 'a1', property: `${PROP}hasFriend`},
             {kind: 'shape_scan', shape: Employee.shape.id, alias: 'a1'},
+            {kind: 'union', branches: [typed(P), typed(Employee.shape.id)]},
           ],
         },
         filter: {kind: 'binary_expr', operator: '=', left: {kind: 'property_expr', sourceAlias: 'a1', property: `${PROP}name`}, right: {kind: 'literal_expr', value: 'Moa'}},
       },
       singleResult: false,
     });
-    expect(sparql.slice(sparql.indexOf('EXISTS')).replace(/\s+/g, ' ')).toMatch(/hasFriend> \?a1 \..*\?a1 rdf:type <[^>]*Employee> \./);
+    expect(sparql.slice(sparql.indexOf('EXISTS')).replace(/\s+/g, ' ')).toMatch(/hasFriend> \?a1 \..*\?a1 rdf:type <[^>]*Employee> \..*UNION/);
   });
 
   test('EXISTS with optional pattern produces left_join', () => {

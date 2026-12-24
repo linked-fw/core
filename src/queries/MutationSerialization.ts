@@ -193,10 +193,18 @@ const TARGET_OF_MODE = {
   delete: {ids: 'ids', shapeless: 'ids', all: undefined, where: 'where'},
 } as const;
 
+/** Refuses an envelope of another operation than its reader makes: an update read as a delete would delete what it matches. */
+export function assertMutationOp(json: MutationJSON, ...ops: MutationJSON['op'][]): void {
+  if (!ops.includes(json.op)) {
+    throw new Error(`DSL-JSON with op ${JSON.stringify(json.op)} cannot be read as: ${ops.join(', ')}.`);
+  }
+}
+
 /**
  * Refuses an update, upsert or delete whose mode is unknown, lacks its target, or stands beside a
  * target or filter it does not use. Read by its mode alone, such an envelope would write to more
- * nodes than it says: `{mode: 'all', where: …}` would delete every instance.
+ * nodes than it says: `{mode: 'all', where: …}` would delete every instance. A `null` counts as given: it
+ * can be a filter that got lost.
  */
 export function assertMutationTarget(json: UpdateMutationJSON | UpsertMutationJSON | DeleteMutationJSON): void {
   const modes: Record<string, string | undefined> = TARGET_OF_MODE[json.op];
@@ -205,11 +213,11 @@ export function assertMutationTarget(json: UpdateMutationJSON | UpsertMutationJS
   }
   const given = json as {targetId?: unknown; ids?: unknown; where?: unknown};
   const own = modes[json.mode];
-  if (own && (given[own as keyof typeof given] ?? undefined) === undefined) {
+  if (own && (given[own as keyof typeof given] ?? null) === null) {
     throw new Error(`${json.op} DSL-JSON: mode "${json.mode}" requires "${own}".`);
   }
   for (const member of ['targetId', 'ids', 'where'] as const) {
-    if (member !== own && (given[member] ?? undefined) !== undefined) {
+    if (member !== own && given[member] !== undefined) {
       throw new Error(
         `${json.op} DSL-JSON: mode "${json.mode}" does not use "${member}", and a write that dropped it could ` +
           'reach other nodes than meant.',
@@ -358,7 +366,7 @@ function decodeValueToRawInner(
   if ('@date' in o) return new Date(o['@date'] as string);
   // Rehydration path: preserve the live reference so it re-serializes as a
   // `{@ctx}` marker and resolves at the rebuilt builder's own lowering.
-  if ('@ctx' in o) return new PendingQueryContext(o['@ctx'] as string);
+  if ('@ctx' in o && !('@path' in o)) return new PendingQueryContext(o['@ctx'] as string);
   if ('@id' in o) return {id: o['@id']};
   if ('@list' in o) {
     return (o['@list'] as MutationValueJSON[]).map((i) => decodeValueToRaw(i, currentShape, prop));
@@ -370,7 +378,7 @@ function decodeValueToRawInner(
     if (o['@remove']) mod.remove = (o['@remove'] as string[]).map((id) => ({id}));
     return mod;
   }
-  // A computed-path value (`{@path}`) used as a value.
+  // A path used as a value: `{@path}`, or `{@ctx, @path}` for a property of a query context.
   if ('@path' in o) {
     const {ir, refs} = decodeValueExpr(json as DslJsonValue, requireShapeForExpr(currentShape));
     return new ExpressionNode(ir, refs);

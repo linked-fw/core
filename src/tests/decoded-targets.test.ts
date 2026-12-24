@@ -3,6 +3,9 @@ import {Person} from '../test-helpers/query-fixtures';
 import {OxigraphStore} from '../test-helpers/OxigraphStore';
 import {InMemoryDataset} from '../memory/InMemoryDataset';
 import {fromJSON} from '../queries/fromJSON';
+import {CreateBuilder} from '../queries/CreateBuilder';
+import {DeleteBuilder} from '../queries/DeleteBuilder';
+import {UpdateBuilder} from '../queries/UpdateBuilder';
 import {lower} from '../queries/lower';
 import {lowerMutationJSON} from '../queries/lowerMutationJSON';
 import {getQueryContext, setQueryContext, UnresolvedContextError} from '../queries/QueryContext';
@@ -44,6 +47,27 @@ describe('a decoded write that says more than its mode uses', () => {
     expect(() => lowerMutationJSON(envelope as any)).toThrow(/mode/);
   });
 
+  test.each([
+    ['an update of all, where', {...updateAll, where: null}],
+    ['an update of all, targetId', {...updateAll, targetId: null}],
+    ['an update of one', {...updateAll, mode: 'for', targetId: null}],
+    ['a delete of all, where', {...json(P.delete().all()), where: null}],
+    ['a delete of all, ids', {...json(P.delete().all()), ids: null}],
+    ['a filtered delete', {...remove, where: null}],
+  ] as [string, object][])('a target or filter that is null is refused, not absent: %s', (_name, envelope) => {
+    expect(() => fromJSON(envelope as any)).toThrow(/mode/);
+    expect(() => lowerMutationJSON(envelope as any)).toThrow(/mode/);
+  });
+
+  test('is read by the builder of its own operation only', () => {
+    const create = json(P.create({name: 'x'}));
+    expect(() => DeleteBuilder.fromJSON(update)).toThrow(/op "update" cannot be read as: delete/);
+    expect(() => UpdateBuilder.fromJSON(remove)).toThrow(/op "delete" cannot be read as: update, upsert/);
+    expect(() => CreateBuilder.fromJSON(update)).toThrow(/op "update" cannot be read as: create/);
+    expect(() => UpdateBuilder.fromJSON(create)).toThrow(/op "create"/);
+    expect(() => lowerMutationJSON({...remove, op: 'remove'} as any)).toThrow(/op "remove"/);
+  });
+
   test('every envelope the builders write is taken', () => {
     for (const query of [
       P.update({hobby: 'x'}).for({id}), P.update({hobby: 'x'}).forAll(), P.update({hobby: 'x'}).where(named),
@@ -76,6 +100,34 @@ test('a node with a field of its own named property is a target', () => {
   expect(lower(P.update({hobby: 'x'}).for(node))).toMatchObject({id});
   setQueryContext('reader450', {id}, Person);
   expect(() => P.select().for((getQueryContext('reader450') as any).bestFriend)).toThrow(/is no target/);
+});
+
+describe('a property of a query context as the value of a write', () => {
+  const [ann, bob] = [{id: 'linked://tmp/entities/ann'}, {id: 'linked://tmp/entities/bob'}];
+  const NAME = (Person.shape.propertyShapes.find((s: any) => s.label === 'name') as any).path.id;
+  const written = async (query: any) => {
+    const store = new OxigraphStore();
+    const type = (Person as any).targetClass.id;
+    store.add(ann.id, type, {[NAME]: 'Ann'});
+    store.add(bob.id, type, {[NAME]: 'Bob'});
+    await store.updateQuery(query);
+    return (await store.readQuery(P.select((p: any) => p.name).for(bob)) as any).name;
+  };
+  beforeEach(() => setQueryContext('writer450', ann, Person));
+  const writer = () => getQueryContext('writer450') as any;
+
+  test('is computed, not refused as a context without a value', async () => {
+    expect(await written(P.update(() => ({name: writer().name.ucase()})).for(bob))).toBe('ANN');
+    expect(() => lower(P.update(() => ({name: writer().name.ucase()})).for(bob))).not.toThrow();
+  });
+
+  test('is the property in an envelope, not the context node', async () => {
+    const envelope = {...json(P.update({name: 'x'}).for(bob)), data: {name: {'@ctx': 'writer450', '@path': 'name'}}};
+    expect(json(fromJSON(envelope))).toEqual(envelope);
+    expect(await written(fromJSON(envelope))).toBe('Ann');
+    expect(lowerMutationJSON(envelope)).toEqual(lower(fromJSON(envelope) as any));
+    expect(() => lowerMutationJSON({...envelope, data: {name: {'@ctx': 'unset450', '@path': 'name'}}})).toThrow(UnresolvedContextError);
+  });
 });
 
 const {linkedShape} = linkedPackage('decoded-targets-test');

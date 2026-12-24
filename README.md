@@ -1129,6 +1129,9 @@ does: `p.friends.name.equals('Moa').not()` finds everybody without a friend call
 `p.friends.some((f) => f.name.equals('Moa')).not()` does. Two comparisons on one such path under an
 `and` ask for one value that fits both; write two `some` for a value each.
 
+A field on the filtered path itself holds the fitting values only:
+`p.friends.where((f) => f.nickNames.equals('n1')).select((f) => f.nickNames)` answers just `n1`. A count is not limited.
+
 `p.hobby.neq('Chess')` is a comparison too: it is false for a person without a hobby. A computed
 value in a select (`p.hobby.strlen()`) stays `null` there.
 

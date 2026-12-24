@@ -24,7 +24,7 @@ await Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby
 
 - Breaking: several `.where()` calls must all hold (AND), on a select, count, ask, update and delete. The last one used to win.
 - Breaking: an update or delete refuses a target together with a filter, in either order. One of the two was dropped, and more nodes were written than the code said.
-- Breaking: an update, upsert or delete envelope is refused when its `mode` is missing or unknown, lacks its target, or stands beside a `where`, `targetId` or `ids` the mode does not use. `{mode: 'all', where: …}` deleted every instance.
+- Breaking: an update, upsert or delete envelope is refused when its `mode` is missing or unknown, lacks its target, or stands beside a `where`, `targetId` or `ids` the mode does not use, also when that member is `null`. `{mode: 'all', where: …}` deleted every instance. `CreateBuilder`, `UpdateBuilder` and `DeleteBuilder` `.fromJSON` refuse an envelope of another `op`.
 - Breaking: a path of an outer node inside a callback on a relation (`p.friends.some((f) => f.name.equals(p.name))`) is refused. It was read as the member's own path, so a delete could match far too much. The `orderBy` of a sub-select refuses it too, and a path of several steps or with a filter.
 - Breaking: a comparison with a value the node does not have is false, and its negation is true. `.not()` and `or` keep nodes without the value or the relation, `isNotDefined()` holds behind a missing relation, and `every` fails for a member without the value. Updates and deletes with such a `where` match the same nodes.
 - Breaking: the negation of a comparison on a path with several values (`p.friends.name.equals('Moa').not()`, `p.nickNames.equals('Mo').not()`, also in `every`) holds when none of the values fits. It held when one value did not fit.
@@ -42,6 +42,9 @@ await Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby
 - A count in the callback of `some`, `every` or `none` is computed per node on Jena. An engine that evaluates each sub-select on its own, such as oxigraph, computes it over the whole store for every node: half a minute for 2,000 people with eight friends each.
 - On a store with shape graphs, an update or delete by a property of a query context finds the context's node in any graph, as a select does.
 - A count of a relation or property is not limited by an inline filter that reads the same property, and `oneOf([p.friends.size(), 7])` takes a path or a count in its list.
+- A write can compute a value from a property of a query context (`{name: user.name.ucase()}`); it was refused as a context that is not set. `{"@ctx", "@path"}` as the value of a decoded write is that property; it wrote the context node.
+- `isDefined()` compared with a value (`.isDefined().equals(false)`) holds behind a missing relation.
+- Unchanged: a field on the path a filter reads holds the fitting values only (`p.friends.where((f) => f.nickNames.equals('n1')).select((f) => f.nickNames)` answers `n1`). A count is not limited.
 - `minus` with a condition on a property that is also selected removes the right nodes.
 - A step after `inTransaction(query, txId)` stays in the transaction.
 - A property of a query context is read from the context's shape, also when the query is on another shape, and can be selected as a field.
@@ -52,6 +55,7 @@ await Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby
 - `.for(id)` and `.forAll(…)` after `.for(null)` read the later target. A context that is still unset in `.forAll([…])` or `{remove: […]}` is an `UnresolvedContextError`, not a `null` among the ids.
 - Shape sync and Turtle write prefixed names in a property path as full IRIs, a pattern's flags as `sh:flags`, and `languageIn` and `uniqueLang`. An unknown prefix in a path throws `UnknownPrefixError`.
 - Shape sync checks that it can write a shape before it deletes the stored one, its IRIs included, names the shape it cannot write, and the orphan sweep accepts a store that answers `null`.
-- `SHAPE_HASH_VERSION` 6: every stored shape is rewritten once by the next sync. The wire version stays 1.10, and envelopes of older versions read as before.
+- `SHAPE_HASH_VERSION` 6: every stored shape is rewritten once by the next sync. The wire version stays 1.10, and envelopes of older versions are still accepted, with the answers described above.
+- Upgrade the servers that read envelopes before, or together with, the code that sends them: an older reader accepts a filtered `.size()` and counts the whole relation.
 
 Migration: join conditions that were meant to replace each other into the one you want. On a write, name the node in the condition: `.where((p) => p.equals({id}).and(…))`. Replace an outer path in a callback by a value you already have, or by a query context. Where `.not()` or `every` relied on leaving out nodes without a value, add `.isDefined()`. Load your prefixes (`Prefix.load`) before you sync or build shapes whose paths use them.

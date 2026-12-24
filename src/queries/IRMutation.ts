@@ -31,7 +31,7 @@ import type {
   IRGraphPattern,
   IRTraversalPattern,
 } from './IntermediateRepresentation.js';
-import {createTraversalResolver} from './IRLower.js';
+import {createTraversalResolver, resolveContextRefs} from './IRLower.js';
 import {attachCatalog} from '../utils/ShapeClass.js';
 
 type CreateMutationInput = {
@@ -130,7 +130,7 @@ const toSingleFieldValue = (
         '`Expr.count()`): aggregates are for selects. Compute the value with a select first.',
       );
     }
-    return resolveExpressionRefs(
+    return resolveContextRefs(resolveExpressionRefs(
       value.ir,
       value._refs,
       MUTATION_SUBJECT_ALIAS,
@@ -143,7 +143,7 @@ const toSingleFieldValue = (
             // No collector provided — multi-segment traversals cannot be resolved.
             return MUTATION_SUBJECT_ALIAS;
           },
-    );
+    ));
   }
 
   if (

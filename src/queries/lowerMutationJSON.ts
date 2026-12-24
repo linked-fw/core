@@ -48,7 +48,7 @@ import {isContextRefJSON, resolveContextId} from './ContextRef.js';
 import {assertWireVersion} from './wireVersion.js';
 import {isGraphIri} from './graphQuery.js';
 import {
-  assertMutationTarget,
+  assertMutationOp, assertMutationTarget,
   decodeNodeDataToRaw,
   readKeepIncoming,
   type InboundMutationOptions,
@@ -115,7 +115,8 @@ function decodeValueInner(
   const o = json as Record<string, unknown>;
   if ('@unset' in o) return undefined;
   if ('@date' in o) return new Date(o['@date'] as string) as unknown as PropUpdateValue;
-  if ('@ctx' in o) {
+  // `{@ctx, @path}` is a property of the context, read as a path below.
+  if ('@ctx' in o && !('@path' in o)) {
     // Lowering path: a mutation must hit a concrete node, so resolve the
     // context now and throw if it isn't set.
     const id = resolveContextId(o['@ctx'] as string, true)!;
@@ -210,6 +211,7 @@ export function lowerMutationJSON(
   options?: InboundMutationOptions,
 ): IRCreateQuery | IRUpdateQuery | IRDeleteQuery {
   assertWireVersion(json.v);
+  assertMutationOp(json, 'create', 'update', 'upsert', 'delete');
   if (json.op !== 'create') assertMutationTarget(json);
   switch (json.op) {
     case 'create': {
