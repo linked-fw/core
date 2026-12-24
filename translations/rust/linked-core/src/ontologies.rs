@@ -128,7 +128,7 @@ ontology! {
 
 ontology! {
     /// The terms of this library itself.
-    #[ontology(package = "@_linked/core", name = "core", suggested_prefix = "core")]
+    #[ontology(package = "@_linked/core", name = "core", suggested_prefix = "core", data = ["../data/core.ttl"])]
     pub mod linked_core = "https://linked.cm/ont/core/" {
         Package, OntologyPackage, AssetPackage, ShapeClass, definesShape, module, usesShapeClass,
         editInline, isExtending, contains, dependent, PathNode, displayRank, displayHidden,

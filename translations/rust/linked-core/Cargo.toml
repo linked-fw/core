@@ -15,6 +15,8 @@ exclude = ["tests/contract", "tests/methods.rs", "tests/readme.rs", "tests/refus
 default = ["remote"]
 # `RemoteDataset`, the dataset of a data server. Without it there is no HTTP in the library.
 remote = ["dep:reqwest", "tokio/time"]
+# `sync_ontologies`, which keeps the ontologies of a program in its stores, and the Turtle reader it needs.
+ontology-sync = ["dep:oxrdf", "dep:oxttl"]
 # `From` conversions between `DateTime`/`Date` and the types of these crates.
 chrono = ["dep:chrono"]
 time = ["dep:time"]
@@ -23,6 +25,9 @@ time = ["dep:time"]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 linked-core-derive = { path = "../linked-core-derive", version = "0.1.0" }
 log = "0.4"
+# The terms that `oxttl` reads. The versions go together.
+oxrdf = { version = "0.3", optional = true }
+oxttl = { version = "0.2.6", optional = true }
 regress = { version = "0.10", default-features = false, features = ["std", "utf16"] }
 reqwest = { version = "0.12.23", optional = true, default-features = false, features = ["rustls-tls-native-roots"] }
 serde_json = "1"

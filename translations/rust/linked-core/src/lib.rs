@@ -34,7 +34,7 @@
 //! | name the datasets in a file | [`parse_datasets_config`], [`load_stores`] |
 //! | work with shapes as data | [`registry`], [`ShapeMeta`], [`ShapeData`], [`Turtle`] |
 //! | read shapes at run time | [`ShapeCatalog`], [`dynamic`] |
-//! | keep the shapes of a store up to date | [`ShapeGraphSync`], [`sync`] for each shape by itself |
+//! | keep the shapes and the ontologies of a store up to date | [`ShapeGraphSync`], `OntologyGraphSync` with the feature `ontology-sync`, [`sync`] for each shape by itself |
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 // The derive writes `::linked_core::…`, inside this crate as well.
@@ -58,6 +58,7 @@ pub mod expr;
 mod field_type;
 mod fieldset;
 pub mod graph;
+mod graph_records;
 mod group;
 mod handle;
 mod ignore_case;
@@ -67,6 +68,8 @@ mod meta;
 mod mutation;
 pub mod ontologies;
 mod ontology;
+#[cfg(feature = "ontology-sync")]
+mod ontology_graphs;
 mod package;
 pub mod path;
 mod prefix;
@@ -86,6 +89,8 @@ pub mod shapes;
 mod storage;
 pub mod sync;
 mod transaction;
+#[cfg(feature = "ontology-sync")]
+mod triple_text;
 mod triples;
 mod turtle;
 mod validate;
@@ -112,6 +117,7 @@ pub use expr::Expr;
 pub use field_type::{FieldType, List, ListMember, ValueType};
 pub use fieldset::{nested, FieldItem, FieldItems, FieldSet, Nested};
 pub use graph::{GraphResult, GraphShape};
+pub use graph_records::MovedGraph;
 pub use group::GroupedSelect;
 pub use handle::{Cardinality, Context, Count, Exists, ListProp, Many, Node, One, Optional, Prop, Single};
 pub use iri::{iri, GraphNames, Iri, NodeId, NodeIds};
@@ -125,6 +131,8 @@ pub use ontology::{
     create_name_space, get_registered_ontologies, register_ontologies, suggested_prefixes, DataFile,
     Ontology, SuggestedPrefix,
 };
+#[cfg(feature = "ontology-sync")]
+pub use ontology_graphs::{sync_ontologies, OntologyGraphSync, OntologyGraphsResult, RoutedOntologyGraphs};
 pub use package::Package;
 pub use path::Path;
 pub use prefix::{Prefix, PrefixMap};
@@ -138,9 +146,7 @@ pub use selection::{Card, Field, NodeRow, Selectable, Selection, ShapeRow, SubSe
 pub use serde_json::Value;
 pub use shape::{AsNode, Handle, Queries, Shape};
 pub use shape_data::{PropertyData, ShapeData};
-pub use shape_graphs::{
-    AppGraph, MovedGraph, RoutedShapeGraphs, ShapeGraphRoutes, ShapeGraphSync, ShapeGraphsResult,
-};
+pub use shape_graphs::{AppGraph, RoutedShapeGraphs, ShapeGraphRoutes, ShapeGraphSync, ShapeGraphsResult};
 pub use storage::{LinkedStorage, Storage};
 pub use sync::{Orphans, ShapeSync, SyncTask};
 pub use transaction::{Transaction, TransactionError, TransactionState};

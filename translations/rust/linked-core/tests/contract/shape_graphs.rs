@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use linked_core::shapes::{NodeShape, PropertyShape};
 use linked_core::{
     AppGraph, Dataset, DatasetError, ExecError, GraphQueryCode, GraphQueryError, GraphTarget, MovedGraph,
-    Registry, RoutedShapeGraphs, ShapeGraphSync, ShapeGraphsResult, Storage, Value,
+    OntologyGraph, Registry, RoutedShapeGraphs, ShapeGraphSync, ShapeGraphsResult, Storage, Value,
 };
 use serde_json::json;
 
@@ -16,23 +16,39 @@ use crate::routing::{count_warnings, warnings};
 use crate::shapes::{Part, Section, Topic};
 use crate::support::{block_on, Fake};
 
-fn list(value: &Value) -> Vec<Value> {
+pub fn list(value: &Value) -> Vec<Value> {
     value.as_array().cloned().unwrap_or_default()
 }
 
-fn text(value: &Value) -> &str {
+pub fn text(value: &Value) -> &str {
     value.as_str().unwrap_or_else(|| panic!("no text: {value}"))
+}
+
+/// The JSON with `{token}` for the letters and digits that a trial of a store makes up.
+fn without_token(json: &str) -> String {
+    let is_token = |c: char| c.is_ascii_hexdigit();
+    ["linked-inference-probe-", "inferenceProbe/"].iter().fold(json.to_owned(), |json, marker| {
+        let mut parts = json.split(marker);
+        let first = parts.next().unwrap_or_default().to_owned();
+        parts.fold(first, |out, part| {
+            let end = part.find(|c| !is_token(c)).unwrap_or(part.len());
+            let (token, rest) = part.split_at(end);
+            let token = if token.len() == 20 { "{token}" } else { token };
+            format!("{out}{marker}{token}{rest}")
+        })
+    })
 }
 
 /// What the stores still have to receive, and what was wrong.
 #[derive(Default)]
-struct Script {
-    exchanges: Mutex<std::collections::VecDeque<Value>>,
-    problems: Mutex<Vec<String>>,
+pub struct Script {
+    pub exchanges: Mutex<std::collections::VecDeque<Value>>,
+    pub problems: Mutex<Vec<String>>,
 }
 
 impl Script {
     fn answer(&self, store: &str, method: &str, own: &str) -> Result<Value, DatasetError> {
+        let own = &without_token(own);
         let wanted = self.exchanges.lock().expect("no panic before").pop_front().unwrap_or_default();
         let to = wanted["store"].as_str().unwrap_or(store);
         if (to, wanted["method"].as_str(), wanted["wire"].as_str()) != (store, Some(method), Some(own)) {
@@ -109,13 +125,17 @@ fn of_one(done: &ShapeGraphsResult) -> Value {
     out
 }
 
+pub fn moved(graphs: &[MovedGraph]) -> Value {
+    let json = |moved: &MovedGraph| json!({"dataset": moved.dataset, "package": moved.package, "graph": moved.graph.as_str()});
+    graphs.iter().map(json).collect()
+}
+
+/// The names that a case has for these stores.
+pub fn names(stores: &[Arc<dyn Dataset>]) -> Value {
+    stores.iter().map(|store| store.name()["Store \"".len()..].trim_end_matches('"').to_owned()).collect()
+}
+
 fn of_all(done: &RoutedShapeGraphs) -> Value {
-    let moved = |graphs: &[MovedGraph]| -> Value {
-        let graphs = graphs.iter();
-        graphs
-            .map(|moved| json!({"dataset": moved.dataset, "package": moved.package, "graph": moved.graph.as_str()}))
-            .collect()
-    };
     let stores = done.stores.iter().map(|(name, done)| json!({"dataset": name, "result": of_one(done)}));
     let failed = done.failed.iter().map(|(name, error)| json!({"dataset": name, "error": error.to_string()}));
     json!({
@@ -127,7 +147,7 @@ fn of_all(done: &RoutedShapeGraphs) -> Value {
 }
 
 /// The words of an error are those of the store, or of this library where the store had none.
-fn compare(own: &mut Value, wanted: &mut Value) -> Result<(), String> {
+pub fn compare(own: &mut Value, wanted: &mut Value) -> Result<(), String> {
     let (failed, expected) = (own["failed"].take(), wanted["failed"].take());
     let (failed, expected) = (list(&failed), list(&expected));
     let same = failed.len() == expected.len()
@@ -143,13 +163,13 @@ fn compare(own: &mut Value, wanted: &mut Value) -> Result<(), String> {
     }
 }
 
-struct Stores {
-    script: Arc<Script>,
-    by_name: BTreeMap<String, Arc<dyn Dataset>>,
+pub struct Stores {
+    pub script: Arc<Script>,
+    pub by_name: BTreeMap<String, Arc<dyn Dataset>>,
 }
 
 impl Stores {
-    fn new(case: &Value) -> Self {
+    pub fn new(case: &Value) -> Self {
         let script = Arc::new(Script::default());
         let stores = case["stores"].as_object().expect("stores").iter().map(|(name, store)| {
             let (script, own) = (script.clone(), name.clone());
@@ -161,9 +181,11 @@ impl Stores {
         Stores { by_name: stores.collect(), script: script.clone() }
     }
 
-    fn storage(&self, routed: &Value) -> Storage {
+    pub fn storage(&self, routed: &Value) -> Storage {
         let storage = Storage::default();
-        storage.set_default_dataset(self.by_name[text(&routed["default"])].clone());
+        if let Some(default) = routed["default"].as_str() {
+            storage.set_default_dataset(self.by_name[default].clone());
+        }
         for (name, shapes) in routed["pins"].as_object().expect("pins") {
             let store = self.by_name[name].clone();
             for shape in list(shapes) {
@@ -171,6 +193,7 @@ impl Stores {
                     "Topic" => storage.set_dataset_for_shapes::<Topic>(store.clone()),
                     "Part" => storage.set_dataset_for_shapes::<Part>(store.clone()),
                     "Section" => storage.set_dataset_for_shapes::<Section>(store.clone()),
+                    "OntologyGraph" => storage.set_dataset_for_shapes::<OntologyGraph>(store.clone()),
                     "NodeShape" => storage.set_dataset_for_shapes::<NodeShape>(store.clone()),
                     "PropertyShape" => storage.set_dataset_for_shapes::<PropertyShape>(store.clone()),
                     other => panic!("no shape {other}"),
@@ -186,12 +209,6 @@ fn check(case: &Value) -> Result<(), String> {
     let registry = registry_of(case);
     let storage = case.get("routed").map(|routed| stores.storage(routed));
     if let Some(storage) = &storage {
-        let names = |stores: &[Arc<dyn Dataset>]| -> Value {
-            stores
-                .iter()
-                .map(|store| store.name()["Store \"".len()..].trim_end_matches('"').to_owned())
-                .collect()
-        };
         let routes = registry.sync_shape_graphs().routes(storage);
         let packages: serde_json::Map<_, _> =
             routes.packages.iter().map(|(package, stores)| (package.clone(), names(stores))).collect();

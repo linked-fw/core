@@ -392,4 +392,7 @@ impl Target for Storage {
         }
         Box::pin(self.send(request))
     }
+    fn store_of(&self, shape: &'static ShapeMeta) -> Option<(usize, String)> {
+        self.get_dataset_for_shape_class(shape)?.store_of(shape)
+    }
 }

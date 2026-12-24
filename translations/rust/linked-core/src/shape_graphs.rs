@@ -5,9 +5,12 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::config::{is_of_package, GraphTarget, GraphTargets};
-use crate::dataset::{BoxFuture, Dataset, GraphQueryCode, GraphQueryError, Target};
+use crate::dataset::{BoxFuture, Dataset, GraphQueryCode, Request, Target};
 use crate::error::{Error, Result};
 use crate::graph::{Content, GraphShape};
+use crate::graph_records::{
+    has, in_order, read_records, refused_with, stores_of, warn_of_leftovers, MovedGraph, Places, Records,
+};
 use crate::meta::ShapeMeta;
 use crate::mutation::{Change, Delete};
 use crate::ontologies::{graphs, shacl};
@@ -111,18 +114,6 @@ pub struct RoutedShapeGraphs {
     pub failed: Vec<(String, ExecError)>,
 }
 
-/// The graph of a package in a store that the shapes of the package do not go to.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct MovedGraph {
-    /// The name of the store.
-    pub dataset: String,
-    /// The package.
-    pub package: String,
-    /// The graph.
-    pub graph: Iri,
-}
-
 /// The stores that the shapes go to. [`ShapeGraphSync::routes`] tells.
 #[derive(Clone)]
 #[non_exhaustive]
@@ -142,16 +133,6 @@ impl fmt::Debug for ShapeGraphRoutes {
             .field("app_graph", &names(&self.app_graph))
             .finish()
     }
-}
-
-impl ShapeGraphRoutes {
-    fn of(&self, package: &str) -> &[Arc<dyn Dataset>] {
-        self.packages.iter().find(|(name, _)| name == package).map_or(&[], |(_, stores)| stores)
-    }
-}
-
-fn has(stores: &[Arc<dyn Dataset>], store: &Arc<dyn Dataset>) -> bool {
-    stores.iter().any(|known| same(known, store))
 }
 
 impl ShapeGraphSync {
@@ -257,15 +238,9 @@ impl ShapeGraphSync {
     /// The stores that [`run_routed_on`](Self::run_routed_on) would write to. Nothing without a
     /// default dataset.
     pub fn routes(&self, storage: &Storage) -> ShapeGraphRoutes {
-        let datasets = storage.get_datasets();
         if storage.get_default_dataset().is_none() {
             return ShapeGraphRoutes { packages: Vec::new(), app_graph: Vec::new() };
         }
-        let stores_of = |shapes: &mut dyn Iterator<Item = &'static ShapeMeta>| {
-            let found: Vec<_> =
-                shapes.filter_map(|shape| storage.get_dataset_for_shape_class(shape)).collect();
-            datasets.iter().filter(|store| has(&found, store)).cloned().collect::<Vec<_>>()
-        };
         let shapes = self.registry.shapes();
         let is_of_shapes = |shape: &&'static ShapeMeta| {
             let class = shape.target_class();
@@ -281,12 +256,13 @@ impl ShapeGraphSync {
         };
         let packages = self.registry.packages().into_iter().map(|package| {
             let own = self.registry.package_shapes(package);
-            (package.to_owned(), stores_of(&mut own.into_iter().chain(of_shapes.iter().copied())))
+            (package.to_owned(), stores_of(storage, own.into_iter().chain(of_shapes.iter().copied())))
         });
         ShapeGraphRoutes {
             packages: packages.collect(),
             app_graph: stores_of(
-                &mut shapes.iter().copied().filter(is_owner).chain(of_shapes.iter().copied()),
+                storage,
+                shapes.iter().copied().filter(is_owner).chain(of_shapes.iter().copied()),
             ),
         }
     }
@@ -367,59 +343,19 @@ impl ShapeGraphSync {
         if self.keep_moved || target != GraphTarget::Package {
             return Ok(result);
         }
+        let packages =
+            routes.packages.iter().map(|(name, stores)| (name.as_str(), self.graph_of(name), &stores[..]));
+        let places = Places { packages: packages.collect(), only: self.packages.as_ref() };
         for dataset in synced {
             let is_default = default.as_ref().is_some_and(|default| same(default, dataset));
-            if let Err(error) = self.moved(dataset, is_default, &routes, &mut result).await {
+            if let Err(error) = move_out(&places, dataset, is_default, &mut result).await {
                 if !refused_with(&error, GraphQueryCode::UnsupportedQueryKind) {
                     result.failed.push((dataset.name(), error));
                 }
             }
         }
-        if !result.leftovers.is_empty() {
-            let graphs: Vec<_> = result
-                .leftovers
-                .iter()
-                .map(|left| format!("<{}> ({}) in {}", left.graph, left.package, left.dataset))
-                .collect();
-            log::warn!(
-                "The shapes in these graphs go to another store now, and a sync drops such graphs from the default \
-                 store alone: {}. Drop them by hand once no other app reads them there.",
-                graphs.join("; ")
-            );
-        }
+        warn_of_leftovers("shapes", &result.leftovers);
         Ok(result)
-    }
-
-    /// Finds the graphs of packages that do not go to this store, and drops them from the default
-    /// one.
-    async fn moved(
-        &self,
-        dataset: &Arc<dyn Dataset>,
-        is_default: bool,
-        routes: &ShapeGraphRoutes,
-        result: &mut RoutedShapeGraphs,
-    ) -> Result<(), ExecError> {
-        for (graph, record) in in_order(&read_records(dataset).await?) {
-            let Some(package) = record.package.as_ref().filter(|_| !record.is_shared()) else { continue };
-            let known = routes.packages.iter().any(|(name, _)| name == package);
-            let asked = self.packages.as_ref().is_none_or(|asked| asked.contains(package));
-            let is_its_own = || *graph == self.graph_of(package);
-            if !known || !asked || !is_its_own() || has(routes.of(package), dataset) {
-                continue;
-            }
-            let moved = MovedGraph {
-                dataset: dataset.name(),
-                package: package.clone(),
-                graph: Iri::new(graph.as_str()),
-            };
-            if is_default {
-                ShapesGraph::delete(graph.as_str()).exec_on(dataset).await?;
-                result.pruned.push(moved);
-            } else {
-                result.leftovers.push(moved);
-            }
-        }
-        Ok(())
     }
 
     /// The graph for the shapes of a package, whose IRIs say what the root of the package is.
@@ -449,55 +385,30 @@ impl ShapeGraphSync {
     }
 }
 
-fn refused_with(error: &ExecError, code: GraphQueryCode) -> bool {
-    error.dataset_error::<GraphQueryError>().is_some_and(|refused| refused.code() == code)
+fn records_query() -> Result<Request> {
+    ShapesGraph::select(|graph| (graph.package(), graph.content_hash(), graph.package_hashes())).request()
+}
+
+/// Drops the graphs of packages that do not go to this store when it is the default one.
+async fn move_out(
+    places: &Places<'_>,
+    dataset: &Arc<dyn Dataset>,
+    is_default: bool,
+    result: &mut RoutedShapeGraphs,
+) -> Result<(), ExecError> {
+    for moved in places.moved(dataset, &read_records(dataset, records_query()?).await?) {
+        if is_default {
+            ShapesGraph::delete(moved.graph.as_str()).exec_on(dataset).await?;
+            result.pruned.push(moved);
+        } else {
+            result.leftovers.push(moved);
+        }
+    }
+    Ok(())
 }
 
 fn hash_of(text: &str) -> String {
     sha256::hex(format!("linked-shape-graph/1\n{text}").as_bytes())
-}
-
-/// What the store says of one of its graphs with shapes.
-#[derive(Default)]
-struct Record {
-    package: Option<String>,
-    content_hash: Option<String>,
-    package_hashes: Vec<String>,
-}
-
-impl Record {
-    /// Whether the graph holds the shapes of several packages.
-    fn is_shared(&self) -> bool {
-        !self.package_hashes.is_empty()
-    }
-}
-
-type Records = BTreeMap<String, Record>;
-
-/// In the order of the contract, which is not that of Rust for every text.
-fn in_order(records: &Records) -> Vec<(&String, &Record)> {
-    let mut records: Vec<_> = records.iter().collect();
-    records.sort_by(|(a, _), (b, _)| utf16(a).cmp(utf16(b)));
-    records
-}
-
-async fn read_records<T: Target + ?Sized>(store: &T) -> Result<Records, ExecError> {
-    let query = ShapesGraph::select(|graph| (graph.package(), graph.content_hash(), graph.package_hashes()));
-    let records = rows(store.run(query.request()?).await?)?.into_iter().map(|(id, row)| {
-        let package_hashes = match row.get("packageHashes") {
-            Some(crate::Value::Array(hashes)) => {
-                hashes.iter().filter_map(|hash| hash.as_str().map(str::to_owned)).collect()
-            }
-            _ => text(&row, "packageHashes").into_iter().collect(),
-        };
-        let record = Record {
-            package: text(&row, "package"),
-            content_hash: text(&row, "contentHash"),
-            package_hashes,
-        };
-        (id, record)
-    });
-    Ok(records.collect())
 }
 
 /// One sync of one store.
@@ -511,7 +422,7 @@ struct Run<'a, T: ?Sized> {
 
 impl<T: Target + ?Sized> Run<'_, T> {
     async fn package_graphs(&mut self) -> Result<ShapeGraphsResult, ExecError> {
-        self.records = read_records(self.store).await?;
+        self.records = read_records(self.store, records_query()?).await?;
         self.warn_of_others(&GraphTarget::Package, 0);
         let registry = &self.sync.registry;
         let mut result = ShapeGraphsResult::default();
@@ -632,7 +543,7 @@ impl<T: Target + ?Sized> Run<'_, T> {
 
     /// The shapes of every package in one graph, which is written as a whole.
     async fn shared_graph(&mut self, graph: &str) -> Result<ShapeGraphsResult, ExecError> {
-        self.records = read_records(self.store).await?;
+        self.records = read_records(self.store, records_query()?).await?;
         let registry = &self.sync.registry;
         let mut names = Vec::new();
         let mut hashes = Vec::new();
@@ -707,7 +618,7 @@ impl<T: Target + ?Sized> Run<'_, T> {
     async fn default_graph(&mut self, chosen: bool) -> Result<ShapeGraphsResult, ExecError> {
         if chosen {
             // A store that cannot answer this has no graphs that could be in the wrong place.
-            self.records = read_records(self.store).await.unwrap_or_default();
+            self.records = read_records(self.store, records_query()?).await.unwrap_or_default();
             self.warn_of_others(&GraphTarget::Default, 0);
         }
         let sync = self.sync.registry.sync_shapes();

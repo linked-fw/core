@@ -622,6 +622,12 @@ pub trait Target: Send + Sync {
     /// values. Use it to pass queries on.
     fn run(&self, request: Request) -> BoxFuture<'_, Result<Value, ExecError>>;
 
+    /// Where the store for this shape is, and its name.
+    #[doc(hidden)]
+    fn store_of(&self, _shape: &'static ShapeMeta) -> Option<(usize, String)> {
+        None
+    }
+
     /// Hears of a query whose answer did not fit.
     #[doc(hidden)]
     fn failed(&self, _error: &ExecError) -> BoxFuture<'_, ()> {
@@ -632,6 +638,9 @@ pub trait Target: Send + Sync {
 impl<D: Dataset + ?Sized> Target for D {
     fn run(&self, request: Request) -> BoxFuture<'_, Result<Value, ExecError>> {
         Box::pin(async move { resolve(self, &request).await })
+    }
+    fn store_of(&self, _shape: &'static ShapeMeta) -> Option<(usize, String)> {
+        Some((self.place() as usize, self.name()))
     }
 }
 

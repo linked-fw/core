@@ -12,6 +12,7 @@ mod lock;
 mod matrix;
 mod metadata;
 mod ontologies;
+mod ontology_graphs;
 mod results;
 mod routing;
 mod shape_graphs;
