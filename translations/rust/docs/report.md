@@ -90,14 +90,14 @@ Property 'email' must match /^[^@\s]+@[^@\s]+$/, but was given "no address".
 This is from [`examples/billing`](../examples/billing), which runs from a clean checkout and brings two small servers to talk to: `cd translations/rust && cargo run -p billing-example`.
 
 - **Everything core can ask or write**: selects, sub-selects, computed fields, grouping, counts, creates, updates, upserts, deletes, triples, named graphs, field sets, contexts, and shapes known only at run time.
-- **Ontologies** as modules of constants, with registration, prefixes, and data files that become part of the program.
+- **Ontologies** as modules of constants, with registration, prefixes, and data files that become part of the program. With the feature `ontology-sync` a program keeps them in its stores, a graph for each package.
 - **Routing** as in core: a default dataset, datasets for shapes and those that extend them, transactions, a config file. The same as a value, for tests and tenants.
 - **`RemoteDataset`**, the client of `@_linked/server`, behind a feature that is on by default. It sends nothing twice, follows no redirect and shows no token.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync that gives each store the shapes of its data and writes only what changed, and catalogs of shapes read at run time.
 - One crate to add. No `unsafe`. Rust 1.88 or later.
-- Contract 1.10.5 is pinned. Of its 1,979 cases, 1,897 are covered: all but the 82 for the sync of ontologies. `FEATURES.md` has the list.
+- Contract 1.10.5 is pinned. All of its 1,979 cases are covered. `FEATURES.md` has the list.
 - On purpose, an update or a delete with two targets is refused, and what core would still lose without a word, such as a filter in a nested field set, is an error that says how to write it instead.
-- Not in this change: SPARQL, stores, file storage, live queries, the server side, and the sync of ontologies.
+- Not in this change: SPARQL, stores, file storage, live queries, and the server side.
 
 ## Details
 
@@ -109,9 +109,8 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 | Query cases with JSON | 1,051: 1,048 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
 | Refused query cases | 193: 139 errors of `to_json()`, 52 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
 | Shapes cases | 179: 162 identical, 17 refused (16 at run time, 1 does not compile) |
-| Other layers | results 129, routing 69, store 113, config 52, catalogs 28, ontologies 52 with five marked `untyped`, which a typed language cannot write, and the 31 of `sync` that are about shapes |
-| Not there yet | the sync of ontologies: 49 cases of `sync` and the 33 of `turtle` |
-| Features | 152 of 164 |
+| Other layers | results 129, routing 69, store 113, config 52, catalogs 28, ontologies 52 with five marked `untyped`, which a typed language cannot write, sync 80, turtle 33 with one refused that a library may refuse, a graph in braces |
+| Features | 164 of 164 |
 | Shape metadata | identical for every shape in `shapes.json` and `shapes-layer.json` |
 
 Besides the corpus, an independent reviewer wrote 262 queries and shape checks against shapes of their own, with contract 1.10.4. 207 gave the bytes of core, 19 were refused by both, and 16 do not compile here. 10 were refused here only; core has since learned to write or to refuse most of them. 8 are what core's builder cannot express, listed below, and 2 clear a required property, which core writes for `undefined` and refuses for `null`. None gives other bytes than core. Two of them name a node by a string that is no IRI, `"x"`, which is refused now; they are counted as written with `iri("x")`.
@@ -233,9 +232,19 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 94 | contexts | what the error for a context without a value is | `UnresolvedContextError`, with `context()` and the words of core | an error of the dataset | the program can ask for a login |
 | 95 | shapes | `language_in` and `unique_lang` on a property that is no text | an error of the shape | recorded | they could never hold |
 | 96 | routing | the cases of 1.10.5 say `rolledBack` where a store without transactions keeps a write, and the rule for libraries says failed | the rule. The test lists the five cases by name | the cases | the coordinator of the libraries decided it, and 1.10.6 will say it in the cases |
-| 97 | contract | the 82 cases for the sync of ontologies | listed as `later` in `FEATURES.md`; the suite prints them on each run and allows that word for these features only | leave them out in silence | nobody should take them for done |
+| 97 | contract | the 82 cases for the sync of ontologies, which came later | listed as `later` in `FEATURES.md` until the sync was there; the word is gone with it | leave them out in silence | nobody should have taken them for done |
 | 98 | sync | an IRI that no store takes, `https://example.org/not one`, in a shape | refused before the delete of its task is sent | found by the store, after the delete | the shape would be gone |
 | 99 | catalogs | a shape extends one that the catalog lacks | it has its own properties, a warning in the log, and the store of that parent | refused, as before | contract 1.10.5 routes such shapes |
+| 100 | ontology sync | who reads Turtle | `oxttl`, of the Oxigraph project, behind the feature `ontology-sync`, which is off by default | a reader of our own; the feature on by default | it passes the cases, is maintained, and brings some ten small crates that most programs do not need |
+| 101 | ontology sync | `oxttl` gives nodes without a name labels at random, and the triples of a list in another order than core | labels are numbered over all files. The order stays, and the one case with a list is compared as a set of lines | sort like core | SPEC allows it, and it is the same graph |
+| 102 | ontology sync | a graph in braces in a data file, which core reads by dropping the triples | refused, and the package is left out with a warning | drop them | nothing should be lost without a word, and SPEC allows it |
+| 103 | ontology sync | when a store is tried | once for each store and prepared sync, and only before a write | keep it for the whole program | nothing is global, and an unchanged second run sends nothing of it |
+| 104 | ontology sync | the name of the graph of a package | from the base IRI that its shapes have, and the usual one without shapes. Two packages with one graph are an error | the usual one always | shape graphs are named so. Two packages would replace each other in each run |
+| 105 | ontology sync | `.packages([…])` with a package without ontologies | nothing to do | an error, as for shapes (decision 64) | a case of the contract wants it |
+| 106 | ontology sync | `.packages([…])` with `.drop_unregistered()` | drops nothing | an error, as for shapes | a case of the contract wants it |
+| 107 | ontology sync | the superclasses that core also keeps in memory after a sync | not kept | the same | core needs them for its store in memory, which is not here |
+| 108 | ontology sync | the file of the words of Linked | a copy in `linked-core/data`, and a test that it is that of the contract | include it from the contract | the crate has to hold it when it is published |
+| 109 | ontology sync | case `failures/no-method` | the three reads that come before the first graph query are allowed there | a method that says whether a dataset takes graph queries | here every dataset has the method, and it refuses |
 
 ### Beyond core
 
@@ -269,7 +278,6 @@ Still so in 1.10.5; what was fixed since 1.10.4 is not listed.
 
 ### Left for later
 
-- The sync of ontologies, and reading Turtle, which it needs.
 - A way to drop a shape catalog (decision 82).
 - A sync of whole graphs without `async`. What it sends next depends on each answer; a dataset whose futures are ready at once does it.
 - Names for publishing on crates.io (`publish = false` now).

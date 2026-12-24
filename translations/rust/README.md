@@ -125,6 +125,7 @@ The features:
 | Feature | |
 | --- | --- |
 | `remote` | `RemoteDataset`, the client of a data server. On by default. It brings `reqwest` with `rustls`; with `default-features = false` there is no HTTP in the library. |
+| `ontology-sync` | `sync_ontologies()`, which writes [ontologies to stores](#ontologies-in-a-store). It brings `oxttl`, which reads Turtle. |
 | `chrono`, `time` | conversions between `DateTime`, `Date` and the types of these crates |
 
 ## Names
@@ -819,6 +820,29 @@ for task in plan.into_tasks() {
     }
 }
 ```
+
+## Ontologies in a store
+
+A server finds an invoice as a document when it knows that the one class is below the other, and that is in the data files of an ontology, `data = ["../data/billing.ttl"]`. With the feature `ontology-sync` a program writes the ontologies it registered to its stores when it starts:
+
+```rust
+let done = linked_core::sync_ontologies().run_routed().await?;
+for (store, ontologies) in &done.stores {
+    println!("{store} got the ontologies of {}", ontologies.written.join(", "));
+}
+for (store, error) in &done.failed {
+    eprintln!("{store}: {error}");
+}
+```
+
+Each package gets one named graph, written as a whole when its files changed; the words of Linked itself are among them. An ontology without data files is left out, and so is, with a warning, a package with a file that is not Turtle.
+
+- `run_routed()` goes to the stores of the shapes of the package, to those of shapes with a target class in one of its namespaces, and to the default store, or to the stores of shapes for classes and properties when the app has such shapes. `run()` and `run_on(&dataset)` sync one store.
+- **A trial comes first.** Before its first write to a store, a sync creates two small graphs there, asks whether the class of a node is found through them, and removes them. When it is not, the ontologies are written and a warning says that queries for a class miss the nodes of the classes below it. A sync that finds nothing to write tries nothing. The graphs are named after `DATA_ROOT`, or `.data_root("https://…")`.
+- `LINKED_ONTOLOGY_GRAPH`, or `.target(…)`, says where ontologies belong: `package`, or the IRI of one graph for all. `default` is refused, as no query can replace them there.
+- `.packages([…])` and `.force()` do what they do for shapes. **`.drop_unregistered()` deletes** the graphs of packages whose ontologies this program does not register: it is for the only program that writes ontologies to the store.
+- `run_routed()` drops graphs from the default store whose ontologies go elsewhere now, unless `.keep_moved()` says not to, and lists those in other stores in `done.leftovers`.
+- Two programs that share a store and have different versions of an ontology write its graph in turns, each time they start. That goes for the words of Linked too, so give both the same version of this library.
 
 ## Not included
 

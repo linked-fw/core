@@ -620,6 +620,19 @@ fn shapes_as_text() -> Outcome<String> {
     Ok(turtle)
 }
 
+#[cfg(feature = "ontology-sync")]
+async fn ontologies_in_a_store() -> Outcome {
+    let done = linked_core::sync_ontologies().run_routed().await?;
+    for (store, ontologies) in &done.stores {
+        println!("{store} got the ontologies of {}", ontologies.written.join(", "));
+    }
+    for (store, error) in &done.failed {
+        eprintln!("{store}: {error}");
+    }
+
+    Ok(())
+}
+
 async fn sync() -> Outcome {
     for task in registry::current().sync_shapes().tasks().await? {
         println!("{}", task.shape());

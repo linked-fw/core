@@ -6,7 +6,6 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | --- | --- |
 | `done` | every case gives the JSON of the contract, or is refused where the contract refuses it |
 | `done, 1 n/a` | the same, but for a case that Rust cannot express |
-| `later` | not there yet: the sync of ontologies, and reading Turtle, which only that needs |
 
 ## Layer `dsl`
 
@@ -196,34 +195,32 @@ Each of the 179 cases gives what the contract has, or is refused where the contr
 
 ## Layer `turtle`
 
-Reading data files is the first step of the sync of ontologies.
+Reading data files is the first step of the sync of ontologies, behind the feature `ontology-sync`.
 
 | Feature | Status | How it reads | Tests |
 | --- | --- | --- | --- |
-| `turtle.data` | later | | none yet, 19 |
-| `turtle.blank-nodes` | later | | none yet, 5 |
-| `turtle.other` | later | | none yet, 5 |
-| `turtle.refused` | later | | none yet, 4 |
+| `turtle.data` | done | `ontology! { #[ontology(data = ["words.ttl"])] … }`, `Ontology::new(…).with_data([…])` | `ontology_graphs::data_files_are_read_as_the_contract_says`, 19 |
+| `turtle.blank-nodes` | done | labels are numbered over all files; the triples of a list come in another order | `ontology_graphs::data_files_are_read_as_the_contract_says`, 5 |
+| `turtle.other` | done | a graph in braces is refused, not dropped | `ontology_graphs::data_files_are_read_as_the_contract_says`, 5 |
+| `turtle.refused` | done | a warning, and the package is left out | `ontology_graphs::data_files_are_read_as_the_contract_says`, 4 |
 
 ## Layer `sync`
 
-The syncs of ontologies are not there yet, those of shapes are.
-
 | Feature | Status | How it reads | Tests |
 | --- | --- | --- | --- |
-| `ontology-sync.package` | later | | none yet, 13 |
-| `ontology-sync.orphans` | later | | none yet, 5 |
-| `ontology-sync.shared` | later | | none yet, 6 |
-| `ontology-sync.default` | later | | none yet, 1 |
-| `ontology-sync.other-modes` | later | | none yet, 2 |
-| `ontology-sync.probe` | later | | none yet, 5 |
-| `ontology-sync.failures` | later | | none yet, 9 |
+| `ontology-sync.package` | done | `sync_ontologies().run()`, `.run_on(&store)`, `.packages([…])`, `.force()`; feature `ontology-sync` | `ontology_graphs::ontologies_go_into_graphs_as_the_contract_says`, 13 |
+| `ontology-sync.orphans` | done | `.drop_unregistered()` | `ontology_graphs::ontologies_go_into_graphs_as_the_contract_says`, 5 |
+| `ontology-sync.shared` | done | `.target(GraphTarget::Shared("https://…".into()))`, or `LINKED_ONTOLOGY_GRAPH` | `ontology_graphs::ontologies_go_into_graphs_as_the_contract_says`, 6 |
+| `ontology-sync.default` | done | refused before anything is sent | `ontology_graphs::ontologies_go_into_graphs_as_the_contract_says`, 1 |
+| `ontology-sync.other-modes` | done | a warning | `ontology_graphs::ontologies_go_into_graphs_as_the_contract_says`, 2 |
+| `ontology-sync.probe` | done | before the first write to a store; `.data_root("https://…")` | `ontology_graphs::ontologies_go_into_graphs_as_the_contract_says`, 5 |
+| `ontology-sync.failures` | done | the error of the store. A file is part of the program, so one that is not Turtle stands for one that cannot be read | `ontology_graphs::ontologies_go_into_graphs_as_the_contract_says`, 9 |
 | `shape-graphs.package` | done | `registry.sync_shape_graphs().run_on(&store)`, `.packages([…])`, `.force()`, `.drop_unregistered()` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 8 |
 | `shape-graphs.app` | done | `.app_graph("https://…").app_package("my-app")` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 5 |
 | `shape-graphs.shared` | done | `.target(GraphTarget::Shared("https://…".into()))`, or `LINKED_SHAPE_GRAPH` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 4 |
 | `shape-graphs.default` | done | `.target(GraphTarget::Default)`; by itself for a store without graph queries, `result.fallback` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 3 |
 | `shape-graphs.failures` | done | the error of the store | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 3 |
-| `routed-sync.ontologies` | later | | none yet, 8 |
+| `routed-sync.ontologies` | done | `.run_routed()`, `.run_routed_on(&storage)`, `.routes(&storage)`, `.keep_moved()` | `ontology_graphs::ontologies_go_into_graphs_as_the_contract_says`, 8 |
 | `routed-sync.shapes` | done | `.run_routed()`, `.run_routed_on(&storage)`, `.routes(&storage)` | `shape_graphs::shapes_go_into_graphs_as_the_contract_says`, 8 |
 
 ## Layer `catalogs`
