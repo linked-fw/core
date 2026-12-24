@@ -1,11 +1,13 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Linked.Tests.Fixtures;
 
 namespace Linked.Tests.Contract;
 
 /// <summary>The layer <c>store</c>: what a data server is sent, and what its answers become. The server is a real one, on this machine.</summary>
 [Collection(ProcessCollection.Name)]
-public class StoreTests
+public partial class StoreTests
 {
     static StoreTests() => ContractTests.Prepare();
 
@@ -42,7 +44,7 @@ public class StoreTests
             {
                 Assert.Null(error);
                 Assert.True(
-                    step.TryGetProperty("nothing", out _) ? answer.ValueKind is JsonValueKind.Undefined : JsonElement.DeepEquals(step.GetProperty("value"), answer),
+                    step.TryGetProperty("nothing", out _) ? answer.ValueKind is JsonValueKind.Undefined : JsonNode.DeepEquals(Json(step.GetProperty("value")), JsonNode.Parse(answer.GetRawText())),
                     $"Got {answer}");
             }
 
@@ -112,7 +114,16 @@ public class StoreTests
         answer.TryGetProperty("body", out var body) ? body.GetString() : null,
         answer.TryGetProperty("headers", out var headers)
             ? headers.EnumerateObject().ToDictionary(h => h.Name, h => h.Value.GetString()!.Replace("{base}", url, StringComparison.Ordinal))
-            : null);
+            : null)
+        {
+            Cut = answer.TryGetProperty("cut", out var cut) && cut.GetBoolean(),
+        };
+
+    /// <summary>The store hands on the JSON of the server; that it is read as a date is the matter of <see cref="ResultTests"/>.</summary>
+    private static JsonNode? Json(JsonElement value) => JsonNode.Parse(DateValue().Replace(value.GetRawText(), "{\"__dt\":$1}"));
+
+    [GeneratedRegex("""\{\s*"@type":\s*"xsd:dateTime",\s*"@value":\s*("[^"]*")\s*\}""")]
+    private static partial Regex DateValue();
 
     private static void Same(JsonElement expected, Received? received)
     {

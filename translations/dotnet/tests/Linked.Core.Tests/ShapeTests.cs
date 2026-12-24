@@ -25,6 +25,25 @@ public class ShapeTests
         Assert.Equal(datatype, property.Datatype ?? Xsd.string_);
     }
 
+    [Theory]
+    [InlineData("[Property(\"urn:x:a\", Required = true)] public string[] A { get; set; } = [];", 1, null)]
+    [InlineData("[Property(\"urn:x:a\", Required = true)] public string? A { get; set; }", 1, 1)]
+    [InlineData("[Property(\"urn:x:a\", Required = false)] public string A { get; set; } = \"\";", 0, 1)]
+    [InlineData("[Property(\"urn:x:a\", Required = true, MinCount = 2)] public string[] A { get; set; } = [];", 2, null)]
+    public void Required_wins_over_the_type(string declaration, int least, int? most)
+    {
+        var property = Shapes.Get(Compiled("[Shape] public class Holder : Shape { " + declaration + " }")).Find("a")!;
+        Assert.Equal(least, property.MinCount ?? 0);
+        Assert.Equal(most, property.MaxCount);
+    }
+
+    [Fact]
+    public void Required_and_a_minimum_that_says_otherwise_are_refused() => Assert.Contains(
+        "say one of them",
+        Assert.Throws<ShapeException>(() => Shapes.Get(Compiled(
+            "[Shape] public class Holder : Shape { [Property(\"urn:x:a\", Required = true, MinCount = 0)] public string? A { get; set; } }"))).Message,
+        StringComparison.Ordinal);
+
     [Fact]
     public void Labels_are_camel_case_unless_given()
     {

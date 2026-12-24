@@ -1,0 +1,20 @@
+namespace People.Ontologies;
+
+/// <summary>The ontology of this application itself.</summary>
+[Ontology("billing", SuggestedPrefix = "bill")]
+public static class Billing
+{
+    public const string Namespace = "https://example.org/billing#";
+
+    public const string Invoice = Namespace + "Invoice";
+    public const string InvoiceLine = Namespace + "InvoiceLine";
+
+    public const string number = Namespace + "number";
+    public const string customer = Namespace + "customer";
+    public const string currency = Namespace + "currency";
+    public const string status = Namespace + "status";
+    public const string line = Namespace + "line";
+    public const string product = Namespace + "product";
+    public const string quantity = Namespace + "quantity";
+    public const string unitPrice = Namespace + "unitPrice";
+}

@@ -12,6 +12,9 @@ internal sealed record Received(string Line, IReadOnlyDictionary<string, string>
 /// <summary>What the server does with a request: an answer, or closing the connection when there is none.</summary>
 internal sealed record Reply(int Status, string? Body = null, IReadOnlyDictionary<string, string>? Headers = null, string? Reason = null)
 {
+    /// <summary>Closes the connection before the end of the body.</summary>
+    public bool Cut { get; init; }
+
     /// <summary>Closes the connection without an answer.</summary>
     public static readonly Reply Closed = new(0);
 
@@ -102,11 +105,15 @@ internal sealed class TestServer : IAsyncDisposable
 
                     if (reply.Status != 204)
                     {
-                        head.Append(CultureInfo.InvariantCulture, $"content-length: {body.Length}\r\n");
+                        head.Append(CultureInfo.InvariantCulture, $"content-length: {body.Length + (reply.Cut ? 1 : 0)}\r\n");
                     }
 
                     await stream.WriteAsync(Encoding.Latin1.GetBytes(head.Append("\r\n").ToString()), _stop.Token);
                     await stream.WriteAsync(body, _stop.Token);
+                    if (reply.Cut)
+                    {
+                        return;
+                    }
                 }
             }
             catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException)

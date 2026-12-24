@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Linked.Core/Linked.Core.csproj" />
+    <ProjectReference Include="../../examples/People/People.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

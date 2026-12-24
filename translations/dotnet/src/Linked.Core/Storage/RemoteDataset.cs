@@ -20,6 +20,8 @@ public sealed record UserToken(string Token, string Proof)
 /// <example><c>LinkedStorage.SetDefaultDataset(new RemoteDataset("https://data.example.org", token))</c></example>
 public sealed class RemoteDataset : IDataset
 {
+    private static readonly string[] Always = [QueryFeatures.Ask, QueryFeatures.GroupBy, QueryFeatures.Min, QueryFeatures.Max];
+
     private const int LongestDetail = 1000;
 
     // Shared: connections are pooled per server, and nothing of one dataset is kept in it.
@@ -83,8 +85,11 @@ public sealed class RemoteDataset : IDataset
     public JsonElement? Info { get; private set; }
 
     /// <inheritdoc/>
-    /// <remarks>Asks, and transactions once <see cref="InitAsync"/> has heard from the server that it holds them.</remarks>
-    public IReadOnlyCollection<string> Supports { get; private set; } = [QueryFeatures.Ask];
+    /// <remarks>
+    /// Asks and grouped rows: a server refuses what its own store cannot do, as the query names what it needs. Transactions once
+    /// <see cref="InitAsync"/> has heard from the server that it holds them.
+    /// </remarks>
+    public IReadOnlyCollection<string> Supports { get; private set; } = Always;
 
     /// <summary>
     /// Asks the server whether it is there, and what it can do. A success is remembered, a failure is not. Await it when the program
@@ -129,7 +134,7 @@ public sealed class RemoteDataset : IDataset
         {
             return await PostAsync("graphQuery", query, cancellationToken).ConfigureAwait(false);
         }
-        catch (RemoteDatasetException error) when (error.Code is GraphQueryException.Unsupported or "graph-not-registered" or "graph-name-read-only" or "graph-exists")
+        catch (RemoteDatasetException error) when (error.Code is GraphQueryException.Unsupported or "graph-not-registered" or "graph-name-read-only" or "graph-exists" or "graph-not-routed")
         {
             throw new GraphQueryException(error.Code, error.Message, QueryText.Read(query, "graph"), error);
         }
@@ -168,7 +173,7 @@ public sealed class RemoteDataset : IDataset
         var info = await PostAsync("ping", "", CancellationToken.None).ConfigureAwait(false);
         var holdsTransactions = info.ValueKind == JsonValueKind.Object && info.TryGetProperty("supports", out var list) && list.ValueKind == JsonValueKind.Array
             && list.EnumerateArray().Any(f => f.ValueKind == JsonValueKind.String && f.ValueEquals(QueryFeatures.Transactions));
-        Supports = holdsTransactions ? [QueryFeatures.Ask, QueryFeatures.Transactions] : [QueryFeatures.Ask];
+        Supports = holdsTransactions ? [.. Always, QueryFeatures.Transactions] : Always;
         Info = info.ValueKind == JsonValueKind.Object ? info : JsonSerializer.SerializeToElement(new { });
     }
 
@@ -213,9 +218,11 @@ public sealed class RemoteDataset : IDataset
         }
         catch (Exception error) when (error is HttpRequestException or IOException || (error is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
+            // An answer that breaks off says nothing, whatever its status: a write may have been carried out.
+            var what = response is null ? $"cannot reach the data server at {Url}" : $"the answer of the data server at {Url} broke off";
             response?.Dispose();
             var reason = error is OperationCanceledException ? "no answer in time" : error.Message;
-            throw new RemoteDatasetUnreachableException($"RemoteDataset: cannot reach the data server at {Url} ({method}): {Hide(reason)}", Url, 0, inner: error);
+            throw new RemoteDatasetUnreachableException($"RemoteDataset: {what} ({method}): {Hide(reason)}", Url, 0, inner: error);
         }
         catch
         {

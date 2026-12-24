@@ -34,6 +34,13 @@ public sealed class GroupQuery<TKey, T>
             throw new QueryException("The condition before GroupBy cannot hold an aggregate. Filter the groups after it: .Where(g => g.Count() > 1).");
         }
 
+        var body = key.Body is NewExpression { Members: not null } keys ? keys.Arguments.ToArray() : [key.Body];
+        if (Array.Find(body, part => part.Type != typeof(string) && part.Type.IsAssignableTo(typeof(System.Collections.IEnumerable))) is { } set)
+        {
+            // Read as a set, the key would not fit its answer: a group has one member of it.
+            throw new QueryException($"`{Local.Show(set)}` is a set, and a node is in the group of each of its members: write `{Local.Show(set)}.Each()`.");
+        }
+
         var term = Translator.GroupKey(key, model.Shape);
         foreach (var part in Keys(term))
         {

@@ -89,7 +89,7 @@ public class GraphQueryException : DatasetException
     public const string Unsupported = "unsupported-query-kind";
 
     /// <summary>Creates the exception.</summary>
-    /// <param name="code">Why: <c>unsupported-query-kind</c>, <c>graph-not-registered</c>, <c>graph-name-read-only</c> or <c>graph-exists</c>.</param>
+    /// <param name="code">Why: <c>unsupported-query-kind</c>, <c>graph-not-registered</c>, <c>graph-name-read-only</c>, <c>graph-not-routed</c> or <c>graph-exists</c>.</param>
     /// <param name="message">The same in words.</param>
     /// <param name="graph">The graph the query is about.</param>
     /// <param name="inner">The cause.</param>

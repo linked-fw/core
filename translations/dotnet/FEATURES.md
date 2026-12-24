@@ -8,8 +8,8 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | --- | --- | --- | --- | --- |
 | shape.iri | done | `[assembly: LinkedPackage("my-app")] [Shape("ex:Person", Name = "Person")]` | 3 | `ShapeCases` |
 | shape.options | done | `[Shape("ex:Section", Dependent = true, Closed = true, Description = "…")]` | 0 | `MetadataTests` |
-| shape.cardinality | done | `string Title` · `string? Name` · `IReadOnlyList<string> Tags` | 0 | `MetadataTests` |
-| shape.literal | done | `int? Count` · `DateOnly? Day` · `[Property("ex:code", Datatype = Xsd.Token)]` | 0 | `MetadataTests` |
+| shape.cardinality | done | `string Title` · `[Property("ex:tag", Required = true)] string[] Tags` · `string? Name` · `IReadOnlyList<string> Tags` | 0 | `MetadataTests` |
+| shape.literal | done | `int? Count` · `DateOnly? Day` · `[Property("ex:code", Datatype = Xsd.token)]` | 0 | `MetadataTests` |
 | shape.relation | done | `Person? BestFriend` · `IReadOnlyList<Person> Friends` · `[Property("ex:topic", Class = "ex:Topic")] Shape? Topic` | 0 | `MetadataTests` |
 | shape.node-kind | done | `[Property("ex:source", NodeKind = NodeKind.IriOrLiteral)]` | 0 | `MetadataTests` |
 | shape.owned | done | `[Property("ex:section", Contains = true, SortBy = "ex:position")]` | 0 | `MetadataTests` |
@@ -36,7 +36,7 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | select.sort | done | `OrderBy(p => p.Name).ThenByDescending(p => p.BirthDate)` | 20 | `SelectCases` |
 | select.minus | done | `Minus<Employee>()` · `Minus(p => p.Hobby == "Chess")` · `MinusHaving(p => p.Hobby)` | 12 | `SelectCases` |
 | select.graphs | done | `From("urn:graph:a")` · `From(Graphs.Union)` | 9 | `SelectCases` |
-| select.builder | done | `Linked<Person>.Select("name", "friends.name")` · `Shapes.Open(iri).Select("name")` | 11 | `SelectCases` |
+| select.builder | done | `Person.Select(["name", "friends.name"])` · `Shapes.Open(iri).Select(["name"])` | 11 | `SelectCases` |
 | select.combinations | done | the methods above, in any order | 17 | `SelectCases` |
 | select.list-refusals | done | a.Keywords is selected whole · anything else is refused | 6 | `SelectCases` |
 | transactions | done | `InTransaction("t-1")` | 8 | `SelectCases` |
@@ -52,8 +52,8 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | where.existence | done | `p.Hobby != null` · `p.Hobby == null` | 7 | `WhereCases` |
 | where.terms | done | `Expr.IsIri(p)` · `Expr.IsLiteral(p.Name)` | 7 | `WhereCases` |
 | where.size | done | `p.Friends.Count > 2` | 16 | `WhereCases` |
-| where.special-labels | done | `Select("name")` · `p.Get<string>("name")` | 3 | `WhereCases` |
-| context | done | `p.BestFriend == Node.Context("user")` · `LinkedContext.Set("user", id)` | 34 | `SelectCases` |
+| where.special-labels | done | `Select(["name"])` · `p.Get<string>("name")` | 3 | `WhereCases` |
+| context | done | `p.BestFriend == QueryContext.Get("user")` · `QueryContext.Set("user", id)` | 34 | `SelectCases` |
 | expr.arithmetic | done | `m.Score * 2 + 1` · `Math.Round(m.Rating.Value)` · `Math.Pow(x, 2)` | 18 | `ExpressionCases` |
 | expr.compare | done | `new { IsLong = p.Name.Length > 10 }` | 11 | `ExpressionCases` |
 | expr.string | done | `p.Name.ToUpper()` · `p.Name + "!"` · `p.Name.StartsWith("M")` · `Regex.IsMatch(p.Name, "^m", RegexOptions.IgnoreCase)` | 21 | `ExpressionCases` |
@@ -69,23 +69,23 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | values.strings | done | any string | 10 | `ExpressionCases` |
 | values.dates | done | `DateTime, DateTimeOffset, DateOnly, TimeOnly` | 8 | `ExpressionCases` |
 | values.booleans | done | `true, false` | 2 | `ExpressionCases` |
-| create | done | `Linked<Person>.Create(() => new Person { Name = "Moa" }).WithId("ex:moa")` | 21 + 3 | `MutationCases` |
+| create | done | `Person.Create(() => new Person { Name = "Moa" }).WithId("ex:moa")` | 21 + 3 | `MutationCases` |
 | create.nested | done | `new Person { Pets = new Pet[] { new Dog { GuardDogLevel = 3 } } }` | 15 | `MutationCases` |
 | mutation.lists | done | `Keywords = new[] { "a", "b" }` · `Node.List(["a", "b"])` | 14 | `MutationCases` |
-| update | done | `Linked<Person>.Update(p => new Person { Hobby = null }).For("ex:moa")` | 24 + 2 | `MutationCases` |
+| update | done | `Person.Update(p => new Person { Hobby = null }).For("ex:moa")` | 24 + 2 | `MutationCases` |
 | update.set-change | done | `Friends = p.Friends.Add(jinx).Remove(quinn)` | 10 | `MutationCases` |
 | update.expression | done | `WordCount = a.WordCount + 1` | 10 | `MutationCases` |
 | update.bulk | done | `Update(…).Where(p => p.Hobby == "Chess")` · `Update(…).ForAll()` | 8 | `MutationCases` |
-| upsert | done | `Linked<Person>.Upsert(_ => new Person { Name = "Moa" }).For("ex:moa")` | 6 + 2 | `MutationCases` |
-| delete | done | `Linked<Person>.Delete("ex:moa")` · `DeleteWhere(p => …)` · `DeleteAll()` | 14 + 1 | `MutationCases` |
-| delete.shapeless | done | `Node.Delete("ex:moa")` | 4 + 3 | `MutationCases` |
+| upsert | done | `Person.Upsert(_ => new Person { Name = "Moa" }).For("ex:moa")` | 6 + 2 | `MutationCases` |
+| delete | done | `Person.Delete("ex:moa")` · `DeleteWhere(p => …)` · `DeleteAll()` | 14 + 1 | `MutationCases` |
+| delete.shapeless | done | `Shape.Delete("ex:moa")` | 4 + 3 | `MutationCases` |
 | validation | done | `ToJson() throws ShapeValidationException, with every problem` | 34 | `MutationCases` |
 | validation.patterns | done | `[Property("ex:code", Pattern = @"^\w+$", PatternFlags = "iu")]` | 25 | `MutationCases`, `PatternTests` |
-| count | done | `Linked<Person>.Count()` · `Linked<Person>.Where(p => …).Count()` | 15 | `SelectCases` |
-| ask | done | `Linked<Person>.Exists("ex:moa")` · `Where(p => …).Exists()` · `Node.Exists("ex:moa")` | 12 | `SelectCases` |
-| group-by | done | `All.GroupBy(p => p.Hobby).Where(g => g.Count() > 1).Select(g => new { Hobby = g.Key, N = g.Count() })` | 37 | `GroupCases` |
+| count | done | `Person.Count()` · `Person.Select().Where(p => …).Count()` | 15 | `SelectCases` |
+| ask | done | `Person.Exists("ex:moa")` · `Where(p => …).Exists()` · `Shape.Exists("ex:moa")` | 12 | `SelectCases` |
+| group-by | done | `Person.Select().GroupBy(p => p.Hobby).Where(g => g.Count() > 1).Select(g => new { Hobby = g.Key, N = g.Count() })` | 37 | `GroupCases` |
 | group-by.refusals | done | a row holds keys and aggregates only | 16 + 1 | `GroupCases` |
-| triples | done | `Triples.ForNode("ex:moa").WithPredicate("ex:knows")` · `Graph.Read<DraftGraph>(iri)` | 16 + 1 | `GraphCases` |
+| triples | done | `Triples.ForNode("ex:moa").WithPredicate("ex:knows")` · `Graph.ReadContent<DraftGraph>(iri)` | 16 + 1 | `GraphCases` |
 | triples.terms | done | `Triples.ToNodes(a, b).From(graph)` | 14 + 3 | `GraphCases` |
 | graph-queries | done | `Graph.Create(() => new OntologyGraph { … }).WithContent(GraphContent.Turtle(…))` · `Graph.Drop<DraftGraph>(iri)` | 30 | `GraphCases` |
 | fieldset | done | `FieldSet.For<Person>("name", "friends.name")` · `FieldSet.For<Person>(p => new { p.Name })` | 16 | `FieldSetCases` |
@@ -110,3 +110,16 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | shape-sync.all | done | `dataset.SyncShapesAsync()` · `dataset.PlanShapeSyncAsync()` | 7 | `ShapesLayerCases` |
 | shape-sync.orphans | done | `dataset.SyncShapesAsync(new() { Orphans = OrphanScope.OwnedNamespaces })` | 6 | `ShapesLayerCases` |
 | shape-sync.failures | done | a refusal is a `ShapeException`; what the dataset throws passes through | 13 + 1 | `ShapesLayerCases` |
+
+## Beside the JSON
+
+These parts are held to cases that contract 1.10.4 does not have yet: ontologies, results, routing, stores, configuration and catalogs. The tests read them from the folder `LINKED_CONTRACT_NEXT` names, and from the pinned contract once it has them.
+
+- **Ontologies** (`OntologyTests`): `[Ontology("schema")] static class Schema` · `Schema.name` · `Schema.Ns("jobTitle")` · `Ontology.Register(assembly)` · `Prefix.Load(Ontology.SuggestedPrefixes())`
+- **Results** (`ResultTests`): `await query` · `ExecAsync(cancellationToken)`, typed by the lambda of the select
+- **Routing** (`RoutingTests`): `LinkedStorage.SetDefaultDataset(store)` · `SetDatasetForShapes(store, typeof(Invoice))` · `TransactionAsync(async tx => …)` · `Begin()`
+- **Remote store** (`StoreTests`, `RemoteDatasetTests`): `new RemoteDataset(url, token)`
+- **Configuration** (`ConfigTests`): `DatasetsConfig.Load("linked.datasets.json").LoadStores()`
+- **Catalogs** (`CatalogTests`, `ShapeCatalogTests`): `ShapeCatalog.FromJson(json).Open(iri)` · `ShapeCatalog.With(catalog, …)`
+
+Not there yet: the sync of whole graphs, of ontologies and of shapes, with the graph names of the configuration that belong to it. Nor does the library read a query back from JSON.

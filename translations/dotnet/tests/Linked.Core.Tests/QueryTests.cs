@@ -319,6 +319,13 @@ public class QueryTests
     }
 
     [Fact]
+    public void A_set_as_the_key_of_groups_is_refused()
+    {
+        var error = Assert.Throws<QueryException>(() => Article.Select().GroupBy(a => new { a.Title, a.Topics }));
+        Assert.Contains("write `a.Topics.Each()`", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_key_of_a_group_is_one_value()
     {
         var byFriend = Person.Select().GroupBy(p => p.Friends.Each()).Where(g => g.Key == Entity("p2")).Select(g => new { Friend = g.Key, Count = g.Count() });
@@ -327,7 +334,7 @@ public class QueryTests
         Assert.Contains("""having":{"friends":{"!=":{"@id":"linked://tmp/entities/p2"}}}""", otherFriend.ToJson(), StringComparison.Ordinal);
         var byType = Article.Select().GroupBy(a => a.Types().Each()).Where(g => g.Key == Entity("t")).Select(g => new { Type = g.Key, Count = g.Count() });
         Assert.Contains("""having":{"$type":{"@id":"linked://tmp/entities/t"}}""", byType.ToJson(), StringComparison.Ordinal);
-        var byTopic = Article.Select().GroupBy(a => a.Topics).Where(g => g.Key.Contains(Entity("t"))).Select(g => new { Topic = g.Key, Count = g.Count() });
+        var byTopic = Article.Select().GroupBy(a => a.Topics.Each()).Where(g => g.Key == Entity("t")).Select(g => new { Topic = g.Key, Count = g.Count() });
         Assert.Contains("""having":{"topics":{"@id":"linked://tmp/entities/t"}}""", byTopic.ToJson(), StringComparison.Ordinal);
     }
 

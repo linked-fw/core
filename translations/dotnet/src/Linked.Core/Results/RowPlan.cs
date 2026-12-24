@@ -282,7 +282,7 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
         return found switch
         {
             { Values: [var (value, place)], IsMany: false } => read(value, place),
-            { Values: [] , IsMany: false } => read(default, Place.Answer.Field(source)),
+            { Values: [], IsMany: false } => read(default, Place.Answer.Field(source)),
             _ when type == typeof(object) => found.Values.ConvertAll(v => read(v.Value, v.Place)),
             { Values: [] } => null,
             { Values: [var (value, place), ..] } => found.Values.Count == 1

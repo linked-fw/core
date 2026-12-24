@@ -43,6 +43,6 @@ internal static class Compiler
     private sealed class Isolated : AssemblyLoadContext
     {
         protected override Assembly? Load(AssemblyName assemblyName) =>
-            assemblyName.Name == typeof(Shape).Assembly.GetName().Name ? LoadFromAssemblyPath(typeof(Shape).Assembly.Location) : null;
+            assemblyName.Name is "Linked.Core" or "People" ? LoadFromAssemblyPath(Path.Combine(AppContext.BaseDirectory, assemblyName.Name + ".dll")) : null;
     }
 }

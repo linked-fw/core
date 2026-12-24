@@ -22,6 +22,31 @@ public sealed class RemoteDatasetTests : IDisposable
         LinkedStorage.UnsetDatasetForShape(typeof(Metric));
     }
 
+    [Theory]
+    [InlineData("graph-not-registered")]
+    [InlineData("graph-name-read-only")]
+    [InlineData("graph-exists")]
+    [InlineData("graph-not-routed")]
+    [InlineData("unsupported-query-kind")]
+    public async Task What_a_server_refuses_of_a_graph_is_a_graph_refusal(string code)
+    {
+        await using var server = new TestServer(new Reply(501, $$"""{"error": "not here", "code": "{{code}}"}"""));
+        var error = await Assert.ThrowsAsync<GraphQueryException>(() =>
+            Graph.Drop<DraftGraph>("urn:graph:d").ExecAsync(new RemoteDataset(server.Url)));
+        Assert.Equal(code, error.Code);
+        Assert.Contains("not here", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_grouped_query_the_store_cannot_run_shows_what_the_server_says()
+    {
+        await using var server = new TestServer(new Reply(501, """{"error": "the store has no groupBy", "code": "unsupported-query-feature"}"""));
+        var error = await Assert.ThrowsAsync<RemoteDatasetException>(() =>
+            Person.Select().GroupBy(p => p.Hobby).Select(g => new { g.Key, Count = g.Count() }).ExecAsync(new RemoteDataset(server.Url)));
+        Assert.Equal(("unsupported-query-feature", 501), (error.Code, error.Status));
+        Assert.Contains("the store has no groupBy", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Two_servers_get_their_own_shapes_only()
     {

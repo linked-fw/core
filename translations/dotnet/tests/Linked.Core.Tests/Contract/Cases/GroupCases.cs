@@ -16,10 +16,10 @@ internal static class GroupCases
         ["key-only"] = () => Person.Select().GroupBy(p => p.Hobby).Select(g => new { Hobby = g.Key }),
         ["relation-key"] = () => Person.Select().GroupBy(p => p.BestFriend).Select(g => new { Friend = g.Key, N = g.Count() }),
         ["nested-key"] = () => Person.Select().GroupBy(p => p.BestFriend!.Hobby).Select(g => new { Hobby = g.Key, N = g.Count() }),
-        ["set-key"] = () => Person.Select().GroupBy(p => p.NickNames).Select(g => new { Nick = g.Key, N = g.Count() }),
+        ["set-key"] = () => Person.Select().GroupBy(p => p.NickNames.Each()).Select(g => new { Nick = g.Key, N = g.Count() }),
         ["subject-key"] = () => Person.Select().GroupBy(p => p)
             .Select(g => new { Person = g.Key, N = g.SelectMany(p => p.Friends).Count() }),
-        ["type-key"] = () => Person.Select().GroupBy(p => p.Types()).Select(g => new { Kind = g.Key, N = g.Count() }),
+        ["type-key"] = () => Person.Select().GroupBy(p => p.Types().Each()).Select(g => new { Kind = g.Key, N = g.Count() }),
         ["cast-key"] = () => Person.Select().GroupBy(p => ((Dog)p.FirstPet!).GuardDogLevel)
             .Select(g => new { Level = g.Key, N = g.Count() }),
         ["count-distinct"] = () => Person.Select().GroupBy(p => p.Hobby)

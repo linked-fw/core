@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Linked.Core/Linked.Core.csproj" />
+    <None Update="linked.datasets.json" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="Linked" />
+    <Using Include="Linked.Ontologies" />
+  </ItemGroup>
+</Project>
