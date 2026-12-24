@@ -13,15 +13,17 @@ use Linked\Query\One;
 use Linked\Query\Select;
 use Linked\Query\Update;
 use Linked\Query\Upsert;
+use Linked\Result\DeleteResult;
+use Linked\Result\Row;
 
 /**
  * The base of every shape. A shape is declared once, as a class with attributes, and never instantiated:
  * its typed properties say what its nodes look like, its static methods start queries.
  *
- *     #[LinkedShape(targetClass: 'https://schema.org/Person')]
+ *     #[LinkedShape(targetClass: Schema::Person)]
  *     final class Person extends Shape
  *     {
- *         #[Property(path: 'https://schema.org/name')]
+ *         #[LiteralProperty(path: Schema::name)]
  *         public string $name;
  *     }
  *
@@ -37,7 +39,7 @@ abstract class Shape
      *
      * @param \Closure(One<static>): mixed|FieldSet<static>|null $fields
      *
-     * @return Select<static>
+     * @return Select<static, list<Row<static>>>
      */
     final public static function select(\Closure|FieldSet|null $fields = null): Select
     {
@@ -47,7 +49,7 @@ abstract class Shape
     /**
      * Reads nodes with every property of the shape.
      *
-     * @return Select<static>
+     * @return Select<static, list<Row<static>>>
      */
     final public static function selectAll(): Select
     {
@@ -55,9 +57,9 @@ abstract class Shape
     }
 
     /** How many nodes of the shape there are. */
-    final public static function count(?Dataset $dataset = null): int
+    final public static function count(Dataset|Transaction|null $to = null): int
     {
-        return Select::of(static::class)->count($dataset);
+        return Select::of(static::class)->count($to);
     }
 
     /**
@@ -65,9 +67,9 @@ abstract class Shape
      *
      * @param NodeReference|ContextNode<covariant Shape>|string|null $node
      */
-    final public static function exists(NodeReference|ContextNode|string|null $node, ?Dataset $dataset = null): bool
+    final public static function exists(NodeReference|ContextNode|string|null $node, Dataset|Transaction|null $to = null): bool
     {
-        return Select::of(static::class)->for($node)->exists($dataset);
+        return Select::of(static::class)->for($node)->exists($to);
     }
 
     /**
@@ -75,7 +77,7 @@ abstract class Shape
      *
      * @param array<string, mixed>|\Closure(One<static>): array<string, mixed> $data
      *
-     * @return Create<static>
+     * @return Create<static, Row<static>>
      */
     public static function create(array|\Closure $data): Create
     {
@@ -87,7 +89,7 @@ abstract class Shape
      *
      * @param array<string, mixed>|\Closure(One<static>): array<string, mixed> $data
      *
-     * @return Update<static>
+     * @return Update<static, Row<static>|null>
      */
     public static function update(array|\Closure $data): Update
     {
@@ -111,7 +113,7 @@ abstract class Shape
      *
      * @param NodeReference|ContextNode<covariant Shape>|string ...$nodes
      *
-     * @return Delete<static>
+     * @return Delete<static, DeleteResult>
      */
     public static function delete(NodeReference|ContextNode|string ...$nodes): Delete
     {
@@ -121,7 +123,7 @@ abstract class Shape
     /**
      * Deletes every node of the shape.
      *
-     * @return Delete<static>
+     * @return Delete<static, DeleteResult>
      */
     public static function deleteAll(): Delete
     {
@@ -133,7 +135,7 @@ abstract class Shape
      *
      * @param \Closure(One<static>): Condition $condition
      *
-     * @return Delete<static>
+     * @return Delete<static, DeleteResult>
      */
     public static function deleteWhere(\Closure $condition): Delete
     {

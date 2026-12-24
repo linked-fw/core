@@ -6,11 +6,15 @@ namespace Linked\Query;
 
 use Linked\Dataset;
 use Linked\Exception\QueryException;
+use Linked\Exception\ResultException;
 use Linked\Json\JsonObject;
 use Linked\Meta\Iri;
 use Linked\Meta\NodeShape;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\QueryFeature;
+use Linked\Result\Triple;
+use Linked\Transaction;
 
 /**
  * Reads triples as they are, below any shape: `Triples::forNode($node)`.
@@ -31,7 +35,7 @@ final class Triples extends Query
     private array $graphs = [];
 
     private ?int $limit = null;
-    private ?string $recordClass = null;
+    private ?NodeShape $recordShape = null;
 
     private function __construct() {}
 
@@ -72,7 +76,7 @@ final class Triples extends Query
     {
         $query = new self();
         $query->graphs = GraphNames::of([$graph]);
-        $query->recordClass = $shape->targetClass;
+        $query->recordShape = $shape;
 
         return $query;
     }
@@ -93,7 +97,7 @@ final class Triples extends Query
     /** Only in these graphs. */
     public function from(NodeReference|string ...$graphs): self
     {
-        if ($this->recordClass !== null) {
+        if ($this->recordShape !== null) {
             throw new QueryException('readContent($graph) names its graph already; from() is for reads by node or predicate.');
         }
         $next = clone $this;
@@ -113,32 +117,123 @@ final class Triples extends Query
         return $next;
     }
 
-    /** The answer: the triples. */
-    public function exec(?Dataset $dataset = null): mixed
+    /**
+     * The answer: the triples.
+     *
+     * @return list<Triple>
+     */
+    public function exec(Dataset|Transaction|null $to = null): array
     {
         if ($this->isAboutTerms()) {
             throw new QueryException('A read with a list tells which of its terms occur: use whichExist(). For triples, name one term.');
         }
 
-        return $this->send($dataset);
+        return array_map(Triple::of(...), $this->rows($to));
     }
 
-    /** Which terms of the list occur. */
-    public function whichExist(?Dataset $dataset = null): mixed
+    /**
+     * Which terms of the list occur, by their IRIs, in the order of the list.
+     *
+     * @return list<string>
+     */
+    public function whichExist(Dataset|Transaction|null $to = null): array
     {
         if (!$this->isAboutTerms()) {
             throw new QueryException('whichExist() needs a list: toNode([$a, $b]) or withPredicate([$a, $b]). For one term, use exists().');
         }
 
-        return $this->send($dataset);
+        return $this->existing($this->listed() === [] ? [] : $this->rows($to));
     }
 
     /** Whether there is any such triple. */
-    public function exists(?Dataset $dataset = null): bool
+    public function exists(Dataset|Transaction|null $to = null): bool
     {
-        $answer = $this->isAboutTerms() ? $this->send($dataset) : $this->limit(1)->send($dataset);
+        return $this->isAboutTerms() ? $this->whichExist($to) !== [] : $this->limit(1)->rows($to) !== [];
+    }
 
-        return \is_array($answer) && $answer !== [];
+    /** The shape of the graph's record, for a read of its content; else null: the triples may be anywhere. */
+    public function shape(): ?NodeShape
+    {
+        return $this->recordShape;
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<mixed>
+     */
+    public function sendTo(Dataset $dataset): array
+    {
+        $answer = $dataset->readQuery($this);
+
+        return \is_array($answer) && array_is_list($answer) ? $answer : throw new ResultException(\sprintf('A read of triples is answered with a list. The dataset answered %s.', \is_array($answer) ? 'an object' : get_debug_type($answer)));
+    }
+
+    /** @internal */
+    public function refuseTransaction(): never
+    {
+        throw new QueryException('A read of triples does not run in a transaction. Send it with exec() or exec($dataset).');
+    }
+
+    /**
+     * What two datasets answered, together.
+     *
+     * @internal
+     *
+     * @param list<mixed> $found
+     * @param list<mixed> $more
+     *
+     * @return list<mixed>
+     */
+    public function join(array $found, array $more): array
+    {
+        return \array_slice($this->isAboutTerms() ? $this->existing([...$found, ...$more]) : [...$found, ...$more], 0, $this->limit);
+    }
+
+    /**
+     * Whether another dataset could add nothing.
+     *
+     * @internal
+     *
+     * @param list<mixed> $found
+     */
+    public function isComplete(array $found): bool
+    {
+        return \count($found) === ($this->isAboutTerms() ? \count($this->listed()) : $this->limit);
+    }
+
+    /** @return list<QueryFeature> */
+    protected function needs(): array
+    {
+        return [
+            $this->isAboutTerms() ? QueryFeature::TriplesTerms : QueryFeature::Triples,
+            ...$this->predicate === null && $this->object === null ? [] : [QueryFeature::TriplesPattern],
+        ];
+    }
+
+    /** @return list<mixed> */
+    private function rows(Dataset|Transaction|null $to): array
+    {
+        $answer = $this->send($to);
+        \assert(\is_array($answer) && array_is_list($answer));
+
+        return $answer;
+    }
+
+    /** @return list<string> the terms that were asked about */
+    private function listed(): array
+    {
+        return \is_array($this->predicate) ? $this->predicate : (array) $this->object;
+    }
+
+    /**
+     * @param list<mixed> $found
+     *
+     * @return list<string>
+     */
+    private function existing(array $found): array
+    {
+        return array_values(array_filter($this->listed(), static fn(string $term) => \in_array($term, $found, true)));
     }
 
     /** @internal */
@@ -162,11 +257,11 @@ final class Triples extends Query
             'graphs' => $this->graphs === [] ? null : $this->graphs,
             // Which terms occur is not cut off by a limit.
             'limit' => $isAboutTerms ? null : $this->limit,
-            'recordClass' => $this->recordClass,
+            'recordClass' => $this->recordShape?->targetClass,
         ]);
     }
 
-    private function isAboutTerms(): bool
+    public function isAboutTerms(): bool
     {
         return \is_array($this->predicate) || \is_array($this->object);
     }

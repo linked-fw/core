@@ -11,7 +11,7 @@ final class UnknownPrefixException extends QueryException
         public readonly string $prefix,
         public readonly string $value,
     ) {
-        parent::__construct(\sprintf(
+        parent::__construct($prefix === $value ? \sprintf('"%s" is no IRI and no prefixed name (`ex:%1$s`).', $value) : \sprintf(
             'Unknown prefix "%s" in "%s". Add it with Prefix::add(\'%1$s\', \'https://…\'), or write the full IRI.',
             $prefix,
             $value,

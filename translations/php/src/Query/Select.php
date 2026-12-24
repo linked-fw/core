@@ -17,13 +17,19 @@ use Linked\Model\Selection;
 use Linked\Model\SelectQuery;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\QueryFeature;
+use Linked\Result\Row;
+use Linked\Result\RowReader;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\Transaction;
 
 /**
  * A query for nodes of a shape: `Person::select(fn ($p) => [$p->name, $p->friends->name])`.
  *
  * @template TShape of Shape
+ *
+ * @template-covariant TResult of Row<Shape>|list<Row<Shape>>|null = Row<Shape>|list<Row<Shape>>|null
  */
 final class Select extends Query
 {
@@ -42,10 +48,11 @@ final class Select extends Query
      *
      * @param class-string<T>|NodeShape<T> $shape
      *
-     * @return self<T>
+     * @return self<T, list<Row<T>>>
      */
     public static function of(string|NodeShape $shape): self
     {
+        /** @var self<T, list<Row<T>>> */
         return new self(Members::shape($shape));
     }
 
@@ -56,7 +63,7 @@ final class Select extends Query
      *
      * @param \Closure(One<TShape>): mixed|FieldSet<TShape>|null $fields null is no more than the nodes themselves
      *
-     * @return self<TShape>
+     * @return self<TShape, TResult>
      */
     public function select(\Closure|FieldSet|null $fields = null): self
     {
@@ -70,7 +77,7 @@ final class Select extends Query
     /**
      * Every property of the shape.
      *
-     * @return self<TShape>
+     * @return self<TShape, TResult>
      */
     public function selectAll(): self
     {
@@ -84,7 +91,7 @@ final class Select extends Query
      *
      * @param Select<covariant Shape>|FieldSet<covariant Shape>|class-string<Component> $component
      *
-     * @return self<TShape>
+     * @return self<TShape, TResult>
      */
     public function preload(string $relation, self|FieldSet|string $component): self
     {
@@ -104,7 +111,7 @@ final class Select extends Query
      *
      * @param \Closure(One<TShape>): Condition $condition
      *
-     * @return self<TShape>
+     * @return self<TShape, TResult>
      */
     public function where(\Closure $condition): self
     {
@@ -121,7 +128,7 @@ final class Select extends Query
      *
      * @param class-string<Shape>|\Closure(One<TShape>): mixed $what
      *
-     * @return self<TShape>
+     * @return self<TShape, TResult>
      */
     public function minus(string|\Closure $what): self
     {
@@ -137,7 +144,7 @@ final class Select extends Query
      *
      * @param \Closure(One<TShape>): mixed $keys
      *
-     * @return self<TShape>
+     * @return self<TShape, TResult>
      */
     public function orderBy(\Closure $keys, string $direction = 'ASC'): self
     {
@@ -155,7 +162,7 @@ final class Select extends Query
         });
     }
 
-    /** @return self<TShape> */
+    /** @return self<TShape, TResult> */
     public function limit(int $limit): self
     {
         return $this->with(static function (SelectQuery $query) use ($limit): void {
@@ -163,7 +170,7 @@ final class Select extends Query
         });
     }
 
-    /** @return self<TShape> */
+    /** @return self<TShape, TResult> */
     public function offset(int $offset): self
     {
         return $this->with(static function (SelectQuery $query) use ($offset): void {
@@ -176,12 +183,13 @@ final class Select extends Query
      *
      * @param NodeReference|ContextNode<covariant Shape>|string|null $node null reads nothing and answers null
      *
-     * @return self<TShape>
+     * @return self<TShape, Row<TShape>|null>
      */
     public function for(NodeReference|ContextNode|string|null $node): self
     {
         $subject = $node === null ? null : Ids::of($node);
 
+        // @phpstan-ignore return.type (it is from here on that exec() answers with this)
         return $this->with(static function (SelectQuery $query) use ($subject): void {
             $query->subject = $subject;
             $query->subjects = [];
@@ -196,12 +204,13 @@ final class Select extends Query
      *
      * @param iterable<NodeReference|ContextNode<covariant Shape>|string> $nodes
      *
-     * @return self<TShape>
+     * @return self<TShape, list<Row<TShape>>>
      */
     public function forAll(iterable $nodes = []): self
     {
         $subjects = Ids::each($nodes, 'forAll()');
 
+        // @phpstan-ignore return.type (it is from here on that exec() answers with this)
         return $this->with(static function (SelectQuery $query) use ($subjects): void {
             $query->subject = null;
             $query->subjects = $subjects;
@@ -212,10 +221,11 @@ final class Select extends Query
     /**
      * Only the first node.
      *
-     * @return self<TShape>
+     * @return self<TShape, Row<TShape>|null>
      */
     public function one(): self
     {
+        // @phpstan-ignore return.type (it is from here on that exec() answers with this)
         return $this->with(static function (SelectQuery $query): void {
             $query->limit = 1;
             $query->isOne = true;
@@ -247,21 +257,44 @@ final class Select extends Query
     }
 
     /** How many nodes there are. */
-    public function count(?Dataset $dataset = null): int
+    public function count(Dataset|Transaction|null $to = null): int
     {
-        return $this->toCount()->exec($dataset);
+        return $this->toCount()->exec($to);
     }
 
     /** Whether there is any. */
-    public function exists(?Dataset $dataset = null): bool
+    public function exists(Dataset|Transaction|null $to = null): bool
     {
-        return $this->toAsk()->exec($dataset);
+        return $this->toAsk()->exec($to);
     }
 
-    /** The answer: a list of rows, or for one node its row or null. For null, or a context without a value, nothing is sent. */
-    public function exec(?Dataset $dataset = null): mixed
+    /**
+     * The answer: a list of rows, or for one node its row or null. For null, or a context without a value, nothing is sent.
+     *
+     * @return TResult
+     */
+    public function exec(Dataset|Transaction|null $to = null): Row|array|null
     {
-        return $this->query->hasNoSubject() ? null : $this->send($dataset);
+        // @phpstan-ignore return.type (TResult says which of the three it is)
+        return $this->query->hasNoSubject() ? null : RowReader::select($this->query, $this->send($to));
+    }
+
+    /**
+     * @internal
+     *
+     * @template T of Shape
+     *
+     * @param NodeShape<T> $shape
+     *
+     * @return self<T>
+     */
+    public static function ofQuery(NodeShape $shape, SelectQuery $query): self
+    {
+        /** @var self<T, list<Row<T>>> $select */
+        $select = new self($shape);
+        $select->query = $query;
+
+        return $select;
     }
 
     /**
@@ -272,6 +305,23 @@ final class Select extends Query
     public function selection(): Selection
     {
         return new Selection($this->shape, $this->query->fields ?? []);
+    }
+
+    public function shape(): NodeShape
+    {
+        return $this->shape;
+    }
+
+    /** @internal */
+    public function sendTo(Dataset $dataset): mixed
+    {
+        return $dataset->readQuery($this);
+    }
+
+    /** @return list<QueryFeature> */
+    protected function needs(): array
+    {
+        return SelectEncoder::features($this->query);
     }
 
     /** @internal */

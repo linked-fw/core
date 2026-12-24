@@ -23,6 +23,7 @@ final class InferenceTest extends TypeInferenceTestCase
     {
         yield from self::gatherAssertTypes(__DIR__ . '/data/queries.php');
         yield from self::gatherAssertTypes(__DIR__ . '/data/mistakes.php');
+        yield from self::gatherAssertTypes(__DIR__ . '/data/results.php');
     }
 
     public static function getAdditionalConfigFiles(): array

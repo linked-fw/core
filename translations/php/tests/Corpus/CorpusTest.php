@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Linked\Tests\Corpus;
 
-use Linked\Dataset;
 use Linked\Exception\LinkedException;
 use Linked\Query\FieldSet;
 use Linked\Query\Query;
 use Linked\Query\QueryContext;
+use Linked\Testing\RecordingDataset;
 use Linked\Tests\Contract;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -32,8 +32,8 @@ final class CorpusTest extends TestCase
     #[Test]
     public function every_case_is_written_down_once(): void
     {
-        $written = array_keys(self::written('cases'));
-        $refused = array_keys(self::written('refused'));
+        $written = array_keys(Queries::written('cases'));
+        $refused = array_keys(Queries::written('refused'));
         $notExpressible = array_keys(self::notExpressible());
         $expected = array_filter(self::contract(), static fn(array $case) => isset($case['wire']));
         $errors = array_filter(self::contract(), static fn(array $case) => isset($case['error']));
@@ -97,7 +97,7 @@ final class CorpusTest extends TestCase
     /** @return iterable<string, array{string, \Closure(): mixed}> */
     public static function queries(): iterable
     {
-        foreach (self::written('cases') as $id => $query) {
+        foreach (Queries::written('cases') as $id => $query) {
             yield $id => [$id, $query];
         }
     }
@@ -105,7 +105,7 @@ final class CorpusTest extends TestCase
     /** @return iterable<string, array{string, \Closure(): mixed}> */
     public static function refusals(): iterable
     {
-        foreach (self::written('refused') as $id => $query) {
+        foreach (Queries::written('refused') as $id => $query) {
             yield $id => [$id, $query];
         }
     }
@@ -119,39 +119,10 @@ final class CorpusTest extends TestCase
         if (!$query instanceof \Closure) {
             throw new \UnexpectedValueException('A case gives a query, a field set or a call that sends one; this is ' . get_debug_type($query));
         }
-        $dataset = new class implements Dataset {
-            public string $sent = '';
-
-            public function send(string $query): string
-            {
-                $this->sent = $query;
-
-                return match (true) {
-                    str_contains($query, '"op":"ask"') => 'true',
-                    str_contains($query, '"op":"count"') => '1',
-                    default => 'null',
-                };
-            }
-        };
+        $dataset = new RecordingDataset();
         $query($dataset);
 
-        return $dataset->sent;
-    }
-
-    /** @return array<string, \Closure(): mixed> by the id of the case */
-    private static function written(string $directory): array
-    {
-        $cases = [];
-        foreach (glob(__DIR__ . '/' . $directory . '/*.php') ?: [] as $file) {
-            $queries = require $file;
-            \assert(\is_array($queries));
-            foreach ($queries as $name => $query) {
-                \assert($query instanceof \Closure);
-                $cases[basename($file, '.php') . '/' . $name] = $query;
-            }
-        }
-
-        return $cases;
+        return $dataset->sent[0];
     }
 
     /** @return array<string, string> the reason, by the id of the case */
@@ -171,19 +142,10 @@ final class CorpusTest extends TestCase
     /** @return array<string, ContractCase> by id */
     private static function contract(): array
     {
+        /** @var array<string, ContractCase>|null $cases */
         static $cases = null;
-        if ($cases === null) {
-            $cases = [];
-            foreach (glob(Contract::directory() . '/cases/dsl/*.json') ?: [] as $file) {
-                /** @var array{cases: list<ContractCase>} $data */
-                $data = Contract::read('cases/dsl/' . basename($file));
-                foreach ($data['cases'] as $case) {
-                    $cases[$case['id']] = $case;
-                }
-            }
-        }
 
-        /** @var array<string, ContractCase> $cases */
-        return $cases;
+        /** @var array<string, ContractCase> */
+        return $cases ??= array_column(Contract::cases('dsl'), null, 'id');
     }
 }

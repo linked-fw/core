@@ -27,7 +27,7 @@ final class Prefix
     /**
      * Makes these the prefixes, instead of those there were.
      *
-     * @param array<string, string> $prefixes namespace IRIs by prefix
+     * @param array<string, string> $prefixes namespace IRIs by prefix, checked here for those read from a file
      */
     public static function load(array $prefixes): void
     {
@@ -35,8 +35,9 @@ final class Prefix
             if (preg_match(self::PREFIX, (string) $prefix) !== 1) {
                 throw new QueryException(\sprintf('Prefix::load(): "%s" is no prefix that SPARQL and Turtle can write.', $prefix));
             }
-            if ($namespace === '') {
-                throw new QueryException(\sprintf('Prefix::load(): the namespace of "%s" is empty.', $prefix));
+            // @phpstan-ignore function.alreadyNarrowedType (what a file says is not what the type says)
+            if (!\is_string($namespace) || $namespace === '') {
+                throw new QueryException(\sprintf('Prefix::load(): the namespace of "%s" has to be an IRI.', $prefix));
             }
         }
         self::$namespaces = $prefixes;
@@ -77,7 +78,7 @@ final class Prefix
         }
         [$prefix, $local] = self::split($name);
         if ($prefix === null) {
-            throw new QueryException(\sprintf('"%s" is no IRI and no prefixed name (`ex:%s`).', $name, $name));
+            throw new UnknownPrefixException($name, $name);
         }
         if (self::$toleratesUnknown && !isset(self::$namespaces[$prefix])) {
             return $name;

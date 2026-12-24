@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Dataset;
-use Linked\Datasets;
+use Linked\Dispatch;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Json\JsonWriter;
+use Linked\LinkedStorage;
+use Linked\Meta\NodeShape;
+use Linked\QueryFeature;
+use Linked\Transaction;
 
 /**
  * Anything that can be written as DSL-JSON and sent. No method changes a query: each gives a new one.
@@ -51,15 +55,68 @@ abstract class Query implements \IteratorAggregate
     /** @internal */
     abstract protected function encode(): JsonObject;
 
-    /** Sends the query and gives the decoded answer. */
-    final protected function send(?Dataset $dataset): mixed
+    /** The shape it is about, which says where it goes; null when it is about nodes of any shape. */
+    abstract public function shape(): ?NodeShape;
+
+    /**
+     * What a dataset has to support to answer it.
+     *
+     * @internal
+     *
+     * @return list<QueryFeature>
+     */
+    final public function features(): array
     {
-        $answer = ($dataset ?? Datasets::default())->send($this->toJson());
-        try {
-            return json_decode($answer, true, flags: \JSON_THROW_ON_ERROR);
-        } catch (\JsonException $error) {
-            throw new QueryException(\sprintf('The dataset did not answer with JSON (%s).', $error->getMessage()), previous: $error);
+        return [...$this->needs(), ...($this->transaction === null ? [] : [QueryFeature::Transactions])];
+    }
+
+    /** Sends the query and gives its answer: to where its shape is stored, or to the dataset or transaction given. */
+    abstract public function exec(Dataset|Transaction|null $to = null): mixed;
+
+    /**
+     * Calls the method of the dataset that is for this kind of query. {@see Dispatch} checks before
+     * whether the dataset supports it.
+     *
+     * @internal
+     */
+    abstract public function sendTo(Dataset $dataset): mixed;
+
+    /**
+     * Throws for a query that cannot run in a transaction, or runs in one already.
+     *
+     * @internal
+     */
+    public function refuseTransaction(): void
+    {
+        if ($this->transaction !== null) {
+            throw new QueryException(\sprintf('This query runs in transaction "%s" already; it cannot run in this one as well.', $this->transaction));
         }
+    }
+
+    /** @return list<QueryFeature> */
+    protected function needs(): array
+    {
+        return [];
+    }
+
+    /**
+     * Sends the query and gives the decoded answer as it is.
+     *
+     * @internal use `exec()`, which reads it
+     */
+    final public function send(Dataset|Transaction|null $to): mixed
+    {
+        return match (true) {
+            $to instanceof Transaction => $to->send($this),
+            $to instanceof Dataset => Dispatch::to($to, $this),
+            default => LinkedStorage::send($this),
+        };
+    }
+
+    /** Another query, in the transaction that this one is in. */
+    final protected function sharingTransaction(self $query): self
+    {
+        return $this->transaction === null ? $query : $query->inTransaction($this->transaction);
     }
 
     /** A step or a query made from this one would run outside the transaction in core. */

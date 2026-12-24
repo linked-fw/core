@@ -1,0 +1,329 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Tests\Http;
+
+use Linked\Exception\QueryException;
+use Linked\Exception\RemoteDatasetException;
+use Linked\Exception\RemoteDatasetUnauthorizedException;
+use Linked\Exception\RemoteDatasetUnreachableException;
+use Linked\Exception\ResultException;
+use Linked\Http\CurlTransport;
+use Linked\Http\Psr18Transport;
+use Linked\LinkedStorage;
+use Linked\RemoteDataset;
+use Linked\Tests\Fixtures\People\Metric;
+use Linked\Tests\Fixtures\People\Person;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/** The dataset of a data server against a real HTTP server. */
+final class RemoteDatasetTest extends TestCase
+{
+    private const TOKEN = 'secret-token-1';
+
+    private Server $server;
+
+    protected function setUp(): void
+    {
+        $this->server = new Server();
+    }
+
+    protected function tearDown(): void
+    {
+        LinkedStorage::reset();
+    }
+
+    #[Test]
+    public function a_query_is_one_post(): void
+    {
+        $this->server->answer(['status' => 200, 'body' => '[{"id":"urn:moa","name":"Moa \u00e9"}]']);
+        $rows = Person::select(fn($p) => $p->name)->exec(new RemoteDataset($this->server->url() . '/data/', self::TOKEN));
+
+        self::assertSame('Moa é', $rows[0]->name);
+        [$request] = $this->server->requests();
+        self::assertSame(['POST', '/data/call/@_linked/server/readQuery', 'HTTP/1.1'], [$request['method'], $request['path'], $request['protocol']]);
+        self::assertSame('Bearer ' . self::TOKEN, $request['headers']['authorization']);
+        self::assertSame('application/json', $request['headers']['content-type']);
+        self::assertArrayNotHasKey('expect', $request['headers']);
+        self::assertSame('{"args":[' . Person::select(fn($p) => $p->name)->toJson() . ']}', $request['body']);
+    }
+
+    #[Test]
+    public function each_server_gets_the_queries_of_its_shapes(): void
+    {
+        $metrics = new Server();
+        LinkedStorage::setDefaultDataset(new RemoteDataset($this->server->url(), 'token-of-people'));
+        LinkedStorage::setDatasetForShapes(new RemoteDataset($metrics->url(), 'token-of-metrics'), Metric::class);
+        $this->server->answer(['status' => 200, 'body' => '[]']);
+        $metrics->answer(['status' => 200, 'body' => '4']);
+
+        self::assertSame([], Person::selectAll()->exec());
+        self::assertSame(4, Metric::count());
+        $tokens = static fn(Server $server) => array_column(array_column($server->requests(), 'headers'), 'authorization');
+        self::assertSame(['Bearer token-of-people'], $tokens($this->server));
+        self::assertSame(['Bearer token-of-metrics'], $tokens($metrics));
+    }
+
+    #[Test]
+    public function a_redirect_is_not_followed(): void
+    {
+        $other = new Server();
+        $other->answer(['status' => 200, 'body' => '[]']);
+        $this->server->answer(['status' => 307, 'headers' => ['location' => $other->url()]]);
+
+        try {
+            Person::selectAll()->exec(new RemoteDataset($this->server->url(), self::TOKEN));
+            self::fail('It was followed.');
+        } catch (RemoteDatasetException $error) {
+            self::assertSame(307, $error->status);
+        }
+        self::assertCount(1, $this->server->requests());
+        self::assertSame([], $other->requests());
+    }
+
+    #[Test]
+    public function a_server_that_says_nothing_is_given_up_and_not_asked_again(): void
+    {
+        $this->server->answer('silent', ['status' => 200, 'body' => '{"id":"urn:a"}']);
+        $started = microtime(true);
+        try {
+            Person::create(['name' => 'Moa'])->exec(new RemoteDataset($this->server->url(), transport: new CurlTransport(timeout: 0.3)));
+            self::fail('There was an answer.');
+        } catch (RemoteDatasetUnreachableException $error) {
+            self::assertSame(0, $error->status);
+        }
+        self::assertLessThan(5.0, microtime(true) - $started);
+        self::assertCount(1, $this->server->requests());
+    }
+
+    #[Test]
+    public function an_answer_that_is_cut_off_is_none(): void
+    {
+        $this->server->answer(['status' => 200, 'body' => '[]', 'length' => 50]);
+
+        $this->expectException(RemoteDatasetUnreachableException::class);
+        Person::selectAll()->exec(new RemoteDataset($this->server->url()));
+    }
+
+    #[Test]
+    public function an_answer_can_be_too_long(): void
+    {
+        $this->server->answer(['status' => 200, 'body' => '"' . str_repeat('x', 5000) . '"']);
+
+        $this->expectException(RemoteDatasetUnreachableException::class);
+        $this->expectExceptionMessage('longer than 1000 bytes');
+        Person::selectAll()->exec(new RemoteDataset($this->server->url(), transport: new CurlTransport(maxBytes: 1000)));
+    }
+
+    #[Test]
+    public function the_dataset_can_be_used_again_after_a_failure(): void
+    {
+        $dataset = new RemoteDataset($this->server->url());
+        $this->server->answer('closed', ['status' => 200, 'body' => '1'], ['status' => 200, 'body' => '2']);
+        try {
+            Person::count($dataset);
+            self::fail('There was an answer.');
+        } catch (RemoteDatasetUnreachableException) {
+        }
+
+        self::assertSame([1, 2], [Person::count($dataset), Person::count($dataset)]);
+    }
+
+    #[Test]
+    #[DataProvider('hostileAnswers')]
+    public function an_answer_that_fits_nothing_is_refused(string $body): void
+    {
+        $this->server->answer(['status' => 200, 'body' => $body]);
+        $dataset = new RemoteDataset($this->server->url());
+
+        try {
+            Person::select(static fn($p) => [$p->name, $p->friends->name])->exec($dataset);
+            self::fail('It was read.');
+        } catch (ResultException|RemoteDatasetException $error) {
+            self::assertNotSame('', $error->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function hostileAnswers(): iterable
+    {
+        yield 'an object' => ['{"id":"urn:a"}'];
+        yield 'a row that is a number' => ['[1]'];
+        yield 'a row without an IRI' => ['[{"name":"Moa"}]'];
+        yield 'an IRI that is a number' => ['[{"id":7}]'];
+        yield 'an object for a text' => ['[{"id":"urn:a","name":{"O:8":"stdClass"}}]'];
+        yield 'an object for a list' => ['[{"id":"urn:a","friends":{"id":"urn:b"}}]'];
+        yield 'too deep' => ['[{"id":"urn:a","friends":' . str_repeat('[', 100_000) . str_repeat(']', 100_000) . '}]'];
+        yield 'no UTF-8' => ["[{\"id\":\"urn:a\",\"name\":\"\xff\"}]"];
+        yield 'half of it' => ['[{"id":"urn:a"'];
+    }
+
+    #[Test]
+    public function the_token_is_nowhere_to_be_read(): void
+    {
+        $dataset = new RemoteDataset($this->server->url(), self::TOKEN);
+        ob_start();
+        var_dump($dataset);
+        $texts = [(string) ob_get_clean(), (string) $dataset, print_r($dataset, true), var_export($dataset, true), json_encode($dataset, \JSON_THROW_ON_ERROR)];
+
+        // A server that repeats what it got.
+        $echo = json_encode(['error' => 'Bearer ' . self::TOKEN . ' is wrong', 'code' => self::TOKEN], \JSON_THROW_ON_ERROR);
+        $this->server->answer(['status' => 401, 'body' => $echo], ['status' => 500, 'body' => self::TOKEN]);
+        foreach ([RemoteDatasetUnauthorizedException::class, RemoteDatasetException::class] as $class) {
+            try {
+                Person::selectAll()->exec($dataset);
+                self::fail('It was accepted.');
+            } catch (RemoteDatasetException $error) {
+                self::assertSame($class, $error::class);
+                array_push($texts, (string) $error, $error->getTraceAsString(), (string) $error->errorCode);
+            }
+        }
+        foreach ($texts as $text) {
+            self::assertStringNotContainsString(self::TOKEN, $text);
+        }
+        $this->expectException(\LogicException::class);
+        serialize($dataset);
+    }
+
+    #[Test]
+    #[DataProvider('wrongAddresses')]
+    public function an_address_is_checked(string $url): void
+    {
+        try {
+            new RemoteDataset($url);
+            self::fail('It was accepted.');
+        } catch (\InvalidArgumentException $error) {
+            self::assertStringNotContainsString('hidden', $error->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function wrongAddresses(): iterable
+    {
+        yield 'no scheme' => ['data.example.org'];
+        yield 'a file' => ['file:///etc/passwd'];
+        yield 'a user' => ['https://user:hidden@data.example.org'];
+        yield 'a query' => ['https://data.example.org/?token=hidden'];
+        yield 'two lines' => ["https://data.example.org/\r\nX: y"];
+    }
+
+    #[Test]
+    public function a_token_of_two_lines_is_refused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new RemoteDataset('https://data.example.org', "a\r\nX-Admin: 1");
+    }
+
+    #[Test]
+    public function headers_are_made_for_each_request(): void
+    {
+        $count = 0;
+        $dataset = new RemoteDataset($this->server->url(), self::TOKEN, static function (string $method, string $url) use (&$count): array {
+            return ['X-Request' => $method . ' ' . basename($url) . ' ' . ++$count];
+        });
+        $this->server->answer(['status' => 200, 'body' => '1'], ['status' => 200, 'body' => '{"ok":true}']);
+        Person::count($dataset);
+        $dataset->init();
+
+        self::assertSame(['POST readQuery 1', 'POST ping 2'], array_column(array_column($this->server->requests(), 'headers'), 'x-request'));
+    }
+
+    #[Test]
+    public function a_header_cannot_bring_another(): void
+    {
+        $dataset = new RemoteDataset($this->server->url(), headers: static fn() => ['X-User' => "moa\r\nX-Admin: 1"]);
+        $this->server->answer();
+        try {
+            Person::count($dataset);
+            self::fail('It was sent.');
+        } catch (QueryException $error) {
+            self::assertStringContainsString('HTTP does not allow', $error->getMessage());
+        }
+        self::assertSame([], $this->server->requests());
+    }
+
+    #[Test]
+    public function a_server_with_a_certificate_of_its_own_is_not_trusted(): void
+    {
+        $key = openssl_pkey_new();
+        \assert($key instanceof \OpenSSLAsymmetricKey);
+        $signed = $key;
+        $request = openssl_csr_new(['commonName' => '127.0.0.1'], $key);
+        \assert($request instanceof \OpenSSLCertificateSigningRequest);
+        $certificate = openssl_csr_sign($request, null, $signed, 1);
+        \assert($certificate !== false);
+        openssl_x509_export($certificate, $text);
+        openssl_pkey_export($signed, $private);
+        $file = tempnam(sys_get_temp_dir(), 'linked');
+        \assert($file !== false && \is_string($text) && \is_string($private));
+        file_put_contents($file, $text . $private);
+        try {
+            $server = new Server($file);
+            $server->answer(['status' => 200, 'body' => '1']);
+            try {
+                Person::count(new RemoteDataset($server->url(), self::TOKEN));
+                self::fail('It was trusted.');
+            } catch (RemoteDatasetUnreachableException $error) {
+                self::assertStringContainsStringIgnoringCase('certificate', $error->getMessage());
+            }
+            self::assertSame([], $server->requests());
+        } finally {
+            unlink($file);
+        }
+    }
+
+    #[Test]
+    public function an_http_client_of_the_application_can_send(): void
+    {
+        $factory = new Psr17Factory();
+        $dataset = new RemoteDataset($this->server->url(), self::TOKEN, transport: new Psr18Transport(new Client(), $factory, $factory));
+        $this->server->answer(['status' => 200, 'body' => '3'], ['status' => 404, 'body' => '']);
+
+        self::assertSame(3, Person::count($dataset));
+        self::assertSame('Bearer ' . self::TOKEN, $this->server->requests()[0]['headers']['authorization']);
+        try {
+            Person::count($dataset);
+            self::fail('It was read.');
+        } catch (RemoteDatasetException $error) {
+            self::assertSame(404, $error->status);
+        }
+    }
+
+    #[Test]
+    public function what_an_http_client_throws_is_not_passed_on(): void
+    {
+        $factory = new Psr17Factory();
+        $dataset = new RemoteDataset(Server::closed(), self::TOKEN, transport: new Psr18Transport(new Client(), $factory, $factory));
+        try {
+            Person::count($dataset);
+            self::fail('There was an answer.');
+        } catch (RemoteDatasetUnreachableException $error) {
+            // It holds the request, and that has the token.
+            self::assertNull($error->getPrevious());
+        }
+    }
+
+    #[Test]
+    public function a_transaction_of_a_server_that_has_none_says_so(): void
+    {
+        $this->server->answer(['status' => 200, 'body' => '{"ok":true}'], ['status' => 200, 'body' => '1']);
+        LinkedStorage::setDefaultDataset(new RemoteDataset($this->server->url()));
+        $warnings = 0;
+        set_error_handler(static function () use (&$warnings): bool {
+            ++$warnings;
+
+            return true;
+        }, \E_USER_WARNING);
+        try {
+            LinkedStorage::transaction(static fn($transaction) => Person::count($transaction));
+        } finally {
+            restore_error_handler();
+        }
+        self::assertSame(1, $warnings);
+        self::assertSame(['ping', 'readQuery'], array_map(static fn(array $request) => basename($request['path']), $this->server->requests()));
+    }
+}

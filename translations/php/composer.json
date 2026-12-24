@@ -9,9 +9,17 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.64",
+        "nyholm/psr7": "^1.8",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-phpunit": "^2.0",
-        "phpunit/phpunit": "^11.5"
+        "phpunit/phpunit": "^11.5",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0"
+    },
+    "suggest": {
+        "ext-curl": "To send queries to a data server without an HTTP client of your own",
+        "psr/http-client-implementation": "To send them with your own HTTP client, through Psr18Transport",
+        "psr/http-factory-implementation": "To send them with your own HTTP client, through Psr18Transport"
     },
     "bin": ["bin/linked-ide-helper"],
     "autoload": {

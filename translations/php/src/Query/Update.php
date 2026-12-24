@@ -14,13 +14,20 @@ use Linked\Model\Conditions;
 use Linked\Model\Path;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\QueryFeature;
+use Linked\Result\GraphResult;
+use Linked\Result\Row;
+use Linked\Result\RowReader;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\Transaction;
 
 /**
  * Changes nodes: `Person::update(['hobby' => 'Chess'])->for($node)`.
  *
  * @template TShape of Shape
+ *
+ * @template-covariant TResult of Row<Shape>|GraphResult|null = Row<Shape>|GraphResult|null
  */
 class Update extends Query
 {
@@ -35,10 +42,11 @@ class Update extends Query
      *
      * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}
      *
-     * @return self<T>
+     * @return self<T, Row<T>|null>
      */
     public static function of(string|NodeShape $shape): self
     {
+        /** @var self<T, Row<T>|null> */
         return new self(Members::shape($shape));
     }
 
@@ -82,10 +90,35 @@ class Update extends Query
         return $next;
     }
 
-    /** The answer: what was changed. */
-    public function exec(?Dataset $dataset = null): mixed
+    /**
+     * The answer: of an update for one node, that node with its `id` and what was set. Null for one of all nodes, or of
+     * those that meet a condition: which they were is not said.
+     *
+     * @return TResult
+     */
+    public function exec(Dataset|Transaction|null $to = null): Row|GraphResult|null
     {
-        return $this->send($dataset);
+        $answer = $this->send($to);
+
+        // @phpstan-ignore return.type (the queries on graphs have an exec() of their own)
+        return $this->target === null ? null : RowReader::written($this->shape, $answer);
+    }
+
+    public function shape(): ?NodeShape
+    {
+        return $this->shape;
+    }
+
+    /** @internal */
+    public function sendTo(Dataset $dataset): mixed
+    {
+        return $dataset->updateQuery($this);
+    }
+
+    /** @return list<QueryFeature> */
+    protected function needs(): array
+    {
+        return QueryFeature::ofAggregates(Conditions::aggregates($this->where));
     }
 
     /** @internal */

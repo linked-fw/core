@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Linked\Shacl;
 
 use Linked\Dataset;
-use Linked\Datasets;
 use Linked\Exception\ShapeException;
 use Linked\Meta;
 use Linked\Ontology\Graphs;
+use Linked\Result\Row;
 use Linked\Shape;
 use Linked\Shapes;
 
@@ -41,7 +41,6 @@ final class ShapeSync
             throw new ShapeException(\sprintf('%s is of core\'s own package, whose shapes are not written one by one. ShapeSync::all() writes the built-in ones.', $shape->name));
         }
         self::refuseCollisions($shape, Shapes::tryByIri(...));
-        $dataset ??= Datasets::default();
         if (!$force && (self::storedHashes([$shape], $dataset)[$shape->id] ?? null) === ShapeHash::of($shape)) {
             return false;
         }
@@ -60,7 +59,6 @@ final class ShapeSync
      */
     public static function all(?Dataset $dataset = null, OrphanScope $orphans = OrphanScope::None, bool $force = false): array
     {
-        $dataset ??= Datasets::default();
         $shapes = [];
         foreach (Shapes::all() as $shape) {
             if (Shapes::isPublished($shape)) {
@@ -82,7 +80,7 @@ final class ShapeSync
         }
         foreach ($orphans === OrphanScope::None ? [] : self::orphans($shapes, $orphans, $dataset) as $iri) {
             $tasks[] = new SyncTask($iri, true, static function () use ($iri, $dataset): void {
-                $dataset->send(NodeShape::delete($iri)->toJson());
+                NodeShape::delete($iri)->send($dataset);
             });
         }
 
@@ -90,12 +88,12 @@ final class ShapeSync
     }
 
     /** The delete takes along all that the shape owns, so nothing is left of what was removed from it. */
-    private static function write(Meta\NodeShape $shape, Dataset $dataset): void
+    private static function write(Meta\NodeShape $shape, ?Dataset $dataset): void
     {
         $data = ShapeData::of($shape)->complete();
-        $create = NodeShape::create([...$data, 'shapeHash' => ShapeHash::ofData($data, $shape->id)])->withId($shape->id)->toJson();
-        $dataset->send(NodeShape::delete($shape->id)->keepingIncoming()->toJson());
-        $dataset->send($create);
+        $create = NodeShape::create([...$data, 'shapeHash' => ShapeHash::ofData($data, $shape->id)])->withId($shape->id);
+        NodeShape::delete($shape->id)->keepingIncoming()->send($dataset);
+        $create->send($dataset);
     }
 
     /**
@@ -103,16 +101,17 @@ final class ShapeSync
      *
      * @return array<string, string> the hashes in the store, by the IRI of the shape
      */
-    private static function storedHashes(array $shapes, Dataset $dataset): array
+    private static function storedHashes(array $shapes, ?Dataset $dataset): array
     {
         if ($shapes === []) {
             return [];
         }
-        $rows = NodeShape::select(static fn($s) => $s->shapeHash)->forAll(array_column($shapes, 'id'))->from(Graphs::default)->exec($dataset);
+        $rows = NodeShape::select(static fn($s) => $s->shapeHash)->forAll(array_column($shapes, 'id'))->from(Graphs::default)->send($dataset);
         $hashes = [];
-        foreach (self::rows($rows) as $id => $row) {
-            if (\is_string($row['shapeHash'] ?? null)) {
-                $hashes[$id] = $row['shapeHash'];
+        // A shape of which the hash cannot be read is written again, so no answer is a wrong one.
+        foreach (\is_array($rows) ? $rows : [] as $row) {
+            if (\is_array($row) && \is_string($row['id'] ?? null) && \is_string($row['shapeHash'] ?? null)) {
+                $hashes[$row['id']] = $row['shapeHash'];
             }
         }
 
@@ -124,7 +123,7 @@ final class ShapeSync
      *
      * @return list<string> the IRIs of the shapes in the store to delete
      */
-    private static function orphans(array $shapes, OrphanScope $scope, Dataset $dataset): array
+    private static function orphans(array $shapes, OrphanScope $scope, ?Dataset $dataset): array
     {
         $kept = $shapes;
         $namespaces = [];
@@ -134,25 +133,12 @@ final class ShapeSync
                 $namespaces[self::namespace($shape->id)] = true;
             }
         }
-        $rows = self::rows(NodeShape::select()->from(Graphs::default)->exec($dataset));
+        $iris = array_map(static fn(Row $row) => $row->iri(), NodeShape::select()->from(Graphs::default)->exec($dataset));
 
         return array_values(array_filter(
-            array_map(strval(...), array_keys($rows)),
+            $iris,
             static fn(string $iri) => !isset($kept[$iri]) && ($scope === OrphanScope::All || isset($namespaces[self::namespace($iri)])),
         ));
-    }
-
-    /** @return array<string, array<array-key, mixed>> the rows that are about a node, by its IRI */
-    private static function rows(mixed $answer): array
-    {
-        $rows = [];
-        foreach (\is_array($answer) ? $answer : [] as $row) {
-            if (\is_array($row) && \is_string($row['id'] ?? null)) {
-                $rows[$row['id']] = $row;
-            }
-        }
-
-        return $rows;
     }
 
     /** An IRI up to its last `/` or `#`. */

@@ -4,23 +4,28 @@ declare(strict_types=1);
 
 namespace Linked\Graph;
 
+use Linked\Dataset;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Node;
 use Linked\NodeReference;
 use Linked\Query\ContextNode;
 use Linked\Query\Update;
+use Linked\Result\GraphResult;
 use Linked\Shape;
+use Linked\Transaction;
 
 /**
  * Changes the record of a graph, its triples, or both.
  *
  * @template TShape of NamedGraph
  *
- * @extends Update<TShape>
+ * @extends Update<TShape, GraphResult>
  */
 final class GraphUpdate extends Update
 {
+    use WholeGraph;
+
     /** @var array<string, mixed> */
     private array $change = [];
 
@@ -67,6 +72,12 @@ final class GraphUpdate extends Update
     public function where(\Closure $condition): never
     {
         self::refuse();
+    }
+
+    /** The answer: what became of the graph. */
+    public function exec(Dataset|Transaction|null $to = null): GraphResult
+    {
+        return GraphResult::of($this->send($to));
     }
 
     /** @internal */

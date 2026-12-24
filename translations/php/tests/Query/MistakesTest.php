@@ -122,9 +122,8 @@ final class MistakesTest extends TestCase
         yield 'an empty patch' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', []), 'needs what to insert'];
         yield 'a patch of something else' => [static fn() => self::call(DraftGraph::class, 'patchContent', 'urn:g', ['add' => Content::turtle('')]), "['insert' =>"];
         yield 'a loop as a set of nodes' => [static fn() => Person::create(['friends' => (static fn() => yield new Node('urn:a'))()]), 'Person.friends does not take Generator'];
-        yield 'an answer that is no JSON' => [static fn() => Person::select(fn($p) => $p->name)->exec(new RecordingDataset('<html>')), 'did not answer with JSON'];
-        yield 'an answer that is no number' => [static fn() => Person::count(new RecordingDataset('"many"')), 'answered a count with string'];
-        yield 'no dataset' => [static fn() => Person::count(), 'Datasets::setDefault($dataset)'];
+        yield 'an answer that is no number' => [static fn() => Person::count(new RecordingDataset('"many"')), 'A count is a number of 0 or more'];
+        yield 'no dataset' => [static fn() => Person::count(), 'LinkedStorage::setDefaultDataset($dataset)'];
     }
 
     #[Test]

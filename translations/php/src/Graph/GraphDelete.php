@@ -4,23 +4,28 @@ declare(strict_types=1);
 
 namespace Linked\Graph;
 
+use Linked\Dataset;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Node;
 use Linked\NodeReference;
 use Linked\Query\ContextNode;
 use Linked\Query\Delete;
+use Linked\Result\GraphResult;
 use Linked\Shape;
+use Linked\Transaction;
 
 /**
  * Deletes a graph with its record: `DraftGraph::delete('https://…')`.
  *
  * @template TShape of NamedGraph
  *
- * @extends Delete<TShape>
+ * @extends Delete<TShape, GraphResult>
  */
 final class GraphDelete extends Delete
 {
+    use WholeGraph;
+
     /** @param NodeReference|ContextNode<covariant Shape>|string ...$nodes the graph; a string is its name exactly as given */
     public function nodes(NodeReference|ContextNode|string ...$nodes): static
     {
@@ -35,6 +40,12 @@ final class GraphDelete extends Delete
     public function where(\Closure $condition): never
     {
         self::refuse();
+    }
+
+    /** The answer: what became of the graph. */
+    public function exec(Dataset|Transaction|null $to = null): GraphResult
+    {
+        return GraphResult::of($this->send($to));
     }
 
     /** @internal */

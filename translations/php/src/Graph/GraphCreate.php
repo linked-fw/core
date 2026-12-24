@@ -4,21 +4,26 @@ declare(strict_types=1);
 
 namespace Linked\Graph;
 
+use Linked\Dataset;
 use Linked\Json\JsonObject;
 use Linked\Model\NodeData;
 use Linked\Model\NodeId;
 use Linked\Query\Create;
 use Linked\Query\Validator;
+use Linked\Result\GraphResult;
+use Linked\Transaction;
 
 /**
  * Makes a graph and its record: `OntologyGraph::create(['id' => 'https://…', 'package' => '…'])`.
  *
  * @template TShape of NamedGraph
  *
- * @extends Create<TShape>
+ * @extends Create<TShape, GraphResult>
  */
 final class GraphCreate extends Create
 {
+    use WholeGraph;
+
     private ?Content $content = null;
     private ?string $contentHash = null;
 
@@ -30,6 +35,12 @@ final class GraphCreate extends Create
         $next->contentHash = $contentHash;
 
         return $next;
+    }
+
+    /** The answer: what became of the graph. */
+    public function exec(Dataset|Transaction|null $to = null): GraphResult
+    {
+        return GraphResult::of($this->send($to));
     }
 
     /** @internal */

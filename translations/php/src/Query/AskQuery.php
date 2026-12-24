@@ -7,11 +7,15 @@ namespace Linked\Query;
 use Linked\Dataset;
 use Linked\Encoding\SelectEncoder;
 use Linked\Exception\QueryException;
+use Linked\Exception\ResultException;
 use Linked\Json\JsonObject;
+use Linked\Meta\NodeShape;
 use Linked\Model\SelectQuery;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\QueryFeature;
 use Linked\Shape;
+use Linked\Transaction;
 
 /** The question whether there is such a node; made with {@see Select::toAsk()}. */
 final class AskQuery extends Query
@@ -34,14 +38,51 @@ final class AskQuery extends Query
         return Select::of(Shape::class)->for($node)->toAsk();
     }
 
-    public function exec(?Dataset $dataset = null): bool
+    public function exec(Dataset|Transaction|null $to = null): bool
     {
         if ($this->query->hasNoSubject()) {
             return false;
         }
-        $answer = $this->send($dataset);
+        return $this->send($to) === true;
+    }
 
-        return \is_bool($answer) ? $answer : throw new QueryException(\sprintf('The dataset answered a question with %s.', get_debug_type($answer)));
+    public function shape(): ?NodeShape
+    {
+        return $this->query->shape->isRoot() ? null : $this->query->shape;
+    }
+
+    /** @internal */
+    public function sendTo(Dataset $dataset): bool
+    {
+        if (!\in_array(QueryFeature::Ask, $dataset->supports(), true)) {
+            $rows = $dataset->readQuery($this->asSelect());
+
+            return \is_array($rows) || $rows === null
+                ? $rows !== null && $rows !== []
+                : throw new ResultException(\sprintf('A question sent as a select of one node is answered with rows. The dataset answered %s.', get_debug_type($rows)));
+        }
+        $answer = $dataset->readQuery($this);
+
+        return \is_bool($answer) ? $answer : throw new ResultException(\sprintf('A question is answered with true or false. The dataset answered %s.', get_debug_type($answer)));
+    }
+
+    /** @return list<QueryFeature> */
+    protected function needs(): array
+    {
+        return SelectEncoder::features($this->query);
+    }
+
+    /** For a dataset that answers no questions: is there one such node? */
+    private function asSelect(): Query
+    {
+        $shape = $this->shape() ?? throw new QueryException('This dataset answers no questions, and one about a node of any shape cannot be sent as a select. Ask it of a shape: Person::exists($node).');
+        $query = clone $this->query;
+        $query->fields = $query->orderBy = $query->offset = null;
+        $query->preloads = [];
+        $query->limit = 1;
+        $query->isOne = $query->subject !== null;
+
+        return $this->sharingTransaction(Select::ofQuery($shape, $query));
     }
 
     /** @internal */

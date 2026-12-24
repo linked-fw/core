@@ -11,8 +11,11 @@ use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\Result\Row;
+use Linked\Result\RowReader;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\Transaction;
 
 /**
  * Changes a node, and makes it when it is not there: `Person::upsert(['name' => 'Moa'])->for($node)`.
@@ -52,10 +55,25 @@ final class Upsert extends Query
         return $next;
     }
 
-    /** The answer: what was changed. */
-    public function exec(?Dataset $dataset = null): mixed
+    /**
+     * The answer: the node, with its `id` and what was set. Whether it was there already is not said.
+     *
+     * @return Row<TShape>
+     */
+    public function exec(Dataset|Transaction|null $to = null): Row
     {
-        return $this->send($dataset);
+        return RowReader::written($this->shape, $this->send($to));
+    }
+
+    public function shape(): NodeShape
+    {
+        return $this->shape;
+    }
+
+    /** @internal */
+    public function sendTo(Dataset $dataset): mixed
+    {
+        return $dataset->updateQuery($this);
     }
 
     /** @internal */

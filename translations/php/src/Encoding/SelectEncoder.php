@@ -13,6 +13,7 @@ use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Model\SelectQuery;
 use Linked\Model\Value;
+use Linked\QueryFeature;
 use Linked\Wire;
 
 /**
@@ -25,12 +26,11 @@ final class SelectEncoder
     public static function select(SelectQuery $query): JsonObject
     {
         $fields = [...($query->fields ?? []), ...$query->preloads];
-        $aggregates = [
+        $computed = array_column(QueryFeature::ofAggregates([
             ...SelectionEncoder::aggregates($fields),
             ...Conditions::aggregates($query->where),
-        ];
-        $computed = array_values(array_filter(['min', 'max'], static fn(string $name) => isset($aggregates[$name])));
-        $operation = ['op' => 'select', 'requires' => $query->groupBy === null ? $computed : ['groupBy', ...$computed]];
+        ]), 'value');
+        $operation = ['op' => 'select', 'requires' => $query->groupBy === null ? $computed : [QueryFeature::GroupBy->value, ...$computed]];
         $where = self::target($query);
 
         return JsonObject::ofPresent([
@@ -56,6 +56,19 @@ final class SelectEncoder
                 $query->groupOrderBy,
             ),
         ]);
+    }
+
+    /** @return list<QueryFeature> what a dataset needs to support to answer it */
+    public static function features(SelectQuery $query): array
+    {
+        return [
+            ...$query->groupBy === null ? [] : [QueryFeature::GroupBy],
+            ...QueryFeature::ofAggregates([
+                ...SelectionEncoder::aggregates([...($query->fields ?? []), ...$query->preloads]),
+                ...Conditions::aggregates($query->where),
+                ...Conditions::aggregates($query->having),
+            ]),
+        ];
     }
 
     public static function count(SelectQuery $query): JsonObject

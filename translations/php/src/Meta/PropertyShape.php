@@ -58,6 +58,8 @@ final readonly class PropertyShape
         public LiteralType $literalType = LiteralType::Any,
         /** Whether the declaration itself says how many values at most, by its type or its options. */
         public bool $statesMaxCount = false,
+        /** @var class-string<\BackedEnum>|null the enum its PHP type names */
+        public ?string $enum = null,
     ) {}
 
     /** Whether it may have more than one value. */

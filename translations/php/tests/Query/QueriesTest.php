@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Linked\Tests\Query;
 
 use Linked\Clear;
-use Linked\Datasets;
 use Linked\Exception\QueryException;
 use Linked\Graph\Content;
 use Linked\Graph\DraftGraph;
+use Linked\LinkedStorage;
 use Linked\Node;
 use Linked\Query\Condition;
 use Linked\Query\Expr;
@@ -37,7 +37,7 @@ final class QueriesTest extends TestCase
 {
     protected function tearDown(): void
     {
-        Datasets::setDefault(null);
+        LinkedStorage::reset();
         QueryContext::clear();
     }
 
@@ -121,12 +121,12 @@ final class QueriesTest extends TestCase
     public function queries_go_to_the_default_dataset(): void
     {
         $dataset = new RecordingDataset('3', 'true', '[{"id":"https://data.example.org/p1"}]', '{"id":"https://data.example.org/p2"}');
-        Datasets::setDefault($dataset);
+        LinkedStorage::setDefaultDataset($dataset);
 
         self::assertSame(3, Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa'))->count());
         self::assertTrue(Person::exists('ex:p1'));
-        self::assertSame([['id' => 'https://data.example.org/p1']], Person::select(fn($p) => $p->name)->exec());
-        self::assertSame(['id' => 'https://data.example.org/p2'], Person::create(['name' => 'Moa'])->exec());
+        self::assertSame('https://data.example.org/p1', Person::select(fn($p) => $p->name)->exec()[0]->iri());
+        self::assertSame('https://data.example.org/p2', Person::create(['name' => 'Moa'])->exec()->iri());
         self::assertCount(4, $dataset->sent);
         self::assertSame(Person::select(fn($p) => $p->name)->toJson(), $dataset->sent[2]);
     }
@@ -134,7 +134,7 @@ final class QueriesTest extends TestCase
     #[Test]
     public function a_dataset_given_to_the_call_goes_first(): void
     {
-        Datasets::setDefault($default = new RecordingDataset());
+        LinkedStorage::setDefaultDataset($default = new RecordingDataset());
         Person::select(fn($p) => $p->name)->exec($given = new RecordingDataset());
 
         self::assertSame([], $default->sent);

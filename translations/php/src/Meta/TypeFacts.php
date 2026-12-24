@@ -19,8 +19,9 @@ use Linked\Shape;
 final readonly class TypeFacts
 {
     /**
-     * @param class-string<Shape>|null   $shape
-     * @param list<int|string|Node>|null $in
+     * @param class-string<Shape>|null       $shape
+     * @param list<int|string|Node>|null     $in
+     * @param class-string<\BackedEnum>|null $enum
      */
     public function __construct(
         public ?int $minCount = null,
@@ -30,6 +31,7 @@ final readonly class TypeFacts
         public ?string $shape = null,
         public ?array $in = null,
         public ?LiteralType $literalType = null,
+        public ?string $enum = null,
     ) {}
 
     public static function of(\ReflectionProperty $property, PropertyOptions $given, string $where): self
@@ -62,6 +64,7 @@ final readonly class TypeFacts
             $facts?->shape,
             $facts?->in,
             $facts?->literalType,
+            $facts?->enum,
         );
     }
 
@@ -76,7 +79,9 @@ final readonly class TypeFacts
             return new self();
         }
 
-        return new self(maxCount: 1, in: self::ofOne($type->getName())?->in);
+        $facts = self::ofOne($type->getName());
+
+        return new self(maxCount: 1, in: $facts?->in, enum: $facts?->enum);
     }
 
     private static function ofOne(string $name): ?self
@@ -91,12 +96,12 @@ final readonly class TypeFacts
             return new self(shape: $name);
         }
         if (is_subclass_of($name, Term::class)) {
-            return new self(nodeKind: NodeKind::Iri, in: array_map(static fn(Term $term) => new Node($term->iri()), $name::cases()));
+            return new self(nodeKind: NodeKind::Iri, in: array_map(static fn(Term $term) => new Node($term->iri()), $name::cases()), enum: $name);
         }
         if (is_subclass_of($name, \BackedEnum::class)) {
             $values = array_map(static fn(\BackedEnum $case) => $case->value, $name::cases());
 
-            return new self(in: $values, literalType: \is_int($values[0] ?? '') ? LiteralType::Number : LiteralType::String);
+            return new self(in: $values, literalType: \is_int($values[0] ?? '') ? LiteralType::Number : LiteralType::String, enum: $name);
         }
 
         return match ($name) {

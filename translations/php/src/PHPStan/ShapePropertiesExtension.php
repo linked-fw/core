@@ -7,6 +7,8 @@ namespace Linked\PHPStan;
 use Linked\Meta\LiteralType;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
+use Linked\Meta\ValueKind;
+use Linked\Ontology\Xsd;
 use Linked\PackageRegistry;
 use Linked\Prefix;
 use Linked\Query\AnyExpression;
@@ -21,11 +23,14 @@ use Linked\Query\Many;
 use Linked\Query\NumberExpression;
 use Linked\Query\One;
 use Linked\Query\StringExpression;
+use Linked\Result\Row;
 use Linked\Shape;
 use Linked\Shapes;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\PropertiesClassReflectionExtension;
 use PHPStan\Reflection\PropertyReflection;
+use PHPStan\Type\Accessory\AccessoryArrayListType;
+use PHPStan\Type\ArrayType;
 use PHPStan\Type\BooleanType;
 use PHPStan\Type\FloatType;
 use PHPStan\Type\Generic\GenericObjectType;
@@ -34,11 +39,12 @@ use PHPStan\Type\MixedType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\UnionType;
 
 /**
- * Tells PHPStan what `$p->name` is in a query: the properties of a shape are the properties of the
- * objects that stand for its nodes.
+ * Tells PHPStan what `$p->name` is in a query, and `$row->name` in its answer: the properties of a shape are
+ * the properties of the objects that stand for its nodes.
  */
 final class ShapePropertiesExtension implements PropertiesClassReflectionExtension
 {
@@ -46,11 +52,14 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
 
     public function hasProperty(ClassReflection $classReflection, string $propertyName): bool
     {
-        return $this->property($classReflection, $propertyName) !== null;
+        return $classReflection->getName() === Row::class || $this->property($classReflection, $propertyName) !== null;
     }
 
     public function getProperty(ClassReflection $classReflection, string $propertyName): PropertyReflection
     {
+        if ($classReflection->getName() === Row::class) {
+            return new ShapePropertyReflection($classReflection, self::typeInRow(self::shape($classReflection), $propertyName));
+        }
         $property = $this->property($classReflection, $propertyName) ?? throw new \LogicException('No property ' . $propertyName);
 
         return new ShapePropertyReflection($classReflection, self::type($property, $classReflection->getName()));
@@ -112,6 +121,39 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
             !$isMany => $expression,
             $isContext => new ObjectType(ContextLiterals::class),
             default => new GenericObjectType(LiteralSet::class, [self::value($property->literalType), $expression]),
+        };
+    }
+
+    /** What a row has under a name. One that the shape does not have was given by the query, and may be anything. */
+    private static function typeInRow(?NodeShape $shape, string $name): Type
+    {
+        if ($name === 'id') {
+            return new StringType();
+        }
+        $property = $shape?->member($name);
+        if ($property === null) {
+            return new MixedType();
+        }
+        $one = match (true) {
+            $property->enum !== null => new ObjectType($property->enum),
+            $property->list === ValueKind::Nodes => new GenericObjectType(Row::class, [new ObjectType(Shape::class)]),
+            $property->list === ValueKind::Anything, $property->list === null && $property->mayLeadToLiterals() && $property->isRelation() => new MixedType(),
+            $property->list === null && $property->isRelation() => new GenericObjectType(Row::class, [new ObjectType($property->valueShape ?? Shape::class)]),
+            default => self::literal($property),
+        };
+
+        return $property->list !== null || $property->isMany()
+            ? TypeCombinator::intersect(new ArrayType(new IntegerType(), $one), new AccessoryArrayListType())
+            : TypeCombinator::addNull($one);
+    }
+
+    private static function literal(PropertyShape $property): Type
+    {
+        return match (Xsd::tryFrom($property->datatype ?? '')) {
+            Xsd::integer, Xsd::long => new IntegerType(),
+            Xsd::decimal, Xsd::float, Xsd::double => new FloatType(),
+            Xsd::date, Xsd::dateTime => new ObjectType(\DateTimeImmutable::class),
+            default => self::value($property->literalType),
         };
     }
 

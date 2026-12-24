@@ -235,6 +235,7 @@ final class ShapeReader
             $given->sortBy === null ? null : PropertyPath::from($given->sortBy),
             LiteralType::ofDatatype($datatype) ?? $type->literalType ?? $inherited->literalType ?? LiteralType::Any,
             $list === null && ($given->maxCount ?? $type->maxCount) !== null,
+            $type->enum,
         );
         Overrides::check($shape, $parent, $where);
 

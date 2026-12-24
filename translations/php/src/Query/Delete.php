@@ -16,13 +16,19 @@ use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\QueryFeature;
+use Linked\Result\DeleteResult;
+use Linked\Result\GraphResult;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\Transaction;
 
 /**
  * Deletes nodes: `Person::delete($node)`, `Person::deleteWhere(…)`, `Person::deleteAll()`.
  *
  * @template TShape of Shape
+ *
+ * @template-covariant TResult of DeleteResult|GraphResult = DeleteResult|GraphResult
  */
 class Delete extends Query
 {
@@ -46,11 +52,14 @@ class Delete extends Query
      * @param class-string<T>|NodeShape<T>                      $shape    a shape class, or a shape found with {@see Shapes}
      * @param NodeReference|ContextNode<covariant Shape>|string ...$nodes
      *
-     * @return self<T>
+     * @return self<T, DeleteResult>
      */
     public static function of(string|NodeShape $shape, NodeReference|ContextNode|string ...$nodes): self
     {
-        return (new self(Members::shape($shape)))->nodes(...$nodes);
+        /** @var self<T, DeleteResult> $delete */
+        $delete = new self(Members::shape($shape));
+
+        return $delete->nodes(...$nodes);
     }
 
     /**
@@ -108,10 +117,33 @@ class Delete extends Query
         return $next;
     }
 
-    /** The answer: what was deleted. */
-    public function exec(?Dataset $dataset = null): mixed
+    /**
+     * The answer: the nodes that were named, whether they were there or not. Which nodes a delete by a condition
+     * took, or one of all, is not said: then there are none.
+     *
+     * @return TResult
+     */
+    public function exec(Dataset|Transaction|null $to = null): DeleteResult|GraphResult
     {
-        return $this->send($dataset);
+        // @phpstan-ignore return.type (the queries on graphs have an exec() of their own)
+        return DeleteResult::of($this->send($to));
+    }
+
+    public function shape(): ?NodeShape
+    {
+        return $this->shape->isRoot() ? null : $this->shape;
+    }
+
+    /** @internal */
+    public function sendTo(Dataset $dataset): mixed
+    {
+        return $dataset->deleteQuery($this);
+    }
+
+    /** @return list<QueryFeature> */
+    protected function needs(): array
+    {
+        return [...$this->shape->isRoot() ? [QueryFeature::ShapelessDelete] : [], ...QueryFeature::ofAggregates(Conditions::aggregates($this->where))];
     }
 
     /** @internal */

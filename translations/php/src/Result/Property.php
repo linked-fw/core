@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Result;
+
+use Linked\Meta\LiteralType;
+use Linked\Meta\PropertyShape;
+use Linked\Meta\ValueKind;
+use Linked\Ontology\Xsd;
+use Linked\Shape;
+use Linked\Shapes;
+
+/**
+ * Turns the JSON value of a property into the PHP value its declaration speaks of.
+ *
+ * @internal
+ */
+final class Property
+{
+    /** @return \Closure(mixed, string): mixed */
+    public static function reader(PropertyShape $property): \Closure
+    {
+        $one = self::value($property);
+
+        return $property->list !== null || $property->isMany()
+            ? static fn(mixed $value, string $field): array => array_map(static fn(mixed $item) => $one($item, $field), self::list($value, $field))
+            : self::orNull($one);
+    }
+
+    /**
+     * For a property of which only the values that meet a condition are asked: core answers one.
+     *
+     * @return \Closure(mixed, string): mixed
+     */
+    public static function one(PropertyShape $property): \Closure
+    {
+        return self::orNull(self::value($property));
+    }
+
+    /** @return \Closure(mixed, string): mixed for a computed value */
+    public static function ofType(LiteralType $type): \Closure
+    {
+        return self::orNull(static fn(mixed $value, string $field) => self::literal($type, $value, $field));
+    }
+
+    public static function count(mixed $value, string $field): int
+    {
+        return \is_int($value) && $value >= 0 ? $value : throw Values::misfit($value, 'a number of 0 or more', $field);
+    }
+
+    /** @return list<mixed> */
+    public static function list(mixed $value, string $field): array
+    {
+        return match (true) {
+            $value === null => [],
+            \is_array($value) && array_is_list($value) => $value,
+            default => throw Values::misfit($value, 'a list', $field),
+        };
+    }
+
+    /**
+     * What a mutation answers of a property, which is what it was given.
+     *
+     * @return mixed null too for values that were added and removed: core does not say which the node has then
+     */
+    public static function written(PropertyShape $property, mixed $value, string $field): mixed
+    {
+        if (\is_array($value) && !array_is_list($value) && !isset($value['id']) && !isset($value['__dt'])) {
+            return isset($value['updatedTo']) ? self::written($property, $value['updatedTo'], $field) : null;
+        }
+        if ($value !== null && $property->list === null && $property->isRelation()) {
+            $shape = $property->valueNodeShape();
+            $one = static fn(mixed $item) => \is_array($item) && \count($item) > 1 ? RowReader::ofWritten($shape, $item, $field . '.') : self::value($property)($item, $field);
+
+            return array_is_list((array) $value) ? array_map($one, self::list($value, $field)) : $one($value);
+        }
+
+        return $value === null ? null : self::reader($property)($value, $field);
+    }
+
+    /** @return \Closure(mixed, string): mixed */
+    private static function value(PropertyShape $property): \Closure
+    {
+        return static function (mixed $value, string $field) use ($property): mixed {
+            $isNode = match ($property->list) {
+                null => $property->isRelation() && ($property->mayLeadToLiterals() === false || \is_array($value) && isset($value['id'])),
+                ValueKind::Anything => \is_array($value) && isset($value['id']),
+                default => $property->list === ValueKind::Nodes,
+            };
+            $read = $isNode
+                ? RowShape::of($property->list === null ? $property->valueNodeShape() : Shapes::of(Shape::class), [])->read($value, $field . '.')
+                : self::typed($property, $value, $field);
+
+            return $property->enum === null ? $read : self::enumCase($property->enum, $read, $field);
+        };
+    }
+
+    private static function typed(PropertyShape $property, mixed $value, string $field): mixed
+    {
+        $read = self::literal($property->literalType, $value, $field);
+        if (!\is_int($read) && !\is_float($read)) {
+            return $read;
+        }
+
+        return match (Xsd::tryFrom($property->datatype ?? '')) {
+            Xsd::integer, Xsd::long => \is_int($read) || $read === floor($read) && abs($read) < 2 ** 63 ? (int) $read : throw Values::misfit($value, 'a whole number', $field),
+            Xsd::decimal, Xsd::float, Xsd::double => (float) $read,
+            default => $read,
+        };
+    }
+
+    private static function literal(LiteralType $type, mixed $value, string $field): mixed
+    {
+        return match ($type) {
+            LiteralType::String => \is_string($value) ? $value : throw Values::misfit($value, 'a text', $field),
+            LiteralType::Number => \is_int($value) || \is_float($value) ? $value : throw Values::misfit($value, 'a number', $field),
+            LiteralType::Boolean => \is_bool($value) ? $value : throw Values::misfit($value, 'true or false', $field),
+            LiteralType::Date => Values::date($value, $field),
+            LiteralType::Any => match (true) {
+                \is_scalar($value) => $value,
+                \is_array($value) && isset($value['id']) => Values::node($value, $field),
+                default => Values::date($value, $field),
+            },
+        };
+    }
+
+    /** @param class-string<\BackedEnum> $enum */
+    private static function enumCase(string $enum, mixed $value, string $field): \BackedEnum
+    {
+        $value = $value instanceof Row ? $value->iri() : $value;
+        $case = null;
+        if (\is_int($value) || \is_string($value)) {
+            foreach ($enum::cases() as $one) {
+                $case = $one->value === $value ? $one : $case;
+            }
+        }
+
+        return $case ?? throw Values::misfit($value, 'a case of ' . $enum, $field);
+    }
+
+    /**
+     * @param \Closure(mixed, string): mixed $read
+     *
+     * @return \Closure(mixed, string): mixed
+     */
+    private static function orNull(\Closure $read): \Closure
+    {
+        return static fn(mixed $value, string $field): mixed => $value === null ? null : $read($value, $field);
+    }
+}

@@ -8,6 +8,7 @@ use Linked\Dataset;
 use Linked\Encoding\SelectEncoder;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
+use Linked\Meta\NodeShape;
 use Linked\Model\ComputedField;
 use Linked\Model\Conditions;
 use Linked\Model\Field;
@@ -16,6 +17,11 @@ use Linked\Model\Path;
 use Linked\Model\PathField;
 use Linked\Model\SelectQuery;
 use Linked\Model\Value;
+use Linked\QueryFeature;
+use Linked\Result\Row;
+use Linked\Result\RowReader;
+use Linked\Shape;
+use Linked\Transaction;
 
 /** A select with one row for each group; made with {@see Select::groupBy()}. */
 final class GroupedSelect extends Query
@@ -88,10 +94,31 @@ final class GroupedSelect extends Query
         });
     }
 
-    /** The answer: a list of rows, one for each group. */
-    public function exec(?Dataset $dataset = null): mixed
+    /**
+     * The answer: one row for each group. A group is no node, so its row has no `id`.
+     *
+     * @return list<Row<Shape>>
+     */
+    public function exec(Dataset|Transaction|null $to = null): array
     {
-        return $this->send($dataset);
+        return RowReader::groups($this->query, $this->send($to));
+    }
+
+    public function shape(): NodeShape
+    {
+        return $this->query->shape;
+    }
+
+    /** @internal */
+    public function sendTo(Dataset $dataset): mixed
+    {
+        return $dataset->readQuery($this);
+    }
+
+    /** @return list<QueryFeature> */
+    protected function needs(): array
+    {
+        return SelectEncoder::features($this->query);
     }
 
     /** @internal */

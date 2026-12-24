@@ -1,0 +1,241 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked;
+
+use Linked\Exception\QueryException;
+use Linked\Exception\TransactionEndedException;
+use Linked\Meta\NodeShape;
+use Linked\Query\AskQuery;
+use Linked\Query\Delete;
+use Linked\Query\Query;
+use Linked\Query\Triples;
+
+/**
+ * Which dataset the queries of which shape go to. Said once, where the application starts:
+ *
+ *     LinkedStorage::setDefaultDataset($people);
+ *     LinkedStorage::setDatasetForShapes($library, Book::class);
+ *
+ * It belongs to the process, so in a worker that serves many requests it stays from one to the next. Do not
+ * change it for one request: give `exec($dataset)` the dataset instead. {@see reset()} forgets everything.
+ */
+final class LinkedStorage
+{
+    private static ?Dataset $default = null;
+
+    /** @var array<class-string<Shape>, Dataset> */
+    private static array $pinned = [];
+
+    public static function isInitialised(): bool
+    {
+        return self::$default !== null;
+    }
+
+    public static function getDefaultDataset(): ?Dataset
+    {
+        return self::$default;
+    }
+
+    /** The dataset for every shape that has none of its own; null for none. Nothing is sent to it yet. */
+    public static function setDefaultDataset(?Dataset $dataset): void
+    {
+        self::$default = $dataset;
+    }
+
+    /**
+     * The dataset for these shapes and those that extend them.
+     *
+     * @param class-string<Shape> ...$shapes
+     */
+    public static function setDatasetForShapes(Dataset $dataset, string ...$shapes): void
+    {
+        // All are read before any is set, so that a class that is no shape is refused as a whole.
+        $classes = array_map(static fn(string $shape) => Shapes::of($shape)->class, $shapes);
+        foreach ($classes as $class) {
+            self::$pinned[$class] = $dataset;
+        }
+    }
+
+    /**
+     * Takes back {@see setDatasetForShapes()} for one shape.
+     *
+     * @param class-string<Shape> $shape
+     */
+    public static function unsetDatasetForShape(string $shape): void
+    {
+        unset(self::$pinned[$shape]);
+    }
+
+    /** @return list<Dataset> each once, the default first */
+    public static function getDatasets(): array
+    {
+        $datasets = [];
+        foreach ([self::$default, ...array_values(self::$pinned)] as $dataset) {
+            if ($dataset !== null) {
+                $datasets[spl_object_id($dataset)] = $dataset;
+            }
+        }
+
+        return array_values($datasets);
+    }
+
+    /**
+     * The dataset that queries for a shape go to: its own, else that of the nearest shape it extends, else the
+     * default.
+     *
+     * @param class-string<Shape> $shape
+     */
+    public static function getDatasetForShapeClass(string $shape): ?Dataset
+    {
+        return self::datasetOf(Shapes::of($shape));
+    }
+
+    /** Forgets all datasets. For tests, and for a worker that starts over. */
+    public static function reset(): void
+    {
+        self::$default = null;
+        self::$pinned = [];
+    }
+
+    /**
+     * Opens a transaction, to end with `commit()` or `rollback()`. Queries run in it with `exec($transaction)`.
+     * {@see transaction()} ends it by itself.
+     */
+    public static function begin(): Transaction
+    {
+        return new Transaction();
+    }
+
+    /**
+     * Runs a function in a transaction: committed when it returns, rolled back when it throws.
+     *
+     * @template T
+     *
+     * @param \Closure(Transaction): T $run
+     *
+     * @return T
+     */
+    public static function transaction(\Closure $run): mixed
+    {
+        $transaction = new Transaction();
+        try {
+            $result = $run($transaction);
+        } catch (\Throwable $error) {
+            if ($transaction->state() === TransactionState::Open) {
+                $transaction->rollback();
+            }
+
+            throw $error;
+        }
+        if ($transaction->state() === TransactionState::Open) {
+            $transaction->commit();
+        } elseif ($transaction->failure() !== null) {
+            throw new TransactionEndedException('The transaction was rolled back after a query that failed, and the function returned as if it had not. Nothing it wrote was committed.', previous: $transaction->failure());
+        }
+
+        return $result;
+    }
+
+    /**
+     * Sends a query to the dataset it belongs to, and gives the answer as decoded JSON.
+     *
+     * @internal
+     */
+    public static function send(Query $query): mixed
+    {
+        if ($query->shape() === null) {
+            if ($query instanceof Triples) {
+                return self::readTriples($query);
+            }
+            if ($query instanceof AskQuery) {
+                return self::askAny($query);
+            }
+        }
+
+        return Dispatch::to(self::datasetFor($query), $query);
+    }
+
+    /**
+     * The one dataset a query belongs to.
+     *
+     * @internal
+     */
+    public static function datasetFor(Query $query): Dataset
+    {
+        $shape = $query->shape();
+        if ($shape !== null) {
+            return self::datasetOf($shape) ?? throw self::none();
+        }
+        $datasets = self::all();
+        if (\count($datasets) > 1) {
+            throw new QueryException(\sprintf(
+                $query instanceof Delete
+                    ? 'Shape::delete() deletes nodes whatever their type, in the whole of one dataset, and there are %d. Say which: ->exec($dataset). Nothing was sent.'
+                    : 'A question without a shape can be about any of the %d datasets, and a transaction has to know which. Ask it of a shape, or send it with ->exec($dataset).',
+                \count($datasets),
+            ));
+        }
+
+        return $datasets[0];
+    }
+
+    private static function datasetOf(NodeShape $shape): ?Dataset
+    {
+        foreach ($shape->lineage() as $ancestor) {
+            if (isset(self::$pinned[$ancestor->class])) {
+                return self::$pinned[$ancestor->class];
+            }
+        }
+
+        return self::$default;
+    }
+
+    /** Whether any dataset has the node; asks one after the other until one has. */
+    private static function askAny(AskQuery $query): bool
+    {
+        foreach (self::all() as $dataset) {
+            if (Dispatch::to($dataset, $query) === true) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * What all datasets have, up to the limit. Each is known to support it before the first is asked.
+     *
+     * @return list<mixed>
+     */
+    private static function readTriples(Triples $query): array
+    {
+        $datasets = self::all();
+        foreach ($datasets as $dataset) {
+            Dispatch::check($dataset, $query);
+        }
+        $found = [];
+        foreach ($datasets as $dataset) {
+            $found = $query->join($found, $query->sendTo($dataset));
+            if ($query->isComplete($found)) {
+                break;
+            }
+        }
+
+        return $found;
+    }
+
+    /** @return non-empty-list<Dataset> */
+    private static function all(): array
+    {
+        $datasets = self::getDatasets();
+
+        return $datasets === [] ? throw self::none() : $datasets;
+    }
+
+    private static function none(): QueryException
+    {
+        return new QueryException('There is no dataset to send this to. Set one where the application starts, LinkedStorage::setDefaultDataset($dataset), or give it to the call.');
+    }
+}

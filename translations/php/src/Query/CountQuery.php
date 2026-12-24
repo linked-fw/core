@@ -7,8 +7,12 @@ namespace Linked\Query;
 use Linked\Dataset;
 use Linked\Encoding\SelectEncoder;
 use Linked\Exception\QueryException;
+use Linked\Exception\ResultException;
 use Linked\Json\JsonObject;
+use Linked\Meta\NodeShape;
 use Linked\Model\SelectQuery;
+use Linked\QueryFeature;
+use Linked\Transaction;
 
 /** The question how many nodes there are; made with {@see Select::toCount()}. */
 final class CountQuery extends Query
@@ -24,14 +28,31 @@ final class CountQuery extends Query
         $this->query = $select;
     }
 
-    public function exec(?Dataset $dataset = null): int
+    public function exec(Dataset|Transaction|null $to = null): int
     {
         if ($this->query->hasNoSubject()) {
             return 0;
         }
-        $answer = $this->send($dataset);
+        $answer = $this->send($to);
 
-        return \is_int($answer) && $answer >= 0 ? $answer : throw new QueryException(\sprintf('The dataset answered a count with %s.', get_debug_type($answer)));
+        return \is_int($answer) && $answer >= 0 ? $answer : throw new ResultException(\sprintf('A count is a number of 0 or more. The dataset answered %s.', \is_int($answer) ? $answer : get_debug_type($answer)));
+    }
+
+    public function shape(): NodeShape
+    {
+        return $this->query->shape;
+    }
+
+    /** @internal */
+    public function sendTo(Dataset $dataset): mixed
+    {
+        return $dataset->readQuery($this);
+    }
+
+    /** @return list<QueryFeature> */
+    protected function needs(): array
+    {
+        return SelectEncoder::features($this->query);
     }
 
     /** @internal */

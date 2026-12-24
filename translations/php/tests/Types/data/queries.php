@@ -12,9 +12,9 @@ use Linked\Tests\Fixtures\People\Person;
 use function PHPStan\Testing\assertType;
 
 // The query knows its shape.
-assertType('Linked\Query\Select<Linked\Tests\Fixtures\People\Person>', Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa'))->orderBy(fn($p) => $p->name)->limit(1));
-assertType('Linked\Query\Create<Linked\Tests\Fixtures\People\Person>', Person::create(['name' => 'Moa']));
-assertType('Linked\Query\Update<Linked\Tests\Fixtures\People\Person>', Person::update(['name' => 'Moa'])->forAll());
+assertType('Linked\Query\Select<Linked\Tests\Fixtures\People\Person, list<Linked\Result\Row<Linked\Tests\Fixtures\People\Person>>>', Person::select(fn($p) => $p->name)->where(fn($p) => $p->name->equals('Moa'))->orderBy(fn($p) => $p->name)->limit(1));
+assertType('Linked\Query\Create<Linked\Tests\Fixtures\People\Person, Linked\Result\Row<Linked\Tests\Fixtures\People\Person>>', Person::create(['name' => 'Moa']));
+assertType('Linked\Query\Update<Linked\Tests\Fixtures\People\Person, Linked\Result\Row<Linked\Tests\Fixtures\People\Person>|null>', Person::update(['name' => 'Moa'])->forAll());
 
 Person::select(function ($p) {
     assertType('Linked\Query\One<Linked\Tests\Fixtures\People\Person>', $p);

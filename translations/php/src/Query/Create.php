@@ -12,13 +12,19 @@ use Linked\Meta\NodeShape;
 use Linked\Model\NodeData;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\Result\GraphResult;
+use Linked\Result\Row;
+use Linked\Result\RowReader;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\Transaction;
 
 /**
  * Makes a node: `Person::create(['name' => 'Moa'])`.
  *
  * @template TShape of Shape
+ *
+ * @template-covariant TResult of Row<Shape>|GraphResult = Row<Shape>|GraphResult
  */
 class Create extends Query
 {
@@ -36,10 +42,11 @@ class Create extends Query
      *
      * @param class-string<T>|NodeShape<T> $shape a shape class, or a shape found with {@see Shapes}
      *
-     * @return self<T>
+     * @return self<T, Row<T>>
      */
     public static function of(string|NodeShape $shape): self
     {
+        /** @var self<T, Row<T>> */
         return new self(Members::shape($shape));
     }
 
@@ -70,10 +77,26 @@ class Create extends Query
         return $next;
     }
 
-    /** The answer: the new node with what was set. */
-    public function exec(?Dataset $dataset = null): mixed
+    /**
+     * The answer: the new node, with its `id` and what was set.
+     *
+     * @return TResult
+     */
+    public function exec(Dataset|Transaction|null $to = null): Row|GraphResult
     {
-        return $this->send($dataset);
+        // @phpstan-ignore return.type (the queries on graphs have an exec() of their own)
+        return RowReader::written($this->shape, $this->send($to));
+    }
+
+    public function shape(): ?NodeShape
+    {
+        return $this->shape;
+    }
+
+    /** @internal */
+    public function sendTo(Dataset $dataset): mixed
+    {
+        return $dataset->createQuery($this);
     }
 
     /** @internal */
