@@ -296,8 +296,11 @@ function buildSyncThunk(nodeShape: NodeShapeData, iri: string, ds?: IDataset): (
  */
 async function writeShape(nodeShape: NodeShapeData, iri: string, ds?: IDataset): Promise<void> {
   const {data, hash} = buildSyncData(nodeShape, iri);
+  const create = NodeShape.create({...data, shapeHash: hash} as never).withId(iri);
+  // Serializing validates the data: a shape that cannot be written fails here, with the stored one intact.
+  create.toJSON();
   await DeleteBuilder.from(NodeShape, {id: iri})._keepingIncoming().exec(ds);
-  await (NodeShape.create({...data, shapeHash: hash} as never).withId(iri) as unknown as {
+  await (create as unknown as {
     exec: (target?: IDataset) => Promise<unknown>;
   }).exec(ds);
 }
@@ -457,8 +460,8 @@ export async function syncShapes(
   if (orphanScope !== 'none') {
     // The default graph, which this sync writes (NodeShape's default read set is the shape graphs).
     const existingRows = (await (NodeShape as unknown as {
-      select: () => {from: (g: string) => {exec: (target?: IDataset) => Promise<Array<{id: string}>>}};
-    }).select().from(graphs.default).exec(ds)) as Array<{id: string}>;
+      select: () => {from: (g: string) => {exec: (target?: IDataset) => Promise<Array<{id: string}> | null>}};
+    }).select().from(graphs.default).exec(ds)) ?? [];
 
     // Orphan shapes (in store, not in code) → delete (cascade cleans their owned subtree). In
     // `'ownedNamespaces'` mode, only shapes within a namespace this process writes are eligible —

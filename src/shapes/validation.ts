@@ -133,7 +133,10 @@ type LiteralTerm = string | number | boolean | Date;
 export interface ValidateOptions {
   /** Defaults to `complete`. */
   mode?: ValidationMode;
-  /** How deep to descend into nested node descriptions. Defaults to 10. */
+  /**
+   * How deep to descend into nested node descriptions. Defaults to all of them. A description
+   * left out because of this bound is reported as one `sh:Info` result, which does not affect `conforms`.
+   */
   maxDepth?: number;
 }
 
@@ -739,11 +742,12 @@ export function validate(
   data: unknown,
   options: ValidateOptions = {},
 ): ValidationReport {
-  const {mode = 'complete', maxDepth = 10} = options;
+  const {mode = 'complete', maxDepth = Infinity} = options;
   const results = validateNode(resolveShapeData(shape), data, {
     mode,
     maxDepth,
     depth: 0,
+    ancestors: [data],
     prefix: '',
   });
   return {
@@ -807,7 +811,7 @@ export function validateByClass(
   data: unknown,
   options: ValidateOptions & {types?: string[]} = {},
 ): ValidationReport {
-  const {mode = 'complete', maxDepth = 10, types: givenTypes} = options;
+  const {mode = 'complete', maxDepth = Infinity, types: givenTypes} = options;
   const types = givenTypes ?? typesOf(data);
   const shapes = new Map<string, NodeShapeData>();
   for (const type of types) {
@@ -862,6 +866,7 @@ export function validateByClass(
       mode,
       maxDepth,
       depth: 0,
+      ancestors: [data],
       prefix: '',
       declaredByAny,
       reportUndeclared: index === 0,
@@ -886,6 +891,8 @@ interface WalkContext {
   mode: ValidationMode;
   maxDepth: number;
   depth: number;
+  /** The descriptions the node being validated is nested in; one that contains itself is entered once. */
+  ancestors: readonly unknown[];
   /** Dot-joined label path of the node being validated (`''` at the root). */
   prefix: string;
   focusNode?: string;
@@ -1092,9 +1099,20 @@ function runChecks(
     results.push(...check(values, propCtx));
   }
 
-  if (walk.depth < walk.maxDepth) {
-    for (const el of values) {
-      if (!isNodeDescription(el)) continue;
+  const descriptions = values.filter((el) => isNodeDescription(el) && !walk.ancestors.includes(el));
+  if (walk.depth >= walk.maxDepth) {
+    if (descriptions.length > 0) {
+      results.push({
+        ...violation(
+          propCtx,
+          shacl.NodeConstraintComponent,
+          `The value of '${labelOf(propCtx.propertyShape)}' was not validated: it is nested deeper than maxDepth ${walk.maxDepth}.`,
+        ),
+        resultSeverity: shacl.Info,
+      });
+    }
+  } else {
+    for (const el of descriptions) {
       const nestedShape = resolveValueShape(propCtx.propertyShape, el);
       if (!nestedShape) {
         // The value is a node description we have no shape for, so nothing about
@@ -1113,6 +1131,7 @@ function runChecks(
         ...validateNode(nestedShape, el, {
           ...walk,
           depth: walk.depth + 1,
+          ancestors: [...walk.ancestors, el],
           prefix: propCtx.property,
           focusNode: undefined,
           declaredByAny: undefined,
