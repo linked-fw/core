@@ -569,6 +569,8 @@ class VariableRegistry {
   private usedVarNames = new Set<string>();
   private entries: {alias: string; property: string; variable: string}[] = [];
   private lists = new Set<string>();
+  /** The names the result reads the projected properties under, each kept for its property. */
+  private results = new Map<string, string>();
   /** A nested scope's: the registry around it, and which aliases' bindings are the scope's own. */
   private around?: {registry: VariableRegistry; own: (alias: string) => boolean};
 
@@ -583,8 +585,18 @@ class VariableRegistry {
     scope.usedVarNames = this.usedVarNames;
     scope.entries = this.entries;
     scope.lists = this.lists;
+    scope.results = this.results;
     scope.around = {registry: this, own};
     return scope;
+  }
+
+  /**
+   * Keep the name the result mapping reads a projected property under for that property: a part of
+   * the query compiled first (a filter that reads the same property) binds one of its own.
+   */
+  keepForResult(alias: string, property: string): void {
+    const name = sanitizeVarName(`${alias}_${propertyLabelOf(property)}`);
+    if (!this.results.has(name)) this.results.set(name, this.key(alias, property));
   }
 
   /** The name the result mapping reads a property under, kept from any other variable. */
@@ -651,7 +663,13 @@ class VariableRegistry {
     // Deduplicate: if varName is already used by a different (alias, property),
     // append a counter to ensure unique SPARQL variable names
     let counter = 2;
-    while (this.usedVarNames.has(varName)) {
+    const key = this.key(alias, property);
+    const partOwn = this.around?.own(alias) ?? false;
+    const kept = (name: string) => {
+      const holder = this.results.get(sanitizeVarName(name));
+      return holder !== undefined && (partOwn || holder !== key);
+    };
+    while (this.usedVarNames.has(varName) || kept(varName)) {
       varName = `${sanitizeVarName(alias)}_${suffix}_${counter}`;
       counter++;
     }
@@ -838,6 +856,9 @@ export function selectToAlgebra(
     return withShapeCatalog(catalog, () => selectToAlgebra(query, _options));
   }
   const registry = new VariableRegistry();
+  for (const {expression} of query.projection) {
+    if (expression.kind === 'property_expr') registry.keepForResult(expression.sourceAlias, expression.property);
+  }
 
   // A grouped select (`groupBy`): its rows are groups. The root is not projected, GROUP BY is
   // the key variables (not inferred), and HAVING is its group filter.

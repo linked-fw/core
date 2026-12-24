@@ -179,6 +179,17 @@ describeFuseki('queries whose scopes use each other', () => {
     expect(none.map((r: any) => r.id)).toEqual(['north', 'south']);
   });
 
+  test('a value both shown and read by the filter of a relation is shown', async () => {
+    const rows = await answer(
+      District.select((d) => ({name: d.name, to: d.to, shops: d.shops.where((s) => s.at.gt(d.to).or(s.name.equals(d.name))).select((s) => [s.name, s.at])})),
+    );
+    expect(rows).toEqual([
+      {id: 'empty', name: 'Empty', to: 60, shops: []},
+      {id: 'north', name: 'North', to: 10, shops: [{id: 'books', name: 'Books', at: 12}]},
+      {id: 'south', name: 'South', to: 20, shops: []},
+    ]);
+  });
+
   test('match in a minus', async () => {
     const rows = await answer(Shop.select((s) => s.name).minus((s) => District.match(inside2(s)).some()));
     expect(rows.map((r: any) => r.id)).toEqual(['nowhere']);

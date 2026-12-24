@@ -216,6 +216,14 @@ describe('paths that share a node', () => {
 });
 
 describe('filters and sizes', () => {
+  test('a projected value keeps the name the result reads it under', () => {
+    const text = both(
+      District.select((d) => ({name: d.name, shops: d.shops.where((s) => s.name.equals(d.name)).select((s) => s.name)})),
+    );
+    expect(text).toContain('OPTIONAL { ?a0 <name> ?a0_name . }');
+    expect(text).toMatch(/^SELECT DISTINCT \?a0 \?a0_name /);
+  });
+
   test('a filtered size counts what the filter keeps', () => {
     const text = both(Person.select((p) => ({n: p.friends.where((f) => f.name.equals('Moa')).size()})));
     expect(text).toContain('COUNT(DISTINCT ?a1)');
