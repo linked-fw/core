@@ -11,6 +11,7 @@ import type {
   IRDeleteShapelessMutation,
   IRUpdateWhereMutation,
   IRGraphPattern,
+  IRExistsExpression,
   IRExpression,
   IRTraversalPattern,
   IRFieldValue,
@@ -450,7 +451,7 @@ function collectTraversePatternsInOrder(
  * The traversals the projection reads, computed values included (`p.bestFriend.name.strlen()`): a
  * projection keeps every instance, so they are OPTIONAL. A size of a longer path
  * (`p.friends.friends.size()`) is not among them: it is of the instances that have the path up to
- * it. In a grouped select it is, since a member without the path is still a member of its group,
+ * it. A filtered size (`p.bestFriend.friends.where(…).size()`) is: it is 0 without them. In a grouped select it is, since a member without the path is still a member of its group,
  * and is still counted by `Expr.count()`.
  */
 function collectDirectProjectionAliases(
@@ -460,7 +461,10 @@ function collectDirectProjectionAliases(
   const grouped = !!query.groupBy && query.groupBy.length > 0;
   const aliases = new Set<string>();
   for (const {expression, scope} of query.projection) {
-    if (expression.kind === 'aggregate_expr' && !grouped) continue;
+    if (expression.kind === 'aggregate_expr' && !grouped) {
+      for (const arg of expression.args) if (arg.kind === 'alias_expr') aliases.add(arg.alias);
+      continue;
+    }
     collectExpressionAliases(expression, aliases);
     if (scope) aliases.add(scope);
   }
@@ -953,7 +957,10 @@ export function selectToAlgebra(
       (end) => end.kind === 'property_expr' && !end.list && !registry.has(end.sourceAlias, end.property),
     );
     if (!free || readsAggregate) {
-      for (const end of ends.slice(1)) equalEnds.push({kind: 'binary_expr', operator: '=', left: ends[0], right: end});
+      for (const end of ends.slice(1)) {
+        // The same term, as one variable would be: `=` holds between "1" and "1.0" as well.
+        equalEnds.push({kind: 'function_expr', name: 'SAMETERM', args: [ends[0], end]});
+      }
       continue;
     }
     const [first, ...others] = ends as IRPropertyExpression[];
@@ -2553,7 +2560,8 @@ function convertExpression(
       // can do without (one side of an `or`, `isNotDefined()`) is optional there: requiring it
       // would leave out the members that lack it.
       const scope = registry.scoped((alias) => !alias.startsWith(CONTEXT_ALIAS));
-      let innerAlgebra = convertExistsPattern(expr.pattern, scope);
+      const {pattern, optionalSteps} = splitExists(expr);
+      let innerAlgebra = convertExistsPattern(pattern, scope);
 
       if (expr.filter) {
         const optionalTriples: SparqlTriple[] = [];
@@ -2572,9 +2580,25 @@ function convertExpression(
         for (const propTriple of existsPropertyTriples) {
           innerAlgebra = joinNodes(innerAlgebra, {type: 'bgp', triples: [propTriple]})!;
         }
-        for (const propTriple of optionalTriples) {
-          innerAlgebra = wrapOptional(innerAlgebra, {type: 'bgp', triples: [propTriple]});
-        }
+        // A step the filter can do without is optional, with everything read beyond it inside.
+        const beyond = new Set(optionalSteps.map((step) => step.to));
+        const withOptionals = (node: SparqlAlgebraNode, reads: (alias: string | undefined) => boolean): SparqlAlgebraNode => {
+          let wrapped = node;
+          for (const triple of optionalTriples) {
+            if (reads(triple.subject.kind === 'variable' ? triple.subject.name : undefined)) {
+              wrapped = wrapOptional(wrapped, {type: 'bgp', triples: [triple]});
+            }
+          }
+          for (const step of optionalSteps) {
+            if (!reads(step.from)) continue;
+            wrapped = wrapOptional(
+              wrapped,
+              withOptionals({type: 'bgp', triples: [buildTraverseTriple(step)]}, (alias) => alias === step.to),
+            );
+          }
+          return wrapped;
+        };
+        innerAlgebra = withOptionals(innerAlgebra, (alias) => alias === undefined || !beyond.has(alias));
         // Wrap the inner pattern with a filter
         const filteredInner: SparqlFilter = {
           type: 'filter',
@@ -2597,6 +2621,56 @@ function convertExpression(
 
     default:
       throw new Error(`Unknown IR expression kind: ${(expr as never as {kind: string}).kind}`);
+  }
+}
+
+/**
+ * An `EXISTS`' pattern without the traversals its filter reads but can do without, and those. A
+ * traversal is needed when it leads to the tested node (`member`), to a value the filter requires,
+ * or to a node the filter compares or a nested quantifier starts at.
+ */
+function splitExists(expr: IRExistsExpression): {pattern: IRGraphPattern; optionalSteps: IRTraversePattern[]} {
+  const {pattern, filter, member} = expr;
+  if (member === undefined || !filter || pattern.kind !== 'join') return {pattern, optionalSteps: []};
+  const steps = new Map(pattern.patterns.flatMap((p) => (p.kind === 'traverse' ? [[p.to, p] as const] : [])));
+  const required = new Set<string>();
+  markAliasAndAncestors(member, steps, required);
+  const requiredKeys = collectRequiredBindingKeys(filter);
+  for (const {sourceAlias, property} of propertyExpressionsIn(filter)) {
+    if (requiredKeys.has(bindingKey(sourceAlias, property))) markAliasAndAncestors(sourceAlias, steps, required);
+  }
+  for (const alias of comparedNodes(filter)) markAliasAndAncestors(alias, steps, required);
+  const optionalSteps = [...steps.values()].filter((step) => !required.has(step.to));
+  if (optionalSteps.length === 0) return {pattern, optionalSteps};
+  return {
+    pattern: {kind: 'join', patterns: pattern.patterns.filter((p) => p.kind !== 'traverse' || required.has(p.to))},
+    optionalSteps,
+  };
+}
+
+/** The nodes a filter reads as such, not for a property: compared, or the start of a nested quantifier. */
+function comparedNodes(expr: IRExpression, out: Set<string> = new Set()): Set<string> {
+  switch (expr.kind) {
+    case 'alias_expr':
+    case 'exists_expr':
+      return freeAliases(expr, out);
+    case 'binary_expr':
+      return comparedNodes(expr.right, comparedNodes(expr.left, out));
+    case 'in_expr':
+      comparedNodes(expr.value, out);
+      for (const element of expr.source.list) comparedNodes(element, out);
+      return out;
+    case 'logical_expr':
+      for (const part of expr.expressions) comparedNodes(part, out);
+      return out;
+    case 'not_expr':
+      return comparedNodes(expr.expression, out);
+    case 'function_expr':
+    case 'aggregate_expr':
+      for (const arg of expr.args) comparedNodes(arg, out);
+      return out;
+    default:
+      return out;
   }
 }
 

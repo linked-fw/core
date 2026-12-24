@@ -1854,6 +1854,8 @@ declare module '@_linked/core/extensions/queryExtensions' {
 
 A property with that datatype then has the methods, and reads and writes the value:
 `Paint.select((p) => p.name).where((p) => p.colour.distanceTo(new Colour('#fff')).lt(0.1))`.
+A literal of a datatype no extension has registered is written and compared as a `TypedLiteral`, and
+read as its text.
 
 A dataset must declare the extension, or a query that uses it is refused before it is sent:
 

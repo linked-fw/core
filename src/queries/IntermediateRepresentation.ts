@@ -355,6 +355,12 @@ export type IRExistsExpression = {
   kind: 'exists_expr';
   pattern: IRGraphPattern;
   filter?: IRExpression;
+  /**
+   * The node tested, when `pattern` also holds traversals the filter reads (`s.owner.name`): those
+   * beyond the ones that lead to it. One the filter can do without (a side of an `or`) must not
+   * leave out a member that lacks it.
+   */
+  member?: string;
 };
 
 export type IRCreateMutation = {

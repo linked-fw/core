@@ -35,7 +35,7 @@ import {txIdOf} from '../queries/transactionQuery.js';
 import {readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
 import {graphs} from '../ontologies/graphs.js';
 import {rdf} from '../ontologies/rdf.js';
-import {findPropertyShapeById, getPropertyShapes, propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, getPropertyShapes, matchedShapeOf, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {getSimplePathId} from '../paths/normalizePropertyPath.js';
 import {subClassesOf} from '../ontology/classHierarchy.js';
 import {catalogOf, getAllNodeShapes, getTargetClassId, withShapeCatalog} from '../utils/ShapeClass.js';
@@ -545,6 +545,7 @@ export class InMemoryDataset implements IDataset {
 
   /** The predicate a property shape writes: its `sh:path`, when that is one IRI. */
   private predicate(property: string): string {
+    if (matchedShapeOf(property)) throw new InMemoryQueryRefusal('Shape.match()');
     const shape = findPropertyShapeById(property);
     if (!shape) return property;
     const path = getSimplePathId(shape.path);

@@ -433,6 +433,8 @@ export function queryDependencies(
   if (ir.where) collector.collectFilter(ir.where);
   if (ir.kind === 'select') {
     for (const order of ir.orderBy ?? []) collector.collectFilter(order.expression);
+    // Paths that end at one node (`.as('x')`) decide which rows there are.
+    for (const end of (ir.shared ?? []).flat()) collector.collectFilter(end);
   }
   collector.flushScopedFilters();
   collector.attributeUnreached();

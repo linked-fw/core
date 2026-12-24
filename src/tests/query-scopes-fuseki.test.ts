@@ -41,6 +41,7 @@ async function answer(query: {toJSON(): unknown}): Promise<any> {
   return built;
 }
 
+const inside2 = (s: any) => (d: any) => s.at.gte(d.from).and(s.at.lte(d.to));
 const inside = (d: any) => (s: any) => s.at.gte(d.from).and(s.at.lte(d.to));
 
 describeFuseki('queries whose scopes use each other', () => {
@@ -162,6 +163,24 @@ describeFuseki('queries whose scopes use each other', () => {
       Shop.select((s) => s.name).where((s) => Owner.match((o) => o.city.equals(s.name).or(o.name.equals('Bob').and(s.at.gt(14)))).some()),
     );
     expect(either.map((r: any) => r.id)).toEqual(['cheese', 'nowhere']);
+  });
+
+  test('an or through a relation keeps the members without it', async () => {
+    const rows = await answer(
+      District.select((d) => d.name).where((d) =>
+        Shop.match((s) => s.owner.name.equals(d.name).or(s.name.equals('North')).and(d.from.lt(20))).some(),
+      ),
+    );
+    expect(rows.map((r: any) => r.id)).toEqual(['north', 'south']);
+    const none = await answer(
+      District.select((d) => d.name).where((d) => d.shops.some((s) => s.owner.city.equals('North').or(s.at.gt(11)))),
+    );
+    expect(none.map((r: any) => r.id)).toEqual(['north', 'south']);
+  });
+
+  test('match in a minus', async () => {
+    const rows = await answer(Shop.select((s) => s.name).minus((s) => District.match(inside2(s)).some()));
+    expect(rows.map((r: any) => r.id)).toEqual(['nowhere']);
   });
 
   test('a filtered set is quantified as filtered', async () => {

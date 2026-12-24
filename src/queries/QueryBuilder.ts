@@ -13,9 +13,10 @@ import {
 } from './SelectQuery.js';
 import type {SortByPath, WherePath} from './SelectQuery.js';
 import type {PropertyPathSegment, RawMinusEntry, RawSelectInput} from './IRDesugar.js';
+import {inScopeOf} from './queryScopes.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, parseRequires, sharesNodes, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, parseRequires, sharedNodeNames, sharesNodes, type QueryFeature} from './queryFeatures.js';
 import {
   GroupedSelectBuilder,
   assertGroupable,
@@ -646,6 +647,14 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (catalog !== getActiveShapeCatalog()) {
       return withShapeCatalog(catalog, () => this._patternSpec());
     }
+    // Fields are left out of a count and an ask, but fields that share a node decide the rows.
+    const shared = sharedNodeNames(this._fieldsWithPreloads()?.entries);
+    if (shared.length > 0) {
+      throw new Error(
+        `This select has paths that end at one node (.as('${shared[0]}')), which a count or an existence test cannot ` +
+          'hold. Compare them in its `.where(…)` instead.',
+      );
+    }
     let where: WherePath | undefined;
     if (this._whereFn) {
       where = processWhereClause(this._whereFn, this._shape);
@@ -789,7 +798,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
         return {shapeId: entry.shapeId};
       }
       if (entry.whereFn) {
-        const result = (entry.whereFn as Function)(proxy);
+        const result = inScopeOf(proxy, () => (entry.whereFn as Function)(proxy));
 
         if (Array.isArray(result)) {
           const propertyPaths = result.map((item: any) => {

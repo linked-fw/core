@@ -171,6 +171,21 @@ export function sharesNodes(entries: ReadParts['entries']): boolean {
   );
 }
 
+/** The names two or more fields share (`.as('x')` on both), at any depth. */
+export function sharedNodeNames(entries: ReadParts['entries']): string[] {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  const visit = (list: ReadParts['entries']): void => {
+    for (const {sharedAs, subSelect, preloadSubSelect} of list ?? []) {
+      if (sharedAs !== undefined) (seen.has(sharedAs) ? shared : seen).add(sharedAs);
+      visit(subSelect?.entries);
+      visit(preloadSubSelect?.entries);
+    }
+  };
+  visit(entries);
+  return [...shared];
+}
+
 /** `features` with those of `more` it does not have. */
 export function mergeFeatures(features: QueryFeature[], more: QueryFeature[]): QueryFeature[] {
   return [...features, ...more.filter((f) => !features.includes(f))];

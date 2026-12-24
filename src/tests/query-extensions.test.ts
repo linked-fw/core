@@ -243,6 +243,23 @@ describe('query extensions: the wire', () => {
 });
 
 describe('query extensions: what a dataset declares', () => {
+  test('a name of core is refused: a dataset that lists the feature would be sent the functions', () => {
+    for (const name of [...ALL_QUERY_FEATURES, 'transactions']) {
+      expect(() => registerQueryExtension({name})).toThrow('is a query feature of @_linked/core');
+    }
+  });
+
+  test('the lowered query names an extension wherever it is called', () => {
+    const overlaps = (b: any) => b.span.overlaps(span);
+    for (const query of [
+      Booking.select((b) => b.name).orderBy((b) => b.span.measure()),
+      Booking.select((b) => b.name).minus(overlaps),
+      Booking.select((b) => ({others: Booking.match(overlaps).select((o) => o.name)})),
+    ]) {
+      expect((lower(query as any) as any).requires).toContain('demo');
+    }
+  });
+
   const target = (supports: readonly string[]) => ({supports} as unknown as IDataset);
   test('a query, an update and a delete that call the extension need it', () => {
     const queries = [

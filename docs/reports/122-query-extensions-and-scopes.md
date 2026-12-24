@@ -53,6 +53,9 @@ Four additions, each needed by a package that adds a value domain (geometry) and
 - No check that two named paths can meet (backlog 026's decision): an empty result says so.
 - `.matches('text')` on a string stays the pattern test; a path argument shares.
 - `sharedNodes` is in `requires`: an older reader would otherwise answer without the join.
+- `.count()` and `.exists()` of a select with shared nodes throw: a count holds no fields, and leaving
+  the condition out would count other rows.
+- A literal of a datatype no extension registered still reads as its text, as before.
 - A label two shapes have makes `match(Label)` on the wire an error, not a guess.
 
 ### Follow-ups

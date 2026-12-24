@@ -8,6 +8,7 @@ import {InMemoryDataset} from '../memory/InMemoryDataset';
 import {FieldSet} from '../queries/FieldSet';
 import {lower} from '../queries/lower';
 import {QueryBuilder} from '../queries/QueryBuilder';
+import {queryDependencies} from '../queries/queryDependencies';
 import type {IRSelectQuery} from '../queries/IntermediateRepresentation';
 import {selectToSparql} from '../sparql/irToAlgebra';
 import {Person} from '../test-helpers/query-fixtures';
@@ -85,6 +86,15 @@ describe('Shape.match', () => {
     expect(() => Shop.match()).toThrow();
   });
 
+  test('stands in a minus condition', () => {
+    const text = both(Shop.select((s) => s.name).minus((s) => District.match((d) => d.name.equals(s.name)).some()));
+    expect(text).toMatch(/MINUS \{.*EXISTS \{.*rdf:type <District>/);
+  });
+
+  test('is refused by the store in memory, which would read it as the node\'s own type', async () => {
+    await expect(District.select(() => ({found: Shop.match()})).exec(new InMemoryDataset() as any)).rejects.toThrow('Shape.match()');
+  });
+
   test('an unknown shape in DSL-JSON is refused', () => {
     const json = wire(District.select(() => ({found: Shop.match()})));
     json.fields = [{'match(Nowhere)': {customKey: 'found'}}];
@@ -141,7 +151,7 @@ describe('paths that share a node', () => {
     const text = both(
       District.select((d) => ({owners: d.shops.owner.as('who').select((o) => [o.name]), patron: d.patron.as('who')})),
     );
-    expect(text).toMatch(/FILTER\(\?a\d = \?a0_patron\)|FILTER\(\?a0_patron = \?a\d\)/);
+    expect(text).toMatch(/FILTER\(SAMETERM\((\?a\d, \?a0_patron|\?a0_patron, \?a\d)\)\)/);
   });
 
   test('one path with the name is warned about, and stays optional', () => {
@@ -149,6 +159,36 @@ describe('paths that share a node', () => {
     const text = sparql(District.select((d) => [d.name, d.patron.as('who')]));
     expect(text).toContain('OPTIONAL { ?a0 <patron> ?a0_patron . }');
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("named .as('who')"));
+  });
+
+  test('beside an aggregate the two are compared as terms, not as values', () => {
+    const text = both(
+      District.select((d) => ({name: d.name.as('n'), city: d.patron.city.as('n'), shops: d.shops.size()})),
+    );
+    expect(text).toMatch(/SAMETERM\(/);
+    expect(text).not.toMatch(/\?a0_name = /);
+  });
+
+  test('a literal path takes another as its end, by type too', () => {
+    const text = both(
+      District.select((d) => {
+        const name = d.name.as('n');
+        return {name, city: d.patron.city.matches(name)};
+      }),
+    );
+    expect(text).toContain('<city> ?a0_name');
+  });
+
+  test('a live query depends on every end as a filter', () => {
+    const {filter} = queryDependencies(District.select((d) => ({name: d.name.as('n'), city: d.patron.city.as('n')})) as any);
+    for (const path of ['name', 'city', 'patron']) expect(filter).toContain(`https://example.org/scopes/${path}`);
+  });
+
+  test('a count and an existence test refuse them instead of leaving them out', async () => {
+    expect(() => shared().toCount()).toThrow("one node (.as('who'))");
+    await expect((async () => shared().exists())()).rejects.toThrow("one node (.as('who'))");
+    const warned = District.select((d) => [d.name, d.patron.as('who')]);
+    expect(() => warned.toCount()).not.toThrow();
   });
 
   test('a path that goes on from a named one is refused', () => {
@@ -169,6 +209,24 @@ describe('filters and sizes', () => {
     const text = both(Person.select((p) => ({n: p.friends.where((f) => f.name.equals('Moa')).size()})));
     expect(text).toContain('COUNT(DISTINCT ?a1)');
     expect(text).toContain('FILTER(?a1_name = "Moa")');
+  });
+
+  test('a filtered size keeps the rows without the relation before it', () => {
+    const text = both(Person.select((p) => ({n: p.bestFriend.friends.where((f) => f.name.equals('Moa')).size()})));
+    expect(text).toMatch(/OPTIONAL \{ \?a0 \S*bestFriend/);
+  });
+
+  test('the same relation under its own key and another is two sets', () => {
+    for (const names of [['friends', 'buddies'], ['buddies', 'friends']]) {
+      const ir = lower(
+        Person.select((p) =>
+          Object.fromEntries(names.map((n) => [n, p.friends.select((f) => (n === 'friends' ? f.name : f.hobby))])),
+        ) as any,
+      ) as IRSelectQuery;
+      const keys = ir.patterns.map((p: any) => p.resultKey);
+      expect(keys).toHaveLength(2);
+      expect(new Set(keys)).toEqual(new Set([undefined, 'buddies']));
+    }
   });
 
   test('the owner of a shop can be found by its shop', () => {

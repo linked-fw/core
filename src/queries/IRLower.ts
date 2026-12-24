@@ -30,7 +30,7 @@ import {findPropertyShapeById, propertyLabelOf} from '../shapes/nodeShapeData.js
 import {attachCatalog} from '../utils/ShapeClass.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
-import {featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOf, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
 
 /**
  * Creates a memoized traversal resolver that deduplicates (fromAlias, propertyShapeId)
@@ -101,7 +101,8 @@ class LoweringContext {
     const name = step.resultKey ?? null;
     let slot = key;
     let alias = this.traverseMap.get(slot);
-    if (alias !== undefined && (this.resultKeys.get(alias) ?? name) !== name) {
+    // `null` is a key too: the relation's own, which an earlier field already answers under.
+    if (alias !== undefined && this.resultKeys.has(alias) && this.resultKeys.get(alias) !== name) {
       slot = `${key}:as:${name ?? ''}`;
       alias = this.traverseMap.get(slot);
     }
@@ -335,6 +336,7 @@ const lowerExistsCondition = (
       ? traversals[0]
       : {kind: 'join', patterns: traversals},
     filter,
+    ...(traversals.length > segments.length ? {member: currentAlias} : {}),
   };
 
   // Wrap in NOT if negated (.none() or outer NOT of .every())
@@ -702,10 +704,11 @@ export const lowerSelectQuery = (
     }
   }
 
+  const patterns = [...ctx.getPatterns(), ...minusPatterns];
   return attachCatalog<IRSelectQuery>({
     kind: 'select',
     root,
-    patterns: [...ctx.getPatterns(), ...minusPatterns],
+    patterns,
     projection,
     where,
     orderBy,
@@ -718,17 +721,26 @@ export const lowerSelectQuery = (
     ...(groupBy ? {groupBy} : {}),
     ...(having ? {having} : {}),
     ...(sharedEnds.length > 0 ? {shared: sharedEnds} : {}),
-    ...requiresOf([...projection.map((p) => p.expression), where, having], !!groupBy, sharedEnds.length > 0),
+    ...requiresOf([...projection.map((p) => p.expression), where, having], {
+      grouped: !!groupBy,
+      sharing: sharedEnds.length > 0,
+      elsewhere: [patterns, orderBy],
+    }),
   });
 };
 
-/** `requires` for a lowered select: present only when it needs a feature beyond the baseline. */
+/**
+ * `requires` for a lowered select: present only when it needs a feature beyond the baseline. The
+ * filters inside the patterns and the sort keys (`elsewhere`) count for the extensions they call.
+ */
 const requiresOf = (
   expressions: (IRExpression | undefined)[],
-  grouped: boolean,
-  sharing = false,
+  {grouped, sharing, elsewhere}: {grouped: boolean; sharing: boolean; elsewhere: unknown[]},
 ): {requires?: QueryFeature[]} => {
-  const requires = mergeFeatures(featuresOfExpressions(expressions, grouped), sharing ? ['sharedNodes'] : []);
+  const requires = mergeFeatures(
+    mergeFeatures(featuresOfExpressions(expressions, grouped), extensionFeaturesOf(...elsewhere)),
+    sharing ? ['sharedNodes'] : [],
+  );
   return requires.length > 0 ? {requires} : {};
 };
 

@@ -322,14 +322,20 @@ export type ToQueryPrimitive<
   Source,
   Property extends string | number | symbol = '',
 > = T extends string
-  ? QueryPrimitive<string, Source, Property> & StringExpressionMethods & AggregateMethods<string>
+  ? QueryPrimitive<string, Source, Property> & StringExpressionMethods & SharedValueMethod<QueryPrimitive<string, Source, Property>> & AggregateMethods<string>
   : T extends number
-    ? QueryPrimitive<number, Source, Property> & NumericExpressionMethods & AggregateMethods<number>
+    ? QueryPrimitive<number, Source, Property> & NumericExpressionMethods & SharedValueMethod<QueryPrimitive<number, Source, Property>> & AggregateMethods<number>
     : T extends Date
-      ? QueryPrimitive<Date, Source, Property> & DateExpressionMethods & AggregateMethods<Date>
+      ? QueryPrimitive<Date, Source, Property> & DateExpressionMethods & SharedValueMethod<QueryPrimitive<Date, Source, Property>> & AggregateMethods<Date>
       : T extends boolean
-        ? QueryPrimitive<boolean, Source, Property> & BooleanExpressionMethods & Pick<AggregateMethods<boolean>, 'countDistinct'>
+        ? QueryPrimitive<boolean, Source, Property> & BooleanExpressionMethods & SharedValueMethod<QueryPrimitive<boolean, Source, Property>> & Pick<AggregateMethods<boolean>, 'countDistinct'>
         : never & {__error: 'ToQueryPrimitive: no matching primitive type'};
+
+/** On a literal: ending at the same value as another path of the select. Text is a pattern (`REGEX`). */
+export interface SharedValueMethod<Self> {
+  /** End at the same value as another path of the select, named with `.as()`. */
+  matches(path: QueryBuilderObject): Self;
+}
 
 /**
  * A property whose datatype a query extension gives a value (`Geo`), with the methods the extension
@@ -339,7 +345,7 @@ export type ToQueryExtensionValue<
   T extends TypedLiteral,
   Source,
   Property extends string | number | symbol = '',
-> = QueryPrimitive<T, Source, Property> & BaseExpressionMethods &
+> = QueryPrimitive<T, Source, Property> & BaseExpressionMethods & SharedValueMethod<QueryPrimitive<T, Source, Property>> &
   ([ExtensionMethods<T>] extends [never] ? unknown : ExtensionMethods<T>);
 
 /** The methods of an extension's value type that aggregate: what a multi-valued path answers. */

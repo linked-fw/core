@@ -91,6 +91,15 @@ const registry = sharedState<Registry>('@_linked/core', 'queryExtensions', () =>
   datatypes: new Map(),
 }));
 
+/**
+ * The features core itself names (`QueryFeature`). An extension called `min` would need no
+ * declaration of its own: a dataset that lists core's `min` would be sent its functions.
+ */
+const CORE_FEATURES = new Set([
+  'groupBy', 'min', 'max', 'shapelessDelete', 'triplesPattern', 'transactions', 'ask', 'triples', 'triplesTerms',
+  'sharedNodes',
+]);
+
 const NAME = /^[a-z][A-Za-z0-9]*$/;
 const MEMBER = /^[A-Za-z][A-Za-z0-9]*$/;
 const ABSOLUTE_IRI = /^[a-zA-Z][a-zA-Z0-9+.-]*:[^\s<>"{}|\\^`]+$/;
@@ -104,6 +113,7 @@ export function registerQueryExtension(extension: QueryExtension): void {
   if (!NAME.test(name)) {
     throw new Error(`Query extension name ${JSON.stringify(name)}: letters and digits, a lower-case letter first.`);
   }
+  if (CORE_FEATURES.has(name)) throw new Error(`Query extension name '${name}' is a query feature of @_linked/core.`);
   const calls = [...Object.entries(extension.functions ?? {}), ...Object.entries(extension.aggregates ?? {})];
   const seen = new Set<string>();
   for (const [member, call] of calls) {
