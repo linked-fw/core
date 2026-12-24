@@ -193,6 +193,13 @@
       "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
     },
     {
+      "id": "select.target/one-sorted",
+      "title": "`.one()` of a sorted select",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.name, 'DESC').one()",
+      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true,\"sortBy\":[{\"name\":\"DESC\"}]}"
+    },
+    {
       "id": "select.target/one-after-limit",
       "title": "`.one()` replaces the limit",
       "kind": "select",

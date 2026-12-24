@@ -75,13 +75,18 @@ const CHECKS: Record<string, Check> = {
     schemaErrors(schema, value, at, root).length > 0 ? [] : [`${at} has a form it must not have`],
 };
 
-/** What is wrong with `value`; an empty list when it conforms. */
+/** What is wrong with `value`, by the first keyword that says so; an empty list when it conforms. */
 export function schemaErrors(schema: Schema, value: unknown, at = '$', root = schema as Record<string, any>): string[] {
   if (typeof schema === 'boolean') return schema ? [] : [`${at} is not allowed`];
-  return Object.entries(schema).flatMap(([keyword, rule]) => {
-    if (ANNOTATIONS.has(keyword)) return [];
-    const check = CHECKS[keyword];
-    if (!check) throw new Error(`The validator does not know the schema keyword "${keyword}".`);
-    return check(rule, value, at, schema, root);
-  });
+  const rules = Object.entries(schema).filter(([keyword]) => !ANNOTATIONS.has(keyword));
+  for (const [keyword] of rules) {
+    if (!CHECKS[keyword]) throw new Error(`The validator does not know the schema keyword "${keyword}".`);
+  }
+  // The first keyword that fails ends it. An expression has an alternative for each group of heads: without
+  // this, those of another head would check its arguments too, again at every level.
+  for (const [keyword, rule] of rules) {
+    const errors = CHECKS[keyword](rule, value, at, schema, root);
+    if (errors.length > 0) return errors;
+  }
+  return [];
 }

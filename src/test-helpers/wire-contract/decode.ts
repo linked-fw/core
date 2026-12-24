@@ -56,3 +56,23 @@ export function serverJson(value: unknown): string {
   };
   return JSON.stringify(value === undefined ? null : convert(value));
 }
+
+const unordered = (value: unknown, lists: readonly string[], sorted = false): unknown => {
+  if (Array.isArray(value)) {
+    const items = value.map((item) => unordered(item, lists));
+    return sorted ? items : items.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+  }
+  if (!value || typeof value !== 'object') return value;
+  const entries = Object.entries(value).map(([key, item]) => [key, unordered(item, lists, lists.includes(key))] as const);
+  return Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : 1)));
+};
+
+/**
+ * An answer of a server, as JSON, in one order: what two stores must agree on. Only the rows of a
+ * sorted query and the members of `lists`, the labels of the properties that are an `rdf:List`,
+ * keep the order they have.
+ */
+export function comparable(answer: string, wire: string, lists: readonly string[]): unknown {
+  const {sortBy, groupOrderBy} = JSON.parse(wire);
+  return unordered(JSON.parse(answer), lists, Boolean(sortBy || groupOrderBy));
+}

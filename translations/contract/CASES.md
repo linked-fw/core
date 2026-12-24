@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1275 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1276 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -27,7 +27,7 @@ Generated from core by `npm run contract:update`; do not edit. 1275 cases. The J
 - [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (16)
 - [`select.type`](#selecttype) The types of a node (`$type()`) (13)
 - [`select.preload`](#selectpreload) Preloading what a component needs (8)
-- [`select.target`](#selecttarget) Reading named nodes (32)
+- [`select.target`](#selecttarget) Reading named nodes (33)
 - [`select.paging`](#selectpaging) Limit and offset (8)
 - [`select.sort`](#selectsort) Sorting (20)
 - [`select.minus`](#selectminus) Leaving instances out (`minus`) (14)
@@ -4897,6 +4897,31 @@ Person.select((p) => p.name).where((p) => p.equals(entity('p1'))).one()
       "@id": "linked://tmp/entities/p1"
     }
   }
+}
+```
+
+#### `select.target/one-sorted`
+
+`.one()` of a sorted select.
+
+```ts
+Person.select((p) => p.name).orderBy((p) => p.name, 'DESC').one()
+```
+
+```json
+{
+  "v": "1.10",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "limit": 1,
+  "one": true,
+  "sortBy": [
+    {
+      "name": "DESC"
+    }
+  ]
 }
 ```
 

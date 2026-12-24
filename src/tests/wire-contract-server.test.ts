@@ -1,7 +1,9 @@
 import {afterAll, beforeAll, describe, expect, jest, test} from '@jest/globals';
 import {readdirSync, readFileSync} from 'node:fs';
 import type {Server} from 'node:http';
+import {connect} from 'node:net';
 import {join} from 'node:path';
+import {comparable, serverJson} from '../test-helpers/wire-contract/decode';
 import type {ResultCaseResult} from '../test-helpers/wire-contract/results';
 import type {CaseResult} from '../test-helpers/wire-contract/run';
 import {Prefix} from '../utils/Prefix';
@@ -18,6 +20,11 @@ const casesOf = <Case>(layer: string): Case[] =>
     (name) => JSON.parse(readFileSync(join(CONTRACT, 'cases', layer, name), 'utf8')).cases,
   );
 const queries = casesOf<CaseResult>('dsl').filter(({wire, kind}) => wire !== undefined && kind !== 'fieldset');
+/** The properties that are an `rdf:List`: their order is part of an answer. */
+const LISTS: string[] = JSON.parse(readFileSync(join(CONTRACT, 'shapes.json'), 'utf8'))
+  .shapes.flatMap(({propertyShapes}: any) => propertyShapes)
+  .filter(({list}: any) => list)
+  .map(({label}: any) => label);
 const wireOf = (id: string): string => queries.find((query) => query.id === id).wire;
 
 const METHODS: Record<string, string> = {create: 'createQuery', update: 'updateQuery', upsert: 'updateQuery', delete: 'deleteQuery'};
@@ -42,14 +49,6 @@ const post = (path: string, body: unknown, token = TOKEN, address = url) =>
   fetch(`${address}${path}`, {method: 'POST', headers: {authorization: `Bearer ${token}`}, body: JSON.stringify(body)});
 const call = (method: string, ...args: unknown[]) => post(`/call/@_linked/server/${method}`, {args});
 const reset = (address = url) => post('/reset', {}, TOKEN, address);
-
-/** Sorted at every level, as the server promises no order nobody asked for; a date as the server writes it. */
-const unordered = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(unordered).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
-  if (value instanceof Date) return {__dt: value.toISOString()};
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, item]) => [key, unordered(item)]));
-};
 
 beforeAll(async () => {
   // Core says it when an update matches no node, which many cases do on purpose.
@@ -112,7 +111,8 @@ describe('the reference server', () => {
     expect(results.filter(({reference}) => !reference)).toEqual([]);
     for (const {id, query, answer} of results) {
       await reset();
-      expect({id, answer: unordered(await send(wireOf(query)))}).toEqual({id, answer: unordered(JSON.parse(answer))});
+      const wire = wireOf(query);
+      expect({id, answer: comparable(serverJson(await send(wire)), wire, LISTS)}).toEqual({id, answer: comparable(answer, wire, LISTS)});
     }
   }, 60_000);
 
@@ -120,11 +120,12 @@ describe('the reference server', () => {
     let answered = 0;
     for (const {id, query, answer} of results) {
       await reset(memoryUrl);
-      const own = await send(wireOf(query), undefined, memory).catch((error) => error);
+      const wire = wireOf(query);
+      const own = await send(wire, undefined, memory).catch((error) => error);
       if (own instanceof Error) expect({id, status: (own as any).status}).toEqual({id, status: 501});
       else {
         answered++;
-        expect({id, answer: unordered(own)}).toEqual({id, answer: unordered(JSON.parse(answer))});
+        expect({id, answer: comparable(serverJson(own), wire, LISTS)}).toEqual({id, answer: comparable(answer, wire, LISTS)});
       }
     }
     expect(answered).toBeGreaterThan(40);
@@ -177,6 +178,25 @@ describe('the reference server', () => {
     }
   });
 
+  test('follows a chain of classes through several graphs at once', async () => {
+    const [NS, SUB] = ['https://app.example.org/', 'http://www.w3.org/2000/01/rdf-schema#subClassOf'];
+    const shape = (name: string) => ({id: `${NS}shape/${name}`, label: name, targetClass: {id: NS + name}, propertyShapes: []});
+    const app = await createReferenceServer({shapes: ['A', 'B', 'C', 'D'].map(shape), data: `<${NS}B> <${SUB}> <${NS}A> .`});
+    const address = await listen(app);
+    const ask = async (method: string, query: object) => (await post(`/call/@_linked/server/${method}`, {args: [query]}, TOKEN, address)).json();
+    try {
+      for (const [below, above] of ['CB', 'DC']) {
+        const content = {mediaType: 'text/turtle', text: `<${NS}${below}> <${SUB}> <${NS}${above}> .`};
+        const recordClass = 'https://linked.cm/ont/core/OntologyGraph';
+        await ask('graphQuery', {kind: 'graph_create', graph: `${NS}graph/${below}`, recordClass, record: {package: '@example/app'}, content});
+      }
+      await ask('createQuery', {v: '1.10', op: 'create', shape: `${NS}shape/D`, data: {__id: `${NS}d`}});
+      expect(await ask('readQuery', {v: '1.10', op: 'count', shape: `${NS}shape/A`})).toBe(1);
+    } finally {
+      await stop(app);
+    }
+  });
+
   test('holds transactions on `InMemoryDataset`', async () => {
     await reset(memoryUrl);
     const [count, all] = [wireOf('count/shape'), wireOf('delete/all')];
@@ -187,6 +207,27 @@ describe('the reference server', () => {
     expect(await send(count, undefined, memory)).toBe(0);
     await expect(memory.commit(txId)).rejects.toMatchObject({status: 409, code: 'transaction-unknown'});
     await expect(memory.rollback(txId)).resolves.toBeUndefined();
+  });
+
+  test('does not take a transaction from before a reset for a new one', async () => {
+    const old = await memory.beginTransaction();
+    await reset(memoryUrl);
+    const txId = await memory.beginTransaction();
+    await expect(memory.commit(old)).rejects.toMatchObject({status: 409, code: 'transaction-unknown'});
+    await memory.commit(txId);
+  });
+
+  test('answers a request that is too large, to a client that sends all of it first', async () => {
+    const {hostname, port} = new URL(url);
+    const body = Buffer.alloc(30_000_000, 'x');
+    const status = await new Promise((resolve, reject) => {
+      const socket = connect(Number(port), hostname).once('error', reject);
+      let answer = '';
+      socket.write(`POST /call/@_linked/server/readQuery HTTP/1.1\r\nhost: x\r\nauthorization: Bearer ${TOKEN}\r\ncontent-length: ${body.length}\r\nconnection: close\r\n\r\n`);
+      // Reads nothing before everything is sent.
+      socket.write(body, () => socket.on('data', (part) => (answer += part)).on('end', () => resolve(answer.split(' ')[1])));
+    });
+    expect(status).toBe('413');
   });
 
   test('ends a transaction with a failed query, and refuses a commit after another write', async () => {

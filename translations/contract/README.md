@@ -60,6 +60,14 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 `.gitattributes` keeps the line ends `\n` on every platform, which the digest needs.
 
+## What changes for a library since 1.10.7
+
+Two answers of `results` are to another query, and two cases are new. No JSON of an existing case, no hash and no request changed.
+
+- [ ] **To add to the tests**: the query `select.target/one-sorted`, `.one()` of a sorted select; its answer is that of `results.rows/one` now. The answer it had is `results.rows/one-filtered`.
+- [ ] **To check**: `results.labels/size` has the query `select.size/relation`, whose number has no name of its own in the query, so the answer has the label of the property. The query before named it.
+- [ ] **Nothing to do** for the schema and the server, unless you use them. The schema refuses a grouped select without `fields` and a select with `requires` and no `op`; core writes neither. The server finds an instance through classes in several graphs at once, answers 413 to every client, and never gives the id of a transaction twice.
+
 ## What changes for a library since 1.10.6
 
 Five cases of `store.answers` got the mark `library: "unknown"` at a write that may have been carried out: `/empty`, `/closed`, `/closed-reused`, `/closed-in-headers`, `/cut-off`. In five cases of `routing` the made-up answer to a delete by id now names the ids: `routing.shapes/default`, `routing.shapeless/delete`, `/delete-named`, `routing.transactions/commit`, `/shapeless`. 26 cases are new. No JSON of an existing case, no hash and no request changed. The reference server takes the update of the inference trial (`ClassAxioms`).

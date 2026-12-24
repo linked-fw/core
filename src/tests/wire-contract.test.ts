@@ -18,6 +18,7 @@ import {allBuiltInShapes} from '../test-helpers/wire-contract/shapesLayer';
 import {builtInShapeIris} from '../utils/ShapeCatalog';
 import {readObjectKeys} from '../test-helpers/wire-contract/source';
 import {schemaErrors} from '../test-helpers/wire-contract/jsonSchema';
+import {numbered} from '../test-helpers/wire-contract/turtleReader';
 
 /**
  * `translations/contract/` is what the libraries in other languages build against. It is generated
@@ -104,14 +105,23 @@ describe('the wire contract', () => {
       });
       return wires;
     });
+    // What decoding and encoding again gives, and what the store of a data server sends.
+    const again = contract.results.flatMap(({id, reencoded}) => (reencoded === undefined ? [] : [{id: `${id} (again)`, wire: reencoded}]));
+    expect(again.length).toBeGreaterThan(5);
+    const requests = contract.storeResults.flatMap(({id, steps}) =>
+      steps.flatMap(({exchanges}) =>
+        exchanges.filter(({request}) => /Query$/.test(request.path)).map(({request}) => ({id, wire: JSON.stringify(JSON.parse(request.body).args[0])})),
+      ),
+    );
+    expect(requests.length).toBeGreaterThan(80);
     expect(sent.length).toBeGreaterThan(300);
     expect(contradictions.length).toBeGreaterThan(10);
     expect(contradictions.filter((wire) => schemaErrors(schema, JSON.parse(wire)).length === 0)).toEqual([]);
-    const wrong = [...contract.results.filter(({wire}) => wire !== undefined), ...synced, ...sent.filter(({wire}) => !contradictions.includes(wire))]
+    const wrong = [...contract.results.filter(({wire}) => wire !== undefined), ...again, ...requests, ...synced, ...sent.filter(({wire}) => !contradictions.includes(wire))]
       .flatMap(({id, wire}) => schemaErrors(schema, JSON.parse(wire)).map((error) => `${id}: ${error}`));
     expect(wrong).toEqual([]);
     const select = {v: WIRE_VERSION, shape: 'urn:s'};
-    const grouped = {...select, op: 'select', requires: ['groupBy'], groupBy: ['hobby']};
+    const grouped = {...select, op: 'select', requires: ['groupBy'], fields: [{hobby: {customKey: 'hobby'}}], groupBy: ['hobby']};
     const create = {v: WIRE_VERSION, op: 'create', shape: 'urn:s'};
     const refused = [
       {v: WIRE_VERSION, shape: 'urn:s', where: {name: {'>': 1, '<': 2}}},
@@ -146,6 +156,9 @@ describe('the wire contract', () => {
       {...select, groupOrderBy: [{field: 'hobby', direction: 'ASC'}]},
       {...select, groupBy: ['hobby']},
       {...select, op: 'select', requires: ['groupBy']},
+      {...grouped, fields: undefined},
+      {...grouped, fields: []},
+      {...select, requires: ['min'], fields: [{value: ['min', {'@path': 'name'}], customKey: 'x'}]},
       ...[{sortBy: [{name: 'ASC'}]}, {subject: 'urn:a'}, {one: true}, {nullSubject: true}].map((extra) => ({...grouped, ...extra})),
     ];
     const valid = [
@@ -158,7 +171,12 @@ describe('the wire contract', () => {
       {kind: 'graph_create', graph: 'urn:g', recordClass: 'urn:c', record: {flags: [true, false], agents: [{id: 'urn:a'}]}},
     ];
     expect(valid.flatMap((json) => schemaErrors(schema, json))).toEqual([]);
-    expect(refused.filter((json) => schemaErrors(schema, json).length === 0)).toEqual([]);
+    expect(refused.map((json) => JSON.parse(JSON.stringify(json))).filter((json) => schemaErrors(schema, json).length === 0)).toEqual([]);
+  });
+
+  test('numbers the blank nodes of N-Triples, and leaves a text that looks like one', () => {
+    const lines = ['_:x1 <urn:p> _:x2 .', '<urn:s> <urn:p> "see _:x1" .', '_:x2 <urn:p> "_:x1 ." .', '<urn:s> <urn:p> _:x1 .'];
+    expect(numbered(lines.join('\n')).split('\n')).toEqual(['_:b0 <urn:p> _:b1 .', lines[1], '_:b1 <urn:p> "_:x1 ." .', '<urn:s> <urn:p> _:b0 .']);
   });
 
   test('registers the built-in shapes core has, in its order', () => {

@@ -77,8 +77,12 @@ class SparqlStore extends SparqlDataset {
   /** Give each node the classes above its own, where some triple says that a class has one. */
   infer() {
     if (this.store.match(null, this.engine.namedNode(SUBCLASS_OF), null, null).length === 0) return;
-    this.store.update(`INSERT { ?x a ?super } WHERE { ?x a ?class . ${SUPER} }`);
-    this.store.update(`INSERT { GRAPH ?g { ?x a ?super } } WHERE { GRAPH ?g { ?x a ?class } ${SUPER} }`);
+    // A path stays within one graph, so a chain through several takes more rounds.
+    for (let before = -1; before !== this.store.size; ) {
+      before = this.store.size;
+      this.store.update(`INSERT { ?x a ?super } WHERE { ?x a ?class . ${SUPER} }`);
+      this.store.update(`INSERT { GRAPH ?g { ?x a ?super } } WHERE { GRAPH ?g { ?x a ?class } ${SUPER} }`);
+    }
   }
 
   async executeSparqlSelect(sparql) {
@@ -99,7 +103,9 @@ async function storeMaker(kind, turtle) {
   }
   if (kind !== 'memory') throw new Error(`There is no store '${kind}': 'sparql' or 'memory'.`);
   if (turtle) throw new Error("The store 'memory' does not read Turtle.");
-  return () => new InMemoryDataset({id: 'reference'});
+  // The id is part of that of a transaction, so one from before a reset is not taken for a new one.
+  let made = 0;
+  return () => new InMemoryDataset({id: `reference-${++made}`});
 }
 
 function hasContext(value) {
@@ -277,11 +283,12 @@ const METHODS = ['ping', 'beginTransaction', 'commit', 'rollback', 'readQuery', 
 async function readBody(request) {
   const chunks = [];
   let size = 0;
+  // Read to the end, also when it is too large: a client that sends everything first gets the answer.
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new Refusal(413, 'The request is too large');
-    chunks.push(chunk);
+    if (size <= MAX_BODY) chunks.push(chunk);
   }
+  if (size > MAX_BODY) throw new Refusal(413, 'The request is too large');
   return Buffer.concat(chunks).toString('utf8');
 }
 

@@ -347,6 +347,7 @@ export const selectFeatures = [
     wire('for-after-limit', '`.for()` keeps a limit', () => Person.select((p) => p.name).limit(5).for(entity('p1'))),
     wire('one', '`.one()` is the first match', () => Person.select((p) => p.name).one()),
     wire('one-filtered', '`.one()` with a condition on the subject', () => Person.select((p) => p.name).where((p) => p.equals(entity('p1'))).one()),
+    wire('one-sorted', '`.one()` of a sorted select', () => Person.select((p) => p.name).orderBy((p) => p.name, 'DESC').one()),
     wire('one-after-limit', '`.one()` replaces the limit', () => Person.select((p) => p.name).limit(5).one()),
     wire('limit-after-one', '`.limit()` after `.one()` replaces its limit', () => Person.select((p) => p.name).one().limit(5)),
     wire('all-after-first', '`.forAll()` after `.one()` keeps its limit, also without ids', () => Person.select((p) => p.name).limit(5).one().forAll()),

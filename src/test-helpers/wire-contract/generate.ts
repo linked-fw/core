@@ -44,12 +44,12 @@ import {
   runLayerCase,
 } from './shapesLayer';
 import {readClassSources} from './source';
-import {runStoreCase, STATED_HEADERS, STORE_SOURCE, STORE_SUPPORTS} from './store';
+import {runStoreCase, type StoreCaseResult, STATED_HEADERS, STORE_SOURCE, STORE_SUPPORTS} from './store';
 import {runTurtleCase} from './turtleReader';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 7;
+export const CONTRACT_REVISION = 8;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
@@ -213,6 +213,8 @@ export interface GeneratedContract {
   results: CaseResult[];
   /** The results of the `shapes` layer. */
   shapeResults: LayerResult[];
+  /** The results of the `store` layer. */
+  storeResults: StoreCaseResult[];
   /** The ids of all cases, layer by layer. */
   ids: string[];
   coverage: CoverageRow[];
@@ -319,7 +321,8 @@ export async function generateContract(): Promise<GeneratedContract> {
     }),
   );
   const ids = LAYERS.flatMap((layer) => generated[layer].flatMap((entry) => entry.results.map(({id}) => id)));
-  return {files, results, shapeResults, ids, coverage};
+  const storeResults = generated.store.flatMap((entry) => entry.results) as unknown as StoreCaseResult[];
+  return {files, results, shapeResults, storeResults, ids, coverage};
 }
 
 /** Every file under `translations/contract/` with its content, as a library hashes them. */

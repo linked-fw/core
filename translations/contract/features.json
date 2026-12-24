@@ -465,6 +465,7 @@
         "select.target/for-after-limit",
         "select.target/one",
         "select.target/one-filtered",
+        "select.target/one-sorted",
         "select.target/one-after-limit",
         "select.target/limit-after-one",
         "select.target/all-after-first",
@@ -2455,6 +2456,7 @@
         "results.rows/for-all",
         "results.rows/for-all-no-match",
         "results.rows/one",
+        "results.rows/one-filtered",
         "results.rows/none",
         "results.rows/sorted"
       ]

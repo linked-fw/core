@@ -177,13 +177,12 @@ class CatalogRun {
   }
 
   async step(step: CatalogStep): Promise<CatalogStepResult> {
-    try {
-      return {...step, ...(await this.outcome(step))} as CatalogStepResult;
-    } catch (error) {
-      return {...step, error: {message: (error as Error).message}} as CatalogStepResult;
-    } finally {
-      this.place++;
-    }
+    const result = await this.outcome(step)
+      .catch((error: Error) => ({error: {message: error.message}}) as Partial<CatalogStepResult>)
+      .finally(() => this.place++);
+    // A step has one `wire`: what is read, and what is written again.
+    if (step.do === 'decode' && 'wire' in result && result.wire !== step.wire) throw new Error(`Core writes ${step.wire} again as ${result.wire}.`);
+    return {...step, ...result} as CatalogStepResult;
   }
 }
 

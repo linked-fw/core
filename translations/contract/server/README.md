@@ -43,7 +43,7 @@ The first line it prints is its address, `http://127.0.0.1:<port>`: that is the 
 
 `POST /reset` (with the token) ends all transactions and brings back the data it started with. It is not part of the protocol; call it before each test that writes, or start a server for each.
 
-From JavaScript, `createReferenceServer({token, seed, store, shapes, data})` (the shapes as a list, the data as text) and `listen(server, port)` do the same without a process.
+From JavaScript, `createReferenceServer({token, seed, store, shapes, data})` (the shapes as a list, the data as text) and `listen(server, port)` do the same without a process. Core has one prefix map for a process, and creating a server loads that of `../shapes.json` into it: load your own again after that, or run the server as a process.
 
 ## What it answers
 

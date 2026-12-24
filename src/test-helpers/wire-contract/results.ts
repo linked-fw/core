@@ -9,7 +9,8 @@ import type {IDataset} from '../../interfaces/IDataset';
 import {InMemoryDataset, InMemoryQueryRefusal} from '../../memory/InMemoryDataset';
 import {SparqlDataset} from '../../sparql/SparqlDataset';
 import {xsd} from '../../ontologies/xsd';
-import {type Corpus, decode, methodOf, serverJson, wireOf} from './decode';
+import {Article} from './shapes';
+import {comparable, type Corpus, decode, methodOf, serverJson, wireOf} from './decode';
 
 const TAG = '\u0001';
 const plain = new Set<string>([xsd.string.id, xsd.boolean.id]);
@@ -113,13 +114,8 @@ const settle = (rows: unknown, wire: string): unknown => {
   return [...rows].sort((a, b) => compare(JSON.stringify(a.id ?? a), JSON.stringify(b.id ?? b)));
 };
 
-/** Everything in one order: what two stores must agree on when neither sorts. */
-const unordered = (value: unknown): unknown =>
-  Array.isArray(value)
-    ? value.map(unordered).sort((a, b) => compare(JSON.stringify(a), JSON.stringify(b)))
-    : value && typeof value === 'object'
-      ? Object.fromEntries(Object.entries(entriesOf(value, unordered)).sort(([a], [b]) => compare(a, b)))
-      : value;
+/** The properties that are an `rdf:List`. */
+const LISTS = Article.shape.propertyShapes.filter(({list}) => list).map(({label}) => label);
 
 /** The reference server can run on `InMemoryDataset` too: it answers as recorded, or refuses. */
 async function checkInMemory(id: string, wire: string, seed: Seed, answer: string): Promise<void> {
@@ -131,7 +127,7 @@ async function checkInMemory(id: string, wire: string, seed: Seed, answer: strin
     if (error instanceof InMemoryQueryRefusal) return;
     throw error;
   }
-  const [a, b] = [serverJson(own), answer].map((json) => JSON.stringify(unordered(JSON.parse(json))));
+  const [a, b] = [serverJson(own), answer].map((json) => JSON.stringify(comparable(json, wire, LISTS)));
   if (a !== b) throw new Error(`${id}: InMemoryDataset answers ${a}, SparqlDataset ${b}.`);
 }
 

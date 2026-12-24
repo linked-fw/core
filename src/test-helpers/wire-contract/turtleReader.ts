@@ -20,9 +20,9 @@ export interface TurtleCaseResult extends TurtleCaseDefinition {
 }
 
 /** Core numbers nodes without a label over the whole process; here they are numbered in the order of the text. */
-function numbered(nTriples: string): string {
+export function numbered(nTriples: string): string {
   const labels = new Map<string, string>();
-  return nTriples.replace(/^_:\S+|_:\S+(?= \.$)/gm, (label) => {
+  return nTriples.replace(/^_:\S+|(?<=^\S+ \S+ )_:\S+(?= \.$)/gm, (label) => {
     if (!labels.has(label)) labels.set(label, `_:b${labels.size}`);
     return labels.get(label);
   });

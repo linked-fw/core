@@ -158,8 +158,8 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
     ].map((write) => decode(null, {shape: TASK, ...write}, {with: 'main'})), {note: 'A `null` can be a filter that got lost.'}),
     catalogs('unknown-op', 'an operation that does not exist is no select', both, [decode(null, {op: 'remove', shape: TASK, mode: 'all'}, {with: 'main'})]),
     catalogs('context-path', 'a property of a query context as a value is that property, not the node', both, [
-      decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: one, data: {name: {'@ctx': 'user', '@path': 'team'}}}, {with: 'main'}),
-      decode(null, {op: 'update', shape: TASK, mode: 'for', targetId: one, data: {assignee: {'@ctx': 'user'}}}, {with: 'main'}),
+      decode(null, {op: 'update', shape: PERSON, mode: 'for', data: {name: {'@ctx': 'user', '@path': 'team'}}, targetId: one}, {with: 'main'}),
+      decode(null, {op: 'update', shape: TASK, mode: 'for', data: {assignee: {'@ctx': 'user'}}, targetId: one}, {with: 'main'}),
     ]),
     catalogs('context-path-malformed', 'a `@path` beside `@ctx` that is no text is refused, not dropped', both,
       [null, 1, ['team']].map((path) => decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: one, data: {name: {'@ctx': 'user', '@path': path}}}, {with: 'main'})),

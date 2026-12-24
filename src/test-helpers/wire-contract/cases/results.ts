@@ -105,7 +105,7 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     result('filtered', 'a name on a filtered relation', 'select.inline-filter/named', NAME_LOST),
     result('computed', 'a computed field without a name is `expr`', 'expr.fields/unnamed'),
     result('computed-named', 'a computed field with a name', 'expr.fields/named'),
-    result('size', 'a number of values without a name has the label of the property', 'select.size/two'),
+    result('size', 'a number of values without a name has the label of the property', 'select.size/relation'),
     result('size-named', 'a number of values with a name', 'select.size/named'),
   ]),
   dataFeature('results.nested', 'Paths and sub-selects', [
@@ -154,7 +154,8 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     result('for-no-match', '`.for` without a match is `null`', 'select.target/string'),
     result('for-all', 'several subjects', 'select.target/several'),
     result('for-all-no-match', 'a subject that is not there has no row', 'select.target/several-strings'),
-    result('one', '`.one` of a sorted select', 'select.target/one-filtered'),
+    result('one', '`.one` of a sorted select: the first row', 'select.target/one-sorted'),
+    result('one-filtered', '`.one` with a condition on the subject', 'select.target/one-filtered'),
     result('none', 'no match is an empty list', 'select.combinations/named-where-mixed'),
     result('sorted', 'sorted rows keep the order of the answer', 'select.sort/descending'),
   ]),

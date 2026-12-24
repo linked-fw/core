@@ -53,7 +53,18 @@
     },
     {
       "id": "results.rows/one",
-      "title": "`.one` of a sorted select",
+      "title": "`.one` of a sorted select: the first row",
+      "query": "select.target/one-sorted",
+      "answer": "{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}",
+      "value": {
+        "id": "linked://tmp/entities/p4",
+        "name": "Zoë \"Q\" 😀"
+      },
+      "reference": true
+    },
+    {
+      "id": "results.rows/one-filtered",
+      "title": "`.one` with a condition on the subject",
       "query": "select.target/one-filtered",
       "answer": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}",
       "value": {

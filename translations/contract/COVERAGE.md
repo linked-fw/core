@@ -14,7 +14,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 632 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 633 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
@@ -36,7 +36,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `selectAll` | `select.all/builder` |
 | `where` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.class-relation/equals` and 246 more |
 | `minus` | `select.minus/shape`, `select.minus/condition`, `select.minus/condition-and` and 18 more |
-| `orderBy` | `select.class-relation/sort`, `select.type/sort`, `select.sort/ascending` and 20 more |
+| `orderBy` | `select.class-relation/sort`, `select.type/sort`, `select.target/one-sorted` and 21 more |
 | `sortBy` | `select.sort/old-name` |
 | `limit` | `select.target/for-after-limit`, `select.target/one-after-limit`, `select.target/limit-after-one` and 10 more |
 | `offset` | `select.paging/offset`, `select.paging/both`, `select.paging/zero` and 4 more |
@@ -47,7 +47,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `expressionTrees` | none: internal to core |
 | `whereExpression` | none: internal to core |
 | `requiredFeatures` | none: internal to core |
-| `one` | `select.target/several-after-first`, `select.target/several-first`, `select.target/one` and 6 more |
+| `one` | `select.target/several-after-first`, `select.target/several-first`, `select.target/one` and 7 more |
 | `exists` | `ask/context-where`, `ask/where`, `ask/projection-dropped` and 4 more |
 | `count` | `count/where`, `count/projection-dropped`, `count/one-subject` and 3 more |
 | `toCount` | `count/to-count`, `count/context`, `count/context-where` and 6 more |

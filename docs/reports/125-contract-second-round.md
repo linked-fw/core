@@ -12,7 +12,7 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | Layer | SPEC | Features | Cases | Where the outcome comes from |
 | --- | --- | --- | --- | --- |
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
-| `results` | 26 | 11 | 146 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
+| `results` | 26 | 11 | 147 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
 | `routing` | 27 | 8 | 82 | core's `LinkedStorage` and `Transaction`, on recording stores |
 | `store` | 28 | 9 | 116 | `RemoteDataset` of the coming `@_linked/server` against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
@@ -20,9 +20,9 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
 | `catalogs` | 33 | 5 | 33 | `ShapeCatalog`, `withShapeCatalog` |
 
-Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1275 cases and `shapes` 180, with those of the revisions below.
+Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1276 cases and `shapes` 180, with those of the revisions below.
 
-The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.7.
+The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.8.
 
 ## Decisions
 
@@ -85,6 +85,15 @@ After running the five libraries side by side on live servers. Five cases of `st
 - **An unknown outcome can be tested by code** in a library. For that every write in `store` that may have been carried out has the mark now.
 - **Aggregates over members that lack the value**: core gave `null` when one member had none (fixed in `7748d1c`). Six queries with their answers show the values, the conditions and the order. `sum` and `avg`, which no method writes, are in SPEC only.
 - **What a reader refuses**: `null` for a target or filter, an unknown operation, and a `@path` beside `@ctx` that is no text.
+
+## Revision 1.10.8
+
+From the open review comments on PR 443, checked one by one. Two cases of `results` did not show what their title says and have another query now; two cases are new.
+
+- **The schema** took two forms that are never written: a grouped select without fields, which core refuses, and `requires` without `op`.
+- **The reference server** followed a chain of classes within one graph at a time, cut the connection of a client that sent too much instead of answering 413, and began to count transactions anew at `/reset`, so an old id could end a new transaction.
+- **The checks** compared lists and sorted rows without their order. They keep it now, and the schema test also reads what decoding writes again and what the store of a data server sends. The schema check of nested expressions no longer multiplies: 11 seconds became one.
+- **Line endings** of the files whose bytes are hashed are fixed for a checkout on Windows.
 
 ## Open
 
