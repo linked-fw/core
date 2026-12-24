@@ -748,3 +748,24 @@ fn an_empty_content_hash_is_none() {
     let query = || DraftGraph::replace_content("urn:d", Content::turtle(""));
     assert_eq!(json(query().with_content_hash("")), json(query()));
 }
+
+/// Core leaves out an empty text in a shape given as data, except where it is a value.
+#[test]
+fn an_empty_text_in_a_shape_given_as_data_is_not_hashed() {
+    use linked_core::{path, PropertyData, ShapeData};
+    let shape = |change: fn(&mut ShapeData, &mut PropertyData)| {
+        let mut shape = ShapeData::new("https://example.org/shape/S");
+        let mut property = PropertyData::new("a", path::iri("https://example.org/a"));
+        change(&mut shape, &mut property);
+        shape.properties.push(property);
+        shape.hash().expect("a hash")
+    };
+    let plain = shape(|_, _| ());
+    assert_eq!(shape(|s, _| s.description = Some(String::new())), plain);
+    assert_eq!(shape(|s, _| s.name = Some(String::new())), plain);
+    assert_eq!(shape(|_, p| p.description = Some(String::new())), plain);
+    assert_eq!(shape(|_, p| p.name = Some(String::new())), plain);
+    assert_eq!(shape(|_, p| p.flags = Some(String::new())), plain);
+    assert_ne!(shape(|_, p| p.default_value = Some("".into())), plain);
+    assert_ne!(shape(|_, p| p.has_value = Some("".into())), plain);
+}

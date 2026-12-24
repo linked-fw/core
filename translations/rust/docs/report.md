@@ -47,7 +47,7 @@ Besides the corpus, an independent reviewer wrote 262 queries and shape checks a
 
 Patterns were compared with JavaScript on 20,000 random expressions and 240,000 texts, with the characters where the flag `i` is peculiar. A second comparison tried every pair of 43 parts such as `\w`, `[^\W]` and `\b` with the flags `i`, `u`, `iu` and `iv` on 423 texts. Besides the limits named below it left a lookbehind of `\W` together with `\B`, which misses a match before a character above U+FFFF.
 
-The shapes layer was compared with core on 35,000 random shapes with odd values (empty and non-ASCII texts, IRIs that Turtle cannot shorten, large and negative numbers, nested paths): Turtle, generated constraints and hash were equal, or both refused. That found two mistakes, now fixed: of two properties with one label the first counts, and an empty IRI is written where core writes it. A sync of four declared shapes against a store with changed, unchanged and orphaned shapes sent the same queries as core; the built-in shapes come in the order of the contract, which core only has when its modules are loaded in that order.
+The shapes layer was compared with core on 43,000 random shapes with odd values (empty and non-ASCII texts, IRIs that Turtle cannot shorten, large and negative numbers, nested paths): Turtle, generated constraints and hash were equal, or both refused. That found two mistakes, now fixed: of two properties with one label the first counts, and an empty IRI is written where core writes it. A sync of four declared shapes against a store with changed, unchanged and orphaned shapes sent the same queries as core; the built-in shapes come in the order of the contract, which core only has when its modules are loaded in that order.
 
 ### How it is built
 
