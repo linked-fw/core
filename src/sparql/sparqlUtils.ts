@@ -53,8 +53,8 @@ export interface SparqlOptions {
    * How a class check `?x a <C>` finds instances of the subclasses of `C`:
    * - `'inferred'` (default): `?x a <C>`; the store infers it, in every graph and in the WHERE of
    *   an update.
-   * - `'hierarchy'`: the stored type of `?x` in its graph, then `rdfs:subClassOf*` to `C` outside
-   *   the `GRAPH` block, so the hierarchy may live in any graph a pattern outside `GRAPH` reads. A
+   * - `'hierarchy'`: the stored type of `?x` in its graph, which is `C` or leads to it by
+   *   `rdfs:subClassOf` outside the `GRAPH` block, so the hierarchy may live in any graph a pattern outside `GRAPH` reads. A
    *   node with several matching types is still one solution. Reads across several named graphs then
    *   use `VALUES` instead of `FROM NAMED`, which would hide the hierarchy.
    */
@@ -64,7 +64,7 @@ export interface SparqlOptions {
    * store's own names, for a store where a pattern outside `GRAPH` does not read every graph that
    * holds them. They are read as one hierarchy: a chain of subclasses may go on in another of the
    * graphs (`SparqlDataset` asks where it does before it sends a query, `hierarchyGraphs.ts`).
-   * Unset: the hierarchy is read outside `GRAPH`.
+   * They need not name a class whose instances are stored. Unset: the hierarchy is read outside `GRAPH`.
    */
   hierarchyGraphs?: string[];
   /**
