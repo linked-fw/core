@@ -2183,8 +2183,7 @@ answer type follows the kind (`ReadResult<Q>`). Selects and counts are the basel
 declares the other reads it answers in `supports` (`'ask'`, `'triples'`, `'triplesTerms'`, next to
 `'groupBy'`, `'min'`, `'max'`, `'triplesPattern'`, …), and a read it does not declare is refused
 before it is sent; an ask to a dataset without `'ask'` is sent as a select `LIMIT 1` instead.
-A read of nobody (`.for(null)`, or a query context that is not set) is not sent either: a select
-is `null`, a count `0`, an ask `false`. A dataset of your own that a server hands decoded queries
+A read of nobody (`.for(null)`) is not sent either: a select is `null`, a count `0`, an ask `false`. A dataset of your own that a server hands decoded queries
 answers it first, with `answerForNobody(query)`; `lower()` refuses it.
 Writes have their own methods (`createQuery`, `updateQuery`, `deleteQuery`, and `graphQuery` for
 a whole named graph). A router sends each read on with `resolveRead(dataset, query)`

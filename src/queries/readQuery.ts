@@ -69,8 +69,9 @@ export function readKindOf(query: ReadQuery): ReadKind {
 
 /**
  * The answer to a read of nobody, which no store is asked: `null` for a select, `0` for a count,
- * `false` for an ask. It is a read `.for(null)`, or for a query context that is not set. Without a
- * subject it would match any instance. `undefined` for every other read.
+ * `false` for an ask. It is a read `.for(null)`: without a subject it would match any instance.
+ * `undefined` for every other read, also one of a query context that is not set, which is refused
+ * when it is lowered.
  */
 export function answerForNobody(query: ReadQuery): {answer: null | 0 | false} | undefined {
   const {__queryKind, _readsNobody} = query as {__queryKind?: string; _readsNobody?: () => boolean};

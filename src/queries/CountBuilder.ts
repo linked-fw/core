@@ -214,10 +214,9 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     return new CountBuilder(spec);
   }
 
-  /** Whether the query is `.for(null)`, or for a context that is not set (`answerForNobody`). */
+  /** Whether the query is `.for(null)` (`answerForNobody`). */
   _readsNobody(): boolean {
-    const {nullSubject, subject} = this._spec;
-    return !!nullSubject || (isLinkedInstance(subject, PendingQueryContext) && !subject.id);
+    return !!this._spec.nullSubject;
   }
 
   /**
@@ -233,7 +232,9 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
    * is `0`.
    */
   async exec(target?: IDataset): Promise<number> {
-    if (this._readsNobody()) return 0;
+    const {subject} = this._spec;
+    // A context that is not set yet is "nobody" for the app that runs the query only; a store refuses it.
+    if (this._readsNobody() || (isLinkedInstance(subject, PendingQueryContext) && !subject.id)) return 0;
     // `async` ensures a missing global dispatch rejects rather than throwing
     // synchronously past the caller's `.catch()`.
     const dispatch = target ?? getQueryDispatch();

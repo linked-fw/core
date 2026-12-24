@@ -519,11 +519,12 @@ call), so a dataset written without them fails loudly instead of answering ungro
 in `IRSelectQuery.requires`. A router lists what it forwards and checks each target itself, as
 `LinkedStorage` does.
 
-**A read of nobody.** A decoded query can be `.for(null)` or stand on a query context that is not
-set. `answerForNobody(query)` (from `@_linked/core`) gives its answer (`null`, `0` or `false`) and
+**A read of nobody.** A decoded query can be `.for(null)`. `answerForNobody(query)` (from `@_linked/core`) gives its answer (`null`, `0` or `false`) and
 `undefined` for every other read. `exec`, `LinkedStorage`, `resolveRead`, `SparqlDataset` and
 `InMemoryDataset` ask it first. `lower()` refuses such a query, because without a subject its
-pattern matches any instance.
+pattern matches any instance. A subject that is a query context the store does not have set is not
+nobody but a mistake of the setup: `lower()` throws `UnresolvedContextError`. Only `exec()`, in the
+app, answers `null`, `0` or `false` for it.
 
 `SelectQuery`/`CreateQuery`/`UpdateQuery`/`DeleteQuery` are the **closed query interfaces** (the live
 query). The corresponding lowered IR types are `IRSelectQuery`/`IRCreateMutation`/`IRUpdateMutation`/`IRUpsertMutation`/

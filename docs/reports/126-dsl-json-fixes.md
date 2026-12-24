@@ -32,7 +32,7 @@ found nothing, a computed field of a sub-select stood on the root with one value
 on one relation lost values, and a missing value made `not`, `or` and `every` wrong. A count in a condition,
 in a computed value or beside a field of its relation is now computed per node, apart from the rows. A
 comparison with a missing value is false and its negation true, as `InMemoryDataset` has it. The negation of a
-condition on several values holds when none fits. A decoded query for nobody is answered without asking the store. Shape sync stores the paths, pattern flags, language constraints and
+condition on several values holds when none fits. A decoded query for nobody is answered without asking the store; one for a query context the store does not know is refused. Shape sync stores the paths, pattern flags, language constraints and
 disallowed properties the code declares, and no longer deletes a shape it then fails to write.
 Validation checks nested data at every level.
 
@@ -252,9 +252,14 @@ routing names, as a select does, also in `none` and `every`.
 
 `Person.select(…).for(null)`, sent as JSON and handed to a dataset as a server does, answered an arbitrary person; the count and the
 ask failed. `exec()` answered before the dataset, a decoded query did not. `answerForNobody(query)` now holds the answer
-(`null`, `0`, `false`), and `SparqlDataset`, `InMemoryDataset`, `LinkedStorage` and `resolveRead` ask it first, so no engine gets a request. The same
-holds for a subject that is a query context without a value. The lowering of such a select throws, as it did for a count and an
-ask, so a store that lowers without asking cannot answer an arbitrary node. A grouped select has no subject: the builder and
+(`null`, `0`, `false`), and `SparqlDataset`, `InMemoryDataset`, `LinkedStorage` and `resolveRead` ask it first, so no engine gets a request. The lowering of
+such a select throws, as it did for a count and an ask, so a store that lowers without asking cannot answer an arbitrary node.
+
+A subject that is a query context without a value is not nobody in a store: the server does not know the context, and `0` would hide
+that mistake. A count and an ask are refused with `UnresolvedContextError`, as on `main`; a select answered an arbitrary node there and
+is refused the same way now. `exec()` in the app still answers `null`, `0` or `false`.
+
+A grouped select has no subject: the builder and
 `fromJSON` refuse the combination. A context without a value in a condition is unchanged (`UnresolvedContextError`).
 
 ### 65. `add` with `remove` answers `null`
