@@ -580,6 +580,9 @@ cases(
         "one-filtered": lambda: (
             Person.select(lambda p: p.name).where(lambda p: p.id.equals(entity.p1)).one()
         ),
+        "one-sorted": lambda: (
+            Person.select(lambda p: p.name).order_by(lambda p: p.name, "DESC").one()
+        ),
         "one-after-limit": lambda: Person.select(lambda p: p.name).limit(5).one(),
         "null-after-one": lambda: Person.select(lambda p: p.name).for_(entity.p1).for_(None),
         "null-after-several": lambda: (

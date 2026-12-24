@@ -150,16 +150,16 @@ def write_ontologies() -> None:
 
 | Run | Tests |
 | --- | --- |
-| Contract 1.10.7 | 2846 passed |
+| Contract 1.10.8 | 2848 passed |
 
-| Cases of contract 1.10.7 | Count |
+| Cases of contract 1.10.8 | Count |
 | --- | --- |
-| Queries: JSON, byte for byte | 1074 of 1074 |
+| Queries: JSON, byte for byte | 1075 of 1075 |
 | Queries: refused with an error | 185 |
 | Queries: refused because they cannot be written | 14 |
 | Queries: `where.quantifier-logic/condition-first`, `condition-first-or`, written with the quantifier first | 2 |
 | Shapes: registry, Turtle, hashes, syncing | 180 of 180 |
-| Ontologies, results, stores, routing, config | 448 of 448 |
+| Ontologies, results, stores, routing, config | 449 of 449 |
 | Sync of shapes as graphs | 31 of 31 |
 | Sync of ontologies | 49 of 49 |
 | Turtle files | 33 of 33; `turtle.other/graph` is refused, which the contract allows |
@@ -247,7 +247,7 @@ def write_ontologies() -> None:
 
 Against the reference server of the contract, on core's SPARQL store:
 
-- Of the 126 results cases that are marked for it 125 fit. `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`.
+- Of the 127 results cases that are marked for it 126 fit. `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`.
 - `sync_shape_graphs()` wrote the packages of core and of the example and the graph of the app, and a second sync skipped all three. `sync_shape_graphs_routed()` found nothing to do after it.
 - `sync_shape()` was refused, as it must be (`keepIncoming`).
 
