@@ -169,7 +169,7 @@ java -jar examples/target/linked-examples-0.1.0-SNAPSHOT.jar
 
 What is in it:
 
-- **The whole DSL**, with the names of the core. Every case of contract 1.10.7 gives the same bytes, or is refused as the
+- **The whole DSL**, with the names of the core. Every case of contract 1.10.8 gives the same bytes, or is refused as the
   case says. The README has the query examples of the core in the same order.
 - **Ontologies** as classes of constants, registered with their Turtle files, and one prefix map for each application.
 - **Routing.** `LinkedStorage` sends a query to the dataset of its shape. `RemoteDataset` speaks with a data server, and

@@ -676,6 +676,8 @@ final class SelectCases {
                 .query("one", () -> names().one())
                 .query("one-filtered", () -> names().where(p -> p.eq(entity("p1")))
                         .one())
+                .query("one-sorted", () -> names().orderBy(p -> p.name, Order.DESC)
+                        .one())
                 .query("one-after-limit", () -> names().limit(5).one())
                 .query("limit-after-one", () -> names().one().limit(5))
                 .query("all-after-first", () -> names().limit(5).one().forAll())
