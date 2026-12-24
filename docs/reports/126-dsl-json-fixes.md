@@ -59,7 +59,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 180 suites passed, 19 skipped; 3239 tests passed, 630 skipped, 0 failed (`main`: 162 and
+- `npm test`: 181 suites passed, 19 skipped; 3304 tests passed, 630 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -342,6 +342,15 @@ Numbered as in the review. Each has a test that failed before.
 - 33: `syncShapes` deletes and creates a shape in two requests, as on `main`. A transaction does not fit: `SparqlDataset`
   has none, `InMemoryDataset` cannot delete a stored shape and refuses the second of two parallel transactions, and the thunks
   may run in parallel. The next sync repairs a refused create. Documented in the README; backlog 018 has the wish for one update.
+- 35: the condition of an update and each computed field named their SPARQL variables apart, so two reads could share one, and a field got
+  the value of the other. It took one label over two predicates (`user.name` and `user.as(Other).name`, also of the node itself and of a linked
+  node), or two context ids that differ in a replaced character (`c-1`, `c_1`). One query now has one set of names (`VariableNames`), by node and property.
+  The same cause stood in three more places. The result mapper guessed the name of a selected field, so `{a: p.name, b: p.as(Other).name}`
+  answered `name` twice, in a sub-select and a grouped select too, and a field beside an inline filter on the other property was `null`; it
+  asks the same names now, and two such fields without names are refused. Two labels that differ in a replaced character (`a-b`, `a_b`)
+  shared a variable everywhere. A count kept its own names, which could mix up graphs on a store with shape graphs. A SPARQL text changes only where names met.
+  Checked against plain JavaScript on routed stores in oxigraph: 28,000 computed updates and 36,000 selects, `minus`, counts, deletes, sorts and
+  groups with shared labels and such ids, and 300 updates in Jena. The commit before gets 251 of 6,000 updates and 808 of 12,000 of the others wrong.
 - From the last independent review: `null` in `where`, `targetId` or `ids` no longer counts as absent, and each builder's `fromJSON` checks
   `op`. `DeleteBuilder.fromJSON` made a delete of an update's envelope.
 - An inline filter on a property with several values also limited a count of that property

@@ -47,6 +47,7 @@ import type {
   SparqlGraphTriples,
 } from './SparqlAlgebra.js';
 import {type SparqlCompileOptions, assertSafeIri, generateEntityUri, listCellVars} from './sparqlUtils.js';
+import {VariableNames, projectedNames as nameProjection} from './variableNames.js';
 import {projectedEntityAliases} from '../queries/IRProjection.js';
 import {referringGraphsForShape, sortGraphSet, type ShapeGraphRouting} from '../utils/graphRouting.js';
 import {
@@ -249,14 +250,6 @@ function buildPredicateTerm(spec: {pathExpr?: PathExpr; property: string}): Spar
 }
 
 
-/**
- * Sanitize a string so it's valid in a SPARQL variable name.
- * Replaces any non-alphanumeric/underscore characters with underscores.
- */
-function sanitizeVarName(name: string): string {
-  return name.replace(/[^A-Za-z0-9_]/g, '_');
-}
-
 const IR_EXPRESSION_KINDS = new Set([
   'literal_expr', 'property_expr', 'binary_expr', 'logical_expr',
   'not_expr', 'function_expr', 'aggregate_expr', 'reference_expr',
@@ -337,9 +330,8 @@ function propertyBlock(triple: SparqlTriple, registry: VariableRegistry): Sparql
  */
 function entityAggregateBlock(expr: IREntityAggregateExpression, registry: VariableRegistry): SparqlAlgebraNode {
   const ids = registry.subjects?.alias === expr.entity ? registry.subjects.iris : undefined;
-  const own = new VariableRegistry();
+  const own = registry.part();
   const {values, expression} = aggregatedValues(expr, own, ids ? {type: 'values', variable: expr.entity, iris: ids} : null);
-  registry.include(own);
   return {
     type: 'subselect',
     projection: [expr.entity],
@@ -364,13 +356,12 @@ function memberAggregateBlock(
   const block = (together: IREntityAggregateExpression[]): SparqlAlgebraNode => {
     let inner = path;
     // One source of names, so two properties with one label get two variables.
-    const names = new VariableRegistry();
+    const names = registry.part();
     const expressions = together.map((expr) => {
       const {values, expression} = aggregatedValues(expr, expr.patterns.length > 0 ? names.scope() : names, null);
       if (values) inner = wrapOptional(inner, values);
       return {alias: expr.alias, expression};
     });
-    registry.include(names);
     return {type: 'subselect', projection: keys, expressions, inner, groupBy: keys};
   };
   const repeats = ({aggregate}: IREntityAggregateExpression) => aggregate.name === 'sum' || aggregate.name === 'avg';
@@ -605,14 +596,19 @@ function markAliasAndAncestors(
  */
 class VariableRegistry {
   private map = new Map<string, string>();
-  private usedVarNames = new Set<string>();
   private entries: {alias: string; property: string; variable: string}[] = [];
   private readonly lists = new Set<string>();
 
+  constructor(readonly names = new VariableNames()) {}
+
   /** A registry for the inside of an EXISTS: it binds what it reads itself, under names free in the query. */
   scope(): VariableRegistry {
-    const inner = new VariableRegistry();
-    inner.usedVarNames = this.usedVarNames;
+    return this.part(this.names.apart());
+  }
+
+  /** A registry for a part of the query that binds what it reads itself, under the names of the query. */
+  part(names = this.names): VariableRegistry {
+    const inner = new VariableRegistry(names);
     inner.entries = this.entries;
     return inner;
   }
@@ -636,7 +632,7 @@ class VariableRegistry {
 
   set(alias: string, property: string, variable: string): void {
     this.map.set(this.key(alias, property), variable);
-    this.usedVarNames.add(variable);
+    this.names.take(variable);
     this.entries.push({alias, property, variable});
   }
 
@@ -650,13 +646,8 @@ class VariableRegistry {
   }
 
   setBlock(variable: string, block: SparqlAlgebraNode): void {
-    this.usedVarNames.add(variable);
+    this.names.take(variable);
     this.blocks.set(variable, block);
-  }
-
-  /** List the bindings made inside a block: its variables read the graphs of their shapes too. */
-  include(inner: VariableRegistry): void {
-    this.entries.push(...inner.entries);
   }
 
   /** Mark `variable` as the head of a projected list property, whose cells the select reads. */
@@ -671,15 +662,7 @@ class VariableRegistry {
   getOrCreate(alias: string, property: string): string {
     const existing = this.get(alias, property);
     if (existing) return existing;
-    const suffix = propertyLabelOf(property);
-    let varName = `${sanitizeVarName(alias)}_${suffix}`;
-    // Deduplicate: if varName is already used by a different (alias, property),
-    // append a counter to ensure unique SPARQL variable names
-    let counter = 2;
-    while (this.usedVarNames.has(varName)) {
-      varName = `${sanitizeVarName(alias)}_${suffix}_${counter}`;
-      counter++;
-    }
+    const varName = this.names.of(alias, property);
     this.set(alias, property, varName);
     return varName;
   }
@@ -869,7 +852,7 @@ const readKey = (expr: IRExpression): string => JSON.stringify(expr, function (t
  * A group where no member has a value has no row in the second, so its aggregate stays unbound.
  */
 function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions): SparqlSelectPlan {
-  const names = new VariableRegistry();
+  const names = new VariableRegistry(nameProjection(query.projection));
   const traversals = new Map(collectTraversePatternsInOrder(query.patterns).map((t) => [t.to, t]));
   // A relation that a path of the query follows is read as the node on that path.
   const asNode = (e: IRExpression): IRExpression => {
@@ -916,7 +899,7 @@ function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions):
       },
     }), inner);
 
-  const groups = names.scope();
+  const groups = names.part();
   const {algebra: members, projection: counted, groupBy} = membersWith(named.filter((a) => a.expression.name === 'count'), true, groups);
   let algebra = withJoinKeys({
     type: 'subselect',
@@ -995,6 +978,7 @@ function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions):
 /** The plan of `query`, as a part of another select when `within` gives it its names: then its graphs are not scoped yet. */
 function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, within?: VariableRegistry): SparqlSelectPlan {
   const registry = within ?? new VariableRegistry();
+  nameProjection(query.projection, registry.names);
   const subjectIris = query.subjectIds?.length ? query.subjectIds : query.subjectId ? [query.subjectId] : undefined;
   if (subjectIris && query.root) registry.subjects = {alias: query.root.alias, iris: [...new Set(subjectIris)]};
 
@@ -3561,6 +3545,7 @@ function processUpdateFields(
   subjectTerm: SparqlTerm,
   options?: SparqlCompileOptions,
   placement?: NestedPlacement,
+  names = new VariableNames(),
 ): {
   deletePatterns: SparqlTriple[];
   insertPatterns: SparqlTriple[];
@@ -3591,7 +3576,7 @@ function processUpdateFields(
       property: listedField.property,
       value: listFieldValue(listedField, subjectTerm.kind === 'iri' ? subjectTerm.value : undefined),
     };
-    const suffix = propertyLabelOf(field.property);
+    const suffix = names.of('old', field.property).slice('old_'.length);
     const fieldShape = findPropertyShapeById(field.property);
     // Ownership is the property's own: a `contains` property with a value shape and a simple
     // path (an IRI predicate term). A plain property on a predicate another shape declares
@@ -3744,7 +3729,7 @@ function processUpdateFields(
       oldValueTriples.push(tripleOf(subjectTerm, propertyTerm, oldVar));
 
       // Discover additional property references in the expression and add OPTIONAL triples
-      const registry = new VariableRegistry();
+      const registry = new VariableRegistry(names);
       const mutationSubjectAlias = COMPUTED_SUBJECT_ALIAS;
       // Pre-register the subject variable mapping for the field being updated
       registry.set(mutationSubjectAlias, field.property, `old_${suffix}`);
@@ -5058,7 +5043,9 @@ export function updateWhereToAlgebra(
   }
   const subjectTerm = varTerm('a0');
   const placement = nestedPlacement(options, knownPlanGraph(query));
-  const result = processUpdateFields(query.data, subjectTerm, options, placement);
+  // The condition and each computed value bind what they read themselves, under one set of names.
+  const names = new VariableNames();
+  const result = processUpdateFields(query.data, subjectTerm, options, placement, names);
 
   // WHERE: type triple is always required
   const typeTriple = tripleOf(subjectTerm, iriTerm(RDF_TYPE), iriTerm(resolveShapeScanIri(query.data.shape)));
@@ -5067,7 +5054,7 @@ export function updateWhereToAlgebra(
   // Process where filter conditions (if any)
   const traversals = writeTraversals(query);
   if (query.where) {
-    whereAlgebra = filterOn(whereAlgebra, query.where, traversals, new VariableRegistry());
+    whereAlgebra = filterOn(whereAlgebra, query.where, traversals, new VariableRegistry(names));
   }
 
   // Old-value triples anchored on a traversal *target* belong INSIDE that

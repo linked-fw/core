@@ -61,6 +61,7 @@ export type SparqlBinding = Record<
 
 import {xsd} from '../ontologies/xsd.js';
 import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
+import {projectedNames, type VariableNames} from './variableNames.js';
 import {projectedEntityAliases} from '../queries/IRProjection.js';
 import {rdf} from '../ontologies/rdf.js';
 import {propertyLabelOf} from '../shapes/nodeShapeData.js';
@@ -124,7 +125,7 @@ function collectTraverseVars(patterns: readonly IRGraphPattern[], out = new Map<
  * for a given projection expression.
  *
  * Convention (aligned with irToAlgebra variable naming):
- * - `property_expr(sourceAlias, property)` → `{sourceAlias}_{propertyLabelOf(property)}`
+ * - `property_expr(sourceAlias, property)` → its name in {@link VariableNames}, `{sourceAlias}_{label}` when that is free
  * - `alias_expr(alias)` → `{alias}`
  * - `aggregate_expr` → uses the projection alias directly
  * - Anything else → falls back to the projection alias
@@ -133,6 +134,7 @@ function sparqlVarName(
   expression: IRExpression,
   projectionAlias: string,
   traverseVars: ReadonlyMap<string, string>,
+  names: VariableNames,
 ): string {
   switch (expression.kind) {
     case 'property_expr': {
@@ -141,14 +143,7 @@ function sparqlVarName(
       // traverse target and projects that variable, not `{alias}_{local name}`.
       const traversed = traverseVars.get(traverseKey(expression.sourceAlias, expression.property));
       if (traversed) return traversed;
-      // SANITIZED, because `algebraToString` sanitizes when it WRITES the variable and this
-      // reads the same variable back. A SPARQL variable may hold only letters, digits and `_`,
-      // so a property named by a person — "Volume share", "Avg. basket" — is emitted as
-      // `?a0_Volume_share` while this returned `a0_Volume share`, which matches no binding.
-      // The lookup then yielded undefined, the value became null, and the CMS drew the column
-      // with an empty cell and no error anywhere. Single-word names were unaffected, which is
-      // what made it look like missing data rather than a naming mismatch.
-      return sanitizeVarName(`${expression.sourceAlias}_${propertyLabelOf(expression.property)}`);
+      return names.of(expression.sourceAlias, expression.property);
     }
     case 'alias_expr':
       return expression.alias;
@@ -293,6 +288,7 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   }
 
   const traverseVars = collectTraverseVars(query.patterns);
+  const names = projectedNames(query.projection);
 
   const descriptor: NestingDescriptor = {
     rootVar: rootAlias,
@@ -323,7 +319,7 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
     }
 
     const expression = projItem.expression;
-    const sparqlVar = sparqlVarName(expression, entry.alias, traverseVars);
+    const sparqlVar = sparqlVarName(expression, entry.alias, traverseVars, names);
     const resultKey = propertyLabelOf(entry.key);
 
     // Determine which entity this field belongs to
@@ -467,12 +463,13 @@ export function mapSparqlSelectResult(
  */
 function mapGroupedRows(bindings: SparqlBinding[], query: IRSelectQuery): ResultRow[] {
   const traverseVars = collectTraverseVars(query.patterns);
+  const names = projectedNames(query.projection);
   const projectionByAlias = new Map(query.projection.map((p) => [p.alias, p]));
   const fields = (query.resultMap ?? []).map((entry) => {
     const item = projectionByAlias.get(entry.alias);
     // No projection item under the alias: an aggregate or expression renamed to avoid a
     // traversal variable, read under its new name.
-    const sparqlVar = item ? sparqlVarName(item.expression, entry.alias, traverseVars) : entry.alias;
+    const sparqlVar = item ? sparqlVarName(item.expression, entry.alias, traverseVars, names) : entry.alias;
     return {key: propertyLabelOf(entry.key), sparqlVar};
   });
   return bindings.map((binding) => {
