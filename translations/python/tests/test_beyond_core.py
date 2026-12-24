@@ -14,7 +14,7 @@ import pytest
 from fixtures import entity
 from fixtures.field_notes import Article, Topic
 from fixtures.people import Dog, Metric, Person
-from linked import FieldSet, context, fn
+from linked import FieldSet, fn
 
 QUERIES: list[tuple[Callable[[], Any], str]] = [
     (
@@ -102,10 +102,6 @@ QUERIES: list[tuple[Callable[[], Any], str]] = [
     (
         lambda: FieldSet(Person, {"friends": ["name", {"bestFriend": ["hobby"]}]}),
         '{"shape":"https://linked.cm/shape/core/Person","fields":["friends.name","friends.bestFriend.hobby"]}',
-    ),
-    (
-        lambda: Person.select(Person.name).where(Person.name == context("nobody")[Person.name]),
-        '{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"where":{"name":{"@ctx":"nobody","@path":"name"}}}',
     ),
     (
         lambda: Article.update(word_count=Article.sections.size()).for_all(),

@@ -121,5 +121,5 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `shape-sync.data` | done | the data of `sync_shape()` | `shapes_corpus/of_sync.py` |
 | `shape-sync.one` | done | `sync_shape(Person, dataset, force=False)` | `shapes_corpus/of_sync.py` |
 | `shape-sync.all` | done | `sync_shapes(dataset)`, `plan_sync(dataset)`; the same in `linked.aio` with `await` | `shapes_corpus/of_sync.py` |
-| `shape-sync.orphans` | done | `sync_shapes(dataset, orphans="owned")` | `shapes_corpus/of_sync.py` |
+| `shape-sync.orphans` | done | `sync_shapes(dataset, orphans="owned_namespaces")` | `shapes_corpus/of_sync.py` |
 | `shape-sync.failures` | done | errors of the dataset come through; `sync_shapes()` gathers them in an `ExceptionGroup` | `shapes_corpus/of_sync.py` |

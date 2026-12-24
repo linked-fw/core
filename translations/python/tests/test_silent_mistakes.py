@@ -41,6 +41,7 @@ from linked import (
     shapes_to_turtle,
     sync_shapes,
     turtle,
+    use_context,
 )
 
 __linked_package__ = "silent-mistakes"
@@ -86,7 +87,8 @@ def test_a_boolean_property_is_a_condition_only_where_core_takes_it() -> None:
         lambda: Person.select().where(Person.friends.any(real)),
         lambda: Person.select(Person.friends.where(real).name),
     )
-    refused("alone is no condition", lambda: Person.select().where(moa & context("a")[real]))
+    with use_context(a=entity.a):
+        refused("alone is no condition", lambda: Person.select().where(moa & context("a")[real]))
     assert where(moa & (real == True)) == '{"name":"Moa","isRealPerson":true}'  # noqa: E712
     assert where(moa & real.is_(True)) == '{"name":"Moa","isRealPerson":true}'
     assert where(real & real) == '{"and":[{"@path":"isRealPerson"},{"@path":"isRealPerson"}]}'
@@ -277,17 +279,19 @@ def test_a_count_does_not_lose_a_filter() -> None:
 
 def test_what_is_read_of_a_context_stays_with_it() -> None:
     user = context("user")
-    several: tuple[Any, ...] = (Person.friends, Article.keywords)
-    refused("is several values", *(partial(user._read, values) for values in several))
-    names: Any = user._read(Person.nick_names)
-    refused("have no", names.size, names.max, names.min)
-    chess: Any = Person.friends.where(Person.hobby == "Chess").name
-    refused(r"leave out the \.where", lambda: user[chess])
-    # One node is read as one.
-    friend: Any = user._read(Person.best_friend)
-    assert where(friend == entity.a) == (
-        '["=",{"@ctx":"user","@path":"bestFriend"},{"@id":"linked://tmp/entities/a"}]'
-    )
+    refused("needs its node", lambda: user[Person.name], lambda: user._read(Person.best_friend))
+    with use_context(user=entity.p1):
+        several: tuple[Any, ...] = (Person.friends, Article.keywords)
+        refused("is several values", *(partial(user._read, values) for values in several))
+        names: Any = user._read(Person.nick_names)
+        refused("have no", names.size, names.max, names.min)
+        chess: Any = Person.friends.where(Person.hobby == "Chess").name
+        refused(r"leave out the \.where", lambda: user[chess])
+        # One node is read as one.
+        friend: Any = user._read(Person.best_friend)
+        assert where(friend == entity.a) == (
+            '["=",{"@ctx":"user","@path":"bestFriend"},{"@id":"linked://tmp/entities/a"}]'
+        )
 
 
 # --- values
@@ -443,7 +447,7 @@ def test_a_sync_does_not_leave_out_what_it_cannot_read() -> None:
         code: One[Missing] = prop(ex.code)  # type: ignore[name-defined]  # noqa: F821
 
     try:
-        for orphans in ("none", "owned", "all"):
+        for orphans in ("none", "owned_namespaces", "all"):
             with pytest.raises(ShapeError, match="'Missing', which is not declared"):
                 sync_shapes(unusable_store(), orphans=orphans)
     finally:

@@ -23,7 +23,7 @@ from .shape import Shape
 #: What a store answers to a select: rows with an `id`, and the fields that were asked for.
 Rows: TypeAlias = "Iterable[Mapping[str, Any]] | None"
 #: Which stored shapes to delete because no class declares them.
-Orphans: TypeAlias = Literal["none", "owned", "all"]
+Orphans: TypeAlias = Literal["none", "owned_namespaces", "all"]
 
 ResultT = TypeVar("ResultT")
 
@@ -56,9 +56,9 @@ def sync_shapes(
     done, and an `ExceptionGroup` says which failed. Import the modules with your shapes first.
 
     - `force` writes all shapes, also those that did not change.
-    - `orphans` deletes stored shapes that no class declares: `"owned"` those in the namespaces
-      of the declared ones, `"all"` every one. Both are only right in a program that imports all
-      shapes that the store should have.
+    - `orphans` deletes stored shapes that no class declares: `"owned_namespaces"` those in the
+      namespaces of the declared ones, `"all"` every one. Both are only right in a program that
+      imports all shapes that the store should have.
     """
     report = Report()
     for task in plan_sync(dataset, force=force, orphans=orphans):
@@ -159,8 +159,8 @@ def _syncing(info: ShapeInfo, force: bool) -> Steps[bool]:
 
 
 def planning(*, force: bool, orphans: Orphans) -> Steps[list[Planned]]:
-    if orphans not in ("none", "owned", "all"):
-        raise QueryError(f"orphans is 'none', 'owned' or 'all', got {orphans!r}")
+    if orphans not in ("none", "owned_namespaces", "all"):
+        raise QueryError(f"orphans is 'none', 'owned_namespaces' or 'all', got {orphans!r}")
     classes = [shape for shape in registry.shapes() if registry.is_in_package(shape)]
     if all(map(registry.is_built_in, classes)):
         raise ShapeError("no shapes are declared; import the modules that have them first")

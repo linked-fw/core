@@ -76,10 +76,10 @@ def test_orphans_are_reported() -> None:
     sync_shapes(store)
     gone = f"{Topic.__iri__}Gone"
     store.hashes[gone] = "x"
-    assert [(task.action, task.shape) for task in plan_sync(store, orphans="owned")] == [
+    assert [(task.action, task.shape) for task in plan_sync(store, orphans="owned_namespaces")] == [
         ("delete", gone)
     ]
-    assert sync_shapes(store, orphans="owned") == [gone]
+    assert sync_shapes(store, orphans="owned_namespaces") == [gone]
     with pytest.raises(QueryError, match="orphans is"):
         plan_sync(store, orphans="ownedNamespaces")  # type: ignore[arg-type]
 

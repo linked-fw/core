@@ -24,7 +24,7 @@ _nodes: ContextVar[Mapping[str, Node]] = ContextVar("linked_context")
 class Context:
     """A node by name. Use it wherever a node goes: `Person.best_friend == context("user")`.
 
-    `context("user")[Person.name]` is a property of that node.
+    `context("user")[Person.name]` is a property of that node, which must be set by then.
     """
 
     name: str
@@ -55,6 +55,11 @@ class Context:
         what = f"context({self.name!r})[{read.in_python()}]"
         if getattr(path, "_filter", None) is not None:
             raise QueryError(f"{what} would leave out the .where()")
+        if self.node is None:
+            raise QueryError(
+                f"nothing is set for the context {self.name!r}, and {what} needs its node when the "
+                "query is written; set it with use_context() or set_context()"
+            )
         # The wire has room for one label only.
         property_ = m.ContextRef(self.name, read.last.label)
         if isinstance(path, Relation) and read.is_single:

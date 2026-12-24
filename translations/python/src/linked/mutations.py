@@ -90,12 +90,17 @@ class _ToOneNode(Transactional):
 
     def for_id(self, node: Target) -> Self:
         """The node to write to."""
-        self._refuse_after_where("for_id")
+        self._refuse_second_target("for_id")
         return self._with(target=target(node))
 
-    def _refuse_after_where(self, method: str) -> None:
+    def _refuse_second_target(self, method: str) -> None:
         if isinstance(self._model.target, m.Where):
             raise QueryError(f"{method}() would drop the condition of where(); use one of them")
+        if self._model.target is not None:
+            raise QueryError(
+                f"{method}() would replace the nodes that were asked for before; say once which "
+                "nodes to write to"
+            )
 
 
 class Update(_ToOneNode):
@@ -112,7 +117,7 @@ class Update(_ToOneNode):
 
     def for_all(self) -> Self:
         """Every node of the shape."""
-        self._refuse_after_where("for_all")
+        self._refuse_second_target("for_all")
         return self._with(target=m.Everything())
 
 

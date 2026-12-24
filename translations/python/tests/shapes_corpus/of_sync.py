@@ -65,7 +65,7 @@ cases(
     "shape-sync.orphans",
     {
         "all": lambda sync: sync.all(orphans="all"),
-        "owned": lambda sync: sync.all(orphans="owned"),
+        "owned": lambda sync: sync.all(orphans="owned_namespaces"),
         "none": lambda sync: sync.all(orphans="none"),
         "after-writes": lambda sync: sync.all(orphans="all"),
         "force": lambda sync: sync.all(orphans="all", force=True),

@@ -48,6 +48,7 @@ _TOKEN = re.compile(
     _NUMBERED
     + r"""
     | \\k<(?P<reference>\w+)>
+    | \\(?P<back>[1-9]\d*)
     | \\(?P<escaped>.)
     | \(\?<(?P<name>\w+)>
     | \{,\d*\}
@@ -157,7 +158,10 @@ def _outside_class(token: re.Match[str], flags: str) -> str:
     if token["reference"]:
         if "(?<" + token["reference"] + ">" not in token.string:
             return re.escape(text[1:])
-        return f"(?P={token['reference']})"
+        return _reference(token["reference"], f"(?P={token['reference']})")
+    if token["back"]:
+        is_group = int(token["back"]) <= _count_groups(token.string)
+        return _reference(token["back"], text) if is_group else text
     if token["name"]:
         return f"(?P<{token['name']}>"
     escaped = token["escaped"]
@@ -179,6 +183,17 @@ def _outside_class(token: re.Match[str], flags: str) -> str:
             return f"(?![^{_LINE_ENDS}])" if "m" in flags else r"\Z"
         case _:
             return text.translate(_one_case(flags))
+
+
+def _reference(group: str, text: str) -> str:
+    """What a group found. A group that took no part finds nothing in JavaScript, and fails in
+    Python."""
+    return f"(?:(?({group}){text}))"
+
+
+def _count_groups(pattern: str) -> int:
+    plain = re.sub(r"\\.|\[(?:\\.|[^\]\\])*\]", "", pattern, flags=re.DOTALL)
+    return len(re.findall(r"\((?!\?)|\(\?<\w", plain))
 
 
 def _numbered(token: re.Match[str], flags: str) -> str | None:

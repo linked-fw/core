@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import pytest
@@ -372,6 +373,15 @@ def test_a_write_has_a_target_or_a_condition() -> None:
     for method in (update.where(moa).for_all, lambda: update.where(moa).for_id(entity.p1)):
         with pytest.raises(QueryError, match="would drop the condition"):
             method()
+    one, upsert = update.for_id(entity.p1), Person.upsert(hobby="x").for_id(entity.p1)
+    again: tuple[Any, ...] = (
+        one.for_all,
+        partial(one.for_id, entity.p2),
+        partial(upsert.for_id, entity.p2),
+    )
+    for repeat in (*again, partial(update.for_all().for_id, entity.p1), update.for_all().for_all):
+        with pytest.raises(QueryError, match="would replace the nodes"):
+            repeat()
     with pytest.raises(QueryError, match="asked for already"):
         Person.delete_all().where(moa)
 

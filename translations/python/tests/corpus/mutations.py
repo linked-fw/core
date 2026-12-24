@@ -157,9 +157,7 @@ cases(
         "nothing": lambda: Person.update().for_id(entity.p1),
         "partial": lambda: Article.update(status="published").for_id(entity.a1),
         "builder": lambda: Person.update(hobby="Chess").for_id(entity.p1),
-        "last-target-wins": lambda: (
-            Person.update(hobby="Chess").for_id(entity.p1).for_id(entity.p2)
-        ),
+        "last-target-wins": lambda: Person.update(hobby="Chess").for_id(entity.p2),
     },
 )
 refused(
@@ -190,10 +188,10 @@ cases(
             Person.friends.any(Person.name == "Moa")
         ),
         "where-computed": lambda: Person.update(hobby="Archived").where(Person.name.length() > 3),
-        "all-after-one": lambda: Person.update(hobby="Chess").for_id(entity.p1).for_all(),
-        # Here a node and a condition exclude each other: this is what core ends up with.
+        # Here the nodes to write to are said once; core replaces. This is what it ends up with.
+        "all-after-one": lambda: Person.update(hobby="Chess").for_all(),
         "one-after-where": lambda: Person.update(hobby="Chess").for_id(entity.p1),
-        "one-after-one": lambda: Person.update(hobby="Chess").for_id(entity.p1).for_id(entity.p2),
+        "one-after-one": lambda: Person.update(hobby="Chess").for_id(entity.p2),
     },
 )
 

@@ -60,7 +60,8 @@ path, but not its `pattern`, lengths, ranges and `in_`: repeat those.
 
 A `pattern` is a JavaScript regular expression, since every library reads the same shapes. The few
 that Python cannot run, such as `\p{L}` and a lookbehind of varying length, are stored but not
-checked, with a warning. A compiled `re.compile(...)` is refused, as Python's syntax and flags can
+checked, with a warning. A reference to a group inside a repeated group, as in `^(?:(a)|b)*\1$`, can
+find another text than in JavaScript, so a value that core accepts may be refused. A compiled `re.compile(...)` is refused, as Python's syntax and flags can
 mean something else.
 
 To put `__linked_package__` in one place, set it in the `__init__.py` of a package. Without it the
@@ -166,6 +167,9 @@ Person.delete(semmy)
 Person.delete_where(Person.hobby == "Chess")
 ```
 
+An update or upsert is told once which nodes to write to: a second `for_id()` or `for_all()`, or a
+`where()` beside them, is an error. Core forgets the first.
+
 Dates with a time need a time zone. Numbers travel as doubles: one that a double cannot hold exactly
 is refused rather than rounded. Give several values as a list: a `set` has no fixed order and is
 refused.
@@ -181,10 +185,15 @@ last; a step after it is refused.
 from linked import context, set_context
 
 Person.select(Person.name).where(Person.best_friend == context("user"))
-Person.select().where(Person.name == context("user")[Person.name])
 
 set_context("user", semmy)  # for this thread or task, until it is set again
+Person.select().where(Person.best_friend.name == context("user")[Person.name])
 ```
+
+A property of a context, as in the last line, needs the node to be set when the query is written.
+Compare nodes instead where you can. Core's reader looks such a property up on the shape that is
+queried, not on that of the context: when they are different shapes, a server may refuse the query
+or read another property.
 
 A server handles many requests in one thread, so set it for a block there:
 
@@ -258,9 +267,10 @@ for task in plan_sync(Store()):  # reads only; the tasks write
 others and raises an `ExceptionGroup`.
 
 **`orphans=` deletes data.** It removes the stored shapes that this program has not declared, and a
-shape in a module that was not imported counts as one of them. `orphans="owned"` looks only at the
-packages this program has shapes of; those must be imported completely. `orphans="all"` looks at
-every stored shape: only for the one program that writes to the store, with every shape imported.
+shape in a module that was not imported counts as one of them. `orphans="owned_namespaces"` looks
+only at the packages this program has shapes of; those must be imported completely. `orphans="all"`
+looks at every stored shape: only for the one program that writes to the store, with every shape
+imported.
 
 With an asynchronous dataset use `linked.aio`: `await aio.sync_shapes(store)`, and the same for
 `sync_shape` and `plan_sync`.

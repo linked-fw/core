@@ -181,9 +181,11 @@ cases(
         "one-of": lambda: Person.select(Person.name).where(
             Person.best_friend.in_([user, entity.p2])
         ),
-        "path": lambda: Person.select(Person.name).where(Person.name == user[Person.name]),
-        "path-nested": lambda: Person.select(Person.name).where(
-            Person.name == user[Person.best_friend.name]
+        "path": lambda: as_user(
+            lambda: Person.select(Person.name).where(Person.name == user[Person.name])
+        ),
+        "path-nested": lambda: as_user(
+            lambda: Person.select(Person.name).where(Person.name == user[Person.best_friend.name])
         ),
         "minus": lambda: Person.select(Person.name).exclude(Person.id == user),
         "inline-filter": lambda: Person.select(
