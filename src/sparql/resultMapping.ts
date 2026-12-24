@@ -378,7 +378,7 @@ function refuseDuplicateKeys(
         `Duplicate result key "${path}${key}" in projection. ` +
         (key === 'expr'
           ? 'Computed fields share the name "expr": give each a name of its own, such as {long: p.name.strlen()}.'
-          : 'Two properties with the same local name cannot appear in the same projection.'),
+          : `Two properties with the same local name are two values under one key. Name the fields: {a: p.${path}${key}, b: p.${path}as(Sub).${key}}.`),
       );
     }
   });

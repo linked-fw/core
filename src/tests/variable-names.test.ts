@@ -32,9 +32,18 @@ class Member extends Shape {
   @literalProperty({path: ex('steps'), list: true}) get steps(): string[] { return []; }
   @literalProperty({path: ex('cell'), maxCount: 1}) get steps__cell(): string { return ''; }
   @literalProperty({path: ex('one'), maxCount: 1}) get one(): string { return ''; }
+  @literalProperty({path: ex('tag')}) get tags(): string[] { return []; }
   @literalProperty({path: ex('two'), maxCount: 1}) get two(): string { return ''; }
   @objectProperty({path: ex('friend'), shape: Member, maxCount: 1}) get friend(): Member { return null; }
   @objectProperty({path: ex('friend'), shape: Member}) get friends(): Member[] { return []; }
+}
+
+/** Redeclares properties over the same predicates. */
+@linkedShape
+class Sub extends Member {
+  static targetClass = ex('Sub');
+  @literalProperty({path: ex('name'), maxCount: 1, minLength: 1}) get name(): string { return ''; }
+  @literalProperty({path: ex('tag'), maxCount: 1}) get tags(): any { return ''; }
 }
 
 const M = Member as any;
@@ -135,7 +144,21 @@ describe('the fields of a select', () => {
   });
 
   test('under one key, are refused', async () => {
-    await expect(M.select((p: any) => [p.name, p.as(Alias).name]).for(x).exec(store)).rejects.toThrow(/Duplicate result key "name"/);
+    await expect(M.select((p: any) => [p.name, p.as(Alias).name]).for(x).exec(store)).rejects
+      .toThrow(/Duplicate result key "name".*\{a: p\.name, b: p\.as\(Sub\)\.name\}/);
+  });
+
+  test('under one key over one predicate, are one field', async () => {
+    store.add(x.id, ex('Member').id, {[ex('tag').id]: ['t1', 't2']});
+    const read = (fields: Read) => M.select(fields).for(x).exec(store);
+    expect(await read((p) => [p.name, p.as(Sub).name])).toEqual({id: x.id, name: 'xn'});
+    for (const fields of [(p: any) => [p.tags, p.as(Sub).tags], (p: any) => [p.as(Sub).tags, p.tags]]) {
+      expect([...(await read(fields)).tags].sort()).toEqual(['t1', 't2']);
+    }
+    const friends = [{id: ex('y').id, name: 'y name'}];
+    expect(await read((p) => [p.friends.name, p.friends.as(Sub).name])).toEqual({id: x.id, friends});
+    expect(await read((p) => [p.friends.select((f: any) => [f.name, f.as(Sub).name])])).toEqual({id: x.id, friends});
+    expect(await read((p) => ({a: p.name, b: p.as(Sub).name, c: p.as(Alias).name}))).toEqual({id: x.id, a: 'xn', b: 'xn', c: 'xa'});
   });
 });
 

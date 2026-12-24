@@ -22,6 +22,7 @@ import type {
   IRGraphPattern,
   IROrderByItem,
   IRProjectionItem,
+  IRPropertyExpression,
   IRResultMapEntry,
   IRSelectQuery,
   IRShapeScanPattern,
@@ -31,6 +32,7 @@ import {comparesConditions, isCondition, lowerSelectionPathExpression, projectio
 import {IRAliasScope} from './IRAliasScope.js';
 import {attachCatalog} from '../utils/ShapeClass.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
+import {canonicalPathKey} from '../paths/pathExprToSparql.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
 import {findPropertyShapeById, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {featuresOfExpressions, type QueryFeature} from './queryFeatures.js';
@@ -828,6 +830,22 @@ export const lowerSelectQuery = (
       }
     }
   }
+
+  // `[p.name, p.as(Sub).name]`, where `Sub` redeclares `name`, is one field: with all its values, should one of the two allow one only.
+  const fields = new Map<string, IRPropertyExpression>();
+  const keys = projection.map(({expression}, i) => {
+    const path = expression.kind === 'property_expr' ? findPropertyShapeById(expression.property)?.path : undefined;
+    return path && JSON.stringify([(expression as IRPropertyExpression).sourceAlias, propertyLabelOf(resultMapEntries[i].key), canonicalPathKey(path)]);
+  });
+  projection.forEach(({expression}, i) => {
+    const first = keys[i] && fields.get(keys[i]);
+    if (keys[i] && (!first || (first.maxCount !== undefined && (expression as IRPropertyExpression).maxCount === undefined))) {
+      fields.set(keys[i], expression as IRPropertyExpression);
+    }
+  });
+  projection.forEach((item, i) => {
+    if (keys[i]) item.expression = fields.get(keys[i])!;
+  });
 
   const propertyVariables = new Set<string>();
   const visit = (part: unknown): void => {
