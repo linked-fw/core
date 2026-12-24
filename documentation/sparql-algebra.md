@@ -192,7 +192,7 @@ Converts an `IRSelectQuery` to a `SparqlSelectPlan`. The algorithm:
 2. **Traverse patterns** — each `IRTraversePattern` becomes a triple: `?from <property> ?to`. Filtered traversals (inline `.where()`) are collected separately.
 3. **Property discovery** — walks all projection, where, and orderBy expressions to find `property_expr` references. Projection-only and conditionally-needed bindings stay OPTIONAL, but top-level WHERE bindings that are mandatory for row survival are emitted as required triples in the main BGP.
 4. **Filtered OPTIONAL blocks** — inline `.where()` filters produce OPTIONAL blocks containing the traverse triple, filter property triples, and FILTER expression together.
-5. **WHERE clause** — `query.where` becomes a FILTER. A count or other aggregate in it is an `entity_aggregate_expr`, computed apart from the rows in a block of its own, `OPTIONAL { { SELECT ?a0 (COUNT(DISTINCT ?a1) AS ?a2_value) WHERE { ?a0 <friends> ?a1 } GROUP BY ?a0 } }`, and read as `COALESCE(?a2_value, 0)`. The same block serves a computed value, an EXISTS filter and a count selected beside a field of the same relation. HAVING is for the groups of a `groupBy` only.
+5. **WHERE clause** — `query.where` becomes a FILTER. A count or other aggregate in it is an `entity_aggregate_expr`, computed apart from the rows in a block of its own, `OPTIONAL { { SELECT ?a0 (COUNT(DISTINCT ?a1) AS ?a2_value) WHERE { ?a0 <friends> ?a1 } GROUP BY ?a0 } }`, and read as `COALESCE(?a2_value, 0)`. The same block serves a computed value and a count selected beside a field of the same relation. In an EXISTS the counts of the member stand in one sub-select that starts with the path to it and projects the outer node, `EXISTS { { SELECT ?a0 ?a1 (COUNT(DISTINCT ?a2) AS ?a3_value) WHERE { ?a0 <friends> ?a1 . OPTIONAL { ?a1 <friends> ?a2 } } GROUP BY ?a0 ?a1 } FILTER(…) }`: Jena then computes it for the row's node only. HAVING is for the groups of a `groupBy` only.
 6. **Subject targeting** — `query.subjectId` becomes an additional FILTER: `?a0 = <subjectUri>`.
 7. **Projection** — root alias + property variables + aggregate/expression projections.
 8. **Traversal aliases** — traversal target variables (`?a1`, `?a2`, etc.) are auto-included in the SELECT for result grouping.
@@ -235,6 +235,12 @@ WHERE {
 For `OR` filters, only bindings required by every branch are promoted. For example, `p.name.equals('Jinx').or(p.hobby.equals('Jogging'))` keeps both bindings optional because either branch can satisfy the filter on its own.
 
 **A negated condition requires nothing.** A comparison with a missing value is false, so its negation is true. `!(a && b)` therefore keeps the triples of `a` and `b` optional and is written `!(COALESCE(a && b, false))`; the COALESCE is left out where every operand always has a value (`BOUND`, `EXISTS`, a count). In an EXISTS, in MINUS and in the where of a delete or update the same rule decides which triples of the filter are required and which stand in an OPTIONAL.
+
+**An EXISTS begins with a triple it requires**: the step to its member, or the type of the node when the condition requires nothing of it. Jena evaluates an OPTIONAL at the start of an EXISTS over the whole store, unrelated to the row. An EXISTS binds what it reads itself, in variables of its own.
+
+**A negated condition on a path with several values** is a `NOT EXISTS`: the IR holds `not_expr(exists_expr(…))` with paths of its own, so it holds when none of the values fits, and it does not limit a field that reads the same path.
+
+**Query contexts across graphs.** On a store with shape graphs, a write reads the property of a query context (`user.name`) in every graph the routing names, not in the graph of the node it writes.
 
 **Unbound-tolerant functions are exempt from promotion.** `BOUND(...)` and `COALESCE(...)` are explicitly designed to observe or paper over an unbound variable, so their arguments never contribute required binding keys — promoting them to a required (inner-join) triple would make `p.hobby.isNotDefined()` or `p.hobby.defaultTo('none').equals('none')` unsatisfiable (the rows the filter exists for are exactly the ones the inner join would drop). `IF(cond, then, else)` promotes only `cond`'s keys — an unbound condition variable fails the row either way, so requiring it is harmless — while `then`/`else` stay optional, since the untaken branch may reference a property the matched entities don't have.
 
@@ -619,7 +625,7 @@ export class MyEndpointStore extends SparqlStore {
 }
 ```
 
-The base class implements the `IDataset` methods (`readQuery` for every read kind, `createQuery`, `updateQuery`, `deleteQuery`, `graphQuery`) — each query method calls `lower(query)` internally to obtain the IR, then orchestrates the conversion layers:
+The base class implements the `IDataset` methods (`readQuery` for every read kind, `createQuery`, `updateQuery`, `deleteQuery`, `graphQuery`) — a read of nobody is answered at once (`answerForNobody`), every other query method calls `lower(query)` internally to obtain the IR, then orchestrates the conversion layers:
 
 1. Convert IR to SPARQL algebra plan (`irToAlgebra`)
 2. Serialize the algebra plan to a SPARQL string (`algebraToString`)

@@ -195,6 +195,10 @@ A comparison with a missing value is false, so a `not_expr` around it is true. T
 an expression is a condition (`where`, `having`, a traversal's or an exists filter). As a projected
 value, an expression with a missing operand has no value.
 
+A negated comparison on a path with several values (`p.friends.name.equals('Moa').not()`) is a
+`not_expr` around an `exists_expr` whose `pattern` starts again at the root and whose `member` is
+the root's alias: it is a condition on the root with paths of its own.
+
 ### Logical expression (and/or)
 
 DSL: `p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy'))`
@@ -477,7 +481,7 @@ import type {IDataset} from '@_linked/core/interfaces/IDataset';
 import type {CreateQuery} from '@_linked/core/queries/CreateQuery';
 import type {UpdateQuery} from '@_linked/core/queries/UpdateQuery';
 import type {DeleteQuery, DeleteResponse} from '@_linked/core/queries/DeleteQuery';
-import {readKindOf, type ReadQuery, type ReadResult} from '@_linked/core/queries/readQuery';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '@_linked/core/queries/readQuery';
 import {lower} from '@_linked/core';
 
 interface IDataset {
@@ -493,6 +497,8 @@ interface IDataset {
 
 class MyStore implements IDataset {
   async readQuery<Q extends ReadQuery>(query: Q): Promise<ReadResult<Q>> {
+    const nobody = answerForNobody(query);     // `.for(null)`: nothing to ask
+    if (nobody) return nobody.answer as ReadResult<Q>;
     if (readKindOf(query) !== 'select') throw new Error('MyStore answers selects only');
     const ir = lower(query as SelectQuery);   // opt into the IR only if you want it
     return this.runMyEngine(ir) as ReadResult<Q>;
@@ -512,6 +518,12 @@ call), so a dataset written without them fails loudly instead of answering ungro
 `SparqlDataset` lists all (`ALL_QUERY_FEATURES`). A store that reads the IR finds the same list
 in `IRSelectQuery.requires`. A router lists what it forwards and checks each target itself, as
 `LinkedStorage` does.
+
+**A read of nobody.** A decoded query can be `.for(null)` or stand on a query context that is not
+set. `answerForNobody(query)` (from `@_linked/core`) gives its answer (`null`, `0` or `false`) and
+`undefined` for every other read. `exec`, `LinkedStorage`, `resolveRead`, `SparqlDataset` and
+`InMemoryDataset` ask it first. `lower()` refuses such a query, because without a subject its
+pattern matches any instance.
 
 `SelectQuery`/`CreateQuery`/`UpdateQuery`/`DeleteQuery` are the **closed query interfaces** (the live
 query). The corresponding lowered IR types are `IRSelectQuery`/`IRCreateMutation`/`IRUpdateMutation`/`IRUpsertMutation`/
@@ -692,11 +704,13 @@ import type {CreateQuery} from '@_linked/core/queries/CreateQuery';
 import type {UpdateQuery} from '@_linked/core/queries/UpdateQuery';
 import type {DeleteQuery, DeleteResponse} from '@_linked/core/queries/DeleteQuery';
 import type {SelectResult, CreateResult, UpdateResult} from '@_linked/core/queries/IntermediateRepresentation';
-import {readKindOf, type ReadQuery, type ReadResult} from '@_linked/core/queries/readQuery';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '@_linked/core/queries/readQuery';
 import {lower} from '@_linked/core';
 
 export class MyStore implements IDataset {
   async readQuery<Q extends ReadQuery>(query: Q): Promise<ReadResult<Q>> {
+    const nobody = answerForNobody(query);     // `.for(null)`: nothing to ask
+    if (nobody) return nobody.answer as ReadResult<Q>;
     if (readKindOf(query) !== 'select') throw new Error('MyStore answers selects only');
     const ir = lower(query as SelectQuery);  // opt into the IR
     // 1. Read ir.root.shape to identify the target shape

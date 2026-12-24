@@ -1,7 +1,7 @@
 ---
 date: 2026-12-24
 summary: >
-  Fixes 28 findings of the DSL-JSON encoder list (backlog 121): lost filters, targets, counts and
+  Fixes 29 findings of the DSL-JSON encoder list (backlog 121): lost filters, targets, counts and
   transaction ids, outer paths read as the member's, envelopes core could not read back, wrong rows
   for counts, computed fields and missing values, what shape sync stores, and validation depth. Wire stays 1.10; `SHAPE_HASH_VERSION` is 6. Major.
 packages: [core]
@@ -31,7 +31,8 @@ Some queries were written well and answered wrongly. A count in a condition mixe
 found nothing, a computed field of a sub-select stood on the root with one value for all members, two fields
 on one relation lost values, and a missing value made `not`, `or` and `every` wrong. A count in a condition,
 in a computed value or beside a field of its relation is now computed per node, apart from the rows. A
-comparison with a missing value is false and its negation true, as `InMemoryDataset` has it. Shape sync stores the paths, pattern flags, language constraints and
+comparison with a missing value is false and its negation true, as `InMemoryDataset` has it. The negation of a
+condition on several values holds when none fits. A decoded query for nobody is answered without asking the store. Shape sync stores the paths, pattern flags, language constraints and
 disallowed properties the code declares, and no longer deletes a shape it then fails to write.
 Validation checks nested data at every level.
 
@@ -53,11 +54,12 @@ that ran with a silently wrong meaning now throw or return other results.
 - Catalogs: a shape of a catalog reads the dataset pinned for its IRI, or for one it extends.
 - README, `documentation/dsl-json.md`, `dsl-json-llm-prompt.md`, `intermediate-representation.md`,
   `sparql-algebra.md`.
-- Backlog 108 is resolved and removed.
+- Reads of nobody: `answerForNobody`, asked by both datasets, the router and `resolveRead`.
+- Backlogs 042, 079 and 108 are resolved and removed.
 
 ### Verification
 
-- `npm test`: 174 suites passed, 19 skipped; 3077 tests passed, 624 skipped, 0 failed (`main`: 162 and
+- `npm test`: 176 suites passed, 19 skipped; 3124 tests passed, 624 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -221,6 +223,40 @@ This also ended two older wrong answers: an `or` or `not` over a relation droppe
 and an inline filter that reads a further relation (`p.friends.where((f) => f.bestFriend.name.equals('Jinx'))`) could
 give a node members that were not its own.
 
+**Several values.** `p.nickNames.equals('n1')` holds when one value fits. Its negation held when one value did *not*
+fit, unlike `some(…).not()`, and `every` over it inherited that. A negated condition that reads a path with several
+values is now lowered to `NOT EXISTS` with paths of its own, so it holds when none fits, and a field that reads the same path keeps
+all its values. The generated comparison with JavaScript covers these too. The property's `maxCount` decides; a path of
+single values keeps the form above.
+
+**What an EXISTS begins with.** An inline filter that needs nothing for certain (`f.name = 'Moa' or f.bestFriend.name = 'Moa'`)
+gave an EXISTS that began with an OPTIONAL. Jena evaluates that on its own, so the filter held or failed for every member
+at once; the engine of the tests does not show it. Every EXISTS now begins with the step to its member or with the
+node's type, and a test checks the text.
+
+**Counts in a quantifier.** Jena computed the count's sub-select for the whole store, for each row: 30 s for 2,000 people with
+eight friends each. The counts now stand in one sub-select that starts with the step to the member and projects the outer
+node, as the first thing in the EXISTS. Jena then fills in the outer node: 0.2 s. Both halves are needed; with a triple in
+front of the sub-select, or with it in an OPTIONAL, Jena is as slow as before. oxigraph evaluates any sub-select on its own
+and still needs about 30 s; the README and the changeset say so.
+
+**Contexts on a store with shape graphs.** A write read the property of a query context in the graph of the node it writes. The context's
+node was not found there, the comparison was false, and its negation matched every node. It is now read in every graph the
+routing names, as a select does, also in `none` and `every`.
+
+**Counts beside a sub-select of counts.** `({total: p.friends.size(), s: p.friends.select((f) => ({n: f.friends.size()}))})` gave
+`total: 1`: a sub-select that holds only counts was not seen as reading the relation, so `total` was counted per friend. So was
+`({total: p.friends.size(), b: p.friends.friends.size()})`, and the same one level down.
+
+### 90. A read of nobody
+
+`Person.select(…).for(null)`, sent as JSON and handed to a dataset as a server does, answered an arbitrary person; the count and the
+ask failed. `exec()` answered before the dataset, a decoded query did not. `answerForNobody(query)` now holds the answer
+(`null`, `0`, `false`), and `SparqlDataset`, `InMemoryDataset`, `LinkedStorage` and `resolveRead` ask it first, so no engine gets a request. The same
+holds for a subject that is a query context without a value. The lowering of such a select throws, as it did for a count and an
+ask, so a store that lowers without asking cannot answer an arbitrary node. A grouped select has no subject: the builder and
+`fromJSON` refuse the combination. A context without a value in a condition is unchanged (`UnresolvedContextError`).
+
 ### 65. `add` with `remove` answers `null`
 
 Such a change now answers `{added, removed}`, both always arrays, as the types say.
@@ -284,6 +320,10 @@ On the reference server these move from failing to answering: `count/aggregate-w
 `expr.aggregates/arithmetic-all`, `select.fields/duplicate`, `where.size/in-quantifier`. The answers of `where.logic/not-and`,
 `where.logic/not-or` and `fixtures.queries/where-expr-not` now include the person without a hobby (85).
 
+The contract branch at `d51554c` (1.10.5, already on the first part of this branch) passes unchanged with the later fixes: no case
+changes its bytes. `count/nobody` now answers 0 on the reference server, so it leaves the test's `NOT_LOWERED` list, and
+`select.target/null` answers `null` there, not a row.
+
 ## Decisions
 
 | Decision | Alternatives | Why |
@@ -297,6 +337,8 @@ On the reference server these move from failing to answering: `count/aggregate-w
 | An older envelope with `nullSubject` and a target reads nobody | Read the target | It keeps the meaning it had |
 | A comparison with a missing value is false, its negation true | SPARQL's error, which is neither | `InMemoryDataset` and JavaScript have it so, and `not` and `every` then mean what they say |
 | An aggregate is a value of its entity in the IR | Split the conjuncts over FILTER and HAVING | HAVING cannot hold an `or` or a quantifier, and counts are multiplied by other joins |
+| A negated condition over several values is `NOT EXISTS` | Document it and point to `some(…).not()` | It stayed within one step of the lowering, and it is what the select, the delete and `InMemoryDataset` should agree on |
+| `answerForNobody` in each dataset and in the router | In the lowering only | A lowering cannot answer; it can only refuse, and a request would become an error |
 | No new wire forms for a filtered count in a condition, a target with a filter, or an outer path | Add them, with version 1.11 | Each needs the builders, reader, IR and every language library. A small one for later: `["count", {"@path": "friends", "where": …, "whereIndex": 0}]` |
 | Two filters on one relation in a select are refused | Answer the second under its label | The answer has one key per relation; a second one is a feature |
 | `where(undefined)` adds nothing to a select and throws on a write | One rule for both | `main` ignored it on a select; on a write it could widen the match |
@@ -327,3 +369,10 @@ Seen while fixing; none of them gives a wrong answer that is new.
    `p.friends.some(…).or(…)`, works, and so does a count as the argument of a property (`p.age.gt(p.friends.size())`).
 8. A `where` with a count on a grouped select is refused, though the lowering could answer it now.
 9. A cast names a shape by its label; two registered shapes with one label resolve to the first.
+10. `p.nickNames.equals('n1').and(p.nickNames.equals('n2'))` asks a SPARQL store for one value that fits both, so it finds nothing;
+    `InMemoryDataset` tests each apart. Two `some(…)` on a relation work. The README says what the store does.
+11. A condition on a relation also limits a field that reads the same relation
+    (`select((p) => p.friends.name).where((p) => p.friends.name.equals('Moa'))` answers only the friends called Moa). Its negation
+    does not. As on `main`.
+12. A count inside a quantifier is slow on an engine that evaluates each sub-select on its own (oxigraph). Such an engine needs the
+    count joined once outside the EXISTS, which Jena needs the other way round.

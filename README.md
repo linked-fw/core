@@ -1124,6 +1124,11 @@ const others = await Person.select((p) => p.name).where((p) =>
 );
 ```
 
+A comparison on a path with several values holds when one of them fits, and its negation when none
+does: `p.friends.name.equals('Moa').not()` finds everybody without a friend called Moa, as
+`p.friends.some((f) => f.name.equals('Moa')).not()` does. Two comparisons on one such path under an
+`and` ask for one value that fits both; write two `some` for a value each.
+
 `p.hobby.neq('Chess')` is a comparison too: it is false for a person without a hobby. A computed
 value in a select (`p.hobby.strlen()`) stays `null` there.
 
@@ -1171,6 +1176,11 @@ const social = await Person.select((p) => ({names: p.knows.name, total: p.knows.
   p.hobby.equals('Chess').and(p.knows.size().gt(1)),
 );
 ```
+
+A count in the callback of `some`, `every` or `none` is computed for the members of each node. An
+engine that evaluates a sub-select on its own (oxigraph does, Jena does not) computes it for the whole
+store each time, which is slow with thousands of nodes. Read one node (`.for(id)`) there, or count
+outside the callback.
 
 A count resolves to a real number and **rejects on failure** — it never reports an unreachable store
 as `0`. `.toCount()` gives you the count query itself, for a router that forwards
@@ -2173,6 +2183,9 @@ answer type follows the kind (`ReadResult<Q>`). Selects and counts are the basel
 declares the other reads it answers in `supports` (`'ask'`, `'triples'`, `'triplesTerms'`, next to
 `'groupBy'`, `'min'`, `'max'`, `'triplesPattern'`, …), and a read it does not declare is refused
 before it is sent; an ask to a dataset without `'ask'` is sent as a select `LIMIT 1` instead.
+A read of nobody (`.for(null)`, or a query context that is not set) is not sent either: a select
+is `null`, a count `0`, an ask `false`. A dataset of your own that a server hands decoded queries
+answers it first, with `answerForNobody(query)`; `lower()` refuses it.
 Writes have their own methods (`createQuery`, `updateQuery`, `deleteQuery`, and `graphQuery` for
 a whole named graph). A router sends each read on with `resolveRead(dataset, query)`
 (`@_linked/core/queries/queryDispatch`), which makes those checks and checks the answer.

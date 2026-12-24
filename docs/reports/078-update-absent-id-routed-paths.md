@@ -155,4 +155,4 @@ The reviewer was independent, read-only and ran opus.
   - the wide `VALUES` of EXISTS-only nodes;
   - referrers without a value shape;
   - an update-where's shared nested owned node.
-- **Backlog [079](../backlog/079-aggregates-inside-exists.md):** a count inside `EXISTS` compiles to an aggregate in a `FILTER`, and `orderBy` on a count orders by the plain variable. Both are on `main` too.
+- **Backlog 079 (resolved by report 126, removed):** a count inside `EXISTS` compiles to an aggregate in a `FILTER`, and `orderBy` on a count orders by the plain variable. Both are on `main` too.
