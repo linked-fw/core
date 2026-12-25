@@ -236,6 +236,8 @@ For `OR` filters, only bindings required by every branch are promoted. For examp
 
 **Unbound-tolerant functions are exempt from promotion.** `BOUND(...)` and `COALESCE(...)` are explicitly designed to observe or paper over an unbound variable, so their arguments never contribute required binding keys — promoting them to a required (inner-join) triple would make `p.hobby.isNotDefined()` or `p.hobby.defaultTo('none').equals('none')` unsatisfiable (the rows the filter exists for are exactly the ones the inner join would drop). `IF(cond, then, else)` promotes only `cond`'s keys — an unbound condition variable fails the row either way, so requiring it is harmless — while `then`/`else` stay optional, since the untaken branch may reference a property the matched entities don't have.
 
+The same rule holds in every filter block (`filterBlock`): the where of an update-where and a delete-where, and the filter of an EXISTS (`.some()` / `.every()`) or MINUS block. So `Person.update({hobby: 'Chess'}).where((p) => p.hobby.isNotDefined())` reads `hobby` in an `OPTIONAL` and writes the persons without one.
+
 Serialized SPARQL:
 ```sparql
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>

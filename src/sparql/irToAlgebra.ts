@@ -1231,16 +1231,8 @@ export function selectToAlgebra(
   for (const pattern of query.patterns) {
     if (pattern.kind === 'minus') {
       let minusAlgebra = convertExistsPattern(pattern.pattern, registry);
-      if (pattern.filter) {
-        const minusPropertyTriples: SparqlTriple[] = [];
-        processExpressionForProperties(pattern.filter, registry, minusPropertyTriples);
-        // Add property triples into the MINUS block
-        if (minusPropertyTriples.length > 0) {
-          minusAlgebra = joinNodes(minusAlgebra, {type: 'bgp', triples: minusPropertyTriples});
-        }
-        const filterExpr = convertExpression(pattern.filter, registry, minusPropertyTriples);
-        minusAlgebra = {type: 'filter', expression: filterExpr, inner: minusAlgebra};
-      }
+      // The filter's property triples go into the MINUS block.
+      if (pattern.filter) minusAlgebra = filterBlock(minusAlgebra, pattern.filter, registry);
       algebra = {type: 'minus', left: algebra, right: minusAlgebra};
     }
   }
@@ -2138,6 +2130,26 @@ function collectRequiredBindingKeys(expr: IRExpression): Set<string> {
   }
 }
 
+/**
+ * `inner` joined with the property triples `filter` reads, under `FILTER(filter)`: the rule of a
+ * select's where, for every other filter block (EXISTS, MINUS, an update's or delete's where). A
+ * property the filter cannot pass without ({@link collectRequiredBindingKeys}) is joined; any other
+ * is OPTIONAL, since joined, `isNotDefined()`, `defaultTo()` or an OR branch could never see it unset.
+ */
+function filterBlock(
+  inner: SparqlAlgebraNode,
+  filter: IRExpression,
+  registry: VariableRegistry,
+): SparqlFilter {
+  const required: SparqlTriple[] = [];
+  const optional: SparqlTriple[] = [];
+  processExpressionForProperties(filter, registry, optional, required, collectRequiredBindingKeys(filter));
+  let node = inner;
+  for (const triple of required) node = joinNodes(node, {type: 'bgp', triples: [triple]});
+  for (const triple of optional) node = wrapOptional(node, propertyBlock(triple, registry));
+  return {type: 'filter', expression: convertExpression(filter, registry, optional), inner: node};
+}
+
 // ---------------------------------------------------------------------------
 // Expression conversion
 // ---------------------------------------------------------------------------
@@ -2286,36 +2298,15 @@ function convertExpression(
       // Convert exists expression with inner pattern + filter.
       // Filter property triples must live INSIDE the EXISTS block
       // (not in the outer scope), so we collect them locally.
-      let innerAlgebra = convertExistsPattern(
+      const innerAlgebra = convertExistsPattern(
         expr.pattern,
         registry,
       );
 
       if (expr.filter) {
-        // First, discover and register filter property references,
-        // collecting their triples into a local array (NOT the outer scope).
-        const existsPropertyTriples: SparqlTriple[] = [];
-        processExpressionForProperties(expr.filter, registry, existsPropertyTriples);
-
-        // Now convert the filter expression (variables are registered above).
-        const filterExpr = convertExpression(
-          expr.filter,
-          registry,
-          existsPropertyTriples, // unused — properties already registered
-        );
-        // Add filter property triples inside the EXISTS
-        for (const propTriple of existsPropertyTriples) {
-          innerAlgebra = joinNodes(innerAlgebra, {type: 'bgp', triples: [propTriple]})!;
-        }
-        // Wrap the inner pattern with a filter
-        const filteredInner: SparqlFilter = {
-          type: 'filter',
-          expression: filterExpr,
-          inner: innerAlgebra,
-        };
         return {
           kind: 'exists_expr',
-          pattern: filteredInner,
+          pattern: filterBlock(innerAlgebra, expr.filter, registry),
           negated: false,
         };
       }
@@ -4689,17 +4680,8 @@ export function deleteWhereToAlgebra(
     whereAlgebra = joinNodes(whereAlgebra, {type: 'bgp', triples: traverseTriples});
   }
 
-  // Process expression to discover property triples
-  processExpressionForProperties(query.where, registry, optionalPropertyTriples);
-
-  // Add optional property triples
-  for (const triple of optionalPropertyTriples) {
-    whereAlgebra = joinNodes(whereAlgebra, {type: 'bgp', triples: [triple]});
-  }
-
-  // Convert and add filter expression
-  const filterExpr = convertExpression(query.where, registry, []);
-  whereAlgebra = {type: 'filter', expression: filterExpr, inner: whereAlgebra};
+  // The where clause, as a select's: a property it tests for absence is OPTIONAL
+  whereAlgebra = filterBlock(whereAlgebra, query.where, registry);
 
   if (union) {
     whereAlgebra = {type: 'join', left: whereAlgebra, right: union};
@@ -4751,14 +4733,8 @@ export function updateWhereToAlgebra(
       whereAlgebra = joinNodes(whereAlgebra, {type: 'bgp', triples: traverseTriples});
     }
 
-    processExpressionForProperties(query.where, registry, optionalPropertyTriples);
-
-    for (const triple of optionalPropertyTriples) {
-      whereAlgebra = joinNodes(whereAlgebra, {type: 'bgp', triples: [triple]});
-    }
-
-    const filterExpr = convertExpression(query.where, registry, []);
-    whereAlgebra = {type: 'filter', expression: filterExpr, inner: whereAlgebra};
+    // The where clause, as a select's: a property it tests for absence is OPTIONAL
+    whereAlgebra = filterBlock(whereAlgebra, query.where, registry);
   }
 
   // Old-value triples anchored on a traversal *target* belong INSIDE that
