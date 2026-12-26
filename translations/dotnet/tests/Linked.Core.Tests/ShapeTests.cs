@@ -130,10 +130,68 @@ public class ShapeTests
         Assert.Equal(["boss", "skills", "field"], shape.Properties.Select(p => p.Label));
     }
 
+    /// <summary>The rule of the inherited property stays, so a type that cannot hold its values would only fail when it is read.</summary>
+    [Theory]
+    [InlineData("IReadOnlyList<string>? One", "one", "a list cannot take the place of one value")]
+    [InlineData("decimal? Whole", "whole", "the type cannot change (int -> decimal)")]
+    [InlineData("string? Whole", "whole", "the type cannot change (int -> string)")]
+    [InlineData("TypedLiteral? Whole", "whole", "the type cannot change (int -> TypedLiteral)")]
+    [InlineData("bool? Day", "day", "the type cannot change (DateOnly -> bool)")]
+    [InlineData("string? Node", "node", "the type cannot change (Base -> string)")]
+    [InlineData("Base? One", "one", "the type cannot change (string -> Base)")]
+    [InlineData("Size? Colour", "colour", "the type cannot change (Colour -> Size)")]
+    [InlineData("IReadOnlyList<int>? Texts", "texts", null)]
+    [InlineData("string? Texts", "texts", null)]
+    [InlineData("long? Whole", "whole", null)]
+    [InlineData("int Whole", "whole", null)]
+    [InlineData("object? Whole", "whole", null)]
+    [InlineData("bool? Any", "any", null)]
+    [InlineData("Colour? One", "one", null)]
+    [InlineData("Child? Node", "node", null)]
+    [InlineData("Shape? Node", "node", null)]
+    [InlineData("decimal? Exact", "exact", null)]
+    [InlineData("double? Exact", "exact", null)]
+    [InlineData("IReadOnlyList<string>? Single", "single", null)]
+    public void An_override_whose_type_contradicts_the_inherited_one_is_refused(string declaration, string label, string? reason)
+    {
+        var child = Compiled($$"""
+            [Shape("urn:x:Child")]
+            public class Child : Base
+            {
+                [Property("urn:x:{{label}}")] public new {{declaration}} { get; set; }
+            }
+
+            [Shape("urn:x:Base")]
+            public class Base : Shape
+            {
+                [Property("urn:x:one")] public string? One { get; set; }
+                [Property("urn:x:whole")] public int? Whole { get; set; }
+                [Property("urn:x:exact", Datatype = "http://www.w3.org/2001/XMLSchema#decimal")] public double? Exact { get; set; }
+                [Property("urn:x:day")] public DateOnly? Day { get; set; }
+                [Property("urn:x:node")] public Base? Node { get; set; }
+                [Property("urn:x:colour")] public Colour? Colour { get; set; }
+                [Property("urn:x:any")] public object? Any { get; set; }
+                [Property("urn:x:texts")] public IReadOnlyList<string>? Texts { get; set; }
+                [Property("urn:x:single", MaxCount = 1)] public IReadOnlyList<string>? Single { get; set; }
+            }
+
+            public enum Colour { Red, Green }
+            public enum Size { Small }
+            """);
+        if (reason is null)
+        {
+            Assert.NotNull(Shapes.Get(child));
+            return;
+        }
+
+        var error = Assert.Throws<ShapeException>(() => Shapes.Get(child));
+        Assert.Contains($"Child.{label} cannot override the inherited property: {reason}", error.Message, StringComparison.Ordinal);
+    }
+
     private static Type Compiled(string source)
     {
         var name = $"Declared{Guid.NewGuid():N}";
-        var (errors, assembly) = Compiler.Compile($"using Linked; [assembly: LinkedPackage(\"{name}\")]\n#pragma warning disable\n{source}", name);
+        var (errors, assembly) = Compiler.Compile($"using System; using System.Collections.Generic; using Linked; [assembly: LinkedPackage(\"{name}\")]\n#pragma warning disable\n{source}", name);
         Assert.Empty(errors);
         return assembly!.GetTypes().First(t => t.IsPublic);
     }

@@ -36,7 +36,7 @@ internal static class GroupCases
         ["having"] = () => Person.Select().GroupBy(p => p.Hobby).Select(g => new { Hobby = g.Key, N = g.Count() }).Where(r => r.N > 1),
         ["having-key"] = () => Person.Select().GroupBy(p => p.Hobby)
             .Select(g => new { Hobby = g.Key, N = g.Count() })
-            .Where(r => r.Hobby != "Chess"),
+            .Where(r => Expr.HasOther(r.Hobby, "Chess")),
         ["having-size"] = () => Person.Select().GroupBy(p => p.Hobby)
             .Select(g => new { Hobby = g.Key, F = g.SelectMany(p => p.Friends).Count() })
             .Where(r => r.F >= 2),
@@ -49,7 +49,7 @@ internal static class GroupCases
             .Where(r => r.N > 10 || r.N == 1),
         ["having-names"] = () => Person.Select().GroupBy(p => p.Hobby)
             .Select(g => new { Hobby = g.Key, N = g.Count() })
-            .Where(r => r.N > 1 && r.N >= 2 && r.N < 9 && r.N <= 8 && r.N != 5 && r.N == 6 && r.N < 7 && r.N <= 7),
+            .Where(r => r.N > 1 && r.N >= 2 && r.N < 9 && r.N <= 8 && Expr.HasOther(r.N, 5) && r.N == 6 && r.N < 7 && r.N <= 7),
         ["having-date"] = () => Person.Select().GroupBy(p => p.BestFriend)
             .Select(g => new { Friend = g.Key, Last = g.Max(p => p.BirthDate) })
             .Where(r => r.Last > new DateTime(2000, 1, 1)),
@@ -122,7 +122,7 @@ internal static class GroupCases
             .Where(r => r.Friend == Entity("p2")),
         ["having-literals"] = () => Person.Select().GroupBy(p => p.NickNames.Each())
             .Select(g => new { Nick = g.Key, N = g.Count() })
-            .Where(r => r.Nick != "Sem"),
+            .Where(r => Expr.HasOther(r.Nick, "Sem")),
         ["having-type"] = () => Person.Select().GroupBy(p => p.Types().Each())
             .Select(g => new { Kind = g.Key, N = g.Count() })
             .Where(r => r.Kind == Node.Ref(Field("Person"))),
@@ -171,7 +171,7 @@ internal static class GroupCases
             .OrderBy(g => g.Max(p => p.Name))
             .Select(g => new { Hobby = g.Key, N = g.Count() }),
         ["having-unknown"] = () => Person.Select().GroupBy(p => p.Hobby)
-            .Where(g => g.Max(p => p.Name) != "x")
+            .Where(g => Expr.HasOther(g.Max(p => p.Name), "x"))
             .Select(g => new { Hobby = g.Key, N = g.Count() }),
         ["having-not-a-condition"] = () => Person.Select().GroupBy(p => p.Hobby).Where(_ => true).Select(g => new { Hobby = g.Key, N = g.Count() }),
     };

@@ -279,7 +279,8 @@ internal static partial class AnswerReader
     private static TypedLiteral Literal(string text, string datatype, Type target, Place place) =>
         target.IsAssignableFrom(typeof(TypedLiteral)) && QueryExtensions.TypeFor(datatype) is { } type && TypedLiteral.Make(type, text, datatype) is { } value ? value
         : target == typeof(object) ? TypedLiteral.Make(typeof(TypedLiteral), text, datatype) ?? throw place.Wrong("is a literal without a datatype.")
-        : typeof(TypedLiteral).IsAssignableFrom(target) && TypedLiteral.Make(target, text, datatype) is { } literal ? literal
+        : typeof(TypedLiteral).IsAssignableFrom(target) && datatype.Length > 0
+            ? TypedLiteral.Make(target, text, datatype) ?? MalformedLiterals.Report(TypedLiteral.Malformed(target, text, datatype), place)
         : throw place.Wrong($"is a <{datatype}> literal, which is no {NameOf(target)}. Declare the property as TypedLiteral to read any.");
 
     /// <summary>A value whose type nobody has said.</summary>

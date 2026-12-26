@@ -13,8 +13,8 @@ internal static class WhereCases
         ["node-on-the-left"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => p == f)),
         ["left"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => p.Name == f.Name)),
         ["one-of"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => new[] { p, p.BestFriend }.Contains(f))),
-        ["not-equals"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name != p.Name)),
-        ["operators"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.BirthDate < p.BirthDate && f.Name != p.Name)),
+        ["not-equals"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => Expr.HasOther(f.Name, p.Name))),
+        ["operators"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.BirthDate < p.BirthDate && Expr.HasOther(f.Name, p.Name))),
         ["quantifier"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => p.Friends.Any(g => g.Name == f.Hobby))),
         ["two-out"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Friends.Any(g => g.Name == p.Name && g.Hobby == f.Hobby))),
         ["size"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Friends.Count > p.Friends.Count)),
@@ -23,7 +23,7 @@ internal static class WhereCases
         ["cast"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name!.Length > p.Pets.OfType<Dog>().Each().GuardDogLevel)),
         ["boolean"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => p.IsRealPerson!.Value && f.Name == "Moa")),
         ["every"] = () => Person.Select(p => p.Name).Where(p => p.Friends.All(f => f.Hobby == p.Hobby)),
-        ["filtered"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == p.Hobby).Any(f => f.Name != p.Name)),
+        ["filtered"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == p.Hobby).Any(f => Expr.HasOther(f.Name, p.Name))),
         ["implicit-some"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Contains(p.BestFriend!)),
         ["minus"] = () => Person.Select(p => p.Name).Minus(p => p.Friends.Any(f => f.Name == p.Name)),
         ["sort-filter"] = () => Person.Select(p => p.Name).OrderBy(p => p.Friends.Where(f => f.Hobby == p.Hobby).Each().Name),
@@ -79,10 +79,10 @@ internal static class WhereCases
 
     public static readonly Feature WhereCompareCases = new("where.compare")
     {
-        ["neq"] = () => Metric.Select(m => m.Count).Where(m => m.Count != 1),
-        ["not-equals"] = () => Metric.Select(m => m.Count).Where(m => m.Count != 1),
-        ["neq-string"] = () => Person.Select(p => p.Name).Where(p => p.Name != "Alice"),
-        ["neq-boolean"] = () => Person.Select(p => p.Name).Where(p => p.IsRealPerson != true),
+        ["neq"] = () => Metric.Select(m => m.Count).Where(m => Expr.HasOther(m.Count, 1)),
+        ["not-equals"] = () => Metric.Select(m => m.Count).Where(m => Expr.HasOther(m.Count, 1)),
+        ["neq-string"] = () => Person.Select(p => p.Name).Where(p => Expr.HasOther(p.Name, "Alice")),
+        ["neq-boolean"] = () => Person.Select(p => p.Name).Where(p => Expr.HasOther(p.IsRealPerson, true)),
         ["gt"] = () => Metric.Select(m => m.Count).Where(m => m.Count > 1),
         ["greater-than"] = () => Metric.Select(m => m.Count).Where(m => m.Count > 1),
         ["gte"] = () => Metric.Select(m => m.Count).Where(m => m.Count >= 1),
@@ -128,7 +128,7 @@ internal static class WhereCases
     {
         ["and"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && p.Hobby == "Jogging"),
         ["and-operators"] = () => Metric.Select(m => m.Count).Where(m => m.Count > 1 && m.Rating <= 4.5),
-        ["and-same-key"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && p.Name != "Jinx"),
+        ["and-same-key"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && Expr.HasOther(p.Name, "Jinx")),
         ["and-three"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && p.Hobby == "Go" && p.IsRealPerson == true),
         ["and-four"] = () => Person.Select(p => p.Name)
             .Where(p => p.Name == "Moa" && p.Hobby == "Go" && p.IsRealPerson == true && p.BestFriend == Entity("p1")),
@@ -168,7 +168,7 @@ internal static class WhereCases
         ["boolean-property-last"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && p.IsRealPerson!.Value),
         ["boolean-property-last-or"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" || p.IsRealPerson!.Value),
         ["several-not"] = () => Person.Select(p => p.Name).Where(p => !(p.Friends.Each().Name == "Moa")),
-        ["several-some-neq"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name != "Moa")),
+        ["several-some-neq"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => Expr.HasOther(f.Name, "Moa"))),
         ["several-literals-not"] = () => Person.Select(p => p.Name).Where(p => !p.NickNames.Contains("S")),
         ["several-double-not"] = () => Person.Select(p => p.Name).Where(p => !!p.NickNames.Contains("S")),
         ["several-not-or"] = () => Person.Select(p => p.Name).Where(p => !(p.NickNames.Contains("S") || p.Name == "Moa")),
@@ -253,7 +253,7 @@ internal static class WhereCases
         ["earlier-far"] = () => Person.Select(p => p.Name)
             .Where(p => p.Friends.Where(f => f.Hobby == "Chess").Each().BestFriend!.Friends.Any(f => f.Name == "Moa")),
         ["earlier-outer"] = () => Person.Select(p => p.Name)
-            .Where(p => p.Friends.Where(f => f.Hobby != p.Hobby).Each().Friends.Any(g => g.Name != p.Name)),
+            .Where(p => p.Friends.Where(f => Expr.HasOther(f.Hobby, p.Hobby)).Each().Friends.Any(g => Expr.HasOther(g.Name, p.Name))),
         ["earlier-size"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Each().Friends.Count > 1),
         ["some"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any()),
         ["none"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Any()),
@@ -342,8 +342,8 @@ internal static class WhereCases
     {
         ["equals"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Count == 2),
         ["eq"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Count == 2),
-        ["neq"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Count != 2),
-        ["not-equals"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Count != 2),
+        ["neq"] = () => Person.Select(p => p.Name).Where(p => Expr.HasOther(p.Friends.Count, 2)),
+        ["not-equals"] = () => Person.Select(p => p.Name).Where(p => Expr.HasOther(p.Friends.Count, 2)),
         ["gt"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Count > 2),
         ["greater-than"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Count > 2),
         ["gte"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Count >= 2),

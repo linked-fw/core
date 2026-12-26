@@ -33,7 +33,7 @@ internal static class ExpressionCases
     {
         ["equals"] = () => Person.Select(p => new { IsMoa = p.Name == "Moa" }),
         ["node-equals"] = () => Person.Select(p => new { IsBest = p.BestFriend == Entity("p3") }),
-        ["neq"] = () => Metric.Select(m => new { X = m.Count != 1 }),
+        ["neq"] = () => Metric.Select(m => new { X = Expr.HasOther(m.Count, 1) }),
         ["gt"] = () => Metric.Select(m => new { X = m.Count > 1 }),
         ["gte"] = () => Metric.Select(m => new { X = m.Count >= 1 }),
         ["lt"] = () => Metric.Select(m => new { X = m.Count < 1 }),
@@ -233,7 +233,7 @@ internal static class ExpressionCases
     public static readonly Feature ValuesTypedLiteralsCases = new("values.typed-literals")
     {
         ["equals"] = () => Topic.Select(t => t.Name).Where(t => t.Get<TypedLiteral>("name") == new TypedLiteral("A-1", Code)),
-        ["not-equals"] = () => Topic.Select(t => t.Name).Where(t => t.Get<TypedLiteral>("name") != new TypedLiteral("A-1", Code)),
+        ["not-equals"] = () => Topic.Select(t => t.Name).Where(t => Expr.HasOther(t.Get<TypedLiteral>("name"), new TypedLiteral("A-1", Code))),
         ["one-of"] = () => Topic.Select(t => t.Name).Where(t => new object[] { new TypedLiteral("A-1", Code), "x" }.Contains(t.Name)),
         ["argument"] = () => Topic.Select(t => new { X = Expr.FirstDefined<object>(t.Name, new TypedLiteral("A-1", Code)) }),
         ["empty"] = () => Booking.Select(b => b.Name).Where(b => b.Code == new TypedLiteral("", Code)),

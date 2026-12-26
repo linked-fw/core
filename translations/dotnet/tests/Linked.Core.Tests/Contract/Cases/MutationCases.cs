@@ -200,7 +200,7 @@ internal static class MutationCases
         ["one"] = () => Person.Delete(Entity("p1")),
         ["prefixed-reference"] = () => Person.Delete(Node.Ref("ex:p1")),
         ["several"] = () => Person.Delete([Entity("p1"), Entity("p2")]),
-        ["strings"] = () => Person.Delete(["ex:p1", "https://data.example.org/p2"]),
+        ["strings"] = () => Person.Delete(new[] { "ex:p1", "https://data.example.org/p2" }),
         ["string"] = () => Person.Delete("ex:p1"),
         ["duplicate"] = () => Person.Delete([Entity("p1"), Entity("p1")]),
         ["all"] = () => Person.DeleteAll(),

@@ -201,9 +201,12 @@ To review, start with the example and the [README](../README.md), then `Translat
 - **`Match` belongs in a lambda.** `Article.Match(…)` outside one, or in the data of an update, is refused. The condition is its argument, and `Where` after it does the same.
 - **`SharedAs` and `SharedWith`** are core's `as('x')` and `matches`: `As` is a cast in C#, and `Matches` a regular expression. A lambda has no variable for a named path, so both paths say the name. A name core would drop in silence is refused: on a size, on an outer path, on a computed value.
 - **Field sets have no text with a name in it**, core's `{path, as}`: `AddShared("hobby", "bestFriend.hobby", "hobby")` names the ends of these labels.
-- **`==` of a type with an equality function** is that function, and `!=` its negation. Core writes `equals` as the function and `neq` as a plain `!=`, which would make both true, or both false, of one literal in two notations. `Contains` compares the literals as they are, as in core.
+- **`!=` is the negation of `==`**, core's `.equals(…).not()`, and not its `neq`. C# takes `p.Active != true` and `!(p.Active == true)` for the same, and its tools write one as the other; with `neq` only the second would find the nodes without a value. `Expr.HasOther(p.Active, true)` is `neq`: there is a value, and it is another. The order operators need no such care, as a missing value makes them false in C# too. One difference is left: two values that are both missing are not equal in a store.
+- **`==` of a type with an equality function** is that function. Core writes `equals` as the function and `neq` as a plain `!=`, which would make both true, or both false, of one literal in two notations. `Contains` compares the literals as they are, as in core.
 - **An extension needs no registration to be called**: the method says what it is. Registering it gives a store its IRIs, and literals that are read without a type their class.
-- **A literal that does not fit its class** is an `AnswerException` for a property of that class, where core gives a plain `TypedLiteral`: a property of a C# type holds nothing else. Declare it as `TypedLiteral` to read any.
+- **A literal that does not fit its class** does not fail the read. Core gives a plain `TypedLiteral` there; a property of a C# type holds nothing else, so it is an instance of that type with `IsMalformed`, with the text and the datatype of the store, and never `null`. Its constructor has not run, as that is what refuses the text, so what it works out is not there: a number is 0. For that reason `LinkedStorage.OnWarning` says where it was, once for a read. A property declared as `TypedLiteral` gives the plain literal, as in core.
+- **An override cannot change the type.** The rule of the inherited property stays, so `decimal?` over `int?`, a list over one value, a text over a relation, or another enum would promise what the values are not. A type of the same datatype (`long` over `int`), a narrower one (an enum over `string`, a subclass) and a wider one that holds all of it (`object`, `Shape`) are fine. Core has no types to compare here.
+- **`Delete(ids)` takes a `string[]`**, as `ForAll` does.
 - **An error of the function of `TransactionAsync`** cannot carry a mark, so when a write may last it is the inner one of a `TransactionEndedException` with `MayHaveRun`. A cancellation stays an `OperationCanceledException`.
 - **The order of `requires`** is core's: `min`, `max`, extensions, `sharedNodes`, and with groups `sharedNodes`, `groupBy`, the rest. SPEC section 7 has the extensions last.
 - **Refused when the query is built:** conditions, fields and sort keys are written once at that moment. Data is checked against the shape by `ToJson()`.
@@ -254,7 +257,7 @@ Core's builder cannot write these, but its `fromJSON` reads the JSON and encodes
 - a text compared with a property that takes nodes and literals, `a.Sources.Contains("Archive")`
 - a property of a context compared with a value, `user.Name == "Moa"`, and the size of its sets as a field or a new value
 - filters on sets of values, `p.NickNames.Where(n => n.Contains("a"))`
-- `p.Friends.Each() != x`
+- `Expr.HasOther` of each value of a set, `Expr.HasOther(p.NickNames.Each(), "Sem")`
 - `?:` with a bare property as a result, `p.Active == true ? p.Name : "guest"`; `??` over three values or more; text that begins with a constant, `$"Hi {p.Name}"`
 - a function or a comparison of each value of a set: `p.NickNames.Each().ToUpper()`, `p.Scores.Each() > 3`, `list.Contains(p.NickNames.Each())`
 - a condition on a property of a subclass, `p.Pets.OfType<Dog>().Each().Height > 1`
@@ -303,7 +306,9 @@ What breaks for users of an earlier version:
 
 - `ForAll(ids)` with an empty list reads nobody. It read everyone.
 - A sub-select and a filtered relation answer under the name the query gives them, `Friends = p.Knows.Select(…)`, no longer under the label of the property. This is only seen in a `Row`, or in a dataset of your own.
-- Refused in a shape: disallowing a property that is required above, and a `MinCount` and `MaxCount` that contradict a shape above.
+- Refused in a shape: disallowing a property that is required above, a `MinCount` and `MaxCount` that contradict a shape above, and an override of another type.
+- `!=` also finds the nodes without a value. `Expr.HasOther` is what it was.
+- A malformed literal of a type of your own is an instance with `IsMalformed`. It was an `AnswerException`.
 - An update that computes a value without a result keeps the old value. It cleared it.
 - A write that got lost inside the transaction of a store has `MayHaveRun` false, as it is taken back; a transaction that ends with an unclear write in a store without transactions is `Unknown`, no longer `Failed`. A 501 is a refusal.
 - The JSON says `1.11`, so servers are upgraded before their clients.

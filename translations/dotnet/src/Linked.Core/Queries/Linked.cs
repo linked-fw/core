@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 
 namespace Linked;
 
@@ -70,7 +71,14 @@ public static class Linked<T>
     public static DeleteQuery Delete(NodeId node) => DeleteQuery.OfNodes(Metadata, [node]);
 
     /// <inheritdoc cref="ShapeQueries.Delete{T}(IEnumerable{NodeId})"/>
+    [OverloadResolutionPriority(1)]
     public static DeleteQuery Delete(IEnumerable<NodeId> nodes) => DeleteQuery.OfNodes(Metadata, nodes);
+
+    /// <summary>Deletes these nodes, named by their IRIs or prefixed names.</summary>
+    public static DeleteQuery Delete(IEnumerable<string> ids) => Delete(NodeId.All(ids));
+
+    /// <summary>Deletes these nodes. Before C# 13 a list written in place, <c>Delete(["a", "b"])</c>, does not say which overload it is for: write <c>Delete("a", "b")</c>.</summary>
+    public static DeleteQuery Delete(params NodeId[] nodes) => Delete((IEnumerable<NodeId>)nodes);
 
     /// <inheritdoc cref="ShapeQueries.DeleteAll{T}()"/>
     public static DeleteManyQuery<T> DeleteAll() => DeleteManyQuery<T>.OfAll(Metadata);

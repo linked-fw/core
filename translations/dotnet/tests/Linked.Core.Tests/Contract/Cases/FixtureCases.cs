@@ -40,7 +40,7 @@ internal static class FixtureCases
         ["where-some-not"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Any(f => f.Hobby == "Chess")),
         ["where-equals-not"] = () => Person.Select(p => p.Name).Where(p => !(p.Name == "Alice")),
         ["where-none-and-equals"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Any(f => f.Hobby == "Chess") && p.Name == "Bob"),
-        ["where-neq"] = () => Person.Select(p => p.Name).Where(p => p.Name != "Alice"),
+        ["where-neq"] = () => Person.Select(p => p.Name).Where(p => Expr.HasOther(p.Name, "Alice")),
         ["where-hobby-one-of"] = () => Person.Select(p => p.Name).Where(p => new[] { "Chess", "Go" }.Contains(p.Hobby!)),
         ["where-hobby-not-one-of"] = () => Person.Select(p => p.Name).Where(p => Expr.NotOneOf(p.Hobby, "Golf")),
         ["where-best-friend-one-of"] = () => Person.Select(p => p.Name)

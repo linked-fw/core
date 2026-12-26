@@ -193,6 +193,8 @@ internal sealed partial class Translator
                 return CallTerm.Of("CONCAT", [.. AtLeastTwo(Items(arguments[0]).Select(TextOf))]);
             case nameof(Expr.FirstDefined):
                 return CallTerm.Of("COALESCE", [.. AtLeastTwo(Items(arguments[0]).Select(Choice))]);
+            case nameof(Expr.HasOther):
+                return HasOther(arguments[0], arguments[1], call);
             case nameof(Expr.NotOneOf):
                 return OneOf("not-in", Translate(arguments[0]), Members(arguments[1]), call);
             case nameof(Expr.Where):

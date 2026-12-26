@@ -122,11 +122,7 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
     }
 
     /// <summary>Reads these nodes. An empty list is nobody: the answer is an empty list, and nothing is sent.</summary>
-    public SelectQuery<T, TRow> ForAll(IEnumerable<string> ids)
-    {
-        ArgumentNullException.ThrowIfNull(ids);
-        return ForAll(ids.Select(id => new NodeId(id)));
-    }
+    public SelectQuery<T, TRow> ForAll(IEnumerable<string> ids) => ForAll(NodeId.All(ids));
 
     /// <summary>Reads from these named graphs only. <see cref="Graphs"/> has the names every store knows.</summary>
     /// <param name="graphs">Absolute IRIs.</param>
@@ -167,7 +163,10 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
         // Nobody, or not known yet who: there is nothing to ask.
         var answer = IsAnswered ? default
             : await SendAsync(dataset, (d, json, token) => d.ReadQueryAsync(json, token), cancellationToken).ConfigureAwait(false);
-        return Read(answer);
+        using (MalformedLiterals.Collect())
+        {
+            return Read(answer);
+        }
     }
 
     /// <summary>The same kind of query about something else.</summary>

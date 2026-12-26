@@ -5,6 +5,10 @@ namespace Linked;
 /// <content>Comparisons and membership.</content>
 internal sealed partial class Translator
 {
+    /// <summary>
+    /// <c>!=</c> is the negation of <c>==</c>, as C# has it: both find the nodes without the value. The <c>!=</c> of the wire asks for a value
+    /// that is another, and is <see cref="Expr.HasOther{T}"/>. The other operators need no such care: with a missing value they are false in both.
+    /// </summary>
     private Term Compare(string name, BinaryExpression binary)
     {
         var (left, right) = (binary.Left, binary.Right);
@@ -50,6 +54,21 @@ internal sealed partial class Translator
         RejectLists(expression, one, other);
         var same = one is PathTerm { IsMany: true } many ? throw OfMany(many, expression) : new CallTerm(equality, one, other);
         return name == "=" ? same : Terms.Not(same);
+    }
+
+    /// <summary>Whether there is a value, and it is not this one: core's <c>neq</c>.</summary>
+    private CallTerm HasOther(Expression value, Expression other, Expression expression)
+    {
+        var (left, right) = (Operand(value, other), Operand(other, value));
+        RejectLists(expression, left, right);
+        if (left is NothingTerm || right is NothingTerm)
+        {
+            throw Unsupported(expression, "there is nothing to compare with. For any value at all, write p.Name != null.");
+        }
+
+        return IsNode(left) || IsNode(right)
+            ? throw Unsupported(expression, "this compares values. For nodes write p.BestFriend != null && p.BestFriend != other.")
+            : IsGiven(left) && !IsGiven(right) ? new CallTerm("!=", right, left) : new CallTerm("!=", left, right);
     }
 
     private static (Expression Left, Expression Right)? ComparedStrings(Expression expression) => expression switch
@@ -104,7 +123,7 @@ internal sealed partial class Translator
         left = IsNode(right) ? AsNodes(left) : left;
         if (left is not PathTerm { Shape: { } shape } node)
         {
-            return new CallTerm(name, left, right);
+            return name == "!=" ? Terms.Not(new CallTerm("=", left, right)) : new CallTerm(name, left, right);
         }
 
         if (name is not ("=" or "!="))
@@ -113,19 +132,10 @@ internal sealed partial class Translator
         }
 
         // A set is compared through its members: one of them is the node (SPEC section 6).
-        if (node.IsKey)
-        {
-            return new CallTerm(name, node, AsNode(right));
-        }
+        Term same = node is { IsMany: true, IsKey: false } ? OfMembers(node, scope => Same(new PathTerm(shape) { Scope = scope }), negated: false) : Same(node);
+        return name == "=" ? same : Terms.Not(same);
 
-        var isSet = node.IsMany;
-        return isSet ? OfMembers(node, scope => Same(new PathTerm(shape) { Scope = scope }), negated: false) : Same(node);
-
-        Term Same(PathTerm path)
-        {
-            var equal = new CallTerm("=", path, AsNode(right));
-            return name == "=" ? equal : Terms.Not(equal);
-        }
+        CallTerm Same(PathTerm path) => new("=", path, AsNode(right));
     }
 
     private static Term OneOf(string name, Term value, IEnumerable<Term> members, Expression expression)

@@ -192,6 +192,11 @@ internal sealed class PropertyReader(
                 "or say Required = true or false.");
         }
 
+        if (inherited is not null)
+        {
+            CheckType(type, kind, inherited);
+        }
+
         var property = new PropertyMetadata
         {
             Path = path,
@@ -357,6 +362,35 @@ internal sealed class PropertyReader(
             ? narrowed
             : throw Invalid($"the path cannot change ({from.Path} -> {own.Path})." +
                 (from.DeclaringShape == Shapes.Root.Id ? $" Every node has '{from.Label}' already, so give yours another name." : ""));
+    }
+
+    /// <summary>
+    /// Refuses a C# type that cannot hold the values of the inherited property. Its rule stays whatever the type says, so the type would be
+    /// wrong about the values. What the attribute states is compared by <see cref="Narrow"/>.
+    /// </summary>
+    private void CheckType(ValueType type, NodeKind kind, PropertyMetadata from)
+    {
+        if (from.Member is not { } member || from.MaxCount == 0)
+        {
+            return;
+        }
+
+        var before = ValueType.Of(member);
+        if (type.IsMany && !before.IsMany && option.GivenMaxCount is null)
+        {
+            throw Invalid("a list cannot take the place of one value.");
+        }
+
+        var (element, inheritedElement) = (type.Element, before.Element);
+        var isEnumOfOthers = element.IsEnum && inheritedElement.IsEnum && type.EnumTexts!.Except(before.EnumTexts!).Any();
+        var contradicts = !element.IsAssignableFrom(inheritedElement) && !inheritedElement.IsAssignableFrom(element) && !(inheritedElement == typeof(string) && from.Datatype is null)
+            && !(type.Datatype is not null && type.Datatype == (from.Datatype ?? before.Datatype))
+            && !(element.IsEnum && inheritedElement.IsEnum);
+        var isOtherKind = option.NodeKind == NodeKind.Any && kind != NodeKind.Any && before.Kind != NodeKind.Any && kind != before.Kind;
+        if (option.Datatype is null && option.ValueShape is null && (contradicts || isEnumOfOthers || isOtherKind))
+        {
+            throw Invalid($"the type cannot change ({AnswerReader.NameOf(inheritedElement)} -> {AnswerReader.NameOf(element)}).");
+        }
     }
 
     private ShapeException Invalid(string reason) => new($"{Name} cannot override the inherited property: {reason}");

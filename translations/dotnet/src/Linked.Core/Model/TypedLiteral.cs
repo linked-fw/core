@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Linked;
 
@@ -14,6 +15,7 @@ namespace Linked;
 /// [Datatype(Notes.span)]
 /// public sealed record Span(string Value) : TypedLiteral(Value);
 /// </code>
+/// A literal of the store that such a type cannot read is still an instance of it, with <see cref="IsMalformed"/>.
 /// </remarks>
 public record TypedLiteral
 {
@@ -38,10 +40,17 @@ public record TypedLiteral
     }
 
     /// <summary>The text.</summary>
-    public string Value { get; }
+    public string Value { get; private set; }
 
     /// <summary>The IRI of the datatype.</summary>
-    public string Datatype { get; }
+    public string Datatype { get; private set; }
+
+    /// <summary>
+    /// The store holds a literal that this type cannot read: its constructor refuses the text, or it stands for another datatype. One such
+    /// literal does not fail the read. <see cref="Value"/> and <see cref="Datatype"/> are what the store has; what the type works out of
+    /// its text is not there, so ask this before you use it. <see cref="LinkedStorage.OnWarning"/> is told as well.
+    /// </summary>
+    public bool IsMalformed { get; private set; }
 
     /// <summary>The text.</summary>
     public sealed override string ToString() => Value;
@@ -52,7 +61,7 @@ public record TypedLiteral
     /// <summary>Makes a literal of a type from its text and datatype. Null when the type is for another datatype, or refuses the text.</summary>
     internal static TypedLiteral? Make(Type type, string value, string datatype)
     {
-        if (datatype.Length == 0 || (DatatypeOf(type) is { } own && own != datatype))
+        if (datatype.Length == 0)
         {
             return null;
         }
@@ -63,6 +72,11 @@ public record TypedLiteral
         }
 
         var make = Makers.GetOrAdd(type, MakerOf) ?? throw new QueryException($"{type.Name} cannot be read: it needs a public constructor that takes the text alone.");
+        if (DatatypeOf(type) is { } own && own != datatype)
+        {
+            return null;
+        }
+
         try
         {
             return make(value);
@@ -72,6 +86,14 @@ public record TypedLiteral
             // What the type thinks of a text is its own business; that it does not fit is the answer.
             return null;
         }
+    }
+
+    /// <summary>What stands for a literal the type cannot read. Its constructor has not run, as that is what refuses the text.</summary>
+    internal static TypedLiteral Malformed(Type type, string value, string datatype)
+    {
+        var literal = (TypedLiteral)RuntimeHelpers.GetUninitializedObject(type);
+        (literal.Value, literal.Datatype, literal.IsMalformed) = (value, datatype, true);
+        return literal;
     }
 
     private static Func<string, TypedLiteral>? MakerOf(Type type) => type.GetConstructor([typeof(string)]) is { } constructor && !type.IsAbstract

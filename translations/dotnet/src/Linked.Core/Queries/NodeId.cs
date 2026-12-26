@@ -38,6 +38,13 @@ public sealed record NodeId
     [return: NotNullIfNotNull(nameof(node))]
     public static implicit operator NodeId?(Shape? node) => FromShape(node);
 
+    /// <summary>Names a node by each of these.</summary>
+    internal static IEnumerable<NodeId> All(IEnumerable<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        return ids.Select(id => new NodeId(id));
+    }
+
     /// <summary>Names the node a row is of.</summary>
     [return: NotNullIfNotNull(nameof(row))]
     public static implicit operator NodeId?(Row? row) => FromRow(row);

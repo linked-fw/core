@@ -31,10 +31,15 @@ public static class Expr
     /// <summary>The first of the values that is there. <c>a ?? b</c> does the same.</summary>
     public static T FirstDefined<T>(params T?[] values) => throw Unusable();
 
-    /// <summary>Whether the value is none of these.</summary>
+    /// <summary>
+    /// Whether there is a value, and it is not this one. <c>!=</c> also holds for a node without a value, as in C#.
+    /// </summary>
+    public static bool HasOther<T>(T value, T other) => throw Unusable();
+
+    /// <summary>Whether there is a value, and it is none of these. <c>!values.Contains(p.Name)</c> also holds for a node without one.</summary>
     public static bool NotOneOf<T>(T value, params T[] values) => throw Unusable();
 
-    /// <summary>Whether the value is none of these.</summary>
+    /// <summary>Whether there is a value, and it is none of these. <c>!values.Contains(p.Name)</c> also holds for a node without one.</summary>
     public static bool NotOneOf<T>(T value, IEnumerable<T> values) => throw Unusable();
 
     /// <summary>

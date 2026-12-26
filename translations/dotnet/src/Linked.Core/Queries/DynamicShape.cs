@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 
 namespace Linked;
 
@@ -66,7 +67,11 @@ public sealed class DynamicShape
     public DeleteQuery Delete(NodeId node) => DeleteQuery.OfNodes(Metadata, [node]);
 
     /// <summary>Deletes nodes.</summary>
+    [OverloadResolutionPriority(1)]
     public DeleteQuery Delete(IEnumerable<NodeId> nodes) => DeleteQuery.OfNodes(Metadata, nodes);
+
+    /// <summary>Deletes these nodes, named by their IRIs or prefixed names.</summary>
+    public DeleteQuery Delete(IEnumerable<string> ids) => Delete(NodeId.All(ids));
 
     /// <summary>Deletes every instance.</summary>
     public DeleteManyQuery<Shape> DeleteAll() => DeleteManyQuery<Shape>.OfAll(Metadata);

@@ -6,6 +6,22 @@ namespace Linked.Tests;
 /// <summary>The forms in which data can be written, and what is wrong with it.</summary>
 public class MutationTests
 {
+    /// <summary>As <c>ForAll</c> does.</summary>
+    [Fact]
+    public void Delete_takes_ids_as_texts_too()
+    {
+        string[] ids = ["urn:a", "urn:b"];
+        foreach (var query in new[] { Person.Delete(ids), Person.Delete(ids.ToList()), Linked<Person>.Delete(ids), Shape.Delete(ids), Shapes.Open(Shapes.Get<Person>().Id).Delete(ids) })
+        {
+            Assert.Contains("urn:a", query.ToJson(), StringComparison.Ordinal);
+            Assert.Contains("urn:b", query.ToJson(), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(Person.Delete(["urn:a", "urn:b"]).ToJson(), Person.Delete(ids).ToJson());
+        Assert.Equal(Linked<Person>.Delete("urn:a", "urn:b").ToJson(), Person.Delete(ids).ToJson());
+        Assert.Contains("at least one node", Assert.Throws<QueryException>(() => Linked<Person>.Delete().ToJson()).Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void An_object_the_program_made_can_be_created()
     {

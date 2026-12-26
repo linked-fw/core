@@ -443,7 +443,7 @@ public class QueryTests
         var byFriend = Person.Select().GroupBy(p => p.Friends.Each()).Where(g => g.Key == Entity("p2")).Select(g => new { Friend = g.Key, Count = g.Count() });
         Assert.Contains("""having":{"friends":{"@id":"linked://tmp/entities/p2"}}""", byFriend.ToJson(), StringComparison.Ordinal);
         var otherFriend = Person.Select().GroupBy(p => p.Friends.Each()).Select(g => new { Friend = g.Key, Count = g.Count() }).Where(r => r.Friend != Entity("p2"));
-        Assert.Contains("""having":{"friends":{"!=":{"@id":"linked://tmp/entities/p2"}}}""", otherFriend.ToJson(), StringComparison.Ordinal);
+        Assert.Contains("""having":{"not":{"friends":{"@id":"linked://tmp/entities/p2"}}}""", otherFriend.ToJson(), StringComparison.Ordinal);
         var byType = Article.Select().GroupBy(a => a.Types().Each()).Where(g => g.Key == Entity("t")).Select(g => new { Type = g.Key, Count = g.Count() });
         Assert.Contains("""having":{"$type":{"@id":"linked://tmp/entities/t"}}""", byType.ToJson(), StringComparison.Ordinal);
         var byTopic = Article.Select().GroupBy(a => a.Topics.Each()).Where(g => g.Key == Entity("t")).Select(g => new { Topic = g.Key, Count = g.Count() });
@@ -504,6 +504,42 @@ public class QueryTests
         Refuses(() => Person.Select().Where(p => new[] { p.Friends.Count, 2 }.Contains(p.Name!.Length)), "Compare the two");
     }
 
+    /// <summary>C# takes the two for the same, and so do its tools, which write one as the other.</summary>
+    [Fact]
+    public void Not_equal_is_the_negation_of_equal()
+    {
+        Same(p => p.IsRealPerson != true, p => !(p.IsRealPerson == true), """{"not":{"isRealPerson":true}}""");
+        Same(p => p.Name != "Moa", p => !(p.Name == "Moa"), """{"not":{"name":"Moa"}}""");
+        Same(p => "Moa" != p.Name, p => !("Moa" == p.Name), """{"not":{"name":"Moa"}}""");
+        Same(p => p.BestFriend!.Name != p.Name, p => !(p.BestFriend!.Name == p.Name), """{"not":{"bestFriend.name":{"@path":"name"}}}""");
+        Same(p => p.NickNames.Each() != "S", p => !(p.NickNames.Each() == "S"), """{"not":{"nickNames":"S"}}""");
+        Same(p => p.BestFriend != Entity("p2"), p => !(p.BestFriend == Entity("p2")), """{"not":{"bestFriend":{"@id":"linked://tmp/entities/p2"}}}""");
+        Same(p => p.Friends.Each() != Entity("p2"), p => !(p.Friends.Each() == Entity("p2")), """{"friends.none":{"":{"@id":"linked://tmp/entities/p2"}}}""");
+        Same(p => p.Friends.Any() != true, p => !(p.Friends.Any() == true), """{"friends.none":["BOUND",{"@path":""}]}""");
+        Where(p => p.Hobby != null, """["BOUND",{"@path":"hobby"}]""");
+
+        static void Same(Expression<Func<Person, bool>> one, Expression<Func<Person, bool>> other, string condition)
+        {
+            Where(one, condition);
+            Where(other, condition);
+        }
+    }
+
+    /// <summary>Core's <c>neq</c>: there is a value, and it is another.</summary>
+    [Fact]
+    public void Another_value_is_asked_for_by_name()
+    {
+        Where(p => Expr.HasOther(p.Name, "Moa"), """{"name":{"!=":"Moa"}}""");
+        Where(p => Expr.HasOther(p.NickNames.Each(), "S"), """{"nickNames":{"!=":"S"}}""");
+        Where(p => !Expr.HasOther(p.Name, p.Hobby), """{"not":{"name":{"!=":{"@path":"hobby"}}}}""");
+        Assert.Contains(
+            "p.BestFriend != null &&", Assert.Throws<QueryException>(() => Person.Select().Where(p => Expr.HasOther(p.BestFriend, Entity("p2")))).Message,
+            StringComparison.Ordinal);
+        string? nothing = null;
+        Assert.Contains(
+            "!= null", Assert.Throws<QueryException>(() => Person.Select().Where(p => Expr.HasOther(p.Name, nothing))).Message, StringComparison.Ordinal);
+    }
+
     /// <summary>One <c>^</c> for each scope of the JSON, also for those the C# does not show.</summary>
     [Fact]
     public void A_path_can_start_at_a_node_around()
@@ -518,19 +554,19 @@ public class QueryTests
         Where(p => p.NickNames.Any(n => n == p.Name), """{"nickNames":{"@path":"name"}}""");
         Where(
             p => p.Friends.Where(f => f.Name != p.Name).Where(f => f.Hobby == p.Hobby).Each().Pets.OfType<Dog>().Any(d => d.BestFriend != p.FirstPet),
-            """{"friends.some":{"and":[{"pets.as(Dog).some":{"not":{"bestFriend":{"@path":"^.^.firstPet"}}}},{"name":{"!=":{"@path":"^.name"}},"hobby":{"@path":"^.hobby"}}]}}""");
+            """{"friends.some":{"and":[{"pets.as(Dog).some":{"not":{"bestFriend":{"@path":"^.^.firstPet"}}}},{"and":[{"not":{"name":{"@path":"^.name"}}},{"hobby":{"@path":"^.hobby"}}]}]}}""");
         ExpectFields(
             Person.Select(p => p.NickNames.Where(n => n != p.Name)),
-            """[{"nickNames":{"where":{"":{"!=":{"@path":"^.name"}}},"whereIndex":0}}]""");
+            """[{"nickNames":{"where":{"not":{"":{"@path":"^.name"}}},"whereIndex":0}}]""");
         ExpectFields(
             Person.Select(p => p.Friends.Select(f => new { Pets = f.Pets.Where(x => x.BestFriend == p.FirstPet).Select(x => new { Of = p.Name, By = f.Name }), All = Expr.Count() })),
             """[{"friends":[{"pets":{"customKey":"pets","where":{"bestFriend":{"@path":"^.^.firstPet"}},"whereIndex":0,"fields":[{"value":{"@path":"^.^.name"},"customKey":"of"},{"value":{"@path":"^.name"},"customKey":"by"}]}},{"value":["count",{"@path":""}],"customKey":"all"}]}]""");
         Assert.EndsWith(
             ""","where":{"friends.every":{"^.hobby":"Chess"}}}""", Person.DeleteWhere(p => p.Friends.All(f => p.Hobby == "Chess")).ToJson(), StringComparison.Ordinal);
-
-        void Where(Expression<Func<Person, bool>> condition, string json) =>
-            Assert.EndsWith($",\"where\":{json}}}", Person.Select().Where(condition).ToJson(), StringComparison.Ordinal);
     }
+
+    private static void Where(Expression<Func<Person, bool>> condition, string json) =>
+        Assert.EndsWith($",\"where\":{json}}}", Person.Select().Where(condition).ToJson(), StringComparison.Ordinal);
 
     [Fact]
     public void A_component_and_a_merged_set_keep_the_nodes_their_paths_start_at()

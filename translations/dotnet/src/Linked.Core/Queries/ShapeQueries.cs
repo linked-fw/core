@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 
 namespace Linked;
 
@@ -83,7 +84,11 @@ public static class ShapeQueries
         public static DeleteQuery Delete(NodeId node) => Linked<T>.Delete(node);
 
         /// <summary>Deletes nodes: <c>Person.Delete([moa, jinx])</c>.</summary>
+        [OverloadResolutionPriority(1)]
         public static DeleteQuery Delete(IEnumerable<NodeId> nodes) => Linked<T>.Delete(nodes);
+
+        /// <summary>Deletes these nodes, named by their IRIs or prefixed names.</summary>
+        public static DeleteQuery Delete(IEnumerable<string> ids) => Linked<T>.Delete(ids);
 
         /// <summary>Deletes every instance.</summary>
         public static DeleteManyQuery<T> DeleteAll() => Linked<T>.DeleteAll();

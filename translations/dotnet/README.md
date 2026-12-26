@@ -304,14 +304,19 @@ var byRef = Invoice.Select().Where(i => i.Customer == "https://my.app/node3");
 
 #### Missing values in a condition
 
-A comparison with a value the node does not have is false, `!=` too, and its negation is true. The store decides that, not this library. So `!(…)` keeps the nodes without the value, `All` fails for a member without it, and an `||` holds when one of its sides does.
+A comparison with a value the node does not have is false, and its negation is true. `!=` is the negation of `==`, as in C#, so it finds the nodes without the value too, and so does an update or a delete. For those that have a value, and another one, there is `Expr.HasOther`, core's `neq`.
 
 ```csharp
-var otherAddress = Person.Select(p => p.Name).Where(p => p.Email != "a@example.org");           // only people with an address
-var notThatOne = Person.Select(p => p.Name).Where(p => !(p.Email == "a@example.org"));          // also those without
+var notThatOne = Person.Select(p => p.Name).Where(p => p.Email != "a@example.org");                    // also people without an address
+var theSame = Person.Select(p => p.Name).Where(p => !(p.Email == "a@example.org"));
+var otherAddress = Person.Select(p => p.Name).Where(p => Expr.HasOther(p.Email, "a@example.org"));     // only people with an address
 ```
 
-C# would find the people without an address in both. A comparison over several values holds when one of them fits, and its negation when none does: `!(p.Knows.Each().Name == "Moa")` finds everybody without a Moa. Between nodes, `p.Address != address` is the negation. A variable that is `null` asks for the absence of a value, as in C#; as the text to search for, or compared with `p` or `p.Id`, it is refused.
+`All` fails for a member without the value, and an `||` holds when one of its sides does. Two values that are both missing are not equal, unlike in C#. A comparison over several values holds when one of them fits, and its negation when none does: `p.Knows.Each().Name != "Moa"` finds everybody without a Moa.
+
+A boolean that can be missing is no condition in C#: `Where(p => p.Active)` does not compile for a `bool?`. Write `p.Active == true`. Those that are not active, or do not say, are `p.Active != true`; those that say no are `p.Active == false`. A property of type `bool` stands alone, `p.Active` and `!p.Active`.
+
+A variable that is `null` asks for the absence of a value, as in C#; as the text to search for, or compared with `p` or `p.Id`, it is refused.
 
 #### And, or
 
@@ -353,11 +358,12 @@ As a field of a sub-select, a node around gives single values and what is comput
 
 #### Nodes no relation reaches
 
-`Match` is every node of a shape that meets a condition, as a set inside the lambda of another query. It does what a filtered relation does: `Select`, `Any`, `All`, `Count`, sorting.
+`Match` is every node of a shape that meets a condition, as a set inside the lambda of another query. Without a condition, `Match()`, it is all of them. It does what a filtered relation does: `Select`, `Any`, `All`, `Count`, sorting.
 
 ```csharp
 var bought = Person.Select(p => new { p.Name, Invoices = Invoice.Match(i => i.Customer == p).Select(i => i.Number) });
 var withoutInvoice = Person.Select().Where(p => !Invoice.Match(i => i.Customer == p).Any());
+var beside = Person.Select(p => new { p.Name, AllInvoices = Invoice.Match().Count() });
 ```
 
 #### Paths that end at the same node
@@ -459,7 +465,7 @@ var birthYear = Person.Select(p => new { Year = (int?)p.BirthDate!.Value.Year })
 | Text | `+`, `$"…"`, `Contains`, `StartsWith`, `EndsWith`, `Substring`, `Replace`, `ToUpper`, `ToLower`, `Length`, `Regex.IsMatch`, `Regex.Replace`, `Uri.EscapeDataString`, `Expr.Before`, `Expr.After`, `Expr.Concat` |
 | Date | `Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`, `Expr.Timezone`, `Expr.Tz` |
 | Boolean | `&&`, `\|\|`, `!` |
-| Comparison | `==`, `!=`, `>`, `>=`, `<`, `<=`, `CompareTo` for texts, `list.Contains(p.Name)`, `Expr.NotOneOf` |
+| Comparison | `==`, `!=`, `>`, `>=`, `<`, `<=`, `CompareTo` for texts, `list.Contains(p.Name)`, `Expr.HasOther`, `Expr.NotOneOf` |
 | Null | `!= null`, `== null`, `??`, `Expr.FirstDefined` |
 | Type | `ToString()`, `Expr.Str`, `Expr.Iri`, `Expr.IsIri`, `Expr.IsLiteral`, `Expr.IsBlank`, `Expr.IsNumeric`, `Expr.Lang`, `Expr.Datatype` |
 | Hash | `Expr.Md5`, `Expr.Sha256`, `Expr.Sha512` |
@@ -498,7 +504,16 @@ var january = new Period(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
 await Invoice.Select(i => i.Number).Where(i => i.Period == january);
 ```
 
-`TypedLiteral` as the type of a property reads any literal of its datatype. With a type of your own, one that its constructor refuses is an `AnswerException`.
+`TypedLiteral` as the type of a property reads any literal of its datatype.
+
+A literal in the store that your type cannot read does not fail the read. It is an instance with `IsMalformed`, never `null`, and a warning says where it was. `Value` and `Datatype` are what the store has; what your constructor works out of the text, here `From` and `Until`, is not there. So ask first:
+
+```csharp
+var periods = await Invoice.Select(i => new { i.Number, i.Period });
+var readable = periods.Where(i => i.Period is { IsMalformed: false }).Select(i => i.Period!.From);
+```
+
+Only what is the same literal is equal to one of a datatype the store does not know, and no store can say that two of them differ. So `Expr.HasOther(i.Period, january)` and `Expr.NotOneOf` find nobody there; `i.Period != january` finds the others. Compare the texts, `Expr.HasOther(i.Period!.Value, "…")`, for those that have another one.
 
 #### Query extensions
 
@@ -622,6 +637,8 @@ var addRemove = Person
 var upsert = Person.Upsert(p => new Person { Name = "Quinn" }).For("https://my.app/node4");
 ```
 
+An upsert takes values only: a server refuses one that computes, such as `p.Name.ToUpper()`, as the node may not be there yet. Use an update.
+
 The answer echoes what was written; it is not read back from the store. A computed value without a result, as when `p.Name` is missing in `p.Name.ToUpper()`, leaves the stored one as it is. For a set that was added to or removed from it has the change: `row.Get<ChangedSet>("knows").Added`.
 
 `null` clears a property. An update has one target: `For`, `Where` or `ForAll`. It does not take an object, as that would write a `bool` or `int` nobody set over what is stored: name what changes, or use `NodeData`.
@@ -630,7 +647,7 @@ The answer echoes what was written; it is not read back from the store. A comput
 
 ```csharp
 var deleted = Person.Delete("https://my.app/node1");
-var several = Person.Delete(["https://my.app/node1", "https://my.app/node2"]);
+var several = Person.Delete(["https://my.app/node1", "https://my.app/node2"]);          // or a string[] you have
 var everyone = Person.DeleteAll();
 var drafts = Invoice.DeleteWhere(i => i.Status == InvoiceStatus.Draft);     // the same as DeleteAll().Where(…)
 var ofAnyShape = Shape.Delete(["https://my.app/node1", "https://my.app/node2"]);
@@ -648,7 +665,7 @@ await LinkedStorage.TransactionAsync(async tx =>
 });
 ```
 
-Inside the function, give every query the `tx`. One that is awaited plainly runs outside the transaction, and lasts when it is rolled back; a warning says so.
+`tx` is a `LinkedTransaction`, for when you hand it to a method of your own. Inside the function, give every query the `tx`. One that is awaited plainly runs outside the transaction, and lasts when it is rolled back; a warning says so.
 
 `await using var tx = LinkedStorage.Begin();` with `CommitAsync` and `RollbackAsync` is the same by hand. `State` says how it ended:
 
