@@ -60,6 +60,21 @@ final class BikeShop {
                 out.println(day.day() + ": " + day.repairs() + " done, the longest in " + day.longest() + " minutes"));
     }
 
+    record Neighbours(String name, long others) {}
+
+    /** No relation leads from one customer to another, so they are matched by postcode. */
+    void countNeighbours() {
+        List<Neighbours> all = Customer_.select(c -> fields(
+                        c.name,
+                        Customer_.match(other -> other.address().postcode.eq(c.address().postcode))
+                                .size()
+                                .as("others")))
+                .as(Neighbours.class)
+                .exec();
+
+        all.forEach(one -> out.println(one.name() + ": " + (one.others() - 1) + " more at the same postcode"));
+    }
+
     Ref register() {
         Customer moa = Customer_.create(c -> c.name("Moa")
                         .email("moa@acme.example")

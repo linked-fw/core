@@ -164,6 +164,8 @@ This is the app in [`examples`](examples). It runs without a data server, as two
 Jinx in 1012 CD
   Big Blue
   Night Train
+Jinx: 1 more at the same postcode
+Semmy: 1 more at the same postcode
 2026-03-04: 3 done, the longest in 95 minutes
 2026-03-02: 1 done, the longest in 40 minutes
 Registered https://acme.example/data/customer-1
@@ -383,6 +385,9 @@ public interface Employee extends Person {
 }
 ```
 
+A narrower shape cannot promise less than any shape above it: a `minCount` below theirs, or a `maxCount` above, is a
+compile error, and so are two that together leave no number of values.
+
 The interfaces only declare; you do not implement them. For each, the processor generates a model, `Person_`, and
 lists the shape in `META-INF/services`, where the library finds it. A declaration that makes no sense is a compile error
 at the line that causes it. `contains = true` marks a part that is deleted with its owner. The documentation of the two
@@ -418,9 +423,7 @@ nothing else: a property of it reads as `null`, also a required one. Read the id
 ```java
 List<Employee> staff = Employee_.select(e -> fields(e.name, e.knows())).exec();             // asks hr.acme.example
 List<Person> known = staff.stream().flatMap(one -> one.knows().stream()).toList();
-if (!known.isEmpty()) {                                                                     // no ids would mean: everybody
-    List<Person> people = Person_.select(p -> p.name).forIds(known).exec();                 // asks data.acme.example
-}
+List<Person> people = Person_.select(p -> p.name).forIds(known).exec();                     // asks data.acme.example
 ```
 
 **From a file.** What changes per deployment can be in `linked.backend.datasets.json`, the file that the TypeScript
@@ -503,6 +506,7 @@ try {
 - A create with an id of your choice, `p.withId(…)`, is answered with 403, as an application may not choose ids there.
 - `update(…).forId(id)` of a node that does not exist answers with a row all the same.
 - `deleteWhere` and `deleteAll` do not know how many nodes they deleted: the `count()` of their result is 0, whatever they did.
+- A query with `sharedAs` or an extension is refused before it is sent, unless the server lists it in `supports`.
 - Grouped queries and `min` and `max` depend on the store behind the server, which answers 501 when it has none of it.
 - `ShapeSync` cannot store shapes one by one through it (400). `ShapeGraphSync` can: see [Shapes and ontologies as data](#shapes-and-ontologies-as-data).
 
@@ -532,7 +536,10 @@ with a transaction of its own.
 - **A transaction inside another is one of its own**: it stays when the outer one rolls back. The log warns about it. Pass
   `tx` along instead.
 - When a commit gets no answer of the server itself, `state()` is `UNKNOWN` and the `CommitException` says
-  `mayHaveBeenDone()`: all of it was written, or nothing.
+  `mayHaveBeenDone()`: all of it was written, or nothing. A `rollback()` after it changes nothing and does not throw. The
+  state is the same when a write got no answer in a dataset without transactions, and `FAILED` when another one stayed.
+- **`transaction(…)` always tells of an unknown outcome**: when your code catches the exception and throws one of its own,
+  yours is the cause of a `TransactionEndedException` with `mayHaveBeenDone()`.
 - **A thread that is interrupted** rolls back: its query, or its commit, fails and the rollback is still sent. A query that
   you run on another thread is part of the transaction only when you wait for it inside the block.
 
@@ -593,8 +600,8 @@ Person_.select(p -> p.name).forIds(ref("https://acme.example/moa"), ref("https:/
 Person_.exists("https://acme.example/moa");
 ```
 
-**`forIds` with an empty collection reads every node**, as in the TypeScript library. Check for it before you pass a list
-of ids that can be empty.
+**`forIds` with an empty collection reads nobody**, and nothing is sent. `forAll()` reads every node, which a select does
+by itself too. An update takes no list: it has `forId`, `where` and `forAll()`.
 
 #### Multiple paths and nested paths
 
@@ -618,6 +625,7 @@ Person_.select(p -> p.knows().where(f -> f.hobby.eq("Chess")).select(f -> f.name
 Person_.select().where(p -> p.name.eq("Semmy"));
 Person_.select().where(p -> p.bestFriend().eq(ref("https://acme.example/moa")));
 Person_.select().where(p -> p.hobby.oneOf("Chess", "Go"));
+Person_.select().where(p -> p.isRealPerson);                                       // a boolean is a condition
 ```
 
 `equals` is `eq` here, as every Java object has an `equals` that compares the objects themselves.
@@ -637,6 +645,7 @@ Person_.select().where(p -> p.knows().name.eq("Moa"));                          
 Person_.select().where(p -> p.knows().some(f -> f.name.eq("Moa")));
 Person_.select().where(p -> p.knows().every(f -> f.name.eq("Moa").or(f.name.eq("Jinx"))));
 Person_.select().where(p -> p.knows().none(f -> f.hobby.eq("Chess")));
+Person_.select().where(p -> p.knows().none());                                     // knows nobody at all
 ```
 
 A `where` right before them counts too: the members it keeps are those that are looked at.
@@ -646,8 +655,13 @@ Person_.select().where(p -> p.knows().where(f -> f.hobby.eq("Chess")).every(f ->
 Person_.select().where(p -> p.knows().size().gt(p.nickNames.size()));
 ```
 
-**Inside `some`, `every`, `none`, `where` and `select`, every path starts at the member.** A path of the outer node,
-`p.knows().some(f -> f.name.eq(p.name))`, has no form in the JSON and is refused.
+**A callback can use the nodes around it.** Use the parameter of the callback outside, at any depth:
+
+```java
+Person_.select().where(p -> p.knows().some(f -> f.hobby.eq(p.hobby)));             // knows somebody with the same hobby
+Person_.select().where(p -> p.knows().every(f -> f.knows().some(g -> g.eq(p))));   // whoever they know knows them
+Person_.select(p -> p.knows().select(f -> fields(f.name, p.hobby.as("mine"))));
+```
 
 **A comparison of a path with several values holds when one of them fits, and its negation when none does.** That some
 value is another is a question for `some`.
@@ -656,6 +670,35 @@ value is another is a question for `some`.
 Person_.select().where(p -> p.knows().name.eq("Moa").not());                     // knows nobody called Moa, or nobody at all
 Person_.select().where(p -> p.knows().some(f -> f.name.neq("Moa")));             // knows somebody with another name
 ```
+
+#### Nodes that no relation reaches
+
+`Person_.match(…)` inside another query stands for all people that fit the row, as a relation would. It has what several
+nodes have: `select`, `size`, `some`, `every`, `none` and their properties.
+
+```java
+Person_.select(p -> fields(p.name, Person_.match(o -> o.hobby.eq(p.hobby)).select(o -> o.name).as("sameHobby")));
+Person_.select(p -> fields(p.name, Employee_.match(e -> e.bestFriend().eq(p)).size().as("fans")));
+Person_.select().where(p -> Person_.match(o -> o.birthDate.eq(p.birthDate).and(o.name.neq(p.name))).some());
+```
+
+By itself it is no query: `Person_.match(…).exec()` does not compile. Use `select` and `where` for that.
+
+#### Paths that end at the same node
+
+Paths that share a name must end at the same node or value. `sharedAs` gives the name, and `sharedWith` takes the one of
+another path. It is `as` and `matches` in the TypeScript library, which are a cast and a regular expression here.
+
+```java
+Person_.select(p -> fields(p.name, p.knows().hobby.sharedAs("hobby"), p.hobby.sharedAs("hobby")));
+Person_.select(p -> {
+    var hobby = p.bestFriend().hobby.sharedAs("hobby");
+    return fields(p.name, hobby, p.hobby.sharedWith(hobby));
+});
+```
+
+The name stands on the last step of a path: `p.knows().sharedAs("mate").name` is refused. In a condition, compare the two
+paths instead. The dataset must know `QueryFeature.SHARED_NODES`, or nothing is sent.
 
 #### Missing values in a condition
 
@@ -752,6 +795,92 @@ Person_.select(p -> p.birthDate.year().as("born"));
 | Hash | `md5`, `sha256`, `sha512` |
 | One node | `eq`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `str`, `isIri`, `isBlank`, `rdfType`, `as`, `select`, `selectAll`, `preloadFor` |
 | Several nodes | `some`, `every`, `none`, `eq`, `size`, `where`, `rdfType`, `as`, `select`, `selectAll`, `preloadFor` |
+
+#### Functions and values of your own
+
+A **`TypedLiteral`** is a literal of any datatype: a text and the IRI of the datatype. A property can have it as its type,
+with the `datatype` in its annotation, and so can a value: `val(TypedLiteral.of("POINT(4.9 52.4)", Geo.WKT))`. A type of
+your own is one when it implements the interface:
+
+```java
+/** Longitude and latitude. */
+public record Point(double longitude, double latitude) implements TypedLiteral {
+
+    /** Reads {@code POINT(4.9 52.4)}. */
+    static Point parse(String text) {
+        String[] numbers = text.replaceAll("[^-0-9. ]", "").strip().split(" ");
+        return new Point(Double.parseDouble(numbers[0]), Double.parseDouble(numbers[1]));
+    }
+
+    @Override
+    public String text() {
+        return "POINT(" + longitude + " " + latitude + ")";
+    }
+
+    @Override
+    public String datatype() {
+        return Geo.WKT;
+    }
+}
+```
+
+**A `QueryExtension`** adds the functions that your store has. Offer them as static methods, which the compiler checks:
+`TypedExpression<Point>` is a property or a result of that type, `Operand` either that or several.
+
+```java
+/** Distances and areas. */
+public final class Geo implements QueryExtensionProvider {
+
+    static final String WKT = "http://www.opengis.net/ont/geosparql#wktLiteral";
+
+    private static final String NS = "http://www.opengis.net/def/function/geosparql/";
+    private static final QueryExtension GEO = QueryExtension.named("geo")
+            .function("distance", NS + "distance", "http://www.opengis.net/def/uom/OGC/1.0/metre")
+            .aggregate("hull", NS + "aggConvexHull")
+            .value(Point.class, WKT, Point::parse)
+            .register();
+
+    /** In metres. */
+    public static NumberExpression distance(TypedExpression<Point> from, Point to) {
+        return GEO.call("distance", from, to).asNumber();
+    }
+
+    public static AnyExpression hull(Operand<TypedExpression<Point>> points) {
+        return GEO.aggregate("hull", points);
+    }
+
+    @Override
+    public QueryExtension extension() {
+        return GEO;
+    }
+}
+```
+
+```java
+@LinkedShape(targetClass = Schema.Place)
+public interface Place extends Shape {
+
+    @LiteralProperty(path = Schema.name)
+    String name();
+
+    @LiteralProperty(path = Schema.location, datatype = Geo.WKT)
+    Point location();
+}
+```
+
+```java
+Point dam = new Point(4.8932, 52.3731);
+Place_.select(p -> fields(p.name, distance(p.location, dam).round().as("metres")))
+        .where(p -> distance(p.location, dam).lt(1000))
+        .orderBy(p -> distance(p.location, dam));
+List<Place> places = Place_.select(p -> p.location).exec();                        // place.location() is a Point
+```
+
+An answer has a `Point` once the library knows the extension. Name the provider in
+`META-INF/services/cm.linked.query.QueryExtensionProvider`, or in `provides` of a module; else it is known as soon as
+`Geo` is used. A text that `parse` refuses is read as a plain `TypedLiteral`, so that one wrong value does not fail the
+answer. The dataset must have the name in `supports()`, as `new QueryFeature("geo")`, or nothing is sent; what a function
+is called in the store is in `functions()` of the extension.
 
 #### Expressions in where
 
@@ -860,7 +989,8 @@ Person_.update(p -> p.addKnows(ref("https://acme.example/jinx")).removeKnows(ref
 Person_.upsert(p -> p.name("Moa")).forId("https://acme.example/moa");
 ```
 
-`old` reads the present values. `unsetHobby()` clears a property, and so does a variable that is `null`; a literal `null`
+`old` reads the present values. **A computation without a result keeps the old value**: `old.age.plus(1)` changes nothing
+for a person without an age. `unsetHobby()` clears a property, and so does a variable that is `null`; a literal `null`
 does not compile where a value and an expression would both fit. A required one is cleared only with `forceUnset("name")`.
 
 What was added and removed comes back too, from `exec()`: `(Changed) Row.of(row).get("knows")` has the lists `added()` and
@@ -883,7 +1013,6 @@ Shape_.delete(ref("https://acme.example/moa"));                          // what
 | `p.knows.name`, `p.name()` | `p.knows().name`, `p.name` | A relation is a method, a literal or a list a field. |
 | `p.name == "Moa"`, `p.name.equals("Moa")` | `p.name.eq("Moa")` | Java compares the path itself; the first two give a `boolean`, which is no condition. |
 | `a && b`, `!a` | `a.and(b)`, `a.not()` or `not(a)` | The same. |
-| `.where(p -> p.isRealPerson)` | `p.isRealPerson.eq(true)` | A boolean is no condition by itself. `p.isRealPerson.not()` and `p.isRealPerson.and(…)` are. |
 | `p.name.eq("Dr. " + p.hobby)` | `p.name.eq(concat("Dr. ", p.hobby))` | A query cannot read a value while it is built. |
 | `p.knows().where(…).size().gt(2)` | `p.knows().some(…)`, or select the size | A filtered size can be selected, and has no form in a condition. |
 | `Person_.select().where(p -> p.eq(ref))` | `Person_.select().forId(ref)` | `forId` gives one node, `forIds` several. |

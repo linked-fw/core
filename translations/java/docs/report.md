@@ -171,12 +171,17 @@ What is in it:
 
 - **The whole DSL**, with the names of the core. Every case of contract 1.11.0 gives the same bytes, or is refused as the
   case says. The README has the query examples of the core in the same order.
+- **Conditions over more than one node**: a callback uses the nodes around it, `p.knows().some(f -> f.hobby.eq(p.hobby))`;
+  `Person_.match(…)` finds nodes that no relation reaches; `sharedAs` makes two paths end at the same node.
+- **Query extensions**: a package adds the functions of its store as static methods, `Geo.distance(p.location, home)`, and
+  its own types of values, all checked by the compiler.
 - **Ontologies** as classes of constants, registered with their Turtle files, and one prefix map for each application.
 - **Routing.** `LinkedStorage` sends a query to the dataset of its shape. `RemoteDataset` speaks with a data server, and
   the datasets can come from `linked.backend.datasets.json`. Any class that implements `Dataset` is one too.
 - **Typed answers**: your own interface or a record. A property that was not selected throws, and an answer that does not
   fit names the field.
-- **Transactions.** Code can tell a write or a commit that failed from one that may have been carried out all the same.
+- **Transactions.** Code can tell a write or a commit that failed from one that may have been carried out all the same,
+  also when the code of the transaction hides the exception.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync of shape graphs that also works through a data server,
   and catalogs of shapes that are read at run time.
 - **A sync of ontologies**: `new OntologyGraphSync().runRouted()` writes the Turtle files of each package to the datasets
@@ -214,6 +219,10 @@ Start reading at `README.md`, then `FEATURES.md`.
 | the type of the row follows the select | your interface, a record or a `Row` | An interface is there already. An unselected property throws, as `null` would lie. |
 | decorators on a class | `@LiteralProperty` and `@ObjectProperty` on an interface | Two annotations, so that each has only options that make sense for it. |
 | `Shape.exists(id)`, `Shape.delete(id)` | `Ask.forNode(id)`, `Shape_.delete(id)` | A shape type has no static methods of its own here. |
+| `path.as('x')`, `path.matches(other)` | `sharedAs("x")`, `sharedWith(other)` | `as` is the cast and `matches` the regular expression. |
+| `Shape.match(…)` | `Person_.match(…)` | Generated beside `select`. It gives nodes, so it cannot be sent by itself. |
+| `p.location.distance(home)` of an extension | `Geo.distance(p.location, home)` | Java has no extension methods. With `import static` it is `distance(p.location, home)`. |
+| labels as an object, `{path, as}` | `.as("name")` on what is selected | As for every field. |
 | ontology modules are generated | constants written by hand | An annotation needs a constant of the compiler. |
 | `import` registers | `ServiceLoader` registers | It works across jars and needs no list. |
 | `loadStores` imports a module by name | names are registered in code | Whoever writes the file could run code. |
@@ -241,8 +250,20 @@ Start reading at `README.md`, then `FEATURES.md`.
 | `xsd:date` | `LocalDate`, that day in every zone. A date-time with a zone given to `set` is the day it is there |
 | Transactions | `transaction(tx -> …)`, or `begin()` in `try (…)`; `query.exec(tx)`. One inside another is a transaction of its own, and the log warns |
 | A rollback where a write stayed | state `FAILED`, as nothing is rolled back there |
-| A commit without an answer of the server itself | state `UNKNOWN`, never rolled back |
+| A commit without an answer of the server itself, or such a write in a dataset without transactions | state `UNKNOWN`, or `FAILED` when another write stayed. A later `rollback()` does nothing |
+| A query that got lost inside a transaction of a dataset | rolled back, so its outcome is known. When the exception of a dataset of your own says otherwise, it becomes the cause of a `TransactionEndedException` |
+| Code of a transaction that throws an exception of its own after an unknown outcome | that is the cause of a `TransactionEndedException` which says so. An `Error` is passed on as it is |
+| A 501 | always a refusal |
 | A write or commit with an unknown outcome | `mayHaveBeenDone()` of `WriteFailure`, an interface that the exceptions of a data server, of a commit and of an ended transaction share, and that a dataset of your own can use. False for reads, and for a write in a transaction of the server, which needs a commit to stay |
+| `forIds` with no ids | reads nobody and sends nothing. Without any argument it does not compile |
+| Functions of an extension | declared with their IRIs, called by name with `call` and `aggregate`; an undeclared name is refused. The author of the extension says the type of the result |
+| Several values as the first argument of such a function | do not compile with `TypedExpression`, as the function has one answer |
+| An extension that is registered again | takes the place of the one before |
+| How extensions are found | with `ServiceLoader`, as shapes and ontologies, or when their class is used |
+| A value that the type of an extension cannot parse | is read as a plain `TypedLiteral`; asking for it as that type is an `AnswerException` |
+| A computed value in a create that calls an extension | refused, as the contract says. The core writes it |
+| Features of a dataset | `QueryFeature` is a record with constants, so that a dataset can list extensions |
+| The order of `requires` in a select with both | the extension before `sharedNodes`, as the core writes it |
 | An empty body | an error, also for a write; only `null` is no match |
 | Grouping, `min` and `max` through `RemoteDataset` | always sent; the server refuses what its store cannot do |
 | Limits | 256 MiB for an answer, 250 levels, 1000 digits; each says that it is one |
@@ -265,50 +286,52 @@ Start reading at `README.md`, then `FEATURES.md`.
 
 ### Refused, where the core loses something silently
 
-- A filter where the JSON has no place for it: before a further step or `size()` in a condition or computation, before
-  `min` and `max`, and in `minus`. Selecting, sorting and preloading keep it, and so do `some`, `every`, `none` and `eq`
-  right after it.
+- A name of `sharedAs` where the core drops it: on a path of a node around in a sub-select.
 - A condition on the members of a set of a context, `user.friends().some(…)`, and a property more than one step from the
   context.
-- A path of an outer node in any callback about a member. The JSON would read it from the member.
 - Two fields of a result with one name.
-- A second, different computed field when field sets are merged or added: the core keeps the first only.
-- A computed field in a nested field set, and a sort key in a sub-select that is not a property of its own.
 - `null` as a value to compare with, or inside a collection.
 - A context without a value among the nodes to remove or to read.
-- `size()` where the core takes none: as an argument of a computed value or a static function, and in arithmetic of its
-  own, `p.friends().size().plus(1)`. `m.count.plus(m.scores.size())` is written, and so is a comparison of two sizes.
-- `orderBy` with nothing to sort by, and one path filtered in two ways when field sets are put together.
+- `orderBy` with nothing to sort by.
 - A step after `inTransaction`: put it before. The core takes it and writes the same.
 - A path, expression, context or shape joined into a text, `"Dr. " + p.name`: Java calls `toString()`, which marks what
   it gives. Values, names, ids, graphs and transaction ids with that mark are refused.
 - A date outside what JavaScript has (after +275760-09-13), and nesting so deep that the core runs out of stack.
 
-A boolean that is the whole condition is refused, as in the core: `where(p -> p.active)` does not compile, and
-`p.active.and(p.friends().some(…))` is refused. Beside another condition, or after `not`, it is written.
-
 ### Beyond core
 
 The core cannot build these, but its `fromJSON` reads them and writes the same bytes again (checked for each):
 
-- A bare property as an argument of a static function: `concat(p.name, p.hobby)`. The core refuses it there and writes
-  the same for `p.name.concat(p.hobby)`.
 - A literal compared with a property that holds nodes and literals: `a.sources().some(s -> s.asValue().eq("x"))`. The
   core refuses it in `equals`, but writes it in `oneOf`.
 - An IRI with `?` or parentheses between `<` and `>` in a property path, `<https://example.org/q?r=1>`. The core refuses
   the characters there; in the stored shape it is an IRI like any other.
-- A condition before a quantifier, written in the other order (above).
+- A condition before a quantifier, `p.name.eq("Moa").and(p.friends().some(…))`, written in the order of the core.
 - In `having`: `oneOf`, and arithmetic on the aggregate, `n.asNumber().plus(1)`.
 - String functions in the filter of a literal: `p.name.where(n -> n.ucase().eq("X"))`.
-- `countDistinct()` of a node, and `eq` of a set with a path or a function.
+- A label on `countDistinct()` of a node.
 - Two casts in one path, `p.contacts().as(Child_.SHAPE).guardians().as(Child_.SHAPE)`.
-- A bare property in `ifThen` and in `p.name.concat(…)`, and a property of a context in `concat`.
+- A property of a context in `concat`.
 - `fields` inside `fields`, which is one flat list, and a label that is a number in a path given as text, `"next.10"`.
+
+### What a program written for the version before must change
+
+- `.forIds(ids)` with an empty collection read everybody and reads nobody now; use `forAll()` for everybody.
+- Sub-selects with a name are read under it, and no longer under the relation.
+- Overrides that promise less than a shape above, in `minCount` or `maxCount`, are compile errors.
+- A literal with a datatype outside XSD and RDF is read as a `TypedLiteral`, and no longer as a `String`.
+- `QueryFeature` is a record and no longer an enum, and arguments that were a `NumberOperand` are an `Operand`.
+- The server must be upgraded before its clients.
 
 ### Problems of the core
 
 The cases record these, or they turned up on the way:
 
+- The contract says that `requires` names extensions last. In a select that is not grouped the core writes them before
+  `sharedNodes`: `["min","span","sharedNodes"]`. No case shows both. Java writes what the core writes.
+- `p.friends.select(f => [p.hobby.as('h')])` loses the name without a word. Java refuses it.
+- `Booking.create(b => ({during: b.during.widen(1)}))` is written, without `requires`. Java refuses it.
+- A preload is lost when the same relation is also selected with fields. Java refuses it.
 - `[p, p.name]` writes the node itself as `""`, which `fromJSON` refuses too.
 - Half a surrogate pair in a description goes into the Turtle as it is. Java does the same, so that the text and the hash
   stay equal; in JSON both escape it.

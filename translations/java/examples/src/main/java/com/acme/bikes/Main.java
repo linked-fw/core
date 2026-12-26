@@ -39,6 +39,7 @@ public final class Main {
         BikeShop.connect(read("linked.backend.datasets.json"), variables);
         BikeShop shop = new BikeShop(out);
         shop.listCargoBikers();
+        shop.countNeighbours();
         shop.showWorkload();
         Ref customer = shop.register();
         out.println("Registered " + customer.id());

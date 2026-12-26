@@ -27,6 +27,7 @@ class ReadmeTest {
             import static cm.linked.query.Expr.*;
             import static cm.linked.query.Linked.*;
             import static cm.linked.query.Order.*;
+            import static com.acme.crm.Geo.*;
 
             import cm.linked.*;
             import cm.linked.ontology.*;
@@ -57,6 +58,8 @@ class ReadmeTest {
                                     "Employee",
                                     "Pet",
                                     "Dog",
+                                    "Place",
+                                    "location",
                                     "name",
                                     "hobby",
                                     "nickName",
@@ -85,7 +88,8 @@ class ReadmeTest {
             """);
 
     private static final Pattern BLOCK = Pattern.compile("```java\n(.*?)```", Pattern.DOTALL);
-    private static final Pattern NAME = Pattern.compile("^public interface (\\w+)", Pattern.MULTILINE);
+    private static final Pattern NAME =
+            Pattern.compile("^public (?:interface|record|final class) (\\w+)", Pattern.MULTILINE);
 
     static List<String> blocks(String file) throws IOException {
         String text = Files.readString(Contract.LIBRARY.resolve(file));

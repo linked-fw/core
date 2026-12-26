@@ -30,6 +30,8 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `select.class-relation` | done | `a.topics().label`, `a.topics().as(Topic_.SHAPE).name` | `SelectCases` |
 | `select.all` | done | `Person_.selectAll()`, `p.friends().selectAll()` | `SelectCases` |
 | `select.inline-filter` | done | `p.friends().where(f -> f.name.eq("Moa")).name` | `SelectCases` |
+| `select.match` | done | `Person_.select(p -> Article_.match(a -> a.author().eq(p)).select(a -> a.title))` | `ScopeCases`, `ScopeTest` |
+| `select.shared-nodes` | done | `p.hobby.sharedAs("hobby")`, `p.hobby.sharedWith(p.bestFriend().hobby.sharedAs("hobby"))` | `SharedCases`, `SharedNodesTest` |
 | `select.size` | done | `p.friends().size().as("n")` | `SelectCases` |
 | `select.nested-paging` | done | `p.friends().select(f -> f.name).orderBy(f -> f.name, DESC).limit(5)` | `SelectCases` |
 | `select.cast` | done | `p.pets().as(Dog_.SHAPE).guardDogLevel` | `SelectCases` |
@@ -48,8 +50,12 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `where.implicit-some` | done | `p.friends().name.eq("Moa")` | `WhereCases` |
 | `where.compare` | done | `eq`, `neq`, `lt`, `lte`, `gt`, `gte` | `WhereCases` |
 | `where.one-of` | done | `p.hobby.oneOf("Chess", "Go")`, `notOneOf` | `WhereCases` |
-| `where.logic` | done | `a.and(b).or(c)`, `a.not()`, `not(a)` | `WhereCases` |
+| `where.logic` | done | `a.and(b).or(c)`, `a.not()`, `not(a)`, `p.isRealPerson` alone | `WhereCases` |
 | `where.quantifiers` | done | `p.friends().some(f -> f.name.eq("Moa"))`, `every`, `none` | `WhereCases` |
+| `where.quantifier-bare` | done | `p.friends().some()`, `p.friends().none()` | `WhereCases` |
+| `where.outer` | done | `p.friends().some(f -> f.hobby.eq(p.hobby))` | `ScopeCases`, `ScopeTest` |
+| `where.node-path` | done | `p.friends().eq(p.bestFriend())` | `WhereCases` |
+| `where.match` | done | `Person_.select().where(p -> Article_.match(a -> a.author().eq(p)).some())` | `ScopeCases` |
 | `where.quantifier-nesting` | done | `p.friends().some(f -> f.friends().every(g -> g.name.eq("Moa")))` | `WhereCases` |
 | `where.quantifier-logic` | done | `p.friends().some(f -> f.name.eq("Moa")).and(p.name.eq("Semmy"))`, in either order | `WhereCases` |
 | `where.cast` | done | `p.pets().as(Dog_.SHAPE).some(d -> d.guardDogLevel.gt(2))` | `WhereCases` |
@@ -72,6 +78,7 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `values.numbers` | done | any `Number`, checked against the datatype | `ValueCases`, `JsonTest` |
 | `values.strings` | done | `String` | `ValueCases`, `JsonTest` |
 | `values.dates` | done | `Instant`, `OffsetDateTime`, `ZonedDateTime`, `LocalDate` | `ValueCases` |
+| `values.typed-literals` | done | `TypedLiteral.of("1..5", iri)`, or a type that implements it | `LiteralCases`, `TypedLiteralTest` |
 | `values.booleans` | done | `boolean` | `ValueCases` |
 | `create` | done | `Person_.create(p -> p.name("Moa").hobby("Chess"))` | `MutationCases` |
 | `create.nested` | done | `.bestFriend(f -> f.name("Jinx"))`, `.pets(Dog_.data().guardDogLevel(3))` | `MutationCases` |
@@ -95,6 +102,8 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `fieldset` | done | `FieldSet.of(Person_.SHAPE, "name", "friends.name")` | `FieldSetCases` |
 | `fieldset.all` | done | `FieldSet.all(Person_.SHAPE, 2)` | `FieldSetCases` |
 | `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet.merge(names, hobbies)` | `FieldSetCases` |
+| `extensions.calls` | done | `Booking_.select(b -> Spans.measure(b.during))`, a static method that a package writes with `call` and `aggregate` | `ExtensionCases`, `QueryExtensionTest` |
+| `extensions.register` | done | `QueryExtension.named("geo").function("distance", iri).register()` | `ExtensionCases`, `QueryExtensionTest` |
 | `fixtures.queries` | done | the queries that stores are tested with | `FixtureCases` |
 | `fixtures.counts` | done | the same, for counts | `FixtureCases` |
 | `fixtures.asks` | done | the same, for asks | `FixtureCases` |
@@ -123,6 +132,9 @@ Every feature of the wire contract, how it reads in Java, and what tests it.
 | `results.labels` | done | `p.name.strlen().as("length")` is read by `row.get("length")` | `ResultsTest` |
 | `results.nested` | done | rows in rows; an interface or a record of your own with `as(Card.class)` | `ResultsTest`, `RowsTest` |
 | `results.conditions` | done | a comparison with a missing value is false, and its `not()` true | `ResultsTest` |
+| `results.outer` | done | a value of a node around, under its label | `ResultsTest` |
+| `results.match` | done | rows in rows, under the label or the name of the shape | `ResultsTest` |
+| `results.shared-nodes` | done | read like other fields | `ResultsTest` |
 | `results.rows` | done | `Person_.select().forId(id).exec(dataset)` is an `Optional` | `ResultsTest` |
 | `results.grouped` | done | a `Row` for each group | `ResultsTest` |
 | `results.min-max` | done | `Metric_.select(m -> m.scores.max().as("best")).exec(dataset)` | `ResultsTest` |
