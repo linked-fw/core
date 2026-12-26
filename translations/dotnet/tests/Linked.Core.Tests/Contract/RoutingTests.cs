@@ -152,9 +152,13 @@ public class RoutingTests
             }
 
             Assert.Equal(exchanges.Select(e => (e.GetProperty("store").GetString()!, e.GetProperty("method").GetString()!, Sent(e))), _sent);
+            // Core says nothing when a function sends a query past its transaction; this library does.
+            _warnings.Texts.RemoveAll(text => text.StartsWith("A query was run inside TransactionAsync", StringComparison.Ordinal));
             Assert.True((step.TryGetProperty("warnings", out var warnings) ? warnings.GetArrayLength() : 0) == _warnings.Texts.Count, string.Join('\n', _warnings.Texts));
 
-            Assert.Equal(step.TryGetProperty("outcomeUnknown", out var unknown) && unknown.GetBoolean(), error is DatasetException { MayHaveRun: true });
+            Assert.Equal(
+                step.TryGetProperty("error", out var failed) && failed.TryGetProperty("outcomeUnknown", out var unknown) && unknown.GetBoolean(),
+                error is DatasetException { MayHaveRun: true });
             if (Text("state") is { } state)
             {
                 Assert.Equal(state, transaction!.State.ToString(), ignoreCase: true);
@@ -170,7 +174,10 @@ public class RoutingTests
             var message = expected.GetProperty("message").GetString()!;
             if (exchanges.Any(e => e.TryGetProperty("fails", out var fails) && fails.GetString() == message) || message == "no")
             {
-                Assert.Equal(message, Assert.IsType<IOException>(error).Message);
+                // An error of the function itself cannot say that a write may last, so the library puts one around it that does.
+                error = message == "no" && error is TransactionEndedException { MayHaveRun: true, InnerException: { } own } ? own : error;
+                Assert.Equal(message, error.Message);
+                Assert.True(error.GetType() == typeof(IOException) || error.GetType() == typeof(DatasetException), error.ToString());
                 return;
             }
 
@@ -216,7 +223,9 @@ public class RoutingTests
                     return method == "readQuery" ? Task.FromResult(Json("null")) : Task.FromException<JsonElement>(new UnresolvedContextException(unset.GetString()!));
                 }
 
-                return exchange.TryGetProperty("fails", out var failure) ? Task.FromException<JsonElement>(new IOException(failure.GetString()))
+                return exchange.TryGetProperty("fails", out var failure) ? Task.FromException<JsonElement>(
+                        exchange.TryGetProperty("outcomeUnknown", out var unknown) && unknown.GetBoolean()
+                            ? new DatasetException(failure.GetString()!) { MayHaveRun = true } : new IOException(failure.GetString()))
                     : !exchange.TryGetProperty("answer", out var answer) ? Task.FromResult<JsonElement>(default)
 
                     // The case uses {"s": "a"} for a triple, and this library reads whole ones.

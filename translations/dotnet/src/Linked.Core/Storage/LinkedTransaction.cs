@@ -16,11 +16,14 @@ public enum TransactionState
 
     /// <summary>
     /// A part of the writes lasts and a part does not: one store committed and another did not, or it was rolled back and a store without
-    /// transactions keeps what it was sent.
+    /// transactions keeps what it was sent. <see cref="DatasetException.MayHaveRun"/> of the error says whether more than that may last.
     /// </summary>
     Failed,
 
-    /// <summary>The store did not answer the commit: its writes last, or they do not. Read them back to know.</summary>
+    /// <summary>
+    /// Nothing is known to last, and something may: a store gave no clear answer to the commit, or a store without transactions to a write.
+    /// Read it back to know.
+    /// </summary>
     Unknown,
 }
 
@@ -42,7 +45,9 @@ public sealed class LinkedTransaction : IAsyncDisposable
     private readonly List<Branch> _branches = [];
     private readonly HashSet<Task> _running = [];
     private readonly HashSet<IDataset> _kept = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<IDataset> _unclear = new(ReferenceEqualityComparer.Instance);
     private bool _isEnding;
+    private bool _isCommitUnclear;
     private bool _isRolledBack;
     private int _isPassed;
     private Task? _rollback;
@@ -90,10 +95,10 @@ public sealed class LinkedTransaction : IAsyncDisposable
             catch (Exception error)
             {
                 // The one that refused as well: it may have kept the transaction. One that may have committed has nothing to say to that.
-                var isUnknown = error is DatasetException { MayHaveRun: true };
-                await RollBackAsync(opened.Skip(i), isUnknown ? dataset : null).ConfigureAwait(false);
-                _isRolledBack = i == 0 && !isUnknown;
-                (State, Failure) = (i > 0 ? TransactionState.Failed : isUnknown ? TransactionState.Unknown : RolledBack, error);
+                _isCommitUnclear = DatasetException.MayBeStored(error);
+                await RollBackAsync(opened.Skip(i), _isCommitUnclear ? dataset : null).ConfigureAwait(false);
+                _isRolledBack = i == 0;
+                (State, Failure) = (i > 0 ? TransactionState.Failed : Outcome, error);
                 if (i == 0)
                 {
                     throw;
@@ -101,9 +106,9 @@ public sealed class LinkedTransaction : IAsyncDisposable
 
                 throw new DatasetException(
                     $"The transaction is committed in {string.Join(", ", opened.Take(i).Select(o => QueryFeatures.NameOf(o.Dataset)))}, and " +
-                    $"{(isUnknown ? "may be committed or not" : "failed")} in {QueryFeatures.NameOf(dataset)}: {error.Message}",
+                    $"{(_isCommitUnclear ? "may be committed or not" : "failed")} in {QueryFeatures.NameOf(dataset)}: {error.Message}",
                     error)
-                { MayHaveRun = isUnknown };
+                { MayHaveRun = _isCommitUnclear };
             }
         }
 
@@ -154,19 +159,46 @@ public sealed class LinkedTransaction : IAsyncDisposable
         }
     }
 
-    /// <summary>What a rollback did not take back, for a message; empty when it took back everything.</summary>
-    internal string Kept
+    /// <summary>Whether something may last of which no store has said so.</summary>
+    internal bool IsUnclear
     {
         get
         {
             lock (_gate)
             {
-                return _kept.Count == 0 ? "" : $", except what was written in {string.Join(", ", _kept.Select(QueryFeatures.NameOf))}, which has no transactions";
+                return _isCommitUnclear || _unclear.Count > 0;
             }
         }
     }
 
-    private TransactionState RolledBack => _kept.Count > 0 ? TransactionState.Failed : TransactionState.RolledBack;
+    /// <summary>What became of it, for a message.</summary>
+    internal string Result
+    {
+        get
+        {
+            lock (_gate)
+            {
+                var failure = Failure is null ? "" : $" ({Failure.Message})";
+                return State switch
+                {
+                    TransactionState.Open => "is ending",
+                    TransactionState.Committed => "is committed",
+                    TransactionState.Failed when !_isRolledBack => $"is committed in some datasets only{failure}",
+                    _ => (_isCommitUnclear ? $"may be committed or not{failure}" : Failure is null ? "was rolled back" : $"was rolled back after a failure{failure}")
+                        + Except(_kept, "which has no transactions and keeps what was written")
+                        + Except(_unclear, "which has no transactions, gave no clear answer to a write and may keep it"),
+                };
+            }
+
+            static string Except(HashSet<IDataset> datasets, string why) =>
+                datasets.Count == 0 ? "" : $", except in {string.Join(", ", datasets.Select(QueryFeatures.NameOf))}, {why}";
+        }
+    }
+
+    /// <summary>What is known to last counts for more than what may.</summary>
+    private TransactionState Outcome => _kept.Count > 0 ? TransactionState.Failed
+        : _isCommitUnclear || _unclear.Count > 0 ? TransactionState.Unknown
+        : TransactionState.RolledBack;
 
     /// <summary>The transaction whose function runs now, for a warning when a query goes past it.</summary>
     internal static LinkedTransaction? Around
@@ -199,6 +231,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
         }
 
         var isDone = new TaskCompletionSource();
+        var isUnclear = false;
         lock (_gate)
         {
             RequireOpen("run a query in it");
@@ -236,7 +269,8 @@ public sealed class LinkedTransaction : IAsyncDisposable
             catch (Exception error) when (DatasetException.MayBeStored(error))
             {
                 // Any other error is a refusal: the write is not kept.
-                Keep(dataset);
+                isUnclear = true;
+                Keep(dataset, isUnclear);
                 throw;
             }
         }
@@ -247,6 +281,8 @@ public sealed class LinkedTransaction : IAsyncDisposable
         }
         catch (Exception error)
         {
+            // What got lost in the transaction of a store is taken back with it, whatever the store knows of it.
+            (error as DatasetException)?.Settle(isUnclear);
             if (Close(error))
             {
                 await RollBackAsync(await OpenedAsync().ConfigureAwait(false)).ConfigureAwait(false);
@@ -382,20 +418,20 @@ public sealed class LinkedTransaction : IAsyncDisposable
             }
 
             _isRolledBack = true;
-            (State, Failure) = (RolledBack, failure);
+            (State, Failure) = (Outcome, failure);
             return true;
         }
     }
 
-    /// <summary>Remembers that a dataset without transactions has written, also when the transaction has ended meanwhile.</summary>
-    private void Keep(IDataset dataset)
+    /// <summary>Remembers that a dataset without transactions has written, or may have, also when the transaction has ended meanwhile.</summary>
+    private void Keep(IDataset dataset, bool isUnclear = false)
     {
         lock (_gate)
         {
-            _kept.Add(dataset);
+            (isUnclear ? _unclear : _kept).Add(dataset);
             if (_isRolledBack)
             {
-                State = RolledBack;
+                State = Outcome;
             }
         }
     }
@@ -408,16 +444,7 @@ public sealed class LinkedTransaction : IAsyncDisposable
         }
     }
 
-    private TransactionEndedException Ended(string action) => new(
-        $"This transaction {State switch
-        {
-            TransactionState.Open => "is ending",
-            TransactionState.Committed => "is committed",
-            TransactionState.Failed when !_isRolledBack => "is committed in some datasets only",
-            TransactionState.Unknown => $"may be committed or not ({Failure!.Message})",
-            _ => (Failure is { } failure ? $"was rolled back after a failure ({failure.Message})" : "was rolled back") + Kept,
-        }}; you cannot {action}.",
-        Failure);
+    private TransactionEndedException Ended(string action) => new($"This transaction {Result}; you cannot {action}.", Failure);
 
     private sealed record Branch(IDataset Dataset, Task<string?> Id);
 }

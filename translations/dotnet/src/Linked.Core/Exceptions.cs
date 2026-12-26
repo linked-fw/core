@@ -59,6 +59,8 @@ public class UnknownPrefixException : QueryException
 /// <summary>A query that a dataset did not answer: none is set, it cannot, it failed, or its answer does not fit.</summary>
 public class DatasetException : InvalidOperationException
 {
+    private bool _mayHaveRun;
+
     /// <summary>Creates the exception.</summary>
     public DatasetException(string message)
         : base(message)
@@ -76,7 +78,12 @@ public class DatasetException : InvalidOperationException
     /// create, an update, an upsert, a delete, a query of a whole graph and a commit. Nothing is sent again by itself, so read back what
     /// is stored. False when the store refused it, when there was no connection, and for a read. A dataset of your own can set it.
     /// </summary>
-    public bool MayHaveRun { get; init; }
+    public bool MayHaveRun { get => _mayHaveRun; init => _mayHaveRun = value; }
+
+    /// <summary>
+    /// What a transaction knows better than the store that gave the error: a write that got lost in a transaction is taken back with it.
+    /// </summary>
+    internal void Settle(bool mayHaveRun) => _mayHaveRun = mayHaveRun;
 
     /// <summary>Whether what failed may be stored. Any other error of a dataset is a refusal.</summary>
     internal static bool MayBeStored(Exception error) => error is OperationCanceledException or AnswerException or DatasetException { MayHaveRun: true };

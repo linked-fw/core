@@ -372,13 +372,13 @@ public sealed class RemoteDataset : IDataset
         detail = string.IsNullOrEmpty(detail) ? response.ReasonPhrase : detail;
         detail = string.IsNullOrEmpty(detail) ? null : Hide(detail, user);
         var message = $"answered {method} with {status}{(code is null ? "" : $" ({code})")}{(detail is null ? "" : ": " + detail)}";
-        var isMissing = method == "graphQuery" && status == 501 && code is null; // The server does not know the method.
         return response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
             ? throw new RemoteDatasetUnauthorizedException($"RemoteDataset: the data server at {Url} {message}", Url, status, code) { Detail = detail }
             : method == "ping" && (!isJson || status is 404 or 501 or 502 or 503 or 504)
             ? throw new RemoteDatasetUnreachableException($"RemoteDataset: the data server at {Url} {message}", Url, status, code) { Detail = detail }
-            // A gateway that gave up waiting, or that answers in the server's place: the server behind it may still have done it.
-            : throw Failed(message, isAnswer: status is not (408 or 502 or 504 or 524) && (status < 500 || Text(json, "error") is not null || isMissing));
+            // A gateway that gave up waiting, or that answers in the server's place: the server behind it may still have done it. A 501 says
+            // that nobody does it.
+            : throw Failed(message, isAnswer: status is not (408 or 502 or 504 or 524) && (status is < 500 or 501 || Text(json, "error") is not null));
 
         RemoteDatasetException Failed(string what, bool isAnswer)
         {

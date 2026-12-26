@@ -90,6 +90,29 @@ public partial class ReadmeTests
     }
 
     [Fact]
+    public async Task The_code_of_the_report_works()
+    {
+        var statements = string.Join('\n', Blocks(await ReadAsync("docs/report.md")).Where(b => b.File is null).Select(b => b.Code));
+        var queries = Variable().Matches(statements).Select(m => m.Groups[1].Value);
+        var (problems, assembly) = Compiler.Compile(
+            $$"""
+            {{Prelude}}
+            public static class Report
+            {
+                public static string[] Run()
+                {
+                    {{statements}}
+                    return new object?[] { {{string.Join(", ", queries)}} }.OfType<LinkedQuery>().Select(q => q.ToJson()).ToArray();
+                }
+            }
+            """,
+            "Report",
+            isolated: true);
+        Assert.Empty(problems);
+        Assert.Equal(4, ((string[])assembly!.GetType("Report")!.GetMethod("Run")!.Invoke(null, null)!).Length);
+    }
+
+    [Fact]
     public async Task The_first_program_is_whole()
     {
         await using var server = new Fixtures.TestServer("""[{"id":"https://example.org/a","name":"Moa"}]""");

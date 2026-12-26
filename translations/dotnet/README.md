@@ -362,14 +362,14 @@ var withoutInvoice = Person.Select().Where(p => !Invoice.Match(i => i.Customer =
 
 #### Paths that end at the same node
 
-`SharedAs` names the end of a path. A row is kept only when all paths of the select with one name have a node or a value in common there: core's `.as('street')`.
+`SharedAs` names the end of a path. A row is kept only when all paths of the select with one name have a node or a value in common there: core's `.as('street')`. `SharedWith` says it of the second path, by the name or by the other path with its name.
 
 ```csharp
 var neighbours = Person.Select(p => new
 {
     p.Name,
     Theirs = p.Knows.Each(f => f.Address!.Street).SharedAs("street"),
-    Own = p.Address!.Street.SharedAs("street"),
+    Own = p.Address!.Street.SharedWith("street"),
 });
 var streets = FieldSet.For<Person>("name").AddShared("street", "knows.address.street", "address.street");
 ```
@@ -622,7 +622,7 @@ var addRemove = Person
 var upsert = Person.Upsert(p => new Person { Name = "Quinn" }).For("https://my.app/node4");
 ```
 
-The answer has what was written. For a set that was added to or removed from it has the change: `row.Get<ChangedSet>("knows").Added`.
+The answer echoes what was written; it is not read back from the store. A computed value without a result, as when `p.Name` is missing in `p.Name.ToUpper()`, leaves the stored one as it is. For a set that was added to or removed from it has the change: `row.Get<ChangedSet>("knows").Added`.
 
 `null` clears a property. An update has one target: `For`, `Where` or `ForAll`. It does not take an object, as that would write a `bool` or `int` nobody set over what is stored: name what changes, or use `NodeData`.
 
@@ -650,7 +650,16 @@ await LinkedStorage.TransactionAsync(async tx =>
 
 Inside the function, give every query the `tx`. One that is awaited plainly runs outside the transaction, and lasts when it is rolled back; a warning says so.
 
-`await using var tx = LinkedStorage.Begin();` with `CommitAsync` and `RollbackAsync` is the same by hand. When the store gives no clear answer to the commit, `State` is `Unknown`: the writes last or they do not. Read them back. It is `Failed` when a part lasts: after a rollback, when a store without transactions has kept a write.
+`await using var tx = LinkedStorage.Begin();` with `CommitAsync` and `RollbackAsync` is the same by hand. `State` says how it ended:
+
+| `State` | What lasts |
+| --- | --- |
+| `Committed` | everything |
+| `RolledBack` | nothing |
+| `Failed` | a part: an earlier store has committed, or a store without transactions has kept a write |
+| `Unknown` | nothing for certain: a store gave no clear answer to the commit, or a store without transactions to a write. Read it back |
+
+`DatasetException.MayHaveRun` of the error is true when something may last that no store has confirmed. A write that got lost inside the transaction of a store is taken back, so it is false there. When the function of `TransactionAsync` throws an error of its own after such a write, the error is a `TransactionEndedException` with yours as the `InnerException`.
 
 ## Stores
 

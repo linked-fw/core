@@ -1,5 +1,5 @@
 ---
-summary: The .NET library `Linked.Core` - shapes as attributed classes, ontologies as constants, typed queries that write the wire JSON of contract 1.10.8, routing over several stores, the remote store, configuration, shape catalogs, and the sync of shapes and ontologies. What it covers, how it was checked, and the decisions behind it.
+summary: The .NET library `Linked.Core` - shapes as attributed classes, ontologies as constants, typed queries that write the wire JSON of contract 1.11.0, routing over several stores, the remote store, configuration, shape catalogs, and the sync of shapes and ontologies. What it covers, how it was checked, and the decisions behind it.
 packages: [core]
 ---
 
@@ -129,8 +129,9 @@ var people = await Person
 What does not fit the shape is refused before anything is sent: `Property 'name' must be at least 1 character(s), but was given 0.`
 
 - **What is in it:** the DSL, ontologies and prefixes, typed results, `LinkedStorage` with routing and transactions, `RemoteDataset`, stores from a file, shape catalogs, the list, Turtle and hash of shapes, and the sync of shapes and ontologies, each package as a graph in the stores it belongs to. [`FEATURES.md`](../FEATURES.md) has the table.
-- **Coverage of the JSON:** contract 1.10.8. All 1276 `dsl` cases: 1252 are written in C#, 22 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 180 `shapes` cases: 179, and one that does not compile. No case with a JSON form is missing.
-- **Coverage of the rest:** the 595 cases for stores, results, routing, ontologies, configuration, catalogs, Turtle and the syncs: 581 pass. 4 are calls C# cannot write, and 10 read a query back from JSON, which the library does not do. One of the 581, a graph in braces in a Turtle file, is refused, as the contract allows.
+- **Coverage of the JSON:** contract 1.11.0. All 1460 `dsl` cases: 1430 are written in C#, 28 are refusals of core that do not compile in C#, and two are accepted here (a condition before a quantifier). All 182 `shapes` cases: 181, and one that does not compile. No case with a JSON form is missing.
+- **Coverage of the rest:** the 660 cases for stores, results, routing, ontologies, configuration, catalogs, Turtle and the syncs: 634 pass. 4 are calls C# cannot write, and 22 read a query back from JSON, which the library does not do. One of the 634, a graph in braces in a Turtle file, is refused, as the contract allows.
+- **New in 1.11:** a lambda can use the nodes around it, `Match` for nodes no relation reaches, literals of any datatype, paths that end at the same node, and query extensions. "New in contract 1.11" below shows each, and says what breaks.
 - **A query context without a value:** a select sends nothing and gives an empty list, or `null` for one node, as in core and the other languages. `QueryContext.HasValue("user")` tells "not ready" from "no match".
 - **Checks:** the suite compares bytes, runs the store against a real HTTP server, runs the example as a program, and compiles and runs the README.
 - **Not in this PR:** the package is not published.
@@ -178,7 +179,7 @@ To review, start with the example and the [README](../README.md), then `Translat
 | a store of the file is imported by its name | own kinds are given in code, by name; an unknown name is refused | A name in a file must not load code |
 | `"config": null` is read as nothing | refused | It is a mistake in the file |
 | `ShapeCatalog.with` is synchronous | `ShapeCatalog.With` holds through `await`; `catalog.Open(iri)` needs no scope | A request in .NET is an async flow |
-| after a rollback the state is `rolledBack`, also when a store without transactions keeps a write | `Failed`, when a write was kept or may have been, as when it was cancelled or its answer cannot be read. Reads and a first write that is refused leave `RolledBack` | A program must not believe that nothing was written |
+| after a rollback the state is `rolledBack`, also when a store without transactions keeps a write | `Failed` when a write was kept, `Unknown` when one may have been, as when it was cancelled or its answer cannot be read, as in core since 1.11 | A program must not believe that nothing was written |
 | `{added, removed}` in the answer of an update | `ChangedSet`, from `row.Get<ChangedSet>("friends")` or `row["friends"]` | The values have the type of the property |
 | in a catalog, a class reads the shape of its IRI from the catalog | refused | The properties of the class would not be those of the shape |
 | a broken shape in a catalog fails when it is used | the catalog is refused when it is read: no label, two of one label, a cycle | The mistake is in the data, not in the query |
@@ -196,14 +197,22 @@ To review, start with the example and the [README](../README.md), then `Translat
 - **A delete without a node is refused when it is sent**, not when it is written: only then does the transaction know, and it is rolled back, as for any other query that is not valid.
 - **Data in two forms.** `Create(() => new Person { … })` sends what is written, in that order, with `null` as "clear". `Create(person)` reads an object: nulls and empty lists are left out, in the order of the properties. An update takes only the first form, or `NodeData`: an object cannot tell a `false` that was set from the one C# gave it, and would overwrite what is stored. The same goes for an object with an id among the values of an update.
 - **Ids.** A prefix is expanded only in the id a query is about, given as a string (`For`, `ForAll`, `Exists`, `Delete`), as in core. Everywhere else an id is written as given.
-- **The node outside a condition on members** is refused in every lambda on members, as in core.
+- **The nodes around** a condition or a sub-select are the parameters of the lambdas around it, and the library counts the scopes. As a field of a sub-select, a single value of an outer node or a computation with it will do; the node itself, a relation, a set or a size of it is refused, as an answer has no place for it.
+- **`Match` belongs in a lambda.** `Article.Match(…)` outside one, or in the data of an update, is refused. The condition is its argument, and `Where` after it does the same.
+- **`SharedAs` and `SharedWith`** are core's `as('x')` and `matches`: `As` is a cast in C#, and `Matches` a regular expression. A lambda has no variable for a named path, so both paths say the name. A name core would drop in silence is refused: on a size, on an outer path, on a computed value.
+- **Field sets have no text with a name in it**, core's `{path, as}`: `AddShared("hobby", "bestFriend.hobby", "hobby")` names the ends of these labels.
+- **`==` of a type with an equality function** is that function, and `!=` its negation. Core writes `equals` as the function and `neq` as a plain `!=`, which would make both true, or both false, of one literal in two notations. `Contains` compares the literals as they are, as in core.
+- **An extension needs no registration to be called**: the method says what it is. Registering it gives a store its IRIs, and literals that are read without a type their class.
+- **A literal that does not fit its class** is an `AnswerException` for a property of that class, where core gives a plain `TypedLiteral`: a property of a C# type holds nothing else. Declare it as `TypedLiteral` to read any.
+- **An error of the function of `TransactionAsync`** cannot carry a mark, so when a write may last it is the inner one of a `TransactionEndedException` with `MayHaveRun`. A cancellation stays an `OperationCanceledException`.
+- **The order of `requires`** is core's: `min`, `max`, extensions, `sharedNodes`, and with groups `sharedNodes`, `groupBy`, the rest. SPEC section 7 has the extensions last.
 - **Refused when the query is built:** conditions, fields and sort keys are written once at that moment. Data is checked against the shape by `ToJson()`.
 - **Of a context, a query reads its own properties and their sizes.** `Min`, `Max`, conditions and longer paths are refused, as in core.
 - **A method of the program in a query runs once** for each query.
 - **`Take(5).Count()` counts everything**, as core does (`count/projection-dropped`); the README says so. `Take` after `One` writes its number, as core does; the answer is one node anyway. A `Skip` that leaves nothing of the page, `One().Skip(1)`, is refused.
 - **Refused as only C# knows it:** order and arithmetic on an enum, a set with a comparer of its own, two fields that get one name.
 - **Refused in a shape:** `[Property]` on a property that is not public or is static, `[Shape]` on a generic class, and an assembly that loads only in part: without its other shapes, a sync that removes orphans would delete them from the store.
-- **Refused, with the fix in the message:** a boolean property alone as a condition where core refuses it (`p.Active && …` is accepted, `… && p.Active` is not), a computed value looked for in a list with a size, a set inside text, an empty field name, a target and a filter on one update, expressions too deep for the stack, whole-number division and casts that cut off a fraction, a `long` a double cannot hold, `NaN` and infinity (core writes `null`), a filter in a condition anywhere but right before `Any`, `All` or `Contains`.
+- **Refused, with the fix in the message:** a property without a datatype alone as a condition, a computed value looked for in a list with a size, a set inside text, an empty field name, a target and a filter on one update, expressions too deep for the stack, whole-number division and casts that cut off a fraction, a `long` a double cannot hold, `NaN` and infinity (core writes `null`), a filter in a condition anywhere but right before `Any`, `All` or `Contains`.
 - **Time.** `DateTime.UtcNow` is read when the query is built; `Expr.Now()` is the store's clock. A `DateTime` without a kind is UTC.
 - **A sub-select sorts by one property of its own members**; the wire has no other form.
 - **Trimming and native AOT are not claimed**: shapes and expressions are read by reflection.
@@ -245,12 +254,13 @@ Core's builder cannot write these, but its `fromJSON` reads the JSON and encodes
 - a text compared with a property that takes nodes and literals, `a.Sources.Contains("Archive")`
 - a property of a context compared with a value, `user.Name == "Moa"`, and the size of its sets as a field or a new value
 - filters on sets of values, `p.NickNames.Where(n => n.Contains("a"))`
-- a relation compared with another or with the node itself, `p.BestFriend == p`; `p.Friends.Each() != x`
+- `p.Friends.Each() != x`
 - `?:` with a bare property as a result, `p.Active == true ? p.Name : "guest"`; `??` over three values or more; text that begins with a constant, `$"Hi {p.Name}"`
 - a function or a comparison of each value of a set: `p.NickNames.Each().ToUpper()`, `p.Scores.Each() > 3`, `list.Contains(p.NickNames.Each())`
 - a condition on a property of a subclass, `p.Pets.OfType<Dog>().Each().Height > 1`
-- sizes calculated with, `p.Friends.Count + 1`, in text, `$"{p.Friends.Count} friends"`, in `?:` and `??`, and after a function; `p.Friends.Any()`
+- sizes calculated with, `p.Friends.Count + 1`, and `p.Friends.Any()` as a part of a computed value
 - an update value read from a path, `Hobby = p.BestFriend.Name`
+- an extension called on a value of the program, `january.Overlaps(i.Period)`
 - in groups: functions of a key in the condition, aggregates of computed values, a field compared with a field
 
 ### Not expressible
@@ -260,6 +270,9 @@ Each is a query core refuses as well. `NotExpressible.cs` has the C# and the com
 | Cases | Reason |
 | --- | --- |
 | `create/into`, `create/into-empty`, `update/into`, `delete/into`, `delete.shapeless/into` | the wire has no graph for writes, so there is no method |
+| `where.outer/other-query` | the parameter of a lambda is unknown outside it |
+| `where.logic/node` | a node is no `bool` |
+| `delete/all-list`, `delete/all-builder-list`, `update.bulk/all-list`, `update.bulk/all-empty-list` | a write to every instance has no parameter for a list |
 | `create/no-data`, `update/no-data`, `group-by.refusals/no-keys` | the argument is required |
 | `upsert/for-all`, `upsert/where` | an upsert has one target |
 | `delete/where-after-ids`, `delete/all-after-where`, `update.bulk/where-after-one` | once there is a target, the method is gone |
@@ -268,6 +281,32 @@ Each is a query core refuses as well. `NotExpressible.cs` has the C# and the com
 | `triples.terms/two-lists`, `triples.terms/exec`, `triples.terms/one-term` | terms and triples are queries of different types |
 | `shape-sync.failures/no-shape` | `SyncShapeAsync<T>` takes shape classes only |
 | `where.quantifier-logic/condition-first`, `where.quantifier-logic/condition-first-or` | accepted here, see above |
+
+### New in contract 1.11
+
+```csharp
+// The nodes around a condition: friends with the same hobby.
+var alike = Person.Select(p => p.Name).Where(p => p.Knows.Any(f => f.BirthDate == p.BirthDate));
+
+// Nodes that no relation reaches.
+var invoiced = Invoice.Select(i => new { i.Number, Same = Invoice.Match(o => o.Currency == i.Currency).Select(o => o.Number) });
+
+// A datatype with a type of its own, and what a package can do with it.
+var january = new Period("2026-01-01/2026-01-31");
+var open = Invoice.Select(i => new { i.Number, Days = i.Period.Days() }).Where(i => i.Period.Overlaps(january));
+
+// Two paths that end at the same node.
+var neighbours = Person.Select(p => new { Theirs = p.Knows.Each(f => f.Address).SharedAs("home"), Own = p.Address.SharedWith("home") });
+```
+
+What breaks for users of an earlier version:
+
+- `ForAll(ids)` with an empty list reads nobody. It read everyone.
+- A sub-select and a filtered relation answer under the name the query gives them, `Friends = p.Knows.Select(…)`, no longer under the label of the property. This is only seen in a `Row`, or in a dataset of your own.
+- Refused in a shape: disallowing a property that is required above, and a `MinCount` and `MaxCount` that contradict a shape above.
+- An update that computes a value without a result keeps the old value. It cleared it.
+- A write that got lost inside the transaction of a store has `MayHaveRun` false, as it is taken back; a transaction that ends with an unclear write in a store without transactions is `Unknown`, no longer `Failed`. A 501 is a refusal.
+- The JSON says `1.11`, so servers are upgraded before their clients.
 
 ### Checks
 
@@ -292,4 +331,5 @@ These comparisons were scripts, and are not in the repository.
 
 - Programs with different versions of the library that share a store write the graph of `@_linked/core` in turns, as each has its own `core.ttl`. This is so in core as well.
 - Ontologies cannot go to the default graph (`LINKED_ONTOLOGY_GRAPH=default`): no query replaces the terms of a package there. It is refused with that reason, as core does for such a store.
+- `RemoteDataset` sends no query with `SharedAs` or an extension: a data server cannot say yet that its store knows them. It is so in core.
 - `Shape.Delete(id)`, a delete without a shape, is refused over `RemoteDataset`, as in core. The reference server would answer it.

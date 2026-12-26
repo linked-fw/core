@@ -147,7 +147,8 @@ public static class LinkedStorage
     /// <c>await LinkedStorage.TransactionAsync(async tx =&gt; { await a.ExecAsync(tx); await b.ExecAsync(tx); })</c>.
     /// </summary>
     /// <exception cref="TransactionEndedException">
-    /// A query failed and the function returned all the same: everything is rolled back.
+    /// A query failed and the function returned all the same: everything is rolled back. Or the function failed, and a store gave no clear
+    /// answer to a write that may last: the error of the function is the inner one, and <see cref="DatasetException.MayHaveRun"/> is set.
     /// </exception>
     public static async Task<TResult> TransactionAsync<TResult>(Func<LinkedTransaction, Task<TResult>> work, CancellationToken cancellationToken = default)
     {
@@ -161,22 +162,34 @@ public static class LinkedStorage
         await using (transaction.ConfigureAwait(false))
         {
             LinkedTransaction.Around = transaction;
-            var result = await work(transaction).ConfigureAwait(false);
-            if (transaction.State == TransactionState.Open)
+            try
             {
-                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            }
-            else if (transaction.Failure is { } failure)
-            {
-                throw new TransactionEndedException(
-                    $"The transaction was rolled back after a failed query{transaction.Kept}, and the function returned as if it had not failed: {failure.Message}", failure)
+                var result = await work(transaction).ConfigureAwait(false);
+                if (transaction.State == TransactionState.Open)
                 {
-                    // Taken back, unless the dataset has no transactions.
-                    MayHaveRun = transaction.State == TransactionState.Failed && failure is DatasetException { MayHaveRun: true },
-                };
-            }
+                    await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                else if (transaction.Failure is { } failure)
+                {
+                    throw new TransactionEndedException($"The transaction {transaction.Result}, and the function returned as if it had not failed.", failure)
+                    {
+                        MayHaveRun = transaction.IsUnclear,
+                    };
+                }
 
-            return result;
+                return result;
+            }
+            catch (Exception error) when (error is not (OperationCanceledException or DatasetException { MayHaveRun: true }))
+            {
+                await transaction.DisposeAsync().ConfigureAwait(false);
+                if (!transaction.IsUnclear)
+                {
+                    throw;
+                }
+
+                // An error of the function says nothing of the write that may last.
+                throw new TransactionEndedException($"The function failed: {error.Message} Its transaction {transaction.Result}.", error) { MayHaveRun = true };
+            }
         }
     }
 

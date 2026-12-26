@@ -585,7 +585,8 @@ internal static class SelectCases
     public static readonly Feature SelectSharedNodesCases = new("select.shared-nodes")
     {
         ["texts"] = () => Person.Select(p => new[] { p.Name, p.BestFriend!.Hobby.SharedAs("hobby"), p.Hobby.SharedAs("hobby") }),
-        ["matches"] = () => Person.Select(p => new[] { p.Name, p.BestFriend!.Hobby.SharedAs("hobby"), p.Hobby.SharedAs("hobby") }),
+        ["matches"] = () => Person.Select(p => new[] { p.Name, p.BestFriend!.Hobby.SharedAs("hobby"), p.Hobby.SharedWith(p.BestFriend.Hobby.SharedAs("hobby")) }),
+        ["matches-unnamed"] = () => Person.Select(p => new[] { p.Hobby, p.Hobby.SharedWith(p.BestFriend!.Hobby) }),
         ["through-set"] = () => Person.Select(p => new object?[] { p.Name, p.Friends.Each(f => f.Hobby).SharedAs("hobby"), p.Hobby.SharedAs("hobby") }),
         ["labels"] = () => Person.Select(FieldSet.For<Person>("name").AddShared("hobby", "bestFriend.hobby", "hobby")),
         ["named"] = () => Person.Select(p => new { Theirs = p.BestFriend!.Hobby.SharedAs("hobby"), Own = p.Hobby.SharedAs("hobby") }),
@@ -594,7 +595,7 @@ internal static class SelectCases
         ["filtered"] = () => Person.Select(p => new object?[] { p.Friends.Where(f => f.Name == "Moa").SharedAs("mate"), p.BestFriend.SharedAs("mate") }),
         ["nested"] = () => Person.Select(p => new object?[] { p.Hobby.SharedAs("hobby"), p.Friends.Select(f => new[] { f.Hobby.SharedAs("hobby") }) }),
         ["set"] = () => Person.Select(p => new object?[] { p.NickNames.SharedAs("nick"), p.Friends.Each(f => f.Name).SharedAs("nick") }),
-        ["set-matches"] = () => Person.Select(p => new object?[] { p.Name.SharedAs("nick"), p.NickNames.SharedAs("nick") }),
+        ["set-matches"] = () => Person.Select(p => new object?[] { p.Name.SharedAs("nick"), p.NickNames.SharedWith("nick") }),
         ["one"] = () => Person.Select(p => new[] { p.Name, p.Hobby.SharedAs("hobby") }),
         ["with-min"] = () => Person.Select(p => new
         {

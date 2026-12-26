@@ -272,8 +272,14 @@ internal sealed partial class Translator
                     : throw Unsupported(call, "only a node has types.");
             case nameof(NodeExtensions.Get) or nameof(NodeExtensions.GetAll):
                 return ReadProperty(receiver, (string)Local.Evaluate(call.Arguments[1])!, call);
-            case nameof(NodeExtensions.SharedAs):
-                var name = LocalText(call.Arguments[1]);
+            case nameof(NodeExtensions.SharedAs) or nameof(NodeExtensions.SharedWith):
+                var name = call.Method.Name == nameof(NodeExtensions.SharedAs) || Local.IsLocal(call.Arguments[1], _scope) ? LocalText(call.Arguments[1])
+                    : Translate(call.Arguments[1]) switch
+                    {
+                        PathTerm { SharedAs: { } shared } => shared,
+                        SubSelectTerm { Path.SharedAs: { } shared } => shared,
+                        _ => throw Unsupported(call, "the other path needs a name: p.Hobby.SharedWith(p.BestFriend.Hobby.SharedAs(\"hobby\"))."),
+                    };
                 return name.Length == 0 ? throw Unsupported(call, "the end of a path needs a name that is not empty.") : receiver switch
                 {
                     PathTerm { Segments.Length: > 0 } path => path with { SharedAs = name },

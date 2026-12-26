@@ -17,21 +17,23 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | shape.display | done | `[Property("ex:code", Name = "Code", Order = 1, DisplayRank = 1)]` | 0 | `MetadataTests` |
 | shape.lists | done | `[Property("ex:keyword", List = true)] IReadOnlyList<string>? Keywords` | 4 | `ShapeCases` |
 | shape.paths | done | `[Property("^ex:parent/ex:name+")]` | 3 | `ShapeCases` |
-| shape.inheritance | done | `class Employee : Person { [Property("ex:friend")] public new Employee? BestFriend … }` | 10 | `ShapeCases` |
+| shape.inheritance | done | `class Employee : Person { [Property("ex:friend")] public new Employee? BestFriend … }` | 15 | `ShapeCases` |
 | shape.labels | done | `[Property("ex:price", Label = "price")]` | 2 | `ShapeCases` |
 | shape.owned-refusals | done | `[Property("ex:part", Contains = true)] IReadOnlyList<Part> Parts` | 1 | `ShapeCases` |
 | select.fields | done | `Select(p => p.Name)` · `Select(p => new object?[] { p.Name, p.Friends.Each().Name })` | 22 | `SelectCases` |
 | select.object | done | `Select(p => new { p.Name, Friend = p.BestFriend!.Name })` | 7 | `SelectCases` |
-| select.subselect | done | `p.Friends.Select(f => new { f.Name, f.Hobby })` | 16 | `SelectCases` |
+| select.subselect | done | `p.Friends.Select(f => new { f.Name, f.Hobby })` | 25 | `SelectCases` |
 | select.class-relation | done | `a.Topics.OfType<Topic>().Select(t => t.Name)` | 12 | `SelectCases` |
 | select.all | done | `SelectAll()` · `p.Friends.SelectAll()` | 9 | `SelectCases` |
-| select.inline-filter | done | `p.Friends.Where(f => f.Hobby == "Chess").Each().Name` | 23 + 1 | `SelectCases` |
+| select.inline-filter | done | `p.Friends.Where(f => f.Hobby == "Chess").Each().Name` | 26 + 1 | `SelectCases` |
+| select.match | done | `Article.Match(a => a.Author == p).Select(a => a.Title)` · `Article.Match().Count` | 11 | `SelectCases` |
+| select.shared-nodes | done | `p.BestFriend!.Hobby.SharedAs("hobby")` · `p.Hobby.SharedWith("hobby")` | 21 | `SelectCases` |
 | select.size | done | `p.Friends.Count` | 7 | `SelectCases` |
 | select.nested-paging | done | `p.Friends.OrderBy(f => f.Name).Skip(10).Take(5).Select(f => f.Name)` | 14 | `SelectCases` |
-| select.cast | done | `p.Pets.OfType<Dog>().Select(d => d.GuardDogLevel)` · `((Dog)p.FirstPet!).GuardDogLevel` | 16 | `SelectCases` |
+| select.cast | done | `p.Pets.OfType<Dog>().Select(d => d.GuardDogLevel)` · `((Dog)p.FirstPet!).GuardDogLevel` | 18 | `SelectCases` |
 | select.type | done | `p.Types()` | 13 | `SelectCases` |
 | select.preload | done | `p.BestFriend.PreloadFor(card)` · `Preload(p => p.BestFriend, card)` | 8 | `SelectCases` |
-| select.target | done | `For("ex:moa")` · `ForAll("ex:moa", "ex:jinx")` · `One()` | 33 | `SelectCases` |
+| select.target | done | `For("ex:moa")` · `ForAll("ex:moa", "ex:jinx")` · `One()` | 37 | `SelectCases` |
 | select.paging | done | `Skip(20).Take(10)` | 7 + 1 | `SelectCases` |
 | select.sort | done | `OrderBy(p => p.Name).ThenByDescending(p => p.BirthDate)` | 20 | `SelectCases` |
 | select.minus | done | `Minus<Employee>()` · `Minus(p => p.Hobby == "Chess")` · `MinusHaving(p => p.Hobby)` | 14 | `SelectCases` |
@@ -44,10 +46,14 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | where.implicit-some | done | `p.Friends.Each().Name == "Moa"` · `p.NickNames.Contains("Mo")` | 7 | `WhereCases` |
 | where.compare | done | `p.BirthDate >= date` · `p.Name.CompareTo("M") > 0` | 21 | `WhereCases` |
 | where.one-of | done | `names.Contains(p.Name)` · `Expr.NotOneOf(p.Name, "Moa", "Jinx")` | 15 | `WhereCases` |
-| where.logic | done | `a && b` · `a \|\| b` · `!a` | 32 | `WhereCases` |
-| where.quantifiers | done | `p.Friends.Any(f => …)` · `p.Friends.All(f => …)` · `!p.Friends.Any(f => …)` | 36 + 1 | `WhereCases` |
+| where.logic | done | `a && b` · `a \|\| b` · `!a` | 43 + 1 | `WhereCases` |
+| where.quantifiers | done | `p.Friends.Any(f => …)` · `p.Friends.All(f => …)` · `!p.Friends.Any(f => …)` | 39 + 1 | `WhereCases` |
+| where.quantifier-bare | done | `p.Friends.Any()` · `p.Friends.Where(f => f.Hobby == "Chess").Any()` | 11 | `WhereCases` |
+| where.outer | done | `p.Friends.Any(f => f.Hobby == p.Hobby)` | 22 + 1 | `WhereCases` |
+| where.node-path | done | `p.BestFriend == p` · `p.BestFriend == p.FirstPet` | 3 | `WhereCases` |
+| where.match | done | `Article.Match().Any(a => a.Author == p)` | 12 | `WhereCases` |
 | where.quantifier-nesting | done | `p.Friends.Any(f => f.Pets.All(d => …))` | 13 | `WhereCases` |
-| where.quantifier-logic | done | `p.Friends.Any(f => …) && p.Name == "Moa"` | 18 | `WhereCases` |
+| where.quantifier-logic | done | `p.Friends.Any(f => …) && p.Name == "Moa"` | 20 | `WhereCases` |
 | where.cast | done | `p.Pets.OfType<Dog>().Any(d => d.GuardDogLevel > 2)` | 14 | `WhereCases` |
 | where.existence | done | `p.Hobby != null` · `p.Hobby == null` | 7 | `WhereCases` |
 | where.terms | done | `Expr.IsIri(p)` · `Expr.IsLiteral(p.Name)` | 7 | `WhereCases` |
@@ -61,13 +67,14 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | expr.null | done | `p.Hobby ?? "none"` · `p.Hobby == null` | 6 | `ExpressionCases` |
 | expr.type | done | `p.Count.ToString()` · `Expr.Lang(p.Name)` · `Expr.Datatype(p.Name)` | 10 | `ExpressionCases` |
 | expr.hash | done | `Expr.Sha256(p.Name)` | 3 | `ExpressionCases` |
-| expr.functions | done | `cond ? a : b` · `$"{p.Name} ({p.Hobby})"` · `Expr.FirstDefined(a, b)` · `Expr.Now()` | 11 | `ExpressionCases` |
+| expr.functions | done | `cond ? a : b` · `$"{p.Name} ({p.Hobby})"` · `Expr.FirstDefined(a, b)` · `Expr.Now()` | 18 | `ExpressionCases` |
 | expr.aggregates | done | `Expr.Count()` · `Expr.Max(p.BirthDate)` · `Expr.CountDistinct(p.Name)` | 10 | `ExpressionCases` |
 | expr.fields | done | `Select(p => new { Length = p.Name!.Length })` | 11 | `ExpressionCases` |
 | expr.where | done | `Where(p => p.Name!.ToLower() == "moa")` | 10 | `ExpressionCases` |
 | values.numbers | done | any C# number that a double holds exactly | 12 | `ExpressionCases` |
 | values.strings | done | any string | 10 | `ExpressionCases` |
 | values.dates | done | `DateTime, DateTimeOffset, DateOnly, TimeOnly` | 8 | `ExpressionCases` |
+| values.typed-literals | done | `b.Code == new TypedLiteral("A-1", "ex:code")` · `[Datatype("ex:span")] record Span(string Value) : TypedLiteral(Value)` | 12 | `ExpressionCases` |
 | values.booleans | done | `true, false` | 2 | `ExpressionCases` |
 | create | done | `Person.Create(() => new Person { Name = "Moa" }).WithId("ex:moa")` | 21 + 3 | `MutationCases` |
 | create.nested | done | `new Person { Pets = new Pet[] { new Dog { GuardDogLevel = 3 } } }` | 15 | `MutationCases` |
@@ -75,22 +82,24 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | update | done | `Person.Update(p => new Person { Hobby = null }).For("ex:moa")` | 24 + 2 | `MutationCases` |
 | update.set-change | done | `Friends = p.Friends.Add(jinx).Remove(quinn)` | 10 | `MutationCases` |
 | update.expression | done | `WordCount = a.WordCount + 1` | 11 | `MutationCases` |
-| update.bulk | done | `Update(…).Where(p => p.Hobby == "Chess")` · `Update(…).ForAll()` | 12 + 1 | `MutationCases` |
+| update.bulk | done | `Update(…).Where(p => p.Hobby == "Chess")` · `Update(…).ForAll()` | 12 + 3 | `MutationCases` |
 | upsert | done | `Person.Upsert(_ => new Person { Name = "Moa" }).For("ex:moa")` | 6 + 2 | `MutationCases` |
-| delete | done | `Person.Delete("ex:moa")` · `DeleteWhere(p => …)` · `DeleteAll()` | 16 + 3 | `MutationCases` |
+| delete | done | `Person.Delete("ex:moa")` · `DeleteWhere(p => …)` · `DeleteAll()` | 16 + 5 | `MutationCases` |
 | delete.shapeless | done | `Shape.Delete("ex:moa")` | 4 + 3 | `MutationCases` |
 | validation | done | `ToJson() throws ShapeValidationException, with every problem` | 37 | `MutationCases` |
 | validation.patterns | done | `[Property("ex:code", Pattern = @"^\w+$", PatternFlags = "iu")]` | 25 | `MutationCases`, `PatternTests` |
-| count | done | `Person.Count()` · `Person.Select().Where(p => …).Count()` | 17 | `SelectCases` |
-| ask | done | `Person.Exists("ex:moa")` · `Where(p => …).Exists()` · `Shape.Exists("ex:moa")` | 15 | `SelectCases` |
-| group-by | done | `Person.Select().GroupBy(p => p.Hobby).Where(g => g.Count() > 1).Select(g => new { Hobby = g.Key, N = g.Count() })` | 44 | `GroupCases` |
+| count | done | `Person.Count()` · `Person.Select().Where(p => …).Count()` | 18 | `SelectCases` |
+| ask | done | `Person.Exists("ex:moa")` · `Where(p => …).Exists()` · `Shape.Exists("ex:moa")` | 16 | `SelectCases` |
+| group-by | done | `Person.Select().GroupBy(p => p.Hobby).Where(g => g.Count() > 1).Select(g => new { Hobby = g.Key, N = g.Count() })` | 45 | `GroupCases` |
 | group-by.refusals | done | a row holds keys and aggregates only | 16 + 1 | `GroupCases` |
 | triples | done | `Triples.ForNode("ex:moa").WithPredicate("ex:knows")` · `Graph.ReadContent<DraftGraph>(iri)` | 16 + 1 | `GraphCases` |
 | triples.terms | done | `Triples.ToNodes(a, b).From(graph)` | 14 + 3 | `GraphCases` |
 | graph-queries | done | `Graph.Create(() => new OntologyGraph { … }).WithContent(GraphContent.Turtle(…))` · `Graph.Drop<DraftGraph>(iri)` | 30 | `GraphCases` |
 | fieldset | done | `FieldSet.For<Person>("name", "friends.name")` · `FieldSet.For<Person>(p => new { p.Name })` | 16 | `FieldSetCases` |
 | fieldset.all | done | `FieldSet.All<Person>(depth: 2)` | 6 | `FieldSetCases` |
-| fieldset.compose | done | `fields.Add("hobby").Remove("name").Pick("friends")` · `FieldSet.Merge(a, b)` | 12 | `FieldSetCases` |
+| fieldset.compose | done | `fields.Add("hobby").Remove("name").Pick("friends")` · `FieldSet.Merge(a, b)` | 20 | `FieldSetCases` |
+| extensions.calls | done | `[QueryExtension("span")] static class SpanQueries` · `b.During.Overlaps(other)` · `b.Breaks.Hull()` | 22 | `ExtensionCases` |
+| extensions.register | done | `QueryExtensions.Register(typeof(SpanQueries))` | 7 | `ExtensionCases` |
 | fixtures.queries | done | core's own suites, as C# | 136 | `FixtureCases` |
 | fixtures.counts | done | core's own suites, as C# | 9 | `FixtureCases` |
 | fixtures.asks | done | core's own suites, as C# | 4 | `FixtureCases` |
@@ -99,12 +108,12 @@ Statuses: `done` (every case passes), `todo`. A number after `+` counts refusals
 | registry.target-class | done | `person.TargetClass` · `Shapes.Registry.ForClass("ex:Person")` | 8 | `ShapesLayerCases` |
 | registry.properties | done | `person.Properties` · `person.AllProperties` · `person.Find("name")` | 8 | `ShapesLayerCases` |
 | registry.packages | done | `Shapes.Registry.Packages` · `Shapes.Registry.InPackage("my-app")` | 6 | `ShapesLayerCases` |
-| turtle.shapes | done | `ShapeTurtle.Write([Shapes.Get<Person>()])` | 24 | `ShapesLayerCases` |
+| turtle.shapes | done | `ShapeTurtle.Write([Shapes.Get<Person>()])` | 25 | `ShapesLayerCases` |
 | turtle.options | done | `ShapeTurtle.Write(shapes, new() { Prefixes = prefixes, OwnNamespace = "ex:" })` | 18 | `ShapesLayerCases` |
 | turtle.single-owner | done | `ShapeTurtle.WriteSingleOwners(shapes)` | 6 | `ShapesLayerCases` |
 | turtle.packages | done | `ShapeTurtle.WritePackage("my-app")` | 5 | `ShapesLayerCases` |
 | shape-hash.values | done | `ShapeHash.Of(new NodeData("ex:Person") { … })` | 11 | `ShapesLayerCases` |
-| shape-hash.shapes | done | `ShapeHash.Of(Shapes.Get<Person>())` | 33 | `ShapesLayerCases` |
+| shape-hash.shapes | done | `ShapeHash.Of(Shapes.Get<Person>())` | 34 | `ShapesLayerCases` |
 | shape-sync.data | done | `person.ToNodeData()` | 11 | `ShapesLayerCases` |
 | shape-sync.one | done | `dataset.SyncShapeAsync<Person>()` · `dataset.SyncShapeAsync(iri)` | 8 | `ShapesLayerCases` |
 | shape-sync.all | done | `dataset.SyncShapesAsync()` · `dataset.PlanShapeSyncAsync()` | 7 | `ShapesLayerCases` |
@@ -117,7 +126,7 @@ These parts are held to the other layers of the contract. `LINKED_CONTRACT_NEXT`
 
 - **Ontologies** (`OntologyTests`): `[Ontology("schema")] static class Schema` · `Schema.name` · `Schema.Ns("jobTitle")` · `Ontology.Register(assembly)` · `Prefix.Load(Ontology.SuggestedPrefixes())`
 - **Results** (`ResultTests`): `await query` · `ExecAsync(cancellationToken)`, typed by the lambda of the select
-- **Routing** (`RoutingTests`): `LinkedStorage.SetDefaultDataset(store)` · `SetDatasetForShapes(store, typeof(Invoice))` · `TransactionAsync(async tx => …)` · `Begin()`
+- **Routing** (`RoutingTests`): `LinkedStorage.SetDefaultDataset(store)` · `SetDatasetForShapes(store, typeof(Invoice))` · `TransactionAsync(async tx => …)` · `Begin()` · `tx.State`
 - **Remote store** (`StoreTests`, `RemoteDatasetTests`, `RemoteWriteTests`): `new RemoteDataset(url, token)`
 - **Configuration** (`ConfigTests`): `DatasetsConfig.Load("linked.datasets.json").LoadStores()` · `GraphTargets.FromVariables()`
 - **Catalogs** (`CatalogTests`, `ShapeCatalogTests`): `ShapeCatalog.FromJson(json).Open(iri)` · `ShapeCatalog.With(catalog, …)`

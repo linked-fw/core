@@ -94,7 +94,7 @@ public sealed class RemoteWriteTests : IDisposable
             await using var server = new TestServer(answers);
             LinkedStorage.SetDefaultDataset(new RemoteDataset(server.Url));
             var ended = await Assert.ThrowsAsync<TransactionEndedException>(() => LinkedStorage.TransactionAsync(
-                async tx => Assert.True((await Assert.ThrowsAsync<RemoteDatasetException>(() => CreateMoa.ExecAsync(tx))).MayHaveRun)));
+                async tx => Assert.Equal(!hasTransactions, (await Assert.ThrowsAsync<RemoteDatasetException>(() => CreateMoa.ExecAsync(tx))).MayHaveRun)));
             Assert.Equal(!hasTransactions, ended.MayHaveRun);
         }
     }
@@ -313,7 +313,36 @@ public sealed class RemoteWriteTests : IDisposable
         Assert.Equal(TransactionState.Failed, transaction.State);
         Assert.Contains("no transactions", Assert.Single(_warnings.Texts), StringComparison.Ordinal);
         var ended = await Assert.ThrowsAsync<TransactionEndedException>(() => transaction.CommitAsync());
-        Assert.Contains($"except what was written in RemoteDataset({server.Url})", ended.Message, StringComparison.Ordinal);
+        Assert.Contains($"except in RemoteDataset({server.Url}), which has no transactions and keeps what was written", ended.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_error_of_the_function_does_not_hide_a_write_that_may_last()
+    {
+        // A plain 501 is a refusal: nobody does it.
+        foreach (var (page, isUnknown) in new[] { (new Reply(503, "<html>"), true), (new Reply(501, "<html>"), false) })
+        {
+            await using var server = new TestServer("""{"ok":true}""", page);
+            LinkedStorage.SetDefaultDataset(new RemoteDataset(server.Url));
+            LinkedTransaction? transaction = null;
+            var error = await Record.ExceptionAsync(() => LinkedStorage.TransactionAsync(async tx =>
+            {
+                transaction = tx;
+                await Assert.ThrowsAsync<RemoteDatasetException>(() => CreateMoa.ExecAsync(tx));
+                throw new IOException("Mine.");
+            }));
+            Assert.Equal(isUnknown ? TransactionState.Unknown : TransactionState.RolledBack, transaction!.State);
+            if (isUnknown)
+            {
+                var ended = Assert.IsType<TransactionEndedException>(error);
+                Assert.True(ended.MayHaveRun);
+                Assert.Contains("The function failed: Mine.", ended.Message, StringComparison.Ordinal);
+                Assert.Contains("gave no clear answer to a write and may keep it", ended.Message, StringComparison.Ordinal);
+                error = ended.InnerException;
+            }
+
+            Assert.IsType<IOException>(error);
+        }
     }
 
     [Fact]

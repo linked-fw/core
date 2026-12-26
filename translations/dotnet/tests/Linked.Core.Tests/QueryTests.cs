@@ -583,6 +583,42 @@ public class QueryTests
         Refuses(() => Person.Select().Where(p => p.Name == Article.Match(a => a.Author == p).Each().Title), "filtered set");
     }
 
+    /// <summary>Wherever a value can be given, a path of the node around is it as well, also one through a relation.</summary>
+    [Fact]
+    public void Every_function_takes_a_path_of_the_node_around()
+    {
+        Expression<Func<Person, bool>>[] conditions =
+        [
+            p => p.Friends.Any(f => f.Name == p.BestFriend!.Name),
+            p => p.Friends.Any(f => f.Name != p.BestFriend!.Name),
+            p => p.Friends.Any(f => f.Name!.Contains(p.BestFriend!.Name!)),
+            p => p.Friends.Any(f => f.Name!.StartsWith(p.BestFriend!.Name!)),
+            p => p.Friends.Any(f => f.Name!.EndsWith(p.BestFriend!.Name!)),
+            p => p.Friends.Any(f => f.NickNames.Contains(p.BestFriend!.Name)),
+            p => p.Friends.Any(f => f.Name!.CompareTo(p.BestFriend!.Name) > 0),
+            p => p.Friends.Any(f => f.Name + p.BestFriend!.Name == "x"),
+            p => p.Friends.Any(f => $"{f.Name} {p.BestFriend!.Name}" == "x"),
+            p => p.Friends.Any(f => (f.Name ?? p.BestFriend!.Name) == "x"),
+            p => p.Friends.Any(f => (f.Name == "a" ? p.BestFriend!.Name : f.Name) == "x"),
+            p => p.Friends.Any(f => new[] { "a", p.BestFriend!.Name }.Contains(f.Name)),
+            p => p.Friends.Any(f => Expr.NotOneOf(f.Name, "a", p.BestFriend!.Name)),
+            p => p.Friends.Any(f => Expr.Concat(f.Name, p.BestFriend!.Name) == "x"),
+            p => p.Friends.Any(f => Expr.FirstDefined(f.Name, p.BestFriend!.Name) == "x"),
+            p => p.Friends.Any(f => Expr.Before(f.Name!, p.BestFriend!.Name!) == "x"),
+            p => p.Friends.Any(f => Expr.After(f.Name!, p.BestFriend!.Name!) == "x"),
+            p => p.Friends.Any(f => p.BestFriend!.Name!.ToUpper() == f.Name),
+            p => p.Friends.Any(f => p.BestFriend!.Name!.Length > f.Name!.Length),
+            p => p.Friends.Any(f => p.BestFriend!.Name == null),
+            p => Article.Match().Any(a => a.Title == p.BestFriend!.Name),
+            p => p.Friends.Where(f => f.Name == p.BestFriend!.Name).Any(),
+        ];
+        Assert.All(conditions, c =>
+        {
+            var json = Person.Select().Where(c).ToJson();
+            Assert.Contains("\"^.bestFriend.name\"", json, StringComparison.Ordinal);
+        });
+    }
+
     [Fact]
     public void Paths_that_share_a_name_end_at_one_node()
     {

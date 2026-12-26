@@ -379,8 +379,8 @@ internal static class QueryEncoder
         return
         [
             .. new[] { QueryFeatures.Min, QueryFeatures.Max }.Where(name => Uses(fields, name) || Terms.Contains(model.Where, t => t is CallTerm call && call.Name == name)),
-            .. SharedNames(fields).Any() ? [QueryFeatures.SharedNodes] : ReadOnlySpan<string>.Empty,
             .. Terms.Extensions([.. fields.Select(f => f.Value), .. model.Sort.Select(s => s.Value), .. Conditions(model)]),
+            .. SharedNames(fields).Any() ? [QueryFeatures.SharedNodes] : ReadOnlySpan<string>.Empty,
         ];
     }
 

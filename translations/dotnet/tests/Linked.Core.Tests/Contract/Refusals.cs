@@ -144,6 +144,7 @@ internal static class Refusals
         ["extensions.register/member-twice"] = "Query extension 'other': 'x' is both a function and an aggregate.",
         ["extensions.register/relative-iri"] = "Query extension 'other.x': \"x\" is not an absolute IRI.",
         ["extensions.register/datatype-taken"] = "Query extension 'other': the datatype https://example.org/field/span belongs to the extension 'span'.",
+        ["select.shared-nodes/matches-unnamed"] = "the other path needs a name",
         ["select.shared-nodes/onwards"] = "'friends' ends at a node named 'mate', and 'name' goes on from it.",
         ["select.shared-nodes/subject"] = "only the end of a path of properties can have a name",
         ["select.shared-nodes/empty-name"] = "the end of a path needs a name that is not empty.",

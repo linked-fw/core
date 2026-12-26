@@ -43,6 +43,15 @@ public class QueryExtensionTests
         Requires(Booking.Select().Where(b => b.Breaks.Hull().Measure() > 3));
         Assert.DoesNotContain("requires", Booking.Select(b => b.During.Measure()).OrderBy(b => b.During.Measure()).Count().ToJson(), StringComparison.Ordinal);
 
+        // The order in which core names them.
+        Assert.Contains(
+            "\"requires\":[\"min\",\"span\",\"sharedNodes\"]",
+            Booking.Select(b => new object?[] { b.Name.SharedAs("x"), b.During.Measure(), Expr.Min(b.Name) }).ToJson(), StringComparison.Ordinal);
+        Assert.Contains(
+            "\"requires\":[\"sharedNodes\",\"groupBy\",\"min\",\"span\"]",
+            Booking.Select().GroupBy(b => b.Name.SharedAs("x")).Select(g => new { g.Key, H = g.Select(b => b.During).Hull(), M = g.Min(b => b.Name) }).ToJson(),
+            StringComparison.Ordinal);
+
         Refuses(() => Booking.Select().OrderBy(b => b.Breaks.Hull()), "it is an aggregate");
         Refuses(() => Booking.Select().Where(b => b.During.Overlaps(null)), "null");
         Refuses(() => Booking.Select().GroupBy(b => b.Name).Select(g => new { g.Key, All = g.Select(b => b.During).Distinct().Hull() }), "combines the values of a property");

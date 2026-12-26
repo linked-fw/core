@@ -141,6 +141,12 @@ public static class NodeExtensions
     /// <remarks>In a condition it says nothing: compare the two there. Not every store can do it.</remarks>
     public static T SharedAs<T>(this T value, string name) => throw Expr.Unusable();
 
+    /// <summary>
+    /// Ends the path at the same node or value as another one, by the path with its name or by the name alone:
+    /// <c>p.Hobby.SharedWith(p.BestFriend.Hobby.SharedAs("hobby"))</c> is <c>p.Hobby.SharedAs("hobby")</c>, and so is <c>p.Hobby.SharedWith("hobby")</c>.
+    /// </summary>
+    public static T SharedWith<T>(this T value, object? other) => throw Expr.Unusable();
+
     /// <summary>Selects what a component needs of the node, and gives the row its query or field set gives.</summary>
     public static TRow PreloadFor<T, TRow>(this T? node, IFieldSource<TRow> component)
         where T : Shape => throw Expr.Unusable();
