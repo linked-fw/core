@@ -66,6 +66,7 @@ import {projectedEntityAliases} from '../queries/IRProjection.js';
 import {rdf, ns as rdfNs} from '../ontologies/rdf.js';
 import {propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {isLiteralObject} from '../extensions/TypedLiteral.js';
+import {catalogOf, getActiveShapeCatalog, withShapeCatalog} from '../utils/ShapeClass.js';
 import {extensionDatatype, typedLiteralValue} from '../extensions/queryExtensions.js';
 
 // ---------------------------------------------------------------------------
@@ -441,6 +442,11 @@ export function mapSparqlSelectResult(
   json: SparqlJsonResults,
   query: IRSelectQuery,
 ): SelectResult {
+  // Labels are read from the shapes of the query's catalog, also after the wait for the store.
+  const catalog = catalogOf(query);
+  if (catalog !== undefined && catalog !== getActiveShapeCatalog()) {
+    return withShapeCatalog(catalog, () => mapSparqlSelectResult(json, query));
+  }
   const bindings = json.results.bindings;
 
   // A grouped select: one row per group, its keys and aggregates, no id.

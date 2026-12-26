@@ -527,7 +527,7 @@ call), so a dataset written without them fails loudly instead of answering ungro
 in `IRSelectQuery.requires`. A router lists what it forwards and checks each target itself, as
 `LinkedStorage` does.
 
-**A read of nobody.** A decoded query can be `.for(null)`. `answerForNobody(query)` (from `@_linked/core`) gives its answer (`null`, `0` or `false`) and
+**A read of nobody.** A decoded query can be `.for(null)` or `.forAll([])`. `answerForNobody(query)` (from `@_linked/core`) gives its answer (`null`, `[]`, `0` or `false`) and
 `undefined` for every other read. `exec`, `LinkedStorage`, `resolveRead`, `SparqlDataset` and
 `InMemoryDataset` ask it first. `lower()` refuses such a query, because without a subject its
 pattern matches any instance. A subject that is a query context the store does not have set is not

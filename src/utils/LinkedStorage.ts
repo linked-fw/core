@@ -387,8 +387,9 @@ export abstract class LinkedStorage {
   /**
    * Run `fn` in a store transaction: commit when it returns, roll back when it throws (the error
    * is passed on). `fn` may end the transaction itself; then nothing more is done. Resolves what
-   * `fn` resolves; rejects with `TransactionEndedError` when a query of it failed (so it was
-   * rolled back) and `fn` returned anyway.
+   * `fn` resolves; rejects with `TransactionEndedError` when a query or a commit of it failed and
+   * `fn` returned anyway. `isOutcomeUnknown(err)` tells an error of a commit that got no clear
+   * answer, so that the writes may have been applied.
    *
    * ```ts
    * await LinkedStorage.transaction(async (tx) => {
@@ -415,10 +416,12 @@ export abstract class LinkedStorage {
     // nothing was committed, so this does not resolve as if it had been.
     else if (tx.failedWith !== undefined) {
       const ended = new TransactionEndedError(
-        'The transaction was rolled back after a failed query, and fn returned as if it had not: ' +
-          'nothing it wrote was committed.',
+        `The transaction ${tx.howItEnded()}, and fn returned as if it had succeeded` +
+          `${tx.state === 'rolledBack' ? ': nothing it wrote was committed' : ''}.`,
       );
       Object.defineProperty(ended, 'cause', {value: tx.failedWith, writable: true, configurable: true});
+      // Nothing stays of a query that was lost inside the transaction.
+      if (tx.state === 'rolledBack') Object.defineProperty(ended, 'outcomeUnknown', {value: false, configurable: true});
       throw ended;
     }
     return result;

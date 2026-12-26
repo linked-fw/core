@@ -21,6 +21,7 @@ import type {
   IRExpression,
   IRBinaryOperator,
 } from './IntermediateRepresentation.js';
+import {assertCondition} from '../expressions/assertCondition.js';
 import {
   ExpressionNode,
   ExistsCondition,
@@ -288,9 +289,11 @@ function propertyOrAlias(
 /** Build an IR node from an S-expr head symbol/name + decoded args. */
 function headToIR(head: string, args: IRExpression[]): IRExpression {
   if (head === 'and' || head === 'or') {
+    args.forEach(assertCondition);
     return {kind: 'logical_expr', operator: head, expressions: args};
   }
   if (head === 'not') {
+    assertCondition(args[0]);
     return {kind: 'not_expr', expression: args[0]};
   }
   if (head === 'in' || head === 'not-in') {

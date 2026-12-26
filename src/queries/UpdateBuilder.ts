@@ -27,7 +27,7 @@ import type {UpdateLowerSpec} from './mutationLowerSpec.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
 import {targetWithFilterError} from './targetWithFilter.js';
-import {extensionFeaturesOf, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOf, extensionRequires, parseRequires, type QueryFeature} from './queryFeatures.js';
 import {queryExtensionNames} from '../extensions/queryExtensions.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 
@@ -137,6 +137,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
   static fromJSON(json: UpdateMutationJSON | UpsertMutationJSON): UpdateBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'UpdateBuilder');
+    parseRequires(json.requires);
     assertMutationOp(json, 'update', 'upsert');
     assertMutationTarget(json);
     const resolved = resolveShape(json.shape);
@@ -390,6 +391,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
     const json = {
       v: WIRE_VERSION,
       op: this._upsert ? 'upsert' : 'update',
+      ...extensionRequires(this.requiredFeatures()),
       shape: this._shape.shape.id,
       mode,
       data: encodeNodeData(fields, this._shape.shape),

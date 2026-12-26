@@ -342,6 +342,8 @@ export type QueryDispatchEvent = (
 ) & {
   /** The explicit dataset of an `exec(target)` call; absent for the global dispatch. */
   target?: IDataset;
+  /** A write of a transaction whose commit got no clear answer: it may not have been applied. */
+  outcomeUnknown?: true;
 };
 
 /** Listener notified for every query that runs through the dispatch. */
@@ -386,11 +388,14 @@ function notifyDispatch(event: QueryDispatchEvent): void {
   }
 }
 
-/** A write that ran in a store transaction, as reported when that transaction commits. */
-export type CommittedWrite =
+/**
+ * A write that ran in a store transaction, as reported when that transaction commits. With
+ * `outcomeUnknown` no clear answer came to the commit, so the write may not have been applied.
+ */
+export type CommittedWrite = {outcomeUnknown?: true} & (
   | {kind: 'create'; query: CreateQuery; result: unknown}
   | {kind: 'update'; query: UpdateQuery; result: unknown}
-  | {kind: 'delete'; query: DeleteQuery; result: DeleteResponse};
+  | {kind: 'delete'; query: DeleteQuery; result: DeleteResponse});
 
 /**
  * Report the writes of a committed transaction to the dispatch listeners, each with the store it

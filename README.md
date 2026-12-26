@@ -1116,6 +1116,11 @@ const every = await Person.select().where((p) =>
 
 #### Missing values in a condition
 
+A condition is a comparison, a quantifier or a boolean property (`datatype: xsd.boolean`): `p.isActive`,
+`p.isActive.not()`, `p.name.equals('Moa').and(p.isActive)`. A missing value is not true, so `p.isActive.not()` also
+finds the nodes without one. Any other path is refused where a condition stands: say `p.friends.some()` or
+`p.name.isDefined()`.
+
 A comparison with a value the node does not have is false, and its negation is true. So `.not()`
 keeps the nodes without the value, `every` fails for a member without it, and an `or` holds when
 one of its sides does, also for a node that lacks what the other side reads:
@@ -1705,6 +1710,11 @@ await Person.update((p) => ({name: 'Bob', age: p.age.plus(1)})).for({id: 'https:
 await Person.update({lastSeen: Expr.now()}).for({id: 'https://my.app/node1'});
 ```
 
+A computed value without a result (a value it reads is missing, or a function of it fails) keeps the old value of
+that property, on the node and with every target; `null` and `undefined` still clear it. The other fields are
+written as usual. An expression that reads the property it writes is computed for each of its values, and a value
+without a result stays. To write something else then, say so: `p.hobby.defaultTo('none')`.
+
 The callback is type-safe — `.plus()` only appears on number properties, `.ucase()` only on strings, etc.
 
 **Conditional and bulk updates:**
@@ -1834,6 +1844,12 @@ await LinkedStorage.transaction(async (tx) => {
 - After the end, a query, a second `commit()` or a `rollback()` after a commit throws
   `TransactionEndedError`; a `rollback()` of a rolled back transaction does nothing, so a `catch`
   that rolls back never hides the error.
+- `tx.state` says how it ended: `'committed'`, `'rolledBack'` (nothing was kept), `'failed'` (some of it was
+  kept: an earlier store had committed, or a store without transactions had run its writes) or `'unknown'`. The
+  last is a commit without a clear answer: the connection broke off, a gateway gave up, or something other than
+  the server answered. The store may have committed, so read the data before you run it again.
+  `isOutcomeUnknown(err)` tells such an error from a refusal, also that of `LinkedStorage.transaction` and of a
+  write outside a transaction.
 - `tx.begin()` is refused (no nesting). Core has no async context, so pass `tx` on to the code that
   should run in it.
 - An `update().for(id)` of a missing node writes nothing and resolves with its fields, as outside a
@@ -1842,7 +1858,8 @@ await LinkedStorage.transaction(async (tx) => {
 - Live queries hear of a transaction's writes when it commits.
 
 **Stores.** A store declares `'transactions'` in `supports` and implements `beginTransaction()`,
-`commit(txId)` and `rollback(txId)`; it reads the txId as `query.txId` (on DSL-JSON, from 1.5,
+`commit(txId)` and `rollback(txId)` (an error of a commit that may have been applied says so with
+`outcomeUnknown: true`, or a `status` that `isOutcomeUnknown` knows); it reads the txId as `query.txId` (on DSL-JSON, from 1.5,
 as `txId`, which `fromJSON()` restores). It holds the transaction and rolls it back after an idle
 timeout of its own. A store without support (`SparqlDataset`, so Fuseki) is warned about once,
 loudly ("store X does not support transactions; these writes are not atomic"), and the queries run
@@ -1889,7 +1906,8 @@ Override behavior:
   already declares is refused too (redeclare it under the inherited label).
 - A value the parent requires cannot be taken away: `@disallowProperty`, or a `maxCount` below the `minCount`
   of any shape it extends, throws too, since no data would conform to both. Make the property optional in
-  the parent, or do not extend that shape. An optional property can be disallowed (`maxCount: 0`). So can one that is
+  the parent, or do not extend that shape. The reverse throws as well: a `minCount` (or `required: true`) above the
+  `maxCount` of a shape it extends. An optional property can be disallowed (`maxCount: 0`). So can one that is
   deactivated in the parent: the prohibition is active, and what the parent's property asks for stays inactive.
 - A narrower `class` needs the class hierarchy, so the shape check (`checkShapeHierarchy`, run by
   `linked build`) reports an override whose `class` is not the inherited class or a subclass of it
@@ -2318,7 +2336,7 @@ answer type follows the kind (`ReadResult<Q>`). Selects and counts are the basel
 declares the other reads it answers in `supports` (`'ask'`, `'triples'`, `'triplesTerms'`, next to
 `'groupBy'`, `'min'`, `'max'`, `'triplesPattern'`, …), and a read it does not declare is refused
 before it is sent; an ask to a dataset without `'ask'` is sent as a select `LIMIT 1` instead.
-A read of nobody (`.for(null)`) is not sent either: a select is `null`, a count `0`, an ask `false`. A dataset of your own that a server hands decoded queries
+A read of nobody (`.for(null)`, or `.forAll([])` with an empty list) is not sent either: a select is `null` (`[]` for the list), a count `0`, an ask `false`. A dataset of your own that a server hands decoded queries
 answers it first, with `answerForNobody(query)`; `lower()` refuses it.
 Writes have their own methods (`createQuery`, `updateQuery`, `deleteQuery`, and `graphQuery` for
 a whole named graph). A router sends each read on with `resolveRead(dataset, query)`

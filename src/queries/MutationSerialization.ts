@@ -21,6 +21,7 @@
  * computed value is an S-expr array via the shared `DslJsonExpression` codec —
  * so the wire carries no IR.
  */
+import type {QueryFeature} from './queryFeatures.js';
 import {
   type NodeDescriptionValue,
   type NodeReferenceValue,
@@ -101,6 +102,8 @@ export type UpdateMutationJSON = {
   /** The store transaction the query runs in (DSL-JSON 1.5); absent outside one. */
   txId?: string;
   op: 'update';
+  /** The query extensions it calls; absent when it calls none. */
+  requires?: QueryFeature[];
   shape: string;
   mode: 'for' | 'forAll' | 'where';
   /** A node id, or a `{@ctx: name}` context reference resolved at lowering. */
@@ -123,6 +126,8 @@ export type UpsertMutationJSON = {
   /** The store transaction the query runs in (DSL-JSON 1.5); absent outside one. */
   txId?: string;
   op: 'upsert';
+  /** The query extensions it calls; absent when it calls none. */
+  requires?: QueryFeature[];
   shape: string;
   /** Upsert targets one known id; there is no `forAll`/`where` form. */
   mode: 'for';
@@ -160,7 +165,8 @@ export type DeleteMutationJSON =
       keepIncoming?: boolean;
     }
   | {v?: string; txId?: string; op: 'delete'; shape: string; mode: 'all'}
-  | {v?: string; txId?: string; op: 'delete'; shape: string; mode: 'where'; where: WherePathJSON};
+  | {v?: string; txId?: string; op: 'delete'; shape: string; requires?: QueryFeature[];
+      mode: 'where'; where: WherePathJSON};
 
 /** How a receiver decodes inbound mutation DSL-JSON (`fromJSON`, `lowerMutationJSON`). */
 export type InboundMutationOptions = {

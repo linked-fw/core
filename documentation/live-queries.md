@@ -57,7 +57,7 @@ not configured or a pending query context is not set.
 `patch()` merges an object into object data and replaces arrays; a patched
 instance counts as loaded, so `await live` resolves with it. The edit is visible
 to every subscriber of the same query and overwritten by the next refetch.
-`.for(null)` answers `null` with `notFound: true`, like a missing node.
+`.for(null)` answers `null` with `notFound: true`, like a missing node; `.forAll([])` answers `[]`.
 
 ## Templates and instances
 
