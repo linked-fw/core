@@ -9,7 +9,8 @@ import {setQueryContext, getQueryContext} from '../queries/QueryContext';
 
 /**
  * A boolean property is a condition wherever one stands: alone, in `and`, `or` and `not`, and in a
- * quantifier. Any other path is refused, in the DSL and in an envelope. A missing value is not true.
+ * quantifier. A relation, a node and a property with another datatype are refused, in the DSL and in an
+ * envelope; a literal property that states no datatype is taken. A missing value is not true.
  */
 const P = Person as any;
 const id = (name: string) => `${tmpEntityBase}${name}`;
@@ -48,20 +49,20 @@ describe('a boolean property', () => {
     expect(await names(fromJSON(wire(where(condition))))).toEqual(rows);
   });
 
-  test('has a type as a condition; other paths have none', () => {
+  test('has a type as a condition; a relation has none', () => {
     Person.select((p) => p.name).where((p) => p.isRealPerson);
     Person.select((p) => p.name).where((p) => p.name.equals('x').and(p.isRealPerson));
     const refused = () => {
       // @ts-expect-error a relation is no condition
       Person.select((p) => p.name).where((p) => p.name.equals('x').and(p.friends)).toJSON();
-      // @ts-expect-error nor is a text
-      Person.select((p) => p.name).where((p) => p.name.equals('x').or(p.name));
+      // @ts-expect-error nor is one alone
+      Person.select((p) => p.name).where((p) => p.bestFriend);
     };
     expect(refused).toThrow(/Not a condition: `friends` is a relation/);
   });
 });
 
-describe('any other path is refused', () => {
+describe('what is known to be no boolean is refused', () => {
   setQueryContext('bpc', {id: id('yes')}, Person as any);
   const user = () => getQueryContext('bpc') as any;
   test.each<[string, (p: any) => unknown, RegExp]>([
@@ -69,28 +70,45 @@ describe('any other path is refused', () => {
     ['a relation after a quantifier', (p) => p.friends.some(named).or(p.bestFriend), /`bestFriend` is a relation/],
     ['a relation alone', (p) => p.friends, /`friends` is a relation/],
     ['a relation in a quantifier', (p) => p.friends.some((f: any) => f.friends), /`friends` is a relation/],
-    ['a text', (p) => named(p).and(p.name), /`name` states no datatype/],
     ['a date', (p) => named(p).or(p.birthDate), /`birthDate` has the datatype <.*date/],
-    ['the first part', (p) => p.name.and(named(p)), /`name` states no datatype/],
-    ['a negation', (p) => p.name.not(), /`name` states no datatype/],
-    ['Expr.not', (p) => Expr.not(p.name), /`name` states no datatype/],
-    ['a property of a context', (p) => named(p).and(user().name), /`name` states no datatype/],
+    ['the first part', (p) => p.birthDate.and(named(p)), /`birthDate` has the datatype/],
+    ['a negation', (p) => p.birthDate.not(), /`birthDate` has the datatype/],
+    ['Expr.not', (p) => Expr.not(p.birthDate), /`birthDate` has the datatype/],
+    ['a property of a context', (p) => named(p).and(user().birthDate), /`birthDate` has the datatype/],
     ['a node', (p) => named(p).and({id: id('a')}), /a node is none/],
     ['a value', (p) => named(p).and('x'), /"x" is none/],
   ])('%s', (_name, condition, message) => {
     expect(() => where(condition).toJSON()).toThrow(message);
-    expect(() => where(condition).toJSON()).toThrow(/^Not a condition: .*a property with the datatype `xsd:boolean`\.$/);
+    expect(() => where(condition).toJSON()).toThrow(/^Not a condition: .*a boolean property\.$/);
   });
 
   test.each<[string, unknown, RegExp]>([
     ['and', ['and', ['=', {'@path': 'name'}, 'x'], {'@path': 'friends'}], /`friends` is a relation/],
     ['and of one', ['and', {'@path': 'friends'}], /`friends` is a relation/],
-    ['or', {or: [{name: 'x'}, ['and', {'@path': 'bestFriend.name'}]]}, /`name` states no datatype/],
-    ['not', ['not', {'@path': 'name'}], /`name` states no datatype/],
+    ['or', {or: [{name: 'x'}, ['and', {'@path': 'bestFriend.birthDate'}]]}, /`birthDate` has the datatype/],
+    ['not', ['not', {'@path': 'birthDate'}], /`birthDate` has the datatype/],
     ['in a quantifier', {'friends.some': ['and', {'@path': 'friends'}]}, /`friends` is a relation/],
   ])('in an envelope: %s', (_name, condition, message) => {
     const envelope = {...wire(P.select((p: any) => p.name)), where: condition};
     expect(() => wire(fromJSON(envelope as any))).toThrow(message);
+  });
+});
+
+describe('a literal property that states no datatype', () => {
+  beforeEach(() => {
+    for (const [name, hobby] of [['flagged', true], ['unflagged', false]] as const) {
+      store.add(id(name), P.targetClass.id, {[prop('name')]: name, [prop('hobby')]: hobby});
+    }
+  });
+  test.each<[string, (p: any) => unknown, string[]]>([
+    ['alone', (p) => p.hobby, ['flagged']],
+    ['the first part', (p) => p.hobby.and(named(p)), ['flagged']],
+    ['the second part', (p) => named(p).and(p.hobby), ['flagged']],
+    ['a negation', (p) => p.hobby.not(), ['no', 'none', 'unflagged', 'yes']],
+    ['in a negated and', (p) => named(p).and(p.hobby).not(), ['no', 'none', 'unflagged', 'yes']],
+  ])('is taken as %s', async (_name, condition, rows) => {
+    expect(await names(where(condition))).toEqual(rows);
+    expect(await names(fromJSON(wire(where(condition))))).toEqual(rows);
   });
 });
 

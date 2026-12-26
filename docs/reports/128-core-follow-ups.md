@@ -63,14 +63,15 @@ fields.
 
 ### A path as an argument of an `Expr` function was read of every node
 
-Found on the way, and in 5.2 and 5.3. Since 5.2 a bare path is accepted there, but its reference to the query's node was
+Found on the way, and wrong since 5.1.0. Since then a bare path is accepted there, but its reference to the query's node was
 lost: `Expr.concat(p.name, p.hobby)` read `?any <name> ?x`. An update wrote the values of other nodes.
-Before 5.2 the path was refused.
+Before 5.1 the path was refused. It is released on its own (#457), as a patch.
 
 ### A path as a condition (111)
 
-Only a property with the datatype `xsd:boolean` is one, and that one everywhere: alone, in `and`, `or`, `not` and in a
-quantifier. A property that states no datatype is refused, since core cannot tell what it holds. A missing value is
+A boolean property is one everywhere: alone, in `and`, `or`, `not` and in a quantifier. What core knows to be no boolean is
+refused: a relation, a node, a text, and a property with another stated datatype. A literal property that states no
+datatype is taken, as before. A missing value is
 not true: `p.flag` leaves the node out and `p.flag.not()` finds it, also inside `and(…).not()`. On the wire it stays
 `["and", {"@path": "flag"}]` and `["not", {"@path": "flag"}]`.
 
@@ -89,7 +90,7 @@ not true: `p.flag` leaves the node out and `p.flag.not()` finds it, also inside 
 | `"subjects": []` with `nullSubject` | `"subjects": []` alone | An older reader took that for everyone |
 | `failed` when one store committed and another is unclear | `unknown` | Something was kept for certain; the error tells the rest |
 | Status and body decide, with a flag to override | A flag only | The errors of `RemoteDataset` have what is needed |
-| A property without a datatype is no condition | Take it on trust | A text would be true or false by its length |
+| A literal property without a datatype is taken | Refuse it | It may be a flag, and code that uses one works today |
 | `requires` without a new wire version | 1.12 | A reader that ignores it refuses the call by its name |
 
 ## Left

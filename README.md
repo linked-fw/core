@@ -1116,10 +1116,10 @@ const every = await Person.select().where((p) =>
 
 #### Missing values in a condition
 
-A condition is a comparison, a quantifier or a boolean property (`datatype: xsd.boolean`): `p.isActive`,
+A condition is a comparison, a quantifier or a boolean property (give it `datatype: xsd.boolean`): `p.isActive`,
 `p.isActive.not()`, `p.name.equals('Moa').and(p.isActive)`. A missing value is not true, so `p.isActive.not()` also
-finds the nodes without one. Any other path is refused where a condition stands: say `p.friends.some()` or
-`p.name.isDefined()`.
+finds the nodes without one. A relation or a property with another datatype is refused where a condition
+stands: say `p.friends.some()` or `p.birthDate.isDefined()`.
 
 A comparison with a value the node does not have is false, and its negation is true. So `.not()`
 keeps the nodes without the value, `every` fails for a member without it, and an `or` holds when

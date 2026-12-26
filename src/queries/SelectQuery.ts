@@ -146,7 +146,7 @@ export type AccessorReturnValue =
   | JSPrimitive
   | NodeReferenceValue;
 
-/** What the callback of a condition answers: a condition, or the path of a boolean property. */
+/** What the callback of a condition answers: a condition, or the path of a boolean property (see `assertCondition`). */
 export type ConditionResult = ExpressionNode | ExistsCondition | Exclude<ConditionInput, boolean | PendingQueryContext>;
 
 export type WhereClause<S extends Shape | AccessorReturnValue> =
