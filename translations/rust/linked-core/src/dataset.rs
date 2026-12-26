@@ -190,17 +190,20 @@ macro_rules! features {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #[non_exhaustive]
         pub enum QueryFeature {
-            $($(#[$doc])* $name),*
+            $($(#[$doc])* $name,)*
+            /// The [extension](crate::Extension) with this name: its functions and aggregates.
+            Extension(&'static str),
         }
 
         impl QueryFeature {
-            /// Every feature.
+            /// Every feature of the library itself.
             pub const ALL: &'static [QueryFeature] = &[$(QueryFeature::$name),*];
 
             /// Its name on the wire and in core.
             pub fn as_str(self) -> &'static str {
                 match self {
-                    $(QueryFeature::$name => $text),*
+                    $(QueryFeature::$name => $text,)*
+                    QueryFeature::Extension(name) => name,
                 }
             }
         }
@@ -490,7 +493,9 @@ impl Request {
         }
         if let Some(Json::Array(required)) = self.entry("requires") {
             let named = |name: &Json| {
-                QueryFeature::ALL.iter().copied().find(|feature| *name == Json::string(feature.as_str()))
+                let Json::String(name) = name else { return None };
+                let known = QueryFeature::ALL.iter().copied().find(|feature| feature.as_str() == name);
+                Some(known.unwrap_or_else(|| QueryFeature::Extension(crate::extension::kept(name))))
             };
             features.extend(required.iter().filter_map(named));
         }

@@ -15,6 +15,7 @@ use crate::ast::Scope;
 use crate::date::{Date, DateTime};
 use crate::graph::GraphResult;
 use crate::iri::Iri;
+use crate::literal::TypedLiteral;
 use crate::meta::{NodeKind, PropertyMeta, ShapeMeta};
 use crate::mutation::DeleteResponse;
 use crate::ontologies::xsd;
@@ -327,6 +328,7 @@ impl Place {
             (Kind::Count, value) => whole(&value, 0).map(|_| value).ok_or_else(|| Misfit::new("is no count")),
             (Kind::Literal(Some(datatype)), value) => literal(datatype, value),
             (Kind::Literal(None) | Kind::Open | Kind::Computed, value) => match value {
+                value if TypedLiteral::of_answer(&value).is_some() => Ok(in_one_form(value)),
                 Value::Object(mut object) if object.contains_key("id") => check_row(&[], &mut object, true),
                 Value::Object(_) => moment(&value).map(|moment| Value::String(moment.to_string())),
                 Value::Array(_) | Value::Null => Err(expected("one value", &value)),
@@ -365,6 +367,11 @@ fn xsd_name(datatype: &str) -> Option<&str> {
     datatype.strip_prefix(xsd::NAMESPACE)
 }
 
+/// A literal with its datatype in the one form that answers have; any other value as it is.
+fn in_one_form(value: Value) -> Value {
+    TypedLiteral::of_answer(&value).map_or(value, |literal| literal.to_answer())
+}
+
 fn literal(datatype: &str, value: Value) -> Read<Value> {
     let fits = match xsd_name(datatype) {
         Some("boolean") => value.is_boolean().then_some(()).ok_or("a boolean"),
@@ -380,6 +387,7 @@ fn literal(datatype: &str, value: Value) -> Read<Value> {
             number.then_some(()).ok_or("a whole number")
         }
         Some("string") => value.is_string().then_some(()).ok_or("a text"),
+        _ if TypedLiteral::of_answer(&value).is_some() => return Ok(in_one_form(value)),
         _ => (!value.is_array() && !value.is_object()).then_some(()).ok_or("a literal"),
     };
     match (fits, &value) {
@@ -406,8 +414,12 @@ impl FromAnswer for Value {
     }
 }
 
+/// The text of a literal, whatever its datatype.
 impl FromAnswer for String {
     fn from_answer(value: &Value) -> Read<Self> {
+        if let Some(literal) = TypedLiteral::of_answer(value) {
+            return Ok(literal.text().to_owned());
+        }
         value.as_str().map(str::to_owned).ok_or_else(|| expected("a text", value))
     }
 }
@@ -496,7 +508,7 @@ macro_rules! outcomes {
         }
     )*};
 }
-outcomes!(String bool i32 i64 u32 u64 f32 f64 DateTime Date Iri Value);
+outcomes!(String bool i32 i64 u32 u64 f32 f64 DateTime Date Iri Value TypedLiteral);
 
 /// A number of nodes or values, which a query answers as `u64`.
 #[derive(Clone, Copy, Debug)]
@@ -673,6 +685,7 @@ fn dates_as_text(value: &mut Value) -> Read<()> {
         Value::Object(object) if object.len() == 1 && object.contains_key("__dt") => {
             *value = Value::String(moment(value)?.to_string());
         }
+        value if TypedLiteral::of_answer(value).is_some() => *value = in_one_form(value.take()),
         Value::Object(object) => {
             for (key, value) in object {
                 dates_as_text(value).map_err(|misfit| misfit.inside(key))?;

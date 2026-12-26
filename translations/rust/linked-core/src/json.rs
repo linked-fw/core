@@ -144,6 +144,17 @@ impl Object {
         }
     }
 
+    /// Which entry has this key.
+    pub fn place_of(&self, key: &str) -> Option<usize> {
+        self.0.iter().position(|(known, _)| known == key)
+    }
+
+    /// Puts entries in front of the one at `place`, or at the end.
+    pub fn put_at<const N: usize>(&mut self, place: Option<usize>, entries: [(&str, Json); N]) {
+        let place = place.unwrap_or(self.0.len());
+        self.0.splice(place..place, entries.map(|(key, value)| (key.to_owned(), value)));
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

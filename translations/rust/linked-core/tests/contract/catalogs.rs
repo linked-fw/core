@@ -213,12 +213,29 @@ fn catalogs_do_what_the_contract_says() {
     println!("{} cases of catalogs", cases.len());
     let mut problems = Vec::new();
     for case in cases.iter().filter(|case| case["untyped"] != true) {
-        // Their steps are texts for a library that reads them. Here nothing does, and the builders have
-        // no way to say one of these things: a contradiction, `null` for a target, another operation.
-        // What a property of a context becomes is in the feature `context`.
+        // Their steps are texts for a library that reads them, which this one does not. What a reader has
+        // to refuse in them the builders cannot say, or refuse in the features for the same thing:
+        // `context`, `where.logic`, `where.outer`, `where.match`, `values.typed-literals`, `extensions.calls`.
         let id = text(case, "id").strip_prefix("catalogs.decode/");
-        let only_read =
-            ["contradictions", "null-members", "unknown-op", "context-path", "context-path-malformed"];
+        let only_read = [
+            "contradictions",
+            "null-members",
+            "unknown-op",
+            "context-path",
+            "context-path-malformed",
+            "empty-subjects",
+            "write-subjects",
+            "not-a-condition",
+            "version",
+            "other-major",
+            "requires",
+            "unknown-extension",
+            "outer-path",
+            "match",
+            "match-ambiguous",
+            "typed-literal",
+            "typed-literal-malformed",
+        ];
         if id.is_some_and(|id| only_read.contains(&id)) {
             println!("not expressible: {}", case["id"]);
             continue;

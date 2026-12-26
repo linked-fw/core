@@ -33,6 +33,11 @@ pub enum Ast {
     Bool(bool),
     Date(DateTime),
     Node(String),
+    /// A literal with a datatype that the others do not have.
+    Typed {
+        text: String,
+        datatype: String,
+    },
     /// A context, or this property read off it, and the node it stands for.
     Context {
         name: String,
@@ -53,6 +58,8 @@ pub enum Ast {
 pub struct Args {
     items: Arc<[Ast]>,
     size: Size,
+    /// Whether the call makes one value of several.
+    aggregate: bool,
 }
 
 impl std::ops::Deref for Args {
@@ -159,11 +166,20 @@ impl From<Quantified> for Ast {
 #[doc(hidden)]
 impl Ast {
     pub fn call(name: &'static str, args: impl IntoIterator<Item = Ast>) -> Ast {
+        Ast::call_of(name, args, matches!(name, "count" | "min" | "max"))
+    }
+
+    /// A call that makes one value of several.
+    pub fn aggregate(name: &'static str, args: impl IntoIterator<Item = Ast>) -> Ast {
+        Ast::call_of(name, args, true)
+    }
+
+    fn call_of(name: &'static str, args: impl IntoIterator<Item = Ast>, aggregate: bool) -> Ast {
         let items: Arc<[Ast]> = args.into_iter().collect();
         let size = Size::around(items.iter().map(Ast::size));
         match size.problem() {
             Some(problem) => Ast::Invalid(problem),
-            None => Ast::Call(name, Args { items, size }),
+            None => Ast::Call(name, Args { items, size, aggregate }),
         }
     }
 
@@ -217,11 +233,15 @@ impl Ast {
 
     /// Whether one of these functions is called anywhere in it, conditions on members included.
     pub fn calls(&self, names: &[&str]) -> bool {
+        self.any_call(&|name, _| names.contains(&name))
+    }
+
+    fn any_call(&self, wanted: &dyn Fn(&str, &Args) -> bool) -> bool {
         match self {
-            Ast::Call(name, args) => names.contains(name) || args.iter().any(|arg| arg.calls(names)),
+            Ast::Call(name, args) => wanted(name, args) || args.iter().any(|arg| arg.any_call(wanted)),
             Ast::Quantified(quantified) => {
-                quantified.predicate.calls(names)
-                    || quantified.chain.iter().any(|(_, link)| link.calls(names))
+                quantified.predicate.any_call(wanted)
+                    || quantified.chain.iter().any(|(_, link)| link.any_call(wanted))
             }
             _ => false,
         }
@@ -229,13 +249,13 @@ impl Ast {
 
     /// Whether it is an aggregate or is computed from one.
     pub fn is_aggregate(&self) -> bool {
-        self.calls(&["count", "min", "max"])
+        self.any_call(&|_, args| args.aggregate)
     }
 
     /// Whether it reads a path that no aggregate folds into one value.
     pub fn reads_outside_aggregates(&self) -> bool {
         match self {
-            Ast::Call("count" | "min" | "max", _) => false,
+            Ast::Call(_, args) if args.aggregate => false,
             Ast::Call(_, args) => args.iter().any(Ast::reads_outside_aggregates),
             Ast::Path(..) => true,
             _ => false,

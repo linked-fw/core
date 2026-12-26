@@ -9,6 +9,7 @@ use crate::shapes::Person;
 pub mod answers;
 pub mod context;
 pub mod expr;
+pub mod extension;
 pub mod fieldset;
 pub mod fixtures;
 pub mod graphs;

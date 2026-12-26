@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use linked_core::{Error, ExecError, FieldSet, Query, QueryKind, Request, Shape, Target};
+use linked_core::{Error, ExecError, Extension, FieldSet, Query, QueryKind, Request, Shape, Target};
 use serde_json::Value;
 
 use crate::support::{block_on, Fake};
@@ -74,6 +74,27 @@ impl ToJson for Fields {
 
     fn send(&self, _: &dyn Target) -> Result<Value, ExecError> {
         panic!("a field set is no query")
+    }
+}
+
+/// Nor is an extension: it is refused or it is there.
+pub struct Registered(pub Result<Extension, Error>);
+
+impl ToJson for Registered {
+    fn json(&self) -> Result<String, Error> {
+        self.0.clone().map(|extension| extension.name().to_owned())
+    }
+
+    fn read(&self, _: Value) -> Option<Result<Value, ExecError>> {
+        None
+    }
+
+    fn request(&self) -> Result<Request, Error> {
+        panic!("an extension is no query")
+    }
+
+    fn send(&self, _: &dyn Target) -> Result<Value, ExecError> {
+        panic!("an extension is no query")
     }
 }
 

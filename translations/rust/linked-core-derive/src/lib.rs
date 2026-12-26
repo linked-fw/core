@@ -1,8 +1,9 @@
-//! `#[derive(Shape)]` and `ontology!` for the crate `linked-core`. Depend on that crate; it exports
+//! `#[derive(Shape)]`, `#[derive(Literal)]` and `ontology!` for the crate `linked-core`. Depend on that crate; it exports
 //! them.
 
 mod attributes;
 mod expand;
+mod literal;
 mod methods;
 mod ontology;
 mod path;
@@ -75,6 +76,13 @@ use syn::{parse_macro_input, DeriveInput};
 pub fn derive_shape(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     expand::shape(&input).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// Makes a type the values of one datatype. See the trait of the same name in `linked-core`.
+#[proc_macro_derive(Literal, attributes(literal))]
+pub fn derive_literal(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    literal::literal(&input).unwrap_or_else(syn::Error::into_compile_error).into()
 }
 
 /// Declares a vocabulary: a module with a constant for every term.

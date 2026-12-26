@@ -92,6 +92,8 @@ struct Run {
     storage: Storage,
     stores: BTreeMap<String, Arc<dyn Dataset>>,
     transactions: BTreeMap<String, Transaction>,
+    /// A function that has a transaction runs.
+    in_function: bool,
 }
 
 fn text<'a>(step: &'a Value, key: &str) -> &'a str {
@@ -130,15 +132,23 @@ impl Run {
             let mut fake = Fake::new(move |method, text| script.answer(&own, method, text));
             fake.name.clone_from(name);
             let supported = store["supports"].as_array().expect("a list");
-            fake.supports = QueryFeature::ALL
-                .iter()
-                .copied()
-                .filter(|f| supported.contains(&f.as_str().into()))
-                .collect();
+            let feature = |name: &Value| {
+                let name = name.as_str().expect("a name");
+                let known = QueryFeature::ALL.iter().copied().find(|feature| feature.as_str() == name);
+                known.unwrap_or_else(|| QueryFeature::Extension(SPAN.name()))
+            };
+            fake.supports = supported.iter().map(feature).collect();
             fake.graphs = store.get("without").is_none();
             stores.insert(name.clone(), Arc::new(fake));
         }
-        Run { case, script, storage: Storage::default(), stores, transactions: BTreeMap::new() }
+        Run {
+            case,
+            script,
+            storage: Storage::default(),
+            stores,
+            transactions: BTreeMap::new(),
+            in_function: false,
+        }
     }
 
     fn problem(&self, text: impl Into<String>) {
@@ -187,7 +197,9 @@ impl Run {
                 let storage = self.storage.clone();
                 return block_on(storage.transaction(|tx| async {
                     self.transactions.insert(text(step, "tx").to_owned(), tx);
+                    self.in_function = true;
                     self.steps(&step["steps"]);
+                    self.in_function = false;
                     self.expect(step);
                     match step.get("throws") {
                         Some(error) => Err(ExecError::Dataset(error.as_str().expect("a text").into())),
@@ -262,7 +274,10 @@ impl Run {
                 self.problem(format!("is {own:?} and not {wanted} after {step}"));
             }
         }
-        let wanted = step["warnings"].as_array().map_or(0, Vec::len);
+        // The contract lists what every library warns of. This one also warns of a write that a function
+        // sends outside of its transaction.
+        let outside = self.in_function && step["do"] == "send" && name.is_none() && is_write(step);
+        let wanted = step["warnings"].as_array().map_or(0, Vec::len) + usize::from(outside);
         let own = warnings();
         if own != wanted {
             self.problem(format!("{own} warnings and not {wanted} in {step}"));
@@ -272,6 +287,12 @@ impl Run {
     fn expect(&self, step: &Value) {
         lock(&self.script.sent).extend(step["sent"].as_array().into_iter().flatten().cloned());
     }
+}
+
+/// Whether the store of a step was sent a write.
+fn is_write(step: &Value) -> bool {
+    let mut sent = step["sent"].as_array().into_iter().flatten();
+    sent.any(|sent| matches!(sent["method"].as_str(), Some("createQuery" | "updateQuery" | "deleteQuery")))
 }
 
 #[test]

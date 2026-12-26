@@ -371,7 +371,8 @@ impl<K: Kind, C: Cardinality, V> Prop<K, C, V> {
 impl<K: Kind, V> Prop<K, Many, V> {
     /// Whether one of the values is this one.
     pub fn equals(&self, value: impl Operand<K>) -> Expr<Bool> {
-        Expr::new(crate::expr::beside("=", self.as_ast(), value))
+        let equal = crate::expr::beside("=", self.as_ast(), value);
+        Expr::new(crate::expr::plain::<K>("equals() on several values", equal))
     }
 
     /// How many values there are.

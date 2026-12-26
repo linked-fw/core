@@ -128,6 +128,7 @@ fn list_member(property: &PropertyMeta, member: &Data) -> Option<String> {
         Data::Value(Ast::Number(number)) => (true, number_text(*number)),
         Data::Value(Ast::Bool(value)) => (true, value.to_string()),
         Data::Value(Ast::Date(date)) => (true, date.to_string()),
+        Data::Value(Ast::Typed { text, .. }) => (true, format!("\"{text}\"")),
         Data::Value(Ast::Node(iri)) => (false, format!("<{iri}>")),
         Data::Node(node) if node.reference().is_some() => (false, "a node".to_owned()),
         Data::Value(Ast::Context { .. }) => return None,
@@ -158,7 +159,9 @@ fn one_value(property: &PropertyMeta, value: &Data) -> Option<String> {
             return node_value(property, id.as_deref());
         }
         Data::Value(Ast::Node(iri)) => return node_value(property, Some(iri)),
-        Data::Value(literal @ (Ast::Text(_) | Ast::Number(_) | Ast::Bool(_) | Ast::Date(_))) => literal,
+        Data::Value(
+            literal @ (Ast::Text(_) | Ast::Number(_) | Ast::Bool(_) | Ast::Date(_) | Ast::Typed { .. }),
+        ) => literal,
         Data::Value(_) | Data::List(_) => return None,
     };
     let wants_node = match property.node_kind() {
@@ -173,12 +176,15 @@ fn one_value(property: &PropertyMeta, value: &Data) -> Option<String> {
                 Ast::Text(_) => "string",
                 Ast::Number(_) => "number",
                 Ast::Bool(_) => "boolean",
+                Ast::Typed { .. } => "typed literal",
                 _ => "Date",
             }
         ));
     }
     let text = xsd::string;
-    let of_type = property.text.then_some(text.as_str());
+    // A literal with a datatype of its own is one on purpose, unless the shape states another.
+    let own_type = matches!(literal, Ast::Typed { .. });
+    let of_type = (property.text && !own_type).then_some(text.as_str());
     property
         .datatype()
         .or(of_type)
@@ -245,10 +251,18 @@ fn datatype_problem(datatype: &str, value: &Ast) -> Option<String> {
         Ast::Number(number) if whole(*number) => "a whole number".to_owned(),
         Ast::Number(_) => "a decimal number".to_owned(),
         Ast::Bool(_) => "a boolean".to_owned(),
+        Ast::Typed { datatype, .. } => format!("a {} literal", in_short(datatype)),
         _ => "a date".to_owned(),
     };
     let name = datatype.rsplit('#').next().unwrap_or(datatype);
     Some(format!("expects xsd:{name} ({expected}), but was given {given}."))
+}
+
+fn in_short(datatype: &str) -> String {
+    match datatype.strip_prefix(xsd::NAMESPACE) {
+        Some(name) => format!("xsd:{name}"),
+        None => datatype.to_owned(),
+    }
 }
 
 fn range_problem(property: &PropertyMeta, value: &Ast) -> Option<String> {

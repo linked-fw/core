@@ -1,9 +1,10 @@
 //! Queries as DSL-JSON. The order of the keys is part of the wire.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::{Ast, Logic, Quantified, Scope};
 use crate::error::{Error, ErrorKind, Result};
+use crate::extension;
 use crate::group::Grouping;
 use crate::handle::{context_problem, member_shape, PathFilter, Trail};
 use crate::json::{Json, Object};
@@ -21,6 +22,8 @@ pub(crate) struct Encoder {
     frames: Vec<Frame>,
     /// The relation whose filter is written, in a sort key.
     sorted_by: Option<&'static PropertyMeta>,
+    /// The extensions whose functions were written.
+    pub extensions: BTreeSet<&'static str>,
 }
 
 /// A node that a part of a query is about.
@@ -47,7 +50,12 @@ pub(crate) fn debug(f: &mut std::fmt::Formatter<'_>, name: &str, written: Result
 impl Encoder {
     /// For what is said of a node with this shape.
     pub fn about(scope: Scope, shape: &'static ShapeMeta) -> Self {
-        Encoder { problems: Vec::new(), frames: vec![Frame { scopes: vec![scope], shape }], sorted_by: None }
+        Encoder {
+            problems: Vec::new(),
+            frames: vec![Frame { scopes: vec![scope], shape }],
+            sorted_by: None,
+            extensions: BTreeSet::new(),
+        }
     }
 
     /// Writes what is said of a node further in.
@@ -176,6 +184,15 @@ impl Encoder {
             Ast::Bool(value) => Json::Bool(*value),
             Ast::Date(moment) => Json::single("@date", Json::string(moment.to_string())),
             Ast::Node(iri) => Json::single("@id", Json::string(crate::iri::exact(iri.clone()))),
+            Ast::Typed { text, datatype } => {
+                if datatype.is_empty() {
+                    self.problem("A typed literal needs its datatype as an IRI string.");
+                }
+                let mut out = Object::new();
+                out.put("@value", Json::string(text));
+                out.put("@type", Json::string(datatype));
+                out.into_json()
+            }
             Ast::Context { name, property, value } => {
                 let property = property.map(|property| self.path_from(&[property], self.shape()));
                 Json::Context { name: name.clone(), property, value: value.clone() }
@@ -186,6 +203,7 @@ impl Encoder {
             }
             Ast::Call(name, args) => {
                 self.days(args);
+                self.extensions.extend(extension::of_function(name));
                 if let "and" | "or" | "not" = *name {
                     args.iter().for_each(|arg| self.no_condition(arg, false));
                 }
@@ -592,7 +610,6 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
     out.put("shape", Json::string(data.shape.id()));
     let mut requires = data.aggregates();
     requires.extend(data.shared_name().map(|_| "sharedNodes"));
-    let early = !requires.is_empty();
     if grouping.is_some() {
         // Here core puts the shared nodes in front, and not after `min` and `max`.
         let shared = requires.iter().position(|name| *name == "sharedNodes");
@@ -603,13 +620,6 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
         if shared.is_some() {
             requires.insert(0, "sharedNodes");
         }
-    }
-    let operation = |out: &mut Object| {
-        out.put("op", Json::string("select"));
-        out.put("requires", Json::strings(requires.iter().copied()));
-    };
-    if early {
-        operation(&mut out);
     }
     if data.fields.is_some() || !data.preloads.is_empty() {
         let mut fields = data.fields.clone().unwrap_or_default();
@@ -630,9 +640,6 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
     minus_entries(data, &mut encoder, &mut out);
     graphs_and_transaction(data, &mut out);
     if let Some(grouping) = grouping {
-        if !early {
-            operation(&mut out);
-        }
         out.put("groupBy", Json::strings(&grouping.keys));
         // A condition on the groups speaks of the fields.
         let fields = data.fields.iter().flatten().flat_map(|field| &field.scopes);
@@ -649,8 +656,27 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
         }
         out.put_some("txId", grouping.transaction.0.as_ref().map(Json::string));
     }
+    let extensions = std::mem::take(&mut encoder.extensions);
+    // What only groups its nodes says so at the end of the select; any other need stands in front.
+    let grouped_only = extensions.is_empty() && requires == ["groupBy"];
+    requires.extend(extensions);
+    if !requires.is_empty() {
+        let place =
+            if grouped_only { out.place_of("groupBy") } else { out.place_of("shape").map(|at| at + 1) };
+        let needs = Json::strings(requires);
+        out.put_at(place, [("op", Json::string("select")), ("requires", needs)]);
+    }
     encoder.finish()?;
     Ok(out.into_json())
+}
+
+/// Says after the `op` which extensions a store needs, when there are any.
+pub(crate) fn needs(encoder: &Encoder, out: &mut Object) {
+    if !encoder.extensions.is_empty() {
+        let names = Json::strings(encoder.extensions.iter().copied());
+        let place = out.place_of("op").map(|at| at + 1);
+        out.put_at(place, [("requires", names)]);
+    }
 }
 
 /// A count or an ask: the select without what it selects, sorts and pages by.
@@ -671,6 +697,7 @@ pub(crate) fn answer(data: &SelectData, op: &str, named: bool) -> Result<Json> {
     out.put_some("where", data.filter.as_ref().map(|filter| encoder.condition(filter)));
     minus_entries(data, &mut encoder, &mut out);
     graphs_and_transaction(data, &mut out);
+    needs(&encoder, &mut out);
     encoder.finish()?;
     Ok(out.into_json())
 }

@@ -1,5 +1,6 @@
 //! Creating, changing and deleting nodes.
 
+use std::collections::BTreeSet;
 use std::marker::PhantomData;
 
 use crate::answer::{AnswerReader, Stored, Written};
@@ -17,6 +18,7 @@ use crate::field_type::ValueType;
 use crate::handle::{Cardinality, Context, ListProp, Many, Node, One, Prop, Single, Trail};
 use crate::iri::{iri, IdSource, Iri, NodeId, NodeIds};
 use crate::json::{Json, Object};
+use crate::literal::TypedLiteral;
 use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::query::{impl_query, TransactionId};
 use crate::registry::RuntimeShape;
@@ -227,6 +229,8 @@ one_or_more! { one
     [] u8; [] u16; [] u32; [] u64; [] usize;
     [] f32; [] f64;
     [] bool;
+    [] TypedLiteral;
+    [] & TypedLiteral;
     [] DateTime;
     [] Date;
     [] Iri;
@@ -246,7 +250,9 @@ macro_rules! anything {
         }
     )*};
 }
-anything!(&str String &String i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool DateTime Date);
+anything!(
+    &str String &String i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool DateTime Date TypedLiteral &TypedLiteral
+);
 
 impl<K: Kind, V> NodeValue<Anything> for Expr<K, V> {
     fn into_data(self) -> Data {
@@ -722,16 +728,17 @@ fn write_data(
     id: Option<&NodeId>,
     changes: Option<&[Change]>,
     mode: Mode,
-) -> Result<Json> {
+) -> Result<(Json, BTreeSet<&'static str>)> {
     shape.check()?;
     let Some(changes) = changes else {
         return Err(Error::query("The mutation has no data: give it with set()."));
     };
     let mut encoder = Encoder::about(Scope::INNERMOST, shape);
     let json = encoder.data(shape, id, false, changes);
+    let extensions = std::mem::take(&mut encoder.extensions);
     encoder.finish()?;
     Error::many(ErrorKind::Validation, validate::check(shape, changes, mode))?;
-    Ok(json)
+    Ok((json, extensions))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -939,10 +946,8 @@ impl<S> Create<S> {
         let mut out = encode::envelope();
         out.put("op", Json::string("create"));
         out.put("shape", Json::string(draft.shape.id()));
-        out.put(
-            "data",
-            write_data(draft.shape, draft.id.as_ref(), draft.changes.as_deref(), Mode::Complete)?,
-        );
+        let (data, _) = write_data(draft.shape, draft.id.as_ref(), draft.changes.as_deref(), Mode::Complete)?;
+        out.put("data", data);
         out.put_some("txId", draft.transaction.0.as_ref().map(Json::string));
         Ok(out.into_json())
     }
@@ -1022,8 +1027,9 @@ impl Draft {
                 "An update needs its nodes: say which with for_(), where_() or for_all()."
             }));
         };
-        let data = write_data(self.shape, None, self.changes.as_deref(), Mode::Partial)?;
+        let (data, extensions) = write_data(self.shape, None, self.changes.as_deref(), Mode::Partial)?;
         let mut encoder = Encoder::about(self.scope, self.shape);
+        encoder.extensions = extensions;
         let mut out = encode::envelope();
         out.put("op", Json::string(op));
         out.put("shape", Json::string(self.shape.id()));
@@ -1035,6 +1041,7 @@ impl Draft {
             Target::All => ("forAll", None),
             Target::Where(condition) => ("where", Some(("where", encoder.condition(condition)))),
         };
+        encode::needs(&encoder, &mut out);
         encoder.finish()?;
         out.put("mode", Json::string(mode));
         out.put("data", data);
@@ -1207,6 +1214,7 @@ impl<S, A> Delete<S, A> {
                 out.put("where", encoder.condition(condition));
             }
         }
+        encode::needs(&encoder, &mut out);
         encoder.finish()?;
         out.put_some("txId", transaction.0.as_ref().map(Json::string));
         Ok(out.into_json())

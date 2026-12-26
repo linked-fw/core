@@ -55,6 +55,7 @@ mod empty_loops;
 mod encode;
 mod error;
 pub mod expr;
+mod extension;
 mod field_type;
 mod fieldset;
 pub mod graph;
@@ -64,6 +65,7 @@ mod handle;
 mod ignore_case;
 mod iri;
 mod json;
+mod literal;
 mod meta;
 mod mutation;
 pub mod ontologies;
@@ -114,6 +116,7 @@ pub use depth::MAX_DEPTH;
 pub use dynamic::Dynamic;
 pub use error::{Error, ErrorKind};
 pub use expr::Expr;
+pub use extension::{Definition, Extension, Function};
 pub use field_type::{FieldType, List, ListMember, ValueType};
 pub use fieldset::{nested, shared, FieldItem, FieldItems, FieldSet, Nested, Shared};
 pub use graph::{GraphResult, GraphShape};
@@ -121,7 +124,8 @@ pub use graph_records::MovedGraph;
 pub use group::GroupedSelect;
 pub use handle::{Cardinality, Context, Count, Exists, ListProp, Many, Node, One, Optional, Prop, Single};
 pub use iri::{iri, GraphNames, Iri, NodeId, NodeIds};
-pub use linked_core_derive::{ontology, Shape};
+pub use linked_core_derive::{ontology, Literal, Shape};
+pub use literal::{Literal, TypedLiteral};
 pub use meta::{Constant, NodeKind, Pattern, PropertyMeta, ShapeMeta};
 pub use mutation::{
     rdf_list, rdf_list_at, Change, Changes, Create, Delete, DeleteResponse, Literals, Mutations, NodeData,
@@ -175,18 +179,44 @@ pub mod __private {
     pub use crate::field_type::FieldType;
     pub use crate::handle::Trail;
     pub use crate::meta::{FieldSpec, PropertyDef, ShapeDef, ShapeMeta, ValueSpec};
+    pub use crate::mutation::Data;
     pub use crate::package::Package;
     pub use crate::package::{no_package, package};
+    pub use crate::seal::Seal;
     pub use crate::selection::structured;
     pub use std::sync::OnceLock;
 
     use crate::answer::FromAnswer;
-    use crate::handle::{Cardinality, Node};
+    use crate::handle::{Cardinality, Node, Prop};
     use crate::shape::Handle;
+    use crate::{Literal, TypedLiteral};
 
     /// The name of a field without the `r#` of a word that is a keyword.
     pub fn label(name: &'static str) -> &'static str {
         name.strip_prefix("r#").unwrap_or(name)
+    }
+
+    /// A value of a type with its own datatype.
+    pub fn literal_ast<T: Literal + std::fmt::Display>(value: &T) -> Ast {
+        let datatype = T::datatype().map(String::from).unwrap_or_default();
+        Ast::Typed { text: value.to_string(), datatype }
+    }
+
+    pub fn literal_data<T: Literal>(value: &T) -> Data {
+        Data::Value(value.literal_ast())
+    }
+
+    pub fn of_literal<T: Literal + std::str::FromStr>(literal: &TypedLiteral) -> Option<T> {
+        let fits = T::datatype().is_some_and(|datatype| datatype == *literal.datatype());
+        fits.then(|| literal.text().parse().ok()).flatten()
+    }
+
+    pub fn literal_value<T: Literal>() -> ValueSpec {
+        ValueSpec::literal(T::datatype())
+    }
+
+    pub fn literal_handle<T: Literal, C>(trail: Trail) -> Prop<T, C> {
+        Prop::new(trail)
     }
 
     /// The value of a property in a row that was checked.

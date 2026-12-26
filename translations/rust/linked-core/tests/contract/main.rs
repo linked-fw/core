@@ -85,6 +85,9 @@ suite::features! {
     "values.strings" => values::values_strings;
     "values.dates" => values::values_dates;
     "values.booleans" => values::values_booleans;
+    "values.typed-literals" => values::values_typed_literals;
+    "extensions.calls" => extension::extensions_calls;
+    "extensions.register" => extension::extensions_register;
     "create" => mutation::create;
     "create.nested" => mutation::create_nested;
     "mutation.lists" => mutation::mutation_lists;

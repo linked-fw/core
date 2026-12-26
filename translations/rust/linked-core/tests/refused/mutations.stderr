@@ -22,13 +22,13 @@ error[E0277]: `(&str, &str)` cannot be stored in a relation
    = note: name a node with `iri("https://…")`, or describe a new one with `Person::node(|p| …)`
    = help: the following other types implement trait `NodeValue<S>`:
              `&Row<T>` implements `NodeValue<S>`
+             `&TypedLiteral` implements `NodeValue<Anything>`
              `&linked_core::Context<T>` implements `NodeValue<S>`
              `&linked_core::Iri` implements `NodeValue<S>`
+             `&span::Span` implements `NodeValue<Anything>`
              `&std::string::String` implements `NodeValue<Anything>`
              `&str` implements `NodeValue<Anything>`
              `DateTime` implements `NodeValue<Anything>`
-             `Expr<K, V>` implements `NodeValue<Anything>`
-             `NodeData` implements `NodeValue<S>`
            and $N others
 note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S, C>>::set`
   --> src/mutation.rs
@@ -48,13 +48,13 @@ error[E0277]: `[linked_core::Iri; 1]` cannot be stored in a relation
    = note: name a node with `iri("https://…")`, or describe a new one with `Person::node(|p| …)`
    = help: the following other types implement trait `NodeValue<S>`:
              `&Row<T>` implements `NodeValue<S>`
+             `&TypedLiteral` implements `NodeValue<Anything>`
              `&linked_core::Context<T>` implements `NodeValue<S>`
              `&linked_core::Iri` implements `NodeValue<S>`
+             `&span::Span` implements `NodeValue<Anything>`
              `&std::string::String` implements `NodeValue<Anything>`
              `&str` implements `NodeValue<Anything>`
              `DateTime` implements `NodeValue<Anything>`
-             `Expr<K, V>` implements `NodeValue<Anything>`
-             `NodeData` implements `NodeValue<S>`
            and $N others
    = note: required for `[linked_core::Iri; 1]` to implement `Storable<Nodes<shapes::Person>>`
    = note: required for `[[linked_core::Iri; 1]; 1]` to implement `linked_core::Values<Nodes<shapes::Person>>`
@@ -349,11 +349,13 @@ help: the trait `NodeValue<shapes::Person>` is not implemented for `&str`
       but trait `NodeValue<Anything>` is implemented for it
   --> src/mutation.rs
    |
-   |         impl NodeValue<Anything> for $type {
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |           impl NodeValue<Anything> for $type {
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ...
-   | anything!(&str String &String i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool DateTime Date);
-   | --------------------------------------------------------------------------------------------------- in this macro invocation
+   | / anything!(
+   | |     &str String &String i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool DateTime Date TypedLiteral &TypedLiteral
+   | | );
+   | |_- in this macro invocation
    = help: for that trait implementation, expected `Anything`, found `shapes::Person`
 note: required by a bound in `linked_core::mutation::<impl linked_core::Node<S, C>>::set`
   --> src/mutation.rs
@@ -381,10 +383,12 @@ error[E0277]: `Prop<linked_core::expr::kind::Text, Optional, std::string::String
    = help: the trait `Assignable<linked_core::expr::kind::Text>` is not implemented for `Prop<linked_core::expr::kind::Text, Optional, std::string::String>`
    = note: to copy another property, make an expression of it, for example with `.str()`
    = help: the following other types implement trait `Assignable<K>`:
+             &TypedLiteral
              &std::string::String
              &str
              Expr<linked_core::expr::kind::Any, V>
              Expr<linked_core::expr::kind::Text, V>
+             TypedLiteral
              std::string::String
 note: required by a bound in `linked_core::mutation::<impl Prop<K, C, V>>::set`
   --> src/mutation.rs

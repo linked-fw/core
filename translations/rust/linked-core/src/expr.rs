@@ -24,9 +24,12 @@ use crate::ast::{Ast, Logic, Scope};
 use crate::date::{Date, DateTime};
 use crate::handle::{Context, Count, Exists, Node, Prop, Single};
 use crate::iri::Iri;
+use crate::literal::Literal;
 use crate::meta::Constant;
 use crate::seal::Seal;
 use crate::shape::{AsNode, Shape};
+
+pub use crate::extension::{arg, Arg};
 
 /// What kind of value a property or an expression holds. It decides which methods there are and
 /// what a value can be compared with.
@@ -40,6 +43,11 @@ pub mod kind {
     pub trait Kind: 'static {
         /// The Rust type a query answers for a computed value of this kind.
         type Value: Outcome;
+        /// The function of an extension that compares two values instead of `=`.
+        #[doc(hidden)]
+        fn equality() -> Option<(&'static crate::Extension, &'static str)> {
+            None
+        }
     }
 
     macro_rules! kinds {
@@ -127,7 +135,7 @@ impl<K: Kind, V> Expr<K, V> {
     note = "text takes `&str` and `String`, numbers take integers and floats, dates take `DateTime` and `Date`, \
             and a node takes an `Iri` (`iri(\"https://…\")`) or a `Context`, never a plain string"
 )]
-pub trait Operand<K> {
+pub trait Operand<K>: Sized {
     #[doc(hidden)]
     fn into_ast(self) -> Ast;
 }
@@ -139,6 +147,15 @@ pub trait Operand<K> {
     note = "to copy another property, make an expression of it, for example with `.str()`"
 )]
 pub trait Assignable<K>: Operand<K> {}
+
+/// One value of the kind `K` in a query: a path with at most one value, or an expression. For the methods
+/// that an [`Extension`](crate::Extension) adds.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not one `{K}` value of a query",
+    label = "expected a path with at most one value, or an expression",
+    note = "of several values each one can be asked in a closure, such as `p.friends().some(|f| …)`"
+)]
+pub trait OneValue<K>: Operand<K> + Clone {}
 
 /// Several values of the kind `K`: an array, a `Vec`, a slice, or a tuple that mixes values and
 /// expressions.
@@ -429,6 +446,45 @@ impl Operand<Any> for Count {
 }
 impl Assignable<Number> for Count {}
 
+impl<T: Literal, V> Operand<T> for Expr<T, V> {
+    fn into_ast(self) -> Ast {
+        self.ast
+    }
+}
+impl<T: Literal, V> Assignable<T> for Expr<T, V> {}
+impl<T: Literal, C, V> Operand<T> for Prop<T, C, V> {
+    fn into_ast(self) -> Ast {
+        self.trail.to_ast()
+    }
+}
+impl<T: Literal, V> Operand<T> for Expr<Any, V> {
+    fn into_ast(self) -> Ast {
+        self.ast
+    }
+}
+impl<T: Literal, V> Assignable<T> for Expr<Any, V> {}
+impl<T: Literal, C, V> Operand<T> for Prop<Any, C, V> {
+    fn into_ast(self) -> Ast {
+        self.trail.to_ast()
+    }
+}
+impl<T: Literal, V> Operand<Any> for Expr<T, V> {
+    fn into_ast(self) -> Ast {
+        self.ast
+    }
+}
+impl<T: Literal, V> Assignable<Any> for Expr<T, V> {}
+impl<T: Literal, C, V> Operand<Any> for Prop<T, C, V> {
+    fn into_ast(self) -> Ast {
+        self.trail.to_ast()
+    }
+}
+
+impl<K: Kind, V> OneValue<K> for Expr<K, V> where Self: Operand<K> {}
+impl<K: Kind, C: Single, V> OneValue<K> for Prop<K, C, V> where Self: Operand<K> {}
+impl<T: Literal, V> OneValue<T> for Expr<Any, V> {}
+impl<T: Literal, C: Single, V> OneValue<T> for Prop<Any, C, V> {}
+
 impl<K: Kind, V> Typed for Expr<K, V> {
     type Kind = K;
     fn sealed(_: Seal) {}
@@ -449,6 +505,26 @@ impl Typed for Count {
 /// An operator or a function on a value and another one.
 pub(crate) fn beside<K>(name: &'static str, value: Ast, other: impl Operand<K>) -> Ast {
     Ast::call(name, [value, other.into_ast()])
+}
+
+/// Whether two values are the same, as the kind of the values has it.
+pub(crate) fn same<K: Kind>(value: Ast, other: impl Operand<K>) -> Ast {
+    match K::equality() {
+        Some((extension, function)) => extension.call_ast(function, [value, other.into_ast()]),
+        None => beside("=", value, other),
+    }
+}
+
+/// A comparison that is about the text of a literal, where the kind of the values has one of its own.
+pub(crate) fn plain<K: Kind>(method: &str, call: Ast) -> Ast {
+    match K::equality() {
+        Some((extension, function)) => Ast::Invalid(format!(
+            "{method} compares the texts of the literals, and '{}.{function}' says which of these values are the \
+             same. Combine equals() instead: `!x.equals(a)`, `x.equals(a) | x.equals(b)`.",
+            extension.name()
+        )),
+        None => call,
+    }
 }
 
 fn regex_call(name: &'static str, mut args: Vec<Ast>, flags: &str) -> Ast {
@@ -487,13 +563,13 @@ macro_rules! literal_methods {
     ($kind:ty) => {
         methods! {
             /// `=`
-            equals(value: impl Operand<$kind>) -> Bool = |x| beside("=", x, value);
+            equals(value: impl Operand<$kind>) -> Bool = |x| same::<$kind>(x, value);
             /// `!=`
-            not_equals(value: impl Operand<$kind>) -> Bool = |x| beside("!=", x, value);
+            not_equals(value: impl Operand<$kind>) -> Bool = |x| plain::<$kind>("not_equals()", beside("!=", x, value));
             /// One of these values.
-            one_of(values: impl Operands<$kind>) -> Bool = |x| membership("in", x, values);
+            one_of(values: impl Operands<$kind>) -> Bool = |x| plain::<$kind>("one_of()", membership("in", x, values));
             /// None of these values.
-            not_one_of(values: impl Operands<$kind>) -> Bool = |x| membership("not-in", x, values);
+            not_one_of(values: impl Operands<$kind>) -> Bool = |x| plain::<$kind>("not_one_of()", membership("not-in", x, values));
             /// There is a value.
             is_defined() -> Bool = |x| Ast::call("BOUND", [x]);
             /// There is no value.
@@ -712,6 +788,8 @@ mod inherent {
         [C: Single, V] Prop<Bool, C, V> => Bool { logic }
         [V] Expr<Moment, V> => Moment { ordered moment }
         [C: Single, V] Prop<Moment, C, V> => Moment { ordered moment }
+        [T: Literal, V] Expr<T, V> => T {}
+        [T: Literal, C: Single, V] Prop<T, C, V> => T {}
         [V] Expr<Any, V> => Any { ordered text number moment logic }
         [C: Single, V] Prop<Any, C, V> => Any { ordered text number moment logic }
     }

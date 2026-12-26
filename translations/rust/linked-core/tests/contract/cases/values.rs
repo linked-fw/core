@@ -1,4 +1,4 @@
-use linked_core::prelude::*;
+use linked_core::{prelude::*, TypedLiteral};
 
 use super::{day, entity, time};
 use crate::shapes::*;
@@ -53,4 +53,22 @@ pub fn values_dates(t: &mut Feature) {
 pub fn values_booleans(t: &mut Feature) {
     t.case("true", Person::create(|p| p.is_real_person().set(true)));
     t.case("false", Person::create(|p| p.is_real_person().set(false)));
+}
+
+pub fn values_typed_literals(t: &mut Feature) {
+    const CODE: &str = "https://example.org/field/code";
+    let code = || TypedLiteral::new("A-1", CODE);
+    t.case("equals", Topic::select(|t| t.name()).where_(|t| t.name().equals(code())));
+    t.case("not-equals", Topic::select(|t| t.name()).where_(|t| t.name().not_equals(code())));
+    t.case("one-of", Topic::select(|t| t.name()).where_(|t| t.name().one_of((code(), "x"))));
+    t.case("argument", Topic::select(|t| t.name().default_to(code()).named("x")));
+    let with = |code: TypedLiteral| Booking::select(|b| b.name()).where_(|b| b.code().equals(code));
+    t.case("empty", with(TypedLiteral::new("", CODE)));
+    t.case("create", Booking::create(|b| (b.name().set("Hall"), b.code().set(code()))));
+    t.case("create-with-id", Booking::create(|b| b.code().set(code())).with_id(entity("b2")));
+    t.case("fields", Booking::select(|b| (b.name(), b.code())));
+    t.case("update", Booking::update(|b| b.code().set(code())).for_(entity("b1")));
+    t.case("list", Article::update(|a| a.keywords().set((code(), "b"))).for_(entity("a1")));
+    t.case("no-datatype", with(TypedLiteral::new("A-1", "")));
+    t.case("other-datatype", Article::update(|a| a.title().set(code())).for_(entity("a1")));
 }

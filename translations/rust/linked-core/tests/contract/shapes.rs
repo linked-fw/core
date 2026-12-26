@@ -4,7 +4,11 @@
 use linked_core::ontologies::{shacl, xsd};
 use linked_core::path::{alt, inv, one_or_more, zero_or_more, zero_or_one};
 use linked_core::prelude::*;
-use linked_core::{iri, Anything, Date, DateTime, Iri, List, Package, Resource};
+use linked_core::{iri, Anything, Date, DateTime, Iri, List, Package, Resource, TypedLiteral};
+
+#[path = "../support/span.rs"]
+mod span;
+pub use span::*;
 
 pub const CORE: Package = Package::new("@_linked/core");
 pub const FIELD_NOTES: Package = Package::new("@example/Field_Notes");
@@ -279,11 +283,11 @@ pub struct Booking {
     #[property(path = field("name"), node_kind = shacl::Literal)]
     name: Option<Anything>,
     #[property(path = field("during"), datatype = field("span"))]
-    during: Option<String>,
+    during: Option<Span>,
     #[property(path = field("break"), datatype = field("span"))]
-    breaks: Vec<String>,
+    breaks: Vec<Span>,
     #[property(path = field("bookingCode"), datatype = field("code"))]
-    code: Option<String>,
+    code: Option<TypedLiteral>,
 }
 
 #[derive(Shape)]

@@ -359,12 +359,14 @@ error[E0277]: `Option<&str>` is not a `linked_core::expr::kind::Text` value
    = help: the trait `Operand<linked_core::expr::kind::Text>` is not implemented for `Option<&str>`
    = note: text takes `&str` and `String`, numbers take integers and floats, dates take `DateTime` and `Date`, and a node takes an `Iri` (`iri("https://…")`) or a `Context`, never a plain string
    = help: the following other types implement trait `Operand<K>`:
+             &TypedLiteral
              &std::string::String
              &str
              Expr<linked_core::expr::kind::Any, V>
              Expr<linked_core::expr::kind::Text, V>
              Prop<linked_core::expr::kind::Any, C, V>
              Prop<linked_core::expr::kind::Text, C, V>
+             TypedLiteral
              std::string::String
 note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind::Text, C, V>>::contains`
   --> src/expr.rs
@@ -393,17 +395,19 @@ error[E0277]: `Option<std::string::String>` is not a `linked_core::expr::kind::T
    = help: the trait `Operand<linked_core::expr::kind::Text>` is not implemented for `Option<std::string::String>`
    = note: text takes `&str` and `String`, numbers take integers and floats, dates take `DateTime` and `Date`, and a node takes an `Iri` (`iri("https://…")`) or a `Context`, never a plain string
    = help: the following other types implement trait `Operand<K>`:
+             &TypedLiteral
              &std::string::String
              &str
              Expr<linked_core::expr::kind::Any, V>
              Expr<linked_core::expr::kind::Text, V>
              Prop<linked_core::expr::kind::Any, C, V>
              Prop<linked_core::expr::kind::Text, C, V>
+             TypedLiteral
              std::string::String
 note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind::Text, C, V>>::equals`
   --> src/expr.rs
    |
-   |               equals(value: impl Operand<$kind>) -> Bool = |x| beside("=", x, value);
+   |               equals(value: impl Operand<$kind>) -> Bool = |x| same::<$kind>(x, value);
    |                                  ^^^^^^^^^^^^^^ required by this bound in `expr::inherent::<impl Prop<Text, C, V>>::equals`
 ...
    | /     all_methods! {
@@ -439,7 +443,7 @@ error[E0277]: `{integer}` is not a `linked_core::expr::kind::Text` value
 note: required by a bound in `expr::inherent::<impl Prop<linked_core::expr::kind::Text, C, V>>::equals`
   --> src/expr.rs
    |
-   |               equals(value: impl Operand<$kind>) -> Bool = |x| beside("=", x, value);
+   |               equals(value: impl Operand<$kind>) -> Bool = |x| same::<$kind>(x, value);
    |                                  ^^^^^^^^^^^^^^ required by this bound in `expr::inherent::<impl Prop<Text, C, V>>::equals`
 ...
    | /     all_methods! {
