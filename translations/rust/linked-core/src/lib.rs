@@ -115,7 +115,7 @@ pub use dynamic::Dynamic;
 pub use error::{Error, ErrorKind};
 pub use expr::Expr;
 pub use field_type::{FieldType, List, ListMember, ValueType};
-pub use fieldset::{nested, FieldItem, FieldItems, FieldSet, Nested};
+pub use fieldset::{nested, shared, FieldItem, FieldItems, FieldSet, Nested, Shared};
 pub use graph::{GraphResult, GraphShape};
 pub use graph_records::MovedGraph;
 pub use group::GroupedSelect;

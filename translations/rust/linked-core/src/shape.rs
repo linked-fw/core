@@ -83,7 +83,9 @@ pub trait Queries: Shape {
     /// let idle = Person::select(|p| p.name()).where_(|p| Article::match_(|a| a.author().equals(&p)).none_exist());
     /// # query.to_json().unwrap(); idle.to_json().unwrap();
     /// ```
-    fn match_<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Self::Fields<Self, Many> {
+    fn match_<T: Condition>(
+        condition: impl FnOnce(Self::Fields<Self, One>) -> T,
+    ) -> Self::Fields<Self, Many> {
         Node::<Self, Many>::new(Trail::every(Self::shape())).where_(condition)
     }
 

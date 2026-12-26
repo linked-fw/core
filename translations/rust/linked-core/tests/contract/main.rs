@@ -40,6 +40,7 @@ suite::features! {
     "select.nested-paging" => select::select_nested_paging;
     "select.cast" => select::select_cast;
     "select.type" => select::select_type;
+    "select.shared-nodes" => select::select_shared_nodes;
     "select.match" => select::select_match;
     "select.preload" => select::select_preload;
     "select.target" => select::select_target;

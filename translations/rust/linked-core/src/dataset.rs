@@ -219,6 +219,8 @@ features! {
     TriplesPattern "triplesPattern";
     /// An ask. Without it an ask with a shape is sent as a select of one node.
     Ask "ask";
+    /// Paths that end at the same node.
+    SharedNodes "sharedNodes";
     /// A read of triples.
     Triples "triples";
     /// A question which terms occur in triples.

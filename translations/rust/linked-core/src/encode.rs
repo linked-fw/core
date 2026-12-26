@@ -390,6 +390,9 @@ impl Encoder {
             out.put("aggregation", Json::string("count"));
         }
         out.put_some("customKey", name);
+        if !counted {
+            out.put_some("sharedAs", trail.shared.as_ref().map(Json::string));
+        }
         if let Some(filter) = &trail.filter {
             let members = trail.path.get(filter.index).and_then(|property| property.value_shape());
             self.path_filter(filter, members, &mut out);
@@ -588,9 +591,18 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
     let mut out = envelope();
     out.put("shape", Json::string(data.shape.id()));
     let mut requires = data.aggregates();
+    requires.extend(data.shared_name().map(|_| "sharedNodes"));
     let early = !requires.is_empty();
     if grouping.is_some() {
+        // Here core puts the shared nodes in front, and not after `min` and `max`.
+        let shared = requires.iter().position(|name| *name == "sharedNodes");
+        if let Some(shared) = shared {
+            requires.remove(shared);
+        }
         requires.insert(0, "groupBy");
+        if shared.is_some() {
+            requires.insert(0, "sharedNodes");
+        }
     }
     let operation = |out: &mut Object| {
         out.put("op", Json::string("select"));
@@ -644,6 +656,12 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
 /// A count or an ask: the select without what it selects, sorts and pages by.
 pub(crate) fn answer(data: &SelectData, op: &str, named: bool) -> Result<Json> {
     let mut encoder = start(data)?;
+    if let Some(name) = data.shared_name() {
+        encoder.problem(format!(
+            "This select has paths that end at one node (shared_as(\"{name}\")), which a count or an ask cannot \
+             hold. Compare them in its where_() instead."
+        ));
+    }
     let mut out = envelope();
     out.put("op", Json::string(op));
     if named {

@@ -16,7 +16,7 @@ use crate::meta::{PropertyMeta, ShapeMeta};
 use crate::registry;
 use crate::seal::Seal;
 use crate::selection::{every_property, sub_select_too_deep, Card, Selection, SubSelect};
-use crate::shape::{Handle, Shape};
+use crate::shape::{AsNode, Handle, Shape};
 
 /// Exactly one value: the node itself, or a property that its shape requires.
 #[derive(Clone, Copy, Debug)]
@@ -106,6 +106,8 @@ pub struct Trail {
     /// Where other shapes are looked up; without one, in the registry.
     pub(crate) catalog: Option<&'static Catalog>,
     pub(crate) filter: Option<Arc<PathFilter>>,
+    /// The name of the node or value it ends at, which other paths of the select share.
+    pub(crate) shared: Option<String>,
     pub(crate) problem: Option<String>,
 }
 
@@ -123,6 +125,7 @@ impl Trail {
             shape,
             catalog: shape.catalog(),
             filter: None,
+            shared: None,
             problem: None,
         }
     }
@@ -151,7 +154,38 @@ impl Trail {
         let mut next = self.clone();
         next.path.push(property);
         next.shape = shape;
+        if let Some(name) = next.shared.take() {
+            return next.fail(format!(
+                "shared_as(\"{name}\") names the end of a path, and this one goes on from it. Select the named path \
+                 itself, with select() for its fields: `p.friends().shared_as(\"x\").select(|f| f.name())`."
+            ));
+        }
         next
+    }
+
+    pub(crate) fn shared_as(&self, name: String) -> Self {
+        let trail = self.clone();
+        if name.is_empty() {
+            return trail
+                .fail("shared_as() needs a name: the paths of a select with one name end at the same node.");
+        }
+        if trail.path.is_empty() {
+            return trail.fail(format!(
+                "shared_as(\"{name}\") names the end of a path, and the node of the query itself is none."
+            ));
+        }
+        Trail { shared: Some(name), ..trail }
+    }
+
+    fn shared_with(&self, other: &Trail) -> Self {
+        match (&other.problem, &other.shared) {
+            (Some(problem), _) => self.clone().fail(problem.clone()),
+            (None, Some(name)) => self.shared_as(name.clone()),
+            (None, None) => self.clone().fail(
+                "shared_with() needs a path with a name: `let hobby = p.best_friend().hobby().shared_as(\"hobby\")`, \
+                 then `p.hobby().shared_with(&hobby)`.",
+            ),
+        }
     }
 
     pub(crate) fn fail(mut self, problem: impl Into<String>) -> Self {
@@ -289,6 +323,35 @@ impl<K: Kind, C, V> Prop<K, C, V> {
 
     pub(crate) fn as_ast(&self) -> Ast {
         self.trail.to_ast()
+    }
+
+    /// Names the value that this path ends at. A select answers only rows in which all paths with one
+    /// name have a value in common:
+    ///
+    /// ```
+    /// # use linked_core::prelude::*;
+    /// # #[derive(Shape)]
+    /// # struct Person {
+    /// #     #[property(path = "https://example.org/name")] name: Option<String>,
+    /// #     #[property(path = "https://example.org/hobby")] hobby: Option<String>,
+    /// #     #[property(path = "https://example.org/friends")] friends: Vec<Person>,
+    /// # }
+    /// // People who have the hobby of a friend.
+    /// let query = Person::select(|p| {
+    ///     let hobby = p.hobby().shared_as("hobby");
+    ///     (p.name(), p.friends().hobby().shared_with(&hobby), hobby)
+    /// });
+    /// # query.to_json().unwrap();
+    /// ```
+    ///
+    /// The names hold in the whole select, sub-selects included. In a condition a name says nothing.
+    pub fn shared_as(&self, name: impl Into<String>) -> Self {
+        Prop::new(self.trail.shared_as(name.into()))
+    }
+
+    /// Gives this path the name that another one [has](Self::shared_as).
+    pub fn shared_with<D, W>(&self, other: &Prop<K, D, W>) -> Self {
+        Prop::new(self.trail.shared_with(&other.trail))
     }
 }
 
@@ -472,6 +535,17 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
         let mut trail = self.trail.clone();
         trail.shape = T::shape();
         Handle::wrap(Node::new(trail))
+    }
+
+    /// Names the node that this path ends at. A select answers only rows in which all paths with one
+    /// name have a node in common; see [`Prop::shared_as`].
+    pub fn shared_as(&self, name: impl Into<String>) -> S::Fields<S, C> {
+        Handle::wrap(Node::new(self.trail.shared_as(name.into())))
+    }
+
+    /// Gives this path the name that another one [has](Self::shared_as).
+    pub fn shared_with(&self, other: &impl AsNode) -> S::Fields<S, C> {
+        Handle::wrap(Node::new(self.trail.shared_with(&other.as_node().trail)))
     }
 
     /// Selects properties of the node: `p.friends().select(|f| (f.name(), f.hobby()))`.

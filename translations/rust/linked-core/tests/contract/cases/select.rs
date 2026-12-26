@@ -1,5 +1,5 @@
 use linked_core::ontologies::graphs;
-use linked_core::{fields, prelude::*, Dynamic, Field, Many, Select};
+use linked_core::{expr, fields, prelude::*, shared, Dynamic, Field, Many, Select};
 
 use super::entity;
 use crate::shapes::*;
@@ -787,4 +787,107 @@ pub fn select_match(t: &mut Feature) {
     );
     t.case("sort", Person::select(|p| p.name()).order_by(|p| articles(&p).title()));
     t.no_compile("outside", "nodes that match are a part of a query, and no query by themselves");
+}
+
+pub fn select_shared_nodes(t: &mut Feature) {
+    let texts = || {
+        Person::select(|p| {
+            (p.name(), p.best_friend().hobby().shared_as("hobby"), p.hobby().shared_as("hobby"))
+        })
+    };
+    t.case("texts", texts());
+    t.case(
+        "matches",
+        Person::select(|p| {
+            let hobby = p.best_friend().hobby().shared_as("hobby");
+            (p.name(), hobby.clone(), p.hobby().shared_with(&hobby))
+        }),
+    );
+    t.case(
+        "through-set",
+        Person::select(|p| (p.name(), p.friends().hobby().shared_as("hobby"), p.hobby().shared_as("hobby"))),
+    );
+    t.case(
+        "labels",
+        Person::query().select_fields((
+            "name",
+            shared("bestFriend.hobby", "hobby"),
+            shared("hobby", "hobby"),
+        )),
+    );
+    t.case(
+        "named",
+        Person::select(|p| {
+            fields! {
+                theirs: p.best_friend().hobby().shared_as("hobby"),
+                own: p.hobby().shared_as("hobby"),
+            }
+        }),
+    );
+    t.case(
+        "relations",
+        Person::select(|p| (p.friends().shared_as("mate"), p.best_friend().shared_as("mate"))),
+    );
+    t.case(
+        "subselect",
+        Person::select(|p| {
+            (p.friends().shared_as("mate").select(|f| f.name()), p.best_friend().shared_as("mate"))
+        }),
+    );
+    t.case(
+        "filtered",
+        Person::select(|p| {
+            let mate = p.friends().where_(|f| f.name().equals("Moa")).shared_as("mate");
+            (mate.clone(), p.best_friend().shared_with(&mate))
+        }),
+    );
+    t.case(
+        "nested",
+        Person::select(|p| {
+            (p.hobby().shared_as("hobby"), p.friends().select(|f| f.hobby().shared_as("hobby")))
+        }),
+    );
+    t.case(
+        "set",
+        Person::select(|p| (p.nick_names().shared_as("nick"), p.friends().name().shared_as("nick"))),
+    );
+    t.case("set-matches", Person::select(|p| (p.name().shared_as("nick"), p.nick_names().shared_as("nick"))));
+    t.case("one", Person::select(|p| (p.name(), p.hobby().shared_as("hobby"))));
+    t.case(
+        "with-min",
+        Person::select(|p| {
+            fields! {
+                a: p.hobby().shared_as("hobby"),
+                b: p.best_friend().hobby().shared_as("hobby"),
+                first: p.friends().name().min(),
+            }
+        }),
+    );
+    t.case(
+        "grouped",
+        Person::select(|p| {
+            fields! {
+                hobby: p.hobby().shared_as("hobby"),
+                mates: p.best_friend().hobby().shared_as("hobby"),
+                n: expr::count(),
+            }
+        })
+        .group_by(["hobby", "mates"]),
+    );
+    t.case(
+        "in-condition",
+        Person::select(|p| p.name()).where_(|p| p.hobby().shared_as("hobby").equals("Go")),
+    );
+    t.case(
+        "onwards",
+        Person::select(|p| (p.friends().shared_as("mate").name(), p.best_friend().shared_as("mate"))),
+    );
+    t.case("subject", Person::select(|p| (p.shared_as("me"), p.name())));
+    t.case("empty-name", Person::select(|p| p.hobby().shared_as("")));
+    t.case(
+        "matches-unnamed",
+        Person::select(|p| (p.hobby(), p.hobby().shared_with(&p.best_friend().hobby()))),
+    );
+    t.case("count", texts().count());
+    t.case("exists", texts().exists());
 }

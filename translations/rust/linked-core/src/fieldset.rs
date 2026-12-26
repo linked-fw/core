@@ -360,10 +360,32 @@ impl<T: FieldItems> FieldItem for Nested<'_, T> {
                 })),
                 None => None,
             };
+            let shared = trail.shared.clone();
             let path = base.iter().chain(&trail.path).copied().collect();
-            Ok(RawField::new(Item::Path(Trail { filter, ..Trail::by_name(path) })))
+            Ok(RawField::new(Item::Path(Trail { filter, shared, ..Trail::by_name(path) })))
         };
         fields.into_iter().map(nest).collect()
+    }
+}
+
+/// A path in a selection by name whose end has a name too. Made by [`shared`].
+#[derive(Clone, Copy, Debug)]
+pub struct Shared<'a> {
+    path: &'a str,
+    name: &'a str,
+}
+
+/// Names the node or value that a path ends at, in a selection by name, as
+/// [`shared_as`](crate::Prop::shared_as) does in a closure:
+/// `Person::query().select_fields([shared("bestFriend.hobby", "hobby"), shared("hobby", "hobby")])`.
+pub fn shared<'a>(path: &'a str, name: &'a str) -> Shared<'a> {
+    Shared { path, name }
+}
+
+impl FieldItem for Shared<'_> {
+    fn resolve_item(self, _: Seal, shape: &'static ShapeMeta) -> Result<Vec<RawField>, String> {
+        let trail = Trail::by_name(walk(shape, self.path)?).shared_as(self.name.to_owned());
+        Ok(vec![RawField::new(Item::Path(trail))])
     }
 }
 
@@ -377,7 +399,7 @@ macro_rules! items {
         }
     )*};
 }
-items!([] &str; [] String; [] &String; [T: FieldItems] Nested<'_, T>;);
+items!([] &str; [] String; [] &String; [] Shared<'_>; [T: FieldItems] Nested<'_, T>;);
 
 impl<R: Send + 'static> FieldItems for &FieldSet<R> {
     type Row = R;

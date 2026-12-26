@@ -1,4 +1,4 @@
-use linked_core::{nested, prelude::*, FieldSet};
+use linked_core::{nested, prelude::*, shared, FieldSet};
 
 use crate::shapes::*;
 use crate::suite::{Feature, Fields};
@@ -64,6 +64,10 @@ pub fn fieldset_compose(t: &mut Feature) {
     t.case(
         "merge-shapes",
         Fields(FieldSet::merge(&[labels(&["name"]), Topic::fields(|topic| topic.name()).untyped()])),
+    );
+    t.case(
+        "shared-nodes",
+        Fields(FieldSet::labels::<Person>([shared("bestFriend.hobby", "hobby"), shared("hobby", "hobby")])),
     );
     let upper = || Person::fields(|p| p.name().ucase().named("upper")).untyped();
     let lower = || Person::fields(|p| p.name().lcase().named("lower")).untyped();

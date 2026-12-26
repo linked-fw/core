@@ -114,7 +114,10 @@ impl RawField {
         let item = match self.item {
             Item::Path(trail) if is_outer(&trail, own) => {
                 let single = trail.path.iter().all(|property| !property.is_list() && property.is_single());
-                match single && trail.path.last().is_some_and(|property| is_literal(property)) {
+                match single
+                    && trail.shared.is_none()
+                    && trail.path.last().is_some_and(|property| is_literal(property))
+                {
                     true => Item::Outer(trail.unfiltered("a property of an outer node")),
                     false => Item::Path(refused(trail)),
                 }

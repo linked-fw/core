@@ -625,6 +625,18 @@ impl SelectData {
         self.is_of_nobody() || matches!(self.subject, Some(Subject::Context(_)))
     }
 
+    /// The name of a node that several paths end at.
+    pub fn shared_name(&self) -> Option<&str> {
+        fn first(fields: &[RawField]) -> Option<&str> {
+            fields.iter().find_map(|field| match &field.item {
+                Item::Path(trail) => trail.shared.as_deref(),
+                Item::Sub(trail, sub) => trail.shared.as_deref().or_else(|| first(sub.fields.as_deref()?)),
+                _ => None,
+            })
+        }
+        first(self.fields.as_deref().unwrap_or_default()).or_else(|| first(&self.preloads))
+    }
+
     /// Whether the wire must say that `min` or `max` is used, and which.
     pub fn aggregates(&self) -> Vec<&'static str> {
         fn uses(fields: &[RawField], name: &str) -> bool {
