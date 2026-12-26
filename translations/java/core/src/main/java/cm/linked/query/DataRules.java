@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.TypedLiteral;
 import cm.linked.ontology.Xsd;
 import cm.linked.query.InvalidDataException.Problem;
 import cm.linked.shape.NodeKind;
@@ -225,7 +226,7 @@ final class DataRules {
                             + "description of one.");
         } else if (!(value instanceof Ref) && property.datatype() != null && !fitsDatatype(property, value)) {
             report(at, label + "takes " + expected(property.datatype()) + "; got " + describe(value) + ".");
-        } else if (property.isText() && !(value instanceof String)) {
+        } else if (property.isText() && !(value instanceof String) && !(value instanceof TypedLiteral)) {
             report(at, label + "takes a string; got " + describe(value) + ".");
         } else {
             checkLimits(property, value, label, at);
@@ -343,6 +344,8 @@ final class DataRules {
             return Json.write(text);
         } else if (value instanceof Number || value instanceof Boolean) {
             return value.toString();
+        } else if (value instanceof TypedLiteral literal) {
+            return "a literal of the datatype " + literal.datatype();
         }
         return value instanceof Temporal ? "a date" : "a " + value.getClass().getSimpleName();
     }

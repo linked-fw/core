@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.TypedLiteral;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.DebugText;
@@ -121,6 +122,8 @@ public abstract class NodeData<D extends NodeData<D>> implements NodeValue {
     private static Object constant(Object value) {
         if (value instanceof String text) {
             return DebugText.value(text);
+        } else if (value instanceof TypedLiteral literal) {
+            return Terms.plain(literal);
         }
         return value instanceof Number number ? Checks.fixed(number) : Ids.plain(value);
     }

@@ -2,6 +2,7 @@ package cm.linked.wire;
 
 import cm.linked.Contract;
 import cm.linked.Ref;
+import cm.linked.TypedLiteral;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.MutationModel.Data;
@@ -396,6 +397,9 @@ public final class Encoder {
      */
     private static Object value(Term term, Scope scope) {
         if (term instanceof Term.Value plain) {
+            if (plain.value() instanceof TypedLiteral literal) {
+                return object("@value", literal.text(), "@type", literal.datatype());
+            }
             return plain.value() instanceof Instant instant ? object("@date", date(instant)) : plain.value();
         } else if (term instanceof Term.Node node) {
             return object("@id", node.id());

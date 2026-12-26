@@ -3,6 +3,7 @@ package cm.linked.processor;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
@@ -16,7 +17,7 @@ import javax.lang.model.type.WildcardType;
  *
  * @param kind the kind of one value
  * @param many how many values there are
- * @param javaType the Java type of one value, for dates
+ * @param javaType the Java type of one value, for dates and typed literals
  * @param datatype the datatype that follows from the type, or {@code null}
  * @param shape the shape interface of the values, or {@code null} when it is unknown
  */
@@ -28,6 +29,8 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
         NUMBER,
         BOOLEAN,
         DATE,
+        /** Literals of a datatype of their own. */
+        TYPED,
         NODE,
         /** Literals of any type. */
         LITERAL,
@@ -42,6 +45,7 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
         LIST
     }
 
+    private static final String TYPED_LITERAL = "cm.linked.TypedLiteral";
     static final String SHAPE = "cm.linked.shape.Shape";
     private static final String XSD = "http://www.w3.org/2001/XMLSchema#";
 
@@ -172,6 +176,12 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
             if (Annotations.find(element, Annotations.LINKED_SHAPE) != null) {
                 return new ValueType(Kind.NODE, Many.ONE, null, null, element);
             }
+            if (isTypedLiteral(element)) {
+                if (!element.getTypeParameters().isEmpty()) {
+                    throw new DeclarationException(method, name + " has type parameters, which a literal cannot have.");
+                }
+                return new ValueType(Kind.TYPED, Many.ONE, name, null, null);
+            }
             if (element.getKind() == ElementKind.ENUM) {
                 throw new DeclarationException(
                         method,
@@ -180,6 +190,17 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
             }
         }
         throw new DeclarationException(method, unsupported(name, member));
+    }
+
+    /** Whether a type is a literal of a datatype of its own, or extends one that is. */
+    private static boolean isTypedLiteral(TypeElement element) {
+        if (element.getQualifiedName().contentEquals(TYPED_LITERAL)) {
+            return true;
+        }
+        return Stream.concat(Stream.of(element.getSuperclass()), element.getInterfaces().stream())
+                .anyMatch(type -> type instanceof DeclaredType declared
+                        && declared.asElement() instanceof TypeElement parent
+                        && isTypedLiteral(parent));
     }
 
     /** Shape says nothing about a value, except in Shape itself, where it is a shape like any other. */
@@ -193,7 +214,7 @@ record ValueType(Kind kind, Many many, String javaType, String datatype, TypeEle
         if (hint == null) {
             hint = SETS.contains(name) || name.equals("java.util.List")
                     ? "A collection of collections has no meaning in a graph."
-                    : "Annotate it with @LinkedShape if it is a shape. Otherwise use String, a number, boolean, a date "
+                    : "Annotate it with @LinkedShape if it is a shape, or implement TypedLiteral. Otherwise use String, a number, boolean, a date "
                             + "of java.time, Object, or a Set or List of these.";
         }
         return "A property cannot " + (member ? "hold values of type " : "be of type ") + name + ". " + hint;

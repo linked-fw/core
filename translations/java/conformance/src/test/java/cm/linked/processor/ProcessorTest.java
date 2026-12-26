@@ -325,6 +325,10 @@ class ProcessorTest {
                     @LiteralProperty(path = "https://a.example/n", datatype = Xsd.integer) String a(); | not of the declared type
                     @LiteralProperty(path = "https://a.example/n", datatype = "xsd:string") String a(); | takes a full IRI
                     @LiteralProperty(path = "https://a.example/n", in = {"1", "x"}) Integer a();   | "x" is none
+                    @LiteralProperty(path = "https://a.example/n") cm.linked.TypedLiteral a();     | Say what the datatype of these values is
+                    @LiteralProperty(path = "https://a.example/n", datatype = Xsd.time) cm.linked.TypedLiteral a(); | not of the declared type
+                    @LiteralProperty(path = "https://a.example/n", datatype = "urn:d", in = "x") cm.linked.TypedLiteral a(); | in takes strings
+                    @ObjectProperty(path = "https://a.example/n", datatype = "urn:d") cm.linked.TypedLiteral a(); | use @LiteralProperty
                     @LiteralProperty(path = "https://a.example/n", pattern = "(") String a();      | pattern
                     @LiteralProperty(path = "https://a.example/n") Set<Thing> a();                | use @ObjectProperty
                     @ObjectProperty(path = "https://a.example/n") Set<String> a();                | use @LiteralProperty

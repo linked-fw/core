@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.TypedLiteral;
 import cm.linked.wire.Term;
 import java.util.stream.Stream;
 
@@ -63,6 +64,11 @@ public class AnyExpression extends Expression implements Operand<AnyExpression> 
                 Stream.of(Checks.given(values, "The values")).map(Terms::of).toList()));
     }
 
+    /** The value, or this one when there is none. */
+    public final AnyExpression defaultTo(Object fallback) {
+        return new AnyExpression(call("COALESCE", Terms.of(fallback)));
+    }
+
     /** The same expression, known to be a string. */
     public final StringExpression asString() {
         return new StringExpression(term());
@@ -79,6 +85,12 @@ public class AnyExpression extends Expression implements Operand<AnyExpression> 
      */
     public final BooleanExpression asBoolean() {
         return new BooleanExpression(term());
+    }
+
+    /** The same expression, known to be a literal of a datatype of its own. */
+    public final <T extends TypedLiteral> TypedExpression<T> asLiteral(Class<T> type) {
+        Checks.given(type, "The type");
+        return new TypedExpression<>(term());
     }
 
     /** The same expression, known to be a date with a time. */

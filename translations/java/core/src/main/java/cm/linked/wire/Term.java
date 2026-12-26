@@ -12,7 +12,7 @@ public sealed interface Term {
     /**
      * A plain value.
      *
-     * @param value a {@link String}, {@link Boolean}, {@link Number} or {@link java.time.Instant}
+     * @param value a {@link String}, {@link Boolean}, {@link Number}, {@link java.time.Instant} or {@link cm.linked.TypedLiteral}
      */
     record Value(Object value) implements Term {}
 

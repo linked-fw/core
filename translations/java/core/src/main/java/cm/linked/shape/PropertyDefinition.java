@@ -1,8 +1,10 @@
 package cm.linked.shape;
 
 import cm.linked.Ref;
+import cm.linked.TypedLiteral;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The metadata of one property of a shape. The generated model builds these; read them from {@link
@@ -561,19 +563,28 @@ public final class PropertyDefinition {
 
         /** The allowed values: strings, numbers, booleans and {@link Ref}s. */
         public Builder in(Object... values) {
-            this.in = List.of(values);
+            this.in = Stream.of(values).map(Builder::option).toList();
             return this;
+        }
+
+        private static Object option(Object value) {
+            if (value instanceof TypedLiteral) {
+                throw new IllegalArgumentException(
+                        "The allowed values, hasValue and defaultValue are strings, numbers, "
+                                + "booleans, dates and nodes; a literal of another datatype has no form there.");
+            }
+            return value;
         }
 
         /** A value that must be among the values. */
         public Builder hasValue(Object value) {
-            this.hasValue = value;
+            this.hasValue = option(value);
             return this;
         }
 
         /** The value to assume when there is none. */
         public Builder defaultValue(Object value) {
-            this.defaultValue = value;
+            this.defaultValue = option(value);
             return this;
         }
 

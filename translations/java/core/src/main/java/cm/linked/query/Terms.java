@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.TypedLiteral;
 import cm.linked.ontology.Xsd;
 import cm.linked.shape.NodeKind;
 import cm.linked.shape.PropertyDefinition;
@@ -41,10 +42,18 @@ final class Terms {
             return new Term.Value(value);
         } else if (value instanceof Number number) {
             return new Term.Value(Json.toDouble(Checks.fixed(number)));
+        } else if (value instanceof TypedLiteral literal) {
+            return new Term.Value(plain(literal));
         } else if (value instanceof Enum<?>) {
             throw new IllegalArgumentException("An enum is no value; give its name() or another string for it.");
         }
         return new Term.Value(instant(value));
+    }
+
+    /** What a literal says now, as a type of someone else can say something else later. */
+    static TypedLiteral plain(TypedLiteral literal) {
+        String text = literal.text();
+        return TypedLiteral.of(text == null ? null : DebugText.value(text), literal.datatype());
     }
 
     static Term of(NodeOperand node) {
@@ -168,8 +177,8 @@ final class Terms {
             instant = date.atStartOfDay(ZoneOffset.UTC).toInstant();
         } else {
             throw new IllegalArgumentException("A " + value.getClass().getName()
-                    + " is no value. Use a String, a Number, a Boolean, an Instant, an OffsetDateTime, a ZonedDateTime "
-                    + "or a LocalDate.");
+                    + " is no value. Use a String, a Number, a Boolean, an Instant, an OffsetDateTime, a ZonedDateTime, "
+                    + "a LocalDate or a TypedLiteral.");
         }
         return Encoder.checkDate(instant).truncatedTo(ChronoUnit.MILLIS);
     }

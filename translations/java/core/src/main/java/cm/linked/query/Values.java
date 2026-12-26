@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.TypedLiteral;
 import cm.linked.ontology.Xsd;
 import cm.linked.shape.Shape;
 import java.math.BigDecimal;
@@ -103,6 +104,8 @@ final class Values {
             converted = date(instant, type);
         } else if (value instanceof LocalDate day) {
             converted = date(day, type);
+        } else if (value instanceof TypedLiteral literal && type == String.class) {
+            converted = literal.text();
         }
         // A primitive type has no cast of its own, and the caller unboxes what it gets.
         if (converted == null || !BOXES.getOrDefault(type, type).isInstance(converted)) {

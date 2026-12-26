@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.TypedLiteral;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeCatalog;
 import cm.linked.shape.ShapeDefinition;
@@ -39,17 +40,17 @@ public final class DynamicShape {
                 .orElseThrow(() -> new IllegalArgumentException("No shape is registered as " + shapeId + ".")));
     }
 
-    private static String literal(ShapeDefinition shape, String label, boolean single) {
+    private static String literalOf(ShapeDefinition shape, String label, boolean single) {
         if (shape.property(label).isSingle() != single) {
             throw new IllegalArgumentException("'" + label + "' of " + shape.name() + " has "
                     + (single
                             ? "any number of values; use the method for several."
                             : "one value; use the method for one."));
         }
-        return literal(shape, label);
+        return literalOf(shape, label);
     }
 
-    private static String literal(ShapeDefinition shape, String label) {
+    private static String literalOf(ShapeDefinition shape, String label) {
         PropertyDefinition property = shape.property(label);
         if (property.list() || property.valueShape() != null || property.valueClass() != null) {
             throw new IllegalArgumentException("'" + label + "' of " + shape.name() + " is "
@@ -82,61 +83,73 @@ public final class DynamicShape {
         /** A property with one string. */
         @Override
         public StringPath string(String label) {
-            return super.string(literal(definition(), label, true));
+            return super.string(literalOf(definition(), label, true));
         }
 
         /** A property with strings. */
         @Override
         public StringSetPath strings(String label) {
-            return super.strings(literal(definition(), label, false));
+            return super.strings(literalOf(definition(), label, false));
         }
 
         /** A property with one number. */
         @Override
         public NumberPath number(String label) {
-            return super.number(literal(definition(), label, true));
+            return super.number(literalOf(definition(), label, true));
         }
 
         /** A property with numbers. */
         @Override
         public NumberSetPath numbers(String label) {
-            return super.numbers(literal(definition(), label, false));
+            return super.numbers(literalOf(definition(), label, false));
         }
 
         /** A property with one boolean. */
         @Override
         public BooleanPath bool(String label) {
-            return super.bool(literal(definition(), label, true));
+            return super.bool(literalOf(definition(), label, true));
         }
 
         /** A property with booleans. */
         @Override
         public BooleanSetPath bools(String label) {
-            return super.bools(literal(definition(), label, false));
+            return super.bools(literalOf(definition(), label, false));
         }
 
         /** A property with one date. */
         @Override
         public <T extends Temporal> DateTimePath<T> dateTime(String label) {
-            return super.dateTime(literal(definition(), label, true));
+            return super.dateTime(literalOf(definition(), label, true));
         }
 
         /** A property with dates. */
         @Override
         public <T extends Temporal> DateTimeSetPath<T> dateTimes(String label) {
-            return super.dateTimes(literal(definition(), label, false));
+            return super.dateTimes(literalOf(definition(), label, false));
+        }
+
+        /** A property with one literal of a datatype of its own. */
+        @Override
+        public <T extends TypedLiteral> TypedPath<T> literal(String label) {
+            return super.literal(literalOf(definition(), label, true));
+        }
+
+        /** A property with literals of a datatype of its own. */
+        @Override
+        public <T extends TypedLiteral> TypedSetPath<T> literals(String label) {
+            return super.literals(literalOf(definition(), label, false));
         }
 
         /** A property with one literal of any type. */
         @Override
         public AnyPath value(String label) {
-            return super.value(literal(definition(), label, true));
+            return super.value(literalOf(definition(), label, true));
         }
 
         /** A property with literals of any type. */
         @Override
         public AnySetPath values(String label) {
-            return super.values(literal(definition(), label, false));
+            return super.values(literalOf(definition(), label, false));
         }
 
         /** A property with an ordered list. */
@@ -185,31 +198,37 @@ public final class DynamicShape {
         /** The strings of the members. */
         @Override
         public StringSetPath strings(String label) {
-            return super.strings(literal(definition(), label));
+            return super.strings(literalOf(definition(), label));
         }
 
         /** The numbers of the members. */
         @Override
         public NumberSetPath numbers(String label) {
-            return super.numbers(literal(definition(), label));
+            return super.numbers(literalOf(definition(), label));
         }
 
         /** The booleans of the members. */
         @Override
         public BooleanSetPath bools(String label) {
-            return super.bools(literal(definition(), label));
+            return super.bools(literalOf(definition(), label));
         }
 
         /** The dates of the members. */
         @Override
         public <T extends Temporal> DateTimeSetPath<T> dateTimes(String label) {
-            return super.dateTimes(literal(definition(), label));
+            return super.dateTimes(literalOf(definition(), label));
+        }
+
+        /** The literals of the members, of a datatype of their own. */
+        @Override
+        public <T extends TypedLiteral> TypedSetPath<T> literals(String label) {
+            return super.literals(literalOf(definition(), label));
         }
 
         /** A property with literals of any type. */
         @Override
         public AnySetPath values(String label) {
-            return super.values(literal(definition(), label, false));
+            return super.values(literalOf(definition(), label, false));
         }
 
         /** The ordered lists of the members. */

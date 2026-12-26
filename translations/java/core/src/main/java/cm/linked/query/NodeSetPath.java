@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.TypedLiteral;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.Shape_;
 import cm.linked.wire.Depth;
@@ -184,6 +185,11 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     /** A date of each member. */
     protected <T extends Temporal> DateTimeSetPath<T> dateTimes(String label) {
         return new DateTimeSetPath<>(route.then(label));
+    }
+
+    /** A literal of each member, of a datatype of its own. */
+    protected <T extends TypedLiteral> TypedSetPath<T> literals(String label) {
+        return new TypedSetPath<>(route.then(label));
     }
 
     /** A property with literals of any type. */

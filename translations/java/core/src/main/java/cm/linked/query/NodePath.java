@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.TypedLiteral;
 import cm.linked.shape.Shape_;
 import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.Term;
@@ -175,9 +176,19 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item
         return new DateTimeSetPath<>(route.then(label));
     }
 
+    /** A property with one literal of a datatype of its own. */
+    protected <T extends TypedLiteral> TypedPath<T> literal(String label) {
+        return new TypedPath<>(route.then(label));
+    }
+
     /** A property with one literal of any type. */
     protected AnyPath value(String label) {
         return new AnyPath(route.then(label));
+    }
+
+    /** A property with literals of a datatype of its own. */
+    protected <T extends TypedLiteral> TypedSetPath<T> literals(String label) {
+        return new TypedSetPath<>(route.then(label));
     }
 
     /** A property with literals of any type. */

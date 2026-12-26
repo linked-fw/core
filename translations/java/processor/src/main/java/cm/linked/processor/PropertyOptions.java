@@ -2,6 +2,7 @@ package cm.linked.processor;
 
 import cm.linked.Iri;
 import cm.linked.Ref;
+import cm.linked.ontology.Rdf;
 import cm.linked.ontology.Xsd;
 import cm.linked.processor.PropertyModel.Option;
 import cm.linked.processor.ValueType.Kind;
@@ -74,6 +75,18 @@ final class PropertyOptions {
         if (datatype != null) {
             checkIri(method, "datatype", datatype);
             checkDatatype(datatype);
+        } else if (type.kind() == Kind.TYPED && type.many() != Many.LIST && inherited == null) {
+            throw new DeclarationException(
+                    method, "Say what the datatype of these values is: datatype = \"https://…\".");
+        }
+        if (type.kind() == Kind.TYPED) {
+            for (String option : List.of("in", "hasValue", "defaultValue")) {
+                if (given.given().containsKey(option)) {
+                    throw new DeclarationException(
+                            method,
+                            option + " takes strings, numbers, booleans, dates and nodes, and no such literal.");
+                }
+            }
         }
         for (String iri :
                 List.of("valueClass", "equals", "disjoint", "lessThan", "lessThanOrEquals", "sortBy", "group")) {
@@ -90,6 +103,7 @@ final class PropertyOptions {
                     case NUMBER -> !NO_NUMBERS.contains(datatype);
                     case BOOLEAN -> datatype.equals(Xsd.boolean_);
                     case DATE -> datatype.equals(Xsd.date) || datatype.equals(Xsd.dateTime);
+                    case TYPED -> !datatype.startsWith(Xsd.NAMESPACE) && !datatype.startsWith(Rdf.NAMESPACE);
                     case NODE -> false;
                     case ANY, LITERAL -> true;
                 };

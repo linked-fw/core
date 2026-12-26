@@ -3,7 +3,9 @@ package cm.linked.query;
 import cm.linked.Iri;
 import cm.linked.Prefix;
 import cm.linked.Ref;
+import cm.linked.TypedLiteral;
 import cm.linked.UnknownPrefixException;
+import cm.linked.ontology.Rdf;
 import cm.linked.ontology.Xsd;
 import cm.linked.wire.SelectModel;
 import java.math.BigDecimal;
@@ -182,7 +184,7 @@ final class Answers {
             return each(field, value, nodes.many(), one -> row(field, one, nodes.rows()));
         } else if (column instanceof Columns.Values values) {
             return each(field, value, values.many(), one -> {
-                boolean node = one instanceof Map<?, ?> entries && !entries.containsKey(DATE);
+                boolean node = one instanceof Map<?, ?> entries && !entries.containsKey(DATE) && !isTyped(entries);
                 return node
                         ? row(field, one, Columns.NODE)
                         : literal(field, one, values.property().datatype());
@@ -219,6 +221,8 @@ final class Answers {
             return Xsd.date.equals(datatype)
                     ? instant.atOffset(ZoneOffset.UTC).toLocalDate()
                     : dated(field, instant, datatype);
+        } else if (value instanceof Map<?, ?> typed && isTyped(typed) && (datatype == null || !isKnown(datatype))) {
+            return typed(field, typed);
         } else if (value instanceof Map || value instanceof List || value == null) {
             throw new AnswerException(field, "one value is needed, not " + kind(value) + ".");
         } else if (datatype == null) {
@@ -258,8 +262,35 @@ final class Answers {
                 }
                 throw misfit(field, value, "a text");
             default:
-                return value;
+                return value instanceof String text && isOther(datatype) ? TypedLiteral.of(text, datatype) : value;
         }
+    }
+
+    /** Whether an object of an answer is a literal with its datatype; it is written in two ways. */
+    private static boolean isTyped(Map<?, ?> value) {
+        return !value.containsKey("id")
+                && (value.containsKey("@value") || value.containsKey("lexical") && value.containsKey("datatype"));
+    }
+
+    private static TypedLiteral typed(String field, Map<?, ?> value) {
+        boolean marked = value.containsKey("@value");
+        if (value.get(marked ? "@value" : "lexical") instanceof String text
+                && value.get(marked ? "@type" : "datatype") instanceof String datatype
+                && !datatype.isEmpty()) {
+            return TypedLiteral.of(text, datatype);
+        }
+        throw new AnswerException(field, "a literal has a text and the IRI of its datatype.");
+    }
+
+    /** Whether the values of a datatype have a type of their own in Java. */
+    private static boolean isKnown(String datatype) {
+        return isNumber(datatype)
+                || Set.of(Xsd.boolean_, Xsd.date, Xsd.dateTime, Xsd.string).contains(datatype);
+    }
+
+    /** Whether a datatype is neither of XSD nor of RDF. The texts of those are given as they are. */
+    private static boolean isOther(String datatype) {
+        return !datatype.startsWith(Xsd.NAMESPACE) && !datatype.startsWith(Rdf.NAMESPACE);
     }
 
     private static Object dated(String field, Instant instant, String datatype) {

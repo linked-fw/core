@@ -2,6 +2,7 @@ package cm.linked.fixtures.notes;
 
 import static cm.linked.fixtures.notes.Field.NS;
 
+import cm.linked.TypedLiteral;
 import cm.linked.shape.LinkedShape;
 import cm.linked.shape.LiteralProperty;
 import cm.linked.shape.Shape;
@@ -15,11 +16,11 @@ public interface Booking extends Shape {
     String name();
 
     @LiteralProperty(path = NS + "during", datatype = NS + "span")
-    Object during();
+    TypedLiteral during();
 
     @LiteralProperty(path = NS + "break", datatype = NS + "span")
-    Set<Object> breaks();
+    Set<TypedLiteral> breaks();
 
     @LiteralProperty(path = NS + "bookingCode", datatype = NS + "code")
-    Object code();
+    TypedLiteral code();
 }

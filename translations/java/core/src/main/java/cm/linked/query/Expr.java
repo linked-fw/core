@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.TypedLiteral;
 import cm.linked.wire.PropertyPath;
 import cm.linked.wire.Term;
 import java.time.Instant;
@@ -42,7 +43,12 @@ public final class Expr {
         return new DateTimeExpression<>(Terms.of(value));
     }
 
-    /** These values as one string: strings, numbers, booleans, dates, node references and operands. */
+    /** A plain literal of a datatype of its own where an expression is needed. */
+    public static <T extends TypedLiteral> TypedExpression<T> val(T value) {
+        return new TypedExpression<>(Terms.of(value));
+    }
+
+    /** These values as one string: strings, numbers, booleans, dates, typed literals, node references and operands. */
     public static StringExpression concat(Object first, Object second, Object... more) {
         return new StringExpression(new Term.Call(
                 "CONCAT",
