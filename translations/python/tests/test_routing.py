@@ -42,7 +42,7 @@ STATES = {"rolledBack": "rolled_back"}
 
 
 class StoreError(LinkedError):
-    pass
+    outcome_unknown = False
 
 
 class Store(Dataset):
@@ -60,7 +60,9 @@ class Store(Dataset):
         if "unset" in call:  # this store has no node for the context
             raise UnresolvedContextError(call["unset"])
         if "fails" in call:
-            raise StoreError(call["fails"])
+            error = StoreError(call["fails"])
+            error.outcome_unknown = call.get("outcomeUnknown", False)
+            raise error
         return call.get("answer")
 
     def read_query(self, query: Query[Any]) -> Any:
@@ -113,8 +115,10 @@ class Play:
         with warnings.catch_warnings(record=True) as warned:
             warnings.simplefilter("always")
             if "error" in step:
-                with pytest.raises(ERRORS[step["error"]["name"]]):
+                with pytest.raises(ERRORS[step["error"]["name"]]) as raised:
                     action(step)
+                is_unknown = getattr(raised.value, "outcome_unknown", False)
+                assert is_unknown is step["error"].get("outcomeUnknown", False)
             else:
                 result = action(step)
                 if "value" in step:
@@ -126,8 +130,7 @@ class Play:
         assert not step.get("warnings") or warned
         if "state" in step:
             tx = self.transactions[step.get("in") or step["tx"]]
-            state = step.get("library", step["state"])
-            assert tx.state == STATES.get(state, state)
+            assert tx.state == STATES.get(step["state"], step["state"])
 
     def do_default(self, step: dict[str, Any]) -> None:
         LinkedStorage.set_default_dataset(self.stores.get(step["store"]))

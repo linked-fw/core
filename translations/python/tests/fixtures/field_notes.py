@@ -117,6 +117,15 @@ class PressReleaseShape(Article, name="PressRelease", target_class=field.PressRe
     legacy_id = disallowed()
 
 
+class Booking(Shape, target_class=field.Booking):
+    """Has datatypes that this library does not know."""
+
+    name: One[str] = literal_property(path=field.name)
+    during: One[Any] = literal_property(path=field.during, datatype=field.span)
+    breaks: Many[Any] = literal_property(path=field["break"], datatype=field.span)
+    code: One[Any] = literal_property(path=field.bookingCode, datatype=field.code)
+
+
 class Notice(Shape, target_class=field.Notice):
     blank: One[str] = literal_property(path=field.blank, pattern=r"^\s$")
     digits: One[str] = literal_property(path=field.digits, pattern=r"^\d+$")

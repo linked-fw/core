@@ -155,8 +155,6 @@ class Play:
         self.expected = self.filled(step.get("exchanges", []))
         if "error" in step:
             self.fails(self.filled(step["error"]), step)
-        elif step.get("library") in ("error", "unknown"):
-            self.fails({"name": "RemoteDatasetError"}, step)
         else:
             value = step.get("value")
             if value is None and not step["exchanges"] and step["query"] not in ONE_NODE:
@@ -185,8 +183,7 @@ class Play:
         # The same words, but for the name of the class before them.
         message = error.get("message", "").removeprefix("RemoteDataset: ")
         is_unknown = isinstance(found, DatasetError) and found.outcome_unknown
-        # What becomes of a commit is in the case, not in the error of the store.
-        assert is_unknown is (step.get("library") == "unknown")
+        assert is_unknown is step.get("outcomeUnknown", False)
         if "http" in message and "This dataset" not in message and "without a tr" not in message:
             assert str(found) == message + "; it may have been carried out" * is_unknown
         start = error.get("messageStart", "").removeprefix("RemoteDataset: ")
@@ -204,15 +201,15 @@ def test_store(case: str) -> None:
 
 
 COMMITS = [
-    (name, step["library"], step["exchanges"][0]["answer"])
+    (name, step["outcomeUnknown"], step["exchanges"][0]["answer"])
     for name, case in CASES.items()
     for step in case["steps"]
-    if step["call"] == "commit" and "library" in step
+    if step["call"] == "commit" and "outcomeUnknown" in step
 ]
 
 
-@pytest.mark.parametrize(("case", "state", "answer"), COMMITS)
-def test_what_is_known_after_a_commit(case: str, state: str, answer: Any) -> None:
+@pytest.mark.parametrize(("case", "is_unknown", "answer"), COMMITS)
+def test_what_is_known_after_a_commit(case: str, is_unknown: bool, answer: Any) -> None:
     with data_server() as server, routing(), warnings.catch_warnings():
         warnings.simplefilter("ignore")
         play = Play(server, CASES[case])
@@ -230,8 +227,8 @@ def test_what_is_known_after_a_commit(case: str, state: str, answer: Any) -> Non
         Person.create(name="Moa").exec(transaction)
         with pytest.raises(DatasetError) as raised:
             transaction.commit()
-        assert raised.value.outcome_unknown is (state == "unknown")
-        assert transaction.state == {"rolledBack": "rolled_back"}.get(state, state)
+        assert raised.value.outcome_unknown is is_unknown
+        assert transaction.state == ("unknown" if is_unknown else "rolled_back")
 
 
 COMMIT = {"method": "POST", "path": "", "headers": {}, "body": ""}

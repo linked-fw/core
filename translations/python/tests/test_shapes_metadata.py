@@ -21,7 +21,7 @@ OF_SHAPES: list[dict[str, Any]] = contract.read("shapes-layer.json")["shapes"]
 
 def declared() -> list[type[Shape]]:
     built_in = [shape for shape in linked.shapes() if is_built_in(shape)]
-    others = (path_node.PathNode, field_notes.Notice)
+    others = (path_node.PathNode, field_notes.Notice, field_notes.Booking)
     return [*built_in, *shapes_layer.ALL.values(), *others]
 
 

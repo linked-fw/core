@@ -275,8 +275,9 @@ def friends_of(member: Member) -> Member | None:
 A node that was read or created goes wherever its `Node` goes: in `for_()`, `exists()`, `delete()`,
 `equals()` and as a value.
 
-Beware: `for_all([])` is no restriction, as in core. It reads every node, so check for an empty list
-first.
+`for_all([])` is nobody: nothing is sent, and the result is `[]`. Only `for_all()` without a list is
+every node. A write to every node, `Person.update(...).for_all()` or `Person.delete_all()`, takes no
+list at all.
 
 ### Several paths, and paths of several steps
 
@@ -601,7 +602,7 @@ query.to_json()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://acme.example.org/shape/acme-office/Person",
   "fields": ["name", "knows.name"],
   "limit": 10,

@@ -99,7 +99,7 @@ def test_inherited_attributes_belong_to_the_subclass() -> None:
         .order_by(lambda p: p.title)
     )
     assert query.to_json().startswith(
-        '{"v":"1.10","shape":"https://linked.cm/shape/declarations/Novel"'
+        '{"v":"1.11","shape":"https://linked.cm/shape/declarations/Novel"'
     )
     assert Novel.__shape__.find("title") == Book.__shape__.find("title")
 

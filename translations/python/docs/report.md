@@ -102,7 +102,7 @@ from office.shapes import Person
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://acme.example.org/shape/acme-office/Person",
   "fields": ["name", "birthDate", "knows.name"],
   "where": {"knows.some": {"name": "Semmy"}},

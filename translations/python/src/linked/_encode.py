@@ -17,7 +17,7 @@ from .errors import LinkedError, QueryError, UnresolvedContextError, refuses_dee
 from .metadata import TYPES, PropertyInfo
 from .query_context import Context
 
-VERSION = "1.10"
+VERSION = "1.11"
 
 _Object = dict[str, Json]
 
@@ -265,7 +265,7 @@ def _target(query: m.SelectQuery, *, one: bool) -> _Object:
     result: _Object = {}
     if query.subject:
         result["subject"] = _id(query.subject)
-    if query.subjects:
+    if query.subjects is not None:
         result["subjects"] = [_known(node) for node in query.subjects]
     if one:
         result["one"] = True

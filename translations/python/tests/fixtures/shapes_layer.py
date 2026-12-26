@@ -160,6 +160,23 @@ class Reopened(Sealed, target_class=field.Reopened):
     stated: Many[str] = literal_property(max_length=4)
 
 
+class Dormant(Shape, target_class=field.Dormant):
+    """Has a property that is switched off, though it says what it needs."""
+
+    idle: Many[str] = literal_property(
+        path=field.idle,
+        min_count=1,
+        has_value="x",
+        equals=field.note,
+        max_length=9,
+        deactivated=True,
+    )
+
+
+class Awake(Dormant, target_class=field.Awake):
+    idle = disallowed()
+
+
 class Blank(Shape, target_class=field.Blank, description=""):
     defaults: Many[str] = literal_property(path=field.defaults, default_value="")
     has: Many[str] = literal_property(path=field.has, has_value="")
@@ -292,13 +309,13 @@ ALL: dict[str, type[Shape]] = {
         *(Topic, Section, Entry, Article, PressReleaseShape, Route, Part),
         *(SubTopic, IndexCard, Trail, Specimen, Crate),
         *(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank),
-        Translated,
-        NativeTypes,
+        *(Dormant, Awake, Translated, NativeTypes),
     )
 }
+APART = (Clash, Unsealed, HalfSealed, Restated, Dormant)
 #: The shapes that cases have one by one.
 SHAPES: tuple[type[Shape] | ShapeInfo, ...] = (
-    *(shape for shape in ALL.values() if shape not in (Clash, Unsealed, HalfSealed, Restated)),
+    *(shape for shape in ALL.values() if shape not in APART),
     Extended,
     Sparse,
 )
