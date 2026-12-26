@@ -29,7 +29,7 @@ use PHPUnit\Framework\TestCase;
  * @phpstan-import-type Answer from Server
  *
  * @phpstan-type Step array{
- *     call: string, query?: string, contexts?: array<string, string>, args?: list<string>, together?: int, supports: list<string>, value?: mixed, nothing?: bool, library?: string,
+ *     call: string, query?: string, contexts?: array<string, string>, args?: list<string>, together?: int, supports: list<string>, value?: mixed, nothing?: bool, outcomeUnknown?: bool,
  *     exchanges: list<array{request: array{method: string, path: string, headers: array<string, string>, body: string}, answer: Answer|array{status: int, body: string, cut: true}}>,
  *     error?: array{name: string, message?: string, messageStart?: string, url?: string, status?: int, code?: string, detail?: string, graph?: string},
  * }
@@ -46,7 +46,7 @@ final class StoreTest extends TestCase
     ];
 
     /** A list has `[]` where core answers `null` for a context without a value: here a list of rows is never null. */
-    private const NOTED = ['store.contexts/unset-where', 'store.contexts/unset-grouped'];
+    private const NEVER_NULL = ['store.contexts/unset-where', 'store.contexts/unset-grouped'];
 
     private static ?Server $server = null;
 
@@ -92,7 +92,7 @@ final class StoreTest extends TestCase
                     static fn(array|string $answer) => \is_array($answer) && isset($answer['cut']) ? ['status' => $answer['status'], 'body' => $answer['body'], 'length' => \strlen($answer['body']) + 10] : $answer,
                     array_column($step['exchanges'], 'answer'),
                 ));
-                if (\in_array($case['id'], self::NOTED, true)) {
+                if (\in_array($case['id'], self::NEVER_NULL, true)) {
                     self::assertNull($step['value'] ?? null);
                     $step['value'] = [];
                 }
@@ -126,12 +126,8 @@ final class StoreTest extends TestCase
             $value = $this->call($dataset, $step);
         } catch (LinkedException $error) {
         }
-        $library = $step['library'] ?? null;
-        self::assertSame($library === 'unknown', $error instanceof QueryException && $error->outcomeUnknown, (string) $error);
-        // What core takes for an answer and a library does not.
-        if ($library !== null && isset($step['nothing'])) {
-            self::assertInstanceOf(RemoteDatasetException::class, $error);
-        } elseif (isset($step['error'])) {
+        self::assertSame($step['outcomeUnknown'] ?? false, $error instanceof QueryException && $error->outcomeUnknown, (string) $error);
+        if (isset($step['error'])) {
             self::assertNotNull($error, 'Nothing was thrown.');
             self::assertSame(self::ERRORS[$step['error']['name']], $error::class, $error->getMessage());
             if ($error instanceof UnresolvedContextException) {

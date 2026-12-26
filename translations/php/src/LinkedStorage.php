@@ -116,7 +116,9 @@ final class LinkedStorage
     }
 
     /**
-     * Runs a function in a transaction: committed when it returns, rolled back when it throws.
+     * Runs a function in a transaction: committed when it returns, rolled back when it throws. The exception it
+     * ends with is that of the function, or of the commit. Only when it is not known whether something was kept, one of
+     * another kind than {@see QueryException} is the `getPrevious()` of one that says so with `$outcomeUnknown`.
      *
      * @template T
      *
@@ -137,16 +139,15 @@ final class LinkedStorage
             if ($transaction->state() === TransactionState::Open) {
                 $transaction->commit();
             } elseif ($transaction->failure() !== null) {
-                $failure = $transaction->failure();
-
                 throw new TransactionEndedException(
                     \sprintf('A query of the transaction failed, and the function returned as if it had not. The transaction %s.', $transaction->outcome()),
-                    previous: $failure,
-                    outcomeUnknown: $failure instanceof QueryException && $failure->outcomeUnknown && $transaction->state() !== TransactionState::RolledBack,
+                    previous: $transaction->failure(),
                 );
             }
 
             return $result;
+        } catch (\Throwable $error) {
+            throw $transaction->isUnclear() ? self::withUnknownOutcome($error) : $error;
         } finally {
             self::$running = array_values(array_filter(self::$running, static fn(array $running) => $running[0] !== $transaction));
             // After an exception, and also when it runs in a fiber that is dropped, where no `catch` is reached.
@@ -154,6 +155,18 @@ final class LinkedStorage
                 $transaction->rollback();
             }
         }
+    }
+
+    /** Whatever ended the function: what it wrote may be there, and the caller has to be able to tell. */
+    private static function withUnknownOutcome(\Throwable $error): \Throwable
+    {
+        if ($error instanceof QueryException) {
+            $error->settle(true);
+
+            return $error;
+        }
+
+        return new QueryException(\sprintf('%s. It ended the function of a transaction of which no clear answer came: what that wrote may have been kept all the same.', rtrim($error->getMessage(), '.') ?: $error::class), $error, outcomeUnknown: true);
     }
 
     /** A transaction is opened while the function of another runs. */

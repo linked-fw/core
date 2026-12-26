@@ -44,8 +44,14 @@ final class Transaction
     /** Whether it was ended by a rollback, whatever that could undo. */
     private bool $isRolledBack = false;
 
-    /** @var array<int, string> the datasets without transactions that it wrote to, or may have */
+    /** Whether its commit got no clear answer. */
+    private bool $isCommitUnclear = false;
+
+    /** @var array<int, string> the datasets without transactions that it wrote to */
     private array $kept = [];
+
+    /** @var array<int, string> for each write to such a dataset that has no clear answer, or none yet, the dataset */
+    private array $unclear = [];
 
     /** How many of its queries have no answer yet: with fibers there can be some when another part goes on. */
     private int $waiting = 0;
@@ -94,12 +100,20 @@ final class Transaction
             } catch (\Throwable $error) {
                 $this->failure = $error;
                 $isUnknown = $error instanceof QueryException && $error->outcomeUnknown;
+                $this->isCommitUnclear = $isUnknown;
                 $this->state = match (true) {
                     $committed !== [] || $this->kept !== [] => TransactionState::Failed,
                     $isUnknown => TransactionState::Unknown,
                     default => TransactionState::RolledBack,
                 };
-                $this->isRolledBack = $committed === [] && !$isUnknown;
+                $this->isRolledBack = $committed === [];
+                if ($isUnknown) {
+                    try {
+                        // When it has not committed, nothing stays open there. The answer proves nothing either way.
+                        $dataset->rollback($id);
+                    } catch (\Throwable) {
+                    }
+                }
                 $this->rollbackIn(\array_slice($open, \count($committed) + ($isUnknown ? 1 : 0)));
 
                 throw $committed === [] ? $error : new QueryException(\sprintf(
@@ -117,7 +131,8 @@ final class Transaction
     }
 
     /**
-     * Undoes everything, but for what was written to a dataset without transactions: the state is then `Failed`.
+     * Undoes everything, but for what was written to a dataset without transactions: the state is then `Failed`, or
+     * `Unknown` when it is not known whether it was written.
      * A second time does nothing, so a `catch` can always do it.
      */
     public function rollback(): void
@@ -139,11 +154,12 @@ final class Transaction
     {
         $this->refuseEnded('run a query in it');
         $query->refuseTransaction();
-        $isSettled = false;
+        $isSettled = $isDirect = false;
         ++$this->waiting;
         try {
             $dataset = LinkedStorage::datasetFor($query);
             $id = $this->reach($dataset);
+            $isDirect = $id === null;
             $answer = $id === null ? $this->sendAtOnce($dataset, $query) : Dispatch::to($dataset, $query->inTransaction($id));
             $isSettled = true;
 
@@ -154,6 +170,10 @@ final class Transaction
 
             throw $error;
         } catch (\Throwable $error) {
+            if ($error instanceof QueryException && $error->outcomeUnknown && !($isDirect && self::isWrite($query))) {
+                // It was a read, or it is rolled back: whatever became of it, nothing stays.
+                $error->settle(false);
+            }
             $this->failure ??= $error;
 
             throw $error;
@@ -170,27 +190,61 @@ final class Transaction
     /** To a dataset without transactions, which keeps what is written to it. */
     private function sendAtOnce(Dataset $dataset, Query $query): mixed
     {
-        $before = $this->kept;
-        if ($query instanceof Create || $query instanceof Update || $query instanceof Upsert || $query instanceof Delete) {
-            // Before it is sent, for a fiber that is dropped while it waits.
-            $this->kept[spl_object_id($dataset)] = Dispatch::nameOf($dataset);
-        }
-        try {
+        if (!self::isWrite($query)) {
             return Dispatch::to($dataset, $query);
+        }
+        // Before it is sent, for a fiber that is dropped while it waits.
+        $this->unclear[] = Dispatch::nameOf($dataset);
+        $write = array_key_last($this->unclear);
+        try {
+            $answer = Dispatch::to($dataset, $query);
         } catch (\Throwable $error) {
             if (!$error instanceof QueryException || !$error->outcomeUnknown) {
-                $this->kept = $before;
+                $this->hasLanded($write);
             }
 
             throw $error;
         }
+        $this->kept[spl_object_id($dataset)] = Dispatch::nameOf($dataset);
+        $this->hasLanded($write);
+
+        return $answer;
+    }
+
+    /** It is known what became of a write. Another part of the program may have ended the transaction meanwhile. */
+    private function hasLanded(int $write): void
+    {
+        unset($this->unclear[$write]);
+        if ($this->isRolledBack) {
+            $this->state = $this->stateWithoutCommit();
+        }
+    }
+
+    private static function isWrite(Query $query): bool
+    {
+        return $query instanceof Create || $query instanceof Update || $query instanceof Upsert || $query instanceof Delete;
+    }
+
+    /** @internal whether something of it may have been kept, for lack of a clear answer */
+    public function isUnclear(): bool
+    {
+        return $this->isCommitUnclear || $this->unclear !== [];
     }
 
     private function undo(): void
     {
         $this->isRolledBack = true;
-        $this->state = $this->kept === [] ? TransactionState::RolledBack : TransactionState::Failed;
+        $this->state = $this->stateWithoutCommit();
         $this->rollbackIn($this->open());
+    }
+
+    private function stateWithoutCommit(): TransactionState
+    {
+        return match (true) {
+            $this->kept !== [] => TransactionState::Failed,
+            $this->unclear !== [] => TransactionState::Unknown,
+            default => TransactionState::RolledBack,
+        };
     }
 
     /** The id of the transaction in a dataset, opened when this is the first query that goes there. */
@@ -264,6 +318,7 @@ final class Transaction
     {
         return match (true) {
             $this->kept !== [] => \sprintf('ended without a commit, and what it wrote to %s stays', implode(', ', $this->kept)),
+            $this->unclear !== [] => \sprintf('ended without a commit, and it is not known whether what it wrote to %s stays', implode(', ', array_unique($this->unclear))),
             $this->notRolledBack !== [] => \sprintf('ended without a commit, and %s did not confirm the rollback: it is undone there when it expires', implode(', ', $this->notRolledBack)),
             default => 'was rolled back',
         };
@@ -289,7 +344,7 @@ final class Transaction
             $this->state === TransactionState::Open => 'is open',
             $this->state === TransactionState::Committed => 'was committed',
             $this->state === TransactionState::Failed && !$this->isRolledBack => 'failed to commit in every dataset',
-            $this->state === TransactionState::Unknown => 'ended without an answer to its commit, so it is not known whether it was committed',
+            $this->isCommitUnclear => 'ended without an answer to its commit, so it is not known whether it was committed',
             $this->failure !== null => \sprintf('%s after a failure (%s)', $this->undone(), $this->failure->getMessage()),
             default => $this->undone(),
         };

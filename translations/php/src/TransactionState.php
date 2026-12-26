@@ -15,6 +15,9 @@ enum TransactionState: string
      * after it had written to a dataset without transactions.
      */
     case Failed = 'failed';
-    /** The commit was sent and not answered: what the transaction wrote is there, or it is not. */
+    /**
+     * No clear answer came to the commit, or to a write in a dataset without transactions: what it wrote is there,
+     * or it is not. Read the data again to know.
+     */
     case Unknown = 'unknown';
 }

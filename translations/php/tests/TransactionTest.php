@@ -187,10 +187,13 @@ final class TransactionTest extends TestCase
         }
 
         self::assertSame(TransactionState::Unknown, $transaction->state());
-        self::assertSame(['ping', 'beginTransaction', 'createQuery', 'commit'], array_map(static fn(array $request) => basename($request['path']), $server->requests()));
+        self::assertSame(['ping', 'beginTransaction', 'createQuery', 'commit', 'rollback'], array_map(static fn(array $request) => basename($request['path']), $server->requests()));
+        // So that a `catch` can always roll back.
+        $transaction->rollback();
+        self::assertSame(TransactionState::Unknown, $transaction->state());
         $this->expectException(TransactionEndedException::class);
         $this->expectExceptionMessage('not known whether it was committed');
-        $transaction->rollback();
+        $transaction->commit();
     }
 
     #[Test]

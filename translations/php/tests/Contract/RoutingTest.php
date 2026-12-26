@@ -6,6 +6,7 @@ namespace Linked\Tests\Contract;
 
 use Linked\Dataset;
 use Linked\Exception\GraphQueryException;
+use Linked\Exception\QueryException;
 use Linked\Exception\TransactionEndedException;
 use Linked\Exception\UnresolvedContextException;
 use Linked\Exception\ValidationException;
@@ -30,7 +31,7 @@ use PHPUnit\Framework\TestCase;
  * @phpstan-type Step array{
  *     do: string, store?: string|null, shapes?: list<string>, shape?: string, query?: string, to?: string, in?: string,
  *     tx?: string, steps?: list<mixed>, throws?: string, sent: list<array<string, mixed>>, value?: mixed,
- *     error?: array{name: string, message: string, code?: string, cause?: string}, warnings?: list<string>, state?: string, library?: string,
+ *     error?: array{name: string, message: string, code?: string, cause?: string, outcomeUnknown?: bool}, warnings?: list<string>, state?: string,
  * }
  */
 final class RoutingTest extends TestCase
@@ -43,6 +44,9 @@ final class RoutingTest extends TestCase
 
     /** @var list<string> */
     private array $warnings = [];
+
+    /** Whether the function of a transaction runs. */
+    private bool $isInside = false;
 
     private Exchanges $exchanges;
 
@@ -101,6 +105,7 @@ final class RoutingTest extends TestCase
 
         if (isset($step['error'])) {
             self::assertNotNull($error, 'Nothing was thrown: ' . $what);
+            self::assertSame($step['error']['outcomeUnknown'] ?? false, $error instanceof QueryException && $error->outcomeUnknown, $what);
             self::assertSame($step['error']['name'] === 'TransactionEndedError', $error instanceof TransactionEndedException, $what . $error);
             self::assertSame($step['error']['name'] === 'GraphQueryError', $error instanceof GraphQueryException, $what);
             self::assertSame($step['error']['code'] ?? null, $error instanceof GraphQueryException ? $error->errorCode : null, $what);
@@ -121,10 +126,13 @@ final class RoutingTest extends TestCase
             }
         }
         self::assertSame([], $this->exchanges->expected, 'Was not sent: ' . $what);
+        if ($step['do'] === 'send' && !isset($step['in']) && $this->isInside) {
+            // This library sees a query that runs beside the transaction around it.
+            self::assertStringContainsString('ran outside the transaction', array_shift($this->warnings) ?? '');
+        }
         self::assertCount(\count($step['warnings'] ?? []), $this->warnings, $what . implode("\n", $this->warnings));
         if (isset($step['state'])) {
-            // Where a write stays in a store without transactions, core says that it is rolled back; a library says that it failed.
-            self::assertSame($step['library'] ?? $step['state'], $this->transactions[$step['tx'] ?? $step['in'] ?? '']->state()->value, $what);
+            self::assertSame($step['state'], $this->transactions[$step['tx'] ?? $step['in'] ?? '']->state()->value, $what);
         }
         [$this->exchanges->expected, $this->warnings] = $before;
     }
@@ -150,10 +158,12 @@ final class RoutingTest extends TestCase
             'rollback' => self::nothing(static fn() => $transaction?->rollback()),
             'transaction' => LinkedStorage::transaction(function (Transaction $transaction) use ($step): string {
                 $this->transactions[$step['tx'] ?? ''] = $transaction;
+                $this->isInside = true;
                 foreach ($step['steps'] ?? [] as $inner) {
                     /** @var Step $inner */
                     $this->step($inner);
                 }
+                $this->isInside = false;
 
                 return isset($step['throws']) ? throw new \RuntimeException($step['throws']) : 'done';
             }),

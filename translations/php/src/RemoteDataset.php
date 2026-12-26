@@ -48,8 +48,6 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
     /** Statuses with which something between says that it got no answer from the server. */
     private const BETWEEN = [408, 502, 504, 524];
 
-    private const MAYBE_DONE = 'It may have been carried out all the same.';
-
     private const OF_THE_CONNECTION = ['host', 'content-length', 'transfer-encoding', 'connection', 'expect', 'te', 'trailer', 'upgrade'];
 
     /** Something shorter guards nothing, and is part of many words. */
@@ -242,20 +240,20 @@ final class RemoteDataset implements GraphDataset, TransactionDataset, \Stringab
                 $this->url,
                 $method,
                 self::hiding($secrets, $error->getMessage()),
-                $isUnknown ? '. ' . self::MAYBE_DONE : '',
+                $isUnknown ? QueryException::MAYBE_DONE : '',
             ), $this->url, 0, outcomeUnknown: $isUnknown);
         }
         [$answer, $problem] = self::decode($response->body);
         $code = \is_array($answer) && \is_string($answer['code'] ?? null) ? self::hiding($secrets, $answer['code']) : null;
         $detail = \is_array($answer) && \is_string($answer['error'] ?? null) ? self::hiding($secrets, $answer['error']) : null;
         // A failure without the words of the data server is that of something between, which may have passed the query on.
-        // 501 for a query on a whole graph says that there is no such method.
+        // 501 says that there is no such method, whoever says it.
         $isUnknown = $isWrite && match (true) {
             \in_array($response->status, self::BETWEEN, true), $response->status < 300 => true,
-            $response->status === 501 && $code === null => $method !== 'graphQuery',
+            $response->status === 501 => false,
             default => $response->status >= 500 && $detail === null,
         };
-        $maybeDone = $isUnknown ? '. ' . self::MAYBE_DONE : '';
+        $maybeDone = $isUnknown ? QueryException::MAYBE_DONE : '';
         if ($response->status >= 200 && $response->status < 300) {
             if ($problem === null) {
                 return $answer;
