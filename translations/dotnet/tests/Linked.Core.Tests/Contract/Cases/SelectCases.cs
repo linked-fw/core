@@ -51,6 +51,12 @@ internal static class SelectCases
 
     public static readonly Feature SelectSubselectCases = new("select.subselect")
     {
+        ["twice"] = () => Person.Select(p => new { Names = p.Friends.Select(f => new[] { f.Name }), Hobbies = p.Friends.Select(f => new[] { f.Hobby }) }),
+        ["twice-filtered"] = () => Person.Select(p => new
+        {
+            Players = p.Friends.Where(f => f.Hobby == "Chess").Select(f => new[] { f.Name }),
+            Others = p.Friends.Where(f => f.Hobby == "Jogging").Select(f => new[] { f.Name }),
+        }),
         ["one"] = () => Person.Select(p => p.Friends.Select(f => f.Name)),
         ["list"] = () => Person.Select(p => p.Friends.Select(f => new object?[] { f.Name, f.Hobby })),
         ["single-valued"] = () => Person.Select(p => p.BestFriend!.Select(f => new object?[] { f.Name, f.Hobby })),
@@ -167,6 +173,8 @@ internal static class SelectCases
 
     public static readonly Feature SelectCastCases = new("select.cast")
     {
+        ["same-shape"] = () => Person.Select(p => p.Name).Where(p => ((Person)p.BestFriend!).Name == "Moa"),
+        ["behind-set"] = () => Article.Select(a => a.Title).Where(a => a.Related.SelectMany(r => r.Topics).OfType<Topic>().Any(t => t.Name == "Birds")),
         ["set"] = () => Person.Select(p => p.Pets.OfType<Dog>().Each().GuardDogLevel),
         ["single"] = () => Person.Select(p => ((Dog)p.FirstPet!).GuardDogLevel),
         ["inherited-property"] = () => Person.Select(p => p.Pets.OfType<Dog>().Each().BestFriend),

@@ -9,7 +9,7 @@ internal sealed class Demo : IDisposable
 {
     private static readonly Dictionary<string, string> Answers = new()
     {
-        ["people/readQuery"] = """[{"id": "https://example.org/semmy", "name": "Semmy", "birthDate": {"__dt": "1990-05-01T00:00:00.000Z"}, "knows": [{"id": "https://example.org/moa", "name": "Moa"}, {"id": "https://example.org/quinn", "name": "Quinn"}]}]""",
+        ["people/readQuery"] = """[{"id": "https://example.org/semmy", "name": "Semmy", "birthDate": {"__dt": "1990-05-01T00:00:00.000Z"}, "friends": [{"id": "https://example.org/moa", "name": "Moa"}, {"id": "https://example.org/quinn", "name": "Quinn"}]}]""",
         ["people/createQuery"] = """{"id": "https://example.org/jinx", "name": "Jinx", "email": "jinx@example.org"}""",
         ["people/updateQuery"] = """{"id": "https://example.org/semmy"}""",
         ["billing/readQuery"] = """[{"id": "https://example.org/i1", "number": "2026-001", "lines": [{"id": "https://example.org/l1", "product": "Tea", "quantity": 3, "unitPrice": 2.5}]}]""",

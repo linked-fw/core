@@ -218,11 +218,9 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
                 AnswerReader.RequireValue(AnswerReader.Field(row, label, place), property, place.Field(label));
                 return Value(label);
             case PathTerm path:
-                // A filter turns the relation into a step core goes through, and the name of the field is lost.
-                var isStep = path.Filter is { } filter && filter.Segment == path.Segments.Length - 1;
-                return Collect(Follow(row, path, isStep ? null : NameInAnswer(selected.Name), place), One);
+                return Collect(Follow(row, path, NameInAnswer(selected.Name), place), One);
             case SubSelectTerm { Plan: { } plan } relation:
-                return Collect(Follow(row, relation.Path, null, place), (value, at) =>
+                return Collect(Follow(row, relation.Path, NameInAnswer(selected.Name), place), (value, at) =>
                     value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined) ? ReadRow(plan, value, at)
                         : ValueType.SetElement(type) is { } element ? AnswerReader.Collect([], type, element, at)
                         : null);

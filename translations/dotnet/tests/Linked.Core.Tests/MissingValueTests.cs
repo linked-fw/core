@@ -123,7 +123,7 @@ public class MissingValueTests
         }
 
         await Assert.ThrowsAsync<AnswerException>(
-            () => Loan.Select(l => new { Rows = l.Earlier.Select(e => new { e.Title, e.Days, e.By }) }).ExecAsync(new AnsweringDataset($$"""[{"id":"urn:l","earlier":[{{row}}]}]""")));
+            () => Loan.Select(l => new { Rows = l.Earlier.Select(e => new { e.Title, e.Days, e.By }) }).ExecAsync(new AnsweringDataset($$"""[{"id":"urn:l","rows":[{{row}}]}]""")));
     }
 
     [Theory]

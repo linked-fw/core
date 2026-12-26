@@ -64,8 +64,10 @@ public sealed class FieldSet : IFieldSource<Row>
         return new(shape, AllOf(shape, depth, [shape.Id]));
     }
 
-    /// <summary>The fields of several sets of one shape, each once.</summary>
-    /// <remarks>One computed field at most, and one filter per path: more cannot be told apart.</remarks>
+    /// <summary>
+    /// The fields of several sets of one shape, each once. Fields of one path that differ in a filter, their name or what they compute all
+    /// stay, and two sub-selects of one relation become one with the fields of both.
+    /// </summary>
     public static FieldSet Merge(params FieldSet[] sets)
     {
         ArgumentNullException.ThrowIfNull(sets);
@@ -77,39 +79,13 @@ public sealed class FieldSet : IFieldSource<Row>
     /// <summary>Also these fields, by label or dotted path. What is there already is not repeated.</summary>
     public FieldSet Add(params string[] labels) => Add(Of(Shape, labels));
 
-    /// <summary>Also the fields of another set of the same shape. What is there already is not repeated.</summary>
-    /// <remarks>One computed field at most, and one filter per path: more cannot be told apart.</remarks>
+    /// <summary>Also the fields of another set of the same shape. What is there already is not repeated, as in <see cref="Merge"/>.</summary>
     public FieldSet Add(FieldSet other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        if (!Shape.IsOrExtends(other.Shape))
-        {
-            throw new QueryException($"The fields of {other.Shape.Name} do not fit in a field set of {Shape.Name}.");
-        }
-
-        var fields = Fields.ToBuilder();
-        foreach (var field in other.Fields)
-        {
-            if (fields.FirstOrDefault(f => Identity(f) == Identity(field)) is not { } known)
-            {
-                fields.Add(field);
-            }
-            else if (PathOf(field) is null && Text(known) != Text(field))
-            {
-                // Core keeps the first and says nothing (SPEC section 19); so for a filter.
-                throw new QueryException($"Both sets have a computed field, {Text(known)} and {Text(field)}: put them in one FieldSet.For.");
-            }
-            else if ((HasFilter(known) || HasFilter(field)) && Text(known) != Text(field))
-            {
-                throw new QueryException($"Both sets have the field {Text(field)}, but not with the same filter. Keep one of them.");
-            }
-        }
-
-        return new(Shape, fields.ToImmutable());
-
-        static bool HasFilter(Field field) => PathOf(field) is { Filter: not null };
-
-        string Text(Field field) => QueryEncoder.FieldSet(Shape, [field]);
+        return Shape.IsOrExtends(other.Shape)
+            ? new(Shape, Combined([.. Fields, .. other.Fields], Shape))
+            : throw new QueryException($"The fields of {other.Shape.Name} do not fit in a field set of {Shape.Name}.");
     }
 
     /// <summary>Also these fields of a related node: <c>Under("bestFriend", "name", "hobby")</c>.</summary>
@@ -179,9 +155,40 @@ public sealed class FieldSet : IFieldSource<Row>
         _ => null,
     };
 
-    /// <summary>What makes two fields the same: their path, and whether it is counted. All computed fields are one.</summary>
-    private static (string? Path, bool IsSize) Identity(Field field) =>
-        PathOf(field) is { } path ? (path.Labels, field.Value is CallTerm) : (null, false);
+    /// <summary>Each field once, and of a relation that is selected twice the fields together.</summary>
+    private static ImmutableArray<Field> Combined(ImmutableArray<Field> fields, ShapeMetadata shape)
+    {
+        var combined = new List<Field>();
+        var places = new Dictionary<(string, string?), int>();
+        foreach (var field in fields)
+        {
+            var key = Identity(field);
+            if (places.TryAdd(key, combined.Count))
+            {
+                combined.Add(field);
+            }
+            else if (field.Value is SubSelectTerm more)
+            {
+                var known = combined[places[key]];
+                combined[places[key]] = known with { Value = known.Value is SubSelectTerm before ? Both(before, more, shape) : more };
+            }
+        }
+
+        return [.. combined];
+
+        // All of its JSON but the fields inside, and the shape these are of.
+        (string Json, string? Shape) Identity(Field field) => field.Value is SubSelectTerm relation
+            ? (QueryEncoder.FieldSet(shape, [field with { Value = relation.Path }]), relation.Shape.Id)
+            : (QueryEncoder.FieldSet(shape, [field]), (field.Value as PathTerm)?.Shape?.Id);
+    }
+
+    private static SubSelectTerm Both(SubSelectTerm one, SubSelectTerm other, ShapeMetadata shape) =>
+        Page(one, shape) != Page(other, shape) || one.IsPreload != other.IsPreload
+            ? throw new QueryException($"Both sets select '{one.Path.Labels}', with another order, page or way to load it. Give one of them a name: new {{ Latest = … }}.")
+            : one with { Fields = Combined([.. one.Fields ?? [], .. other.Fields ?? []], one.Shape), Plan = new LabelsPlan(one.Shape) };
+
+    private static string Page(SubSelectTerm relation, ShapeMetadata shape) =>
+        QueryEncoder.FieldSet(shape, [new Field(relation with { Fields = [] })]);
 
     private static bool EndsIn(Field field, string[] labels) => PathOf(field)?.Last is { } last && labels.Contains(last.Label);
 

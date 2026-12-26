@@ -126,6 +126,13 @@ internal static class ExpressionCases
         ["if-then-where"] = () => Person.Select(p => p.Name).Where(p => (p.Name == "Quinn" ? "quinn" : p.Hobby!.ToString()) == "quinn"),
         ["not"] = () => Person.Select(p => new { X = !(p.Name == "Moa") }),
         ["count"] = () => Person.Select(_ => new { N = Expr.Count() }),
+        ["concat-properties"] = () => Person.Select(p => new { X = Expr.Concat(p.Name, " ", p.Hobby) }),
+        ["first-defined-size"] = () => Person.Select(p => new { X = Expr.FirstDefined<int?>(p.Friends.Count, 0) }),
+        ["if-then-property"] = () => Person.Select(p => new { X = p.IsRealPerson!.Value ? p.Name : p.Hobby }),
+        ["not-property"] = () => Person.Select(p => p.Name).Where(p => !p.IsRealPerson!.Value),
+        ["computed-argument"] = () => Person.Select(p => new { X = p.Name!.ToUpper() + p.Hobby }),
+        ["computed-argument-size"] = () => Person.Select(p => p.Name).Where(p => p.Name!.Length > p.Friends.Count),
+        ["relation-argument"] = () => Person.Select(p => new { X = Expr.FirstDefined<Shape>(p.BestFriend, p.FirstPet) }),
         ["concat-one"] = () => Person.Select(p => new { X = Expr.Concat(p.Name!.ToString()) }),
         ["first-defined-one"] = () => Person.Select(p => new { X = Expr.FirstDefined(p.Name) }),
     };

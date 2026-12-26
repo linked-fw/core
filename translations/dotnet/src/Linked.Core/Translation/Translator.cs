@@ -534,10 +534,9 @@ internal sealed partial class Translator
             : throw Unsupported(binary, "a query calculates with numbers only.");
     }
 
-    /// <summary>A value to choose from. Core writes a relation in this place as an empty object (SPEC section 19).</summary>
+    /// <summary>A value to choose from.</summary>
     private Term Choice(Expression expression) => Translate(expression) switch
     {
-        PathTerm { IsNode: true } => throw Unsupported(expression, "a query cannot choose between nodes. Choose between their properties, or select both."),
         NothingTerm => throw Unsupported(expression, "a query cannot give null for a value. Give a constant, or select both values."),
         var term => term,
     };

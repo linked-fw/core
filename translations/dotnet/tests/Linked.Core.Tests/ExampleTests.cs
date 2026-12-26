@@ -23,7 +23,7 @@ public class ExampleTests
     public async Task The_example_runs()
     {
         await using var people = new TestServer(
-            """[{"id": "https://example.org/semmy", "name": "Semmy", "birthDate": {"__dt": "1990-05-01T00:00:00.000Z"}, "knows": [{"id": "https://example.org/moa", "name": "Moa"}, {"id": "https://example.org/quinn", "name": "Quinn"}]}]""",
+            """[{"id": "https://example.org/semmy", "name": "Semmy", "birthDate": {"__dt": "1990-05-01T00:00:00.000Z"}, "friends": [{"id": "https://example.org/moa", "name": "Moa"}, {"id": "https://example.org/quinn", "name": "Quinn"}]}]""",
             """{"id": "https://example.org/jinx", "name": "Jinx", "email": "jinx@example.org", "address": {"id": "https://example.org/a1", "street": "Kerkstraat 1", "country": "NL"}}""",
             """{"id": "https://example.org/semmy"}""");
         await using var billing = new TestServer(

@@ -6,6 +6,13 @@ namespace Linked.Tests.Contract.Cases;
 [Corpus]
 internal static class WhereCases
 {
+    public static readonly Feature WhereNodePathCases = new("where.node-path")
+    {
+        ["path"] = () => Person.Select(p => p.Name).Where(p => (Shape?)p.BestFriend == p.FirstPet),
+        ["subject"] = () => Person.Select(p => p.Name).Where(p => p.BestFriend == p),
+        ["subject-left"] = () => Person.Select(p => p.Name).Where(p => p == p.BestFriend),
+    };
+
     public static readonly Feature WhereEqualsCases = new("where.equals")
     {
         ["string"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Semmy"),

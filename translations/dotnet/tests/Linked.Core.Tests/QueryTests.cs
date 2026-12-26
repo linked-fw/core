@@ -473,11 +473,13 @@ public class QueryTests
     }
 
     [Fact]
-    public void What_core_would_garble_is_refused()
+    public void A_query_can_choose_between_nodes()
     {
-        Refuses(() => Person.Select(p => new { Friend = p.Name == "Moa" ? p.BestFriend : null }), "between nodes");
-        Refuses(() => Person.Select(p => new { Any = p.FirstPet ?? (Shape?)p.BestFriend }), "between nodes");
-        Refuses(() => Person.Select(p => new { Any = Expr.FirstDefined<Shape>(p.FirstPet, p.BestFriend) }), "between nodes");
+        ExpectFields(Person.Select(p => new { X = p.FirstPet ?? (Shape?)p.BestFriend }), """[{"value":["COALESCE",{"@path":"firstPet"},{"@path":"bestFriend"}],"customKey":"x"}]""");
+        ExpectFields(
+            Person.Select(p => new { X = p.Name == "Moa" ? p.BestFriend : p }),
+            """[{"value":["IF",["=",{"@path":"name"},"Moa"],{"@path":"bestFriend"},{"@path":""}],"customKey":"x"}]""");
+        Refuses(() => Person.Select(p => new { Friend = p.Name == "Moa" ? p.BestFriend : null }), "cannot give null");
     }
 
     [Fact]
@@ -740,8 +742,12 @@ public class QueryTests
         var upper = FieldSet.For<Person>(p => p.Name!.ToUpper());
         var chess = FieldSet.For<Person>(p => p.Friends.Where(f => f.Hobby == "Chess"));
         Assert.EndsWith("""["name",{"value":["UCASE",{"@path":"name"}]}]}""", FieldSet.Merge(name, upper, upper).ToJson(), StringComparison.Ordinal);
-        Assert.Throws<QueryException>(() => upper.Add(FieldSet.For<Person>(p => p.Name!.ToLower())));
-        Assert.Throws<QueryException>(() => FieldSet.Merge(FieldSet.For<Person>("friends"), chess));
+        Assert.EndsWith(
+            """[{"value":["UCASE",{"@path":"name"}]},{"value":["LCASE",{"@path":"name"}]}]}""",
+            upper.Add(FieldSet.For<Person>(p => p.Name!.ToLower())).ToJson(), StringComparison.Ordinal);
+        Assert.EndsWith("""["friends",{"friends":{"where":{"hobby":"Chess"},"whereIndex":0}}]}""", FieldSet.Merge(FieldSet.For<Person>("friends"), chess).ToJson(), StringComparison.Ordinal);
+        Assert.Throws<QueryException>(() => FieldSet.Merge(
+            FieldSet.For<Person>(p => p.Friends.Take(1).Select(f => f.Name)), FieldSet.For<Person>(p => p.Friends.Take(2).Select(f => f.Hobby))));
         Assert.Throws<QueryException>(() => name.Under("bestFriend", upper));
         Assert.Throws<QueryException>(() => name.Under("bestFriend", chess));
         Assert.Throws<QueryException>(() => name.Under("bestFriend", FieldSet.For<Person>(p => new { Called = p.Name })));
