@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1456 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1460 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -78,9 +78,9 @@ Generated from core by `npm run contract:update`; do not edit. 1456 cases. The J
 - [`update`](#update) Updating nodes (26)
 - [`update.set-change`](#updateset-change) Adding to and removing from a multi-valued property (10)
 - [`update.expression`](#updateexpression) Values computed from the stored ones (11)
-- [`update.bulk`](#updatebulk) Updating many nodes (13)
+- [`update.bulk`](#updatebulk) Updating many nodes (15)
 - [`upsert`](#upsert) Create or update a node with a known id (8)
-- [`delete`](#delete) Deleting nodes (19)
+- [`delete`](#delete) Deleting nodes (21)
 - [`delete.shapeless`](#deleteshapeless) Deleting nodes of unknown type (7)
 - [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (37)
 - [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (25)
@@ -3044,7 +3044,7 @@ Person.select((p) => p.friends.where((f) => f.name as never))
 Refused (serialize): 
 
 ```text
-Not a condition: `name` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `name` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `select.inline-filter/count-named`
@@ -11729,7 +11729,7 @@ Article.select((a) => a.title).where((a) => a.legacyId as any)
 Refused (serialize): 
 
 ```text
-Not a condition: `legacyId` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `legacyId` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `where.logic/other-datatype`
@@ -11743,7 +11743,7 @@ Article.select((a) => a.title).where((a) => a.publishedOn as any)
 Refused (serialize): 
 
 ```text
-Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `where.logic/other-datatype-last`
@@ -11757,7 +11757,7 @@ Article.select((a) => a.title).where((a) => a.published.and(a.publishedOn as any
 Refused (serialize): 
 
 ```text
-Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `where.logic/other-datatype-not`
@@ -11771,7 +11771,7 @@ Article.select((a) => a.title).where((a) => (a.publishedOn as any).not())
 Refused (serialize): 
 
 ```text
-Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `where.logic/relation`
@@ -11785,7 +11785,7 @@ Person.select((p) => p.name).where((p) => p.friends as any)
 Refused (serialize): 
 
 ```text
-Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `where.logic/relation-last`
@@ -11799,7 +11799,7 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.bestFriend as any
 Refused (serialize): 
 
 ```text
-Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `where.logic/node`
@@ -11813,7 +11813,7 @@ Person.select((p) => p.name).where((p) => p as any)
 Refused (serialize): 
 
 ```text
-Not a condition: a node is none. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: a node is none. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 ## where.quantifiers
@@ -12410,7 +12410,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name as never)
 Refused (serialize): 
 
 ```text
-Not a condition: `name` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `name` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `where.quantifiers/boolean-property`
@@ -12509,7 +12509,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends as any
 Refused (serialize): 
 
 ```text
-Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `where.quantifiers/boolean-property-every`
@@ -14727,7 +14727,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
 Refused (serialize): 
 
 ```text
-Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.
 ```
 
 #### `where.quantifier-logic/or-condition`
@@ -25138,6 +25138,34 @@ Person.update({hobby: 'Chess'}).forAll()
 }
 ```
 
+#### `update.bulk/all-list`
+
+`forAll` takes no list: it would write every instance.
+
+```ts
+(Person.update({hobby: 'Chess'}) as any).forAll([entity('p1')])
+```
+
+Refused (build): 
+
+```text
+forAll() takes no argument: it reaches every instance. To update some, use .for(id) for each, or .where((p) => p.equals({id: a}).or(p.equals({id: b}))).
+```
+
+#### `update.bulk/all-empty-list`
+
+Nor an empty one, which is nobody on a read.
+
+```ts
+(Person.update({hobby: 'Chess'}) as any).forAll([])
+```
+
+Refused (build): 
+
+```text
+forAll() takes no argument: it reaches every instance. To update some, use .for(id) for each, or .where((p) => p.equals({id: a}).or(p.equals({id: b}))).
+```
+
 #### `update.bulk/where`
 
 Those that match.
@@ -25710,6 +25738,34 @@ DeleteBuilder.from(Person).all()
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "all"
 }
+```
+
+#### `delete/all-list`
+
+`deleteAll` takes no list: it would delete every instance.
+
+```ts
+(Person as any).deleteAll([entity('p1')])
+```
+
+Refused (build): 
+
+```text
+deleteAll() takes no argument: it reaches every instance. To delete some, use .delete(ids).
+```
+
+#### `delete/all-builder-list`
+
+Nor does the builder.
+
+```ts
+(DeleteBuilder.from(Person) as any).all([])
+```
+
+Refused (build): 
+
+```text
+all() takes no argument: it reaches every instance. To delete some, use .delete(ids).
 ```
 
 #### `delete/where`

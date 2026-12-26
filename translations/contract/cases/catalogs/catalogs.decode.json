@@ -1234,7 +1234,7 @@
           "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":[\"and\",{\"@path\":\"blockedBy\"}]}",
           "with": "main",
           "error": {
-            "message": "Not a condition: `blockedBy` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property."
+            "message": "Not a condition: `blockedBy` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`."
           }
         },
         {
@@ -1243,7 +1243,7 @@
           "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":[\"not\",{\"@path\":\"blockedBy\"}]}",
           "with": "main",
           "error": {
-            "message": "Not a condition: `blockedBy` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property."
+            "message": "Not a condition: `blockedBy` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`."
           }
         }
       ]
@@ -1523,6 +1523,264 @@
         }
       ],
       "note": "Read by the mode alone, the first would delete every node."
+    },
+    {
+      "id": "catalogs.decode/write-subjects",
+      "title": "`subjects` is for a read: on a write it is refused in every mode",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"subjects\":[]}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"subjects\":null}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":\"https://data.example.org/1\",\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"where\",\"data\":{\"title\":\"y\"},\"where\":{\"title\":\"x\"},\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"upsert\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":\"https://data.example.org/1\",\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "upsert DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"subjects\":[]}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"subjects\":null}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/1\"],\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"title\":\"x\"},\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        }
+      ],
+      "note": "Ignored, it would write to every instance."
     },
     {
       "id": "catalogs.decode/null-members",

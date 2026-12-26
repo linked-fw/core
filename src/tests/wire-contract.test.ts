@@ -93,7 +93,7 @@ describe('the wire contract', () => {
     );
     expect(synced.length).toBeGreaterThan(0);
     // Envelopes a reader must refuse, or that another version wrote; the schema refuses them all.
-    const CONTRADICTIONS = ['catalogs.decode/contradictions', 'catalogs.decode/null-members', 'catalogs.decode/unknown-op', 'catalogs.decode/context-path-malformed', 'catalogs.decode/typed-literal-malformed', 'catalogs.decode/version', 'catalogs.decode/other-major'];
+    const CONTRADICTIONS = ['catalogs.decode/contradictions', 'catalogs.decode/null-members', 'catalogs.decode/write-subjects', 'catalogs.decode/unknown-op', 'catalogs.decode/context-path-malformed', 'catalogs.decode/typed-literal-malformed', 'catalogs.decode/version', 'catalogs.decode/other-major'];
     const contradictions: string[] = [];
     // What the other layers send, wherever it stands in a case. A `{token}` stands for letters and digits.
     const sent = [...contract.files].filter(([path]) => /^cases\/(routing|sync|catalogs)\//.test(path)).flatMap(([path, content]) => {

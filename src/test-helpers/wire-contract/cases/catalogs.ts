@@ -153,6 +153,15 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
       {op: 'update', mode: 'some', data: {title: 'y'}},
       {op: 'upsert', mode: 'forAll', data: {title: 'y'}},
     ].map((write) => decode(null, {shape: TASK, ...write}, {with: 'main'})), {note: 'Read by the mode alone, the first would delete every node.'}),
+    catalogs('write-subjects', '`subjects` is for a read: on a write it is refused in every mode', both, [
+      ...[[], [one], null].map((subjects) => ({op: 'update', mode: 'forAll', data: {title: 'y'}, subjects})),
+      {op: 'update', mode: 'for', data: {title: 'y'}, targetId: one, subjects: [one]},
+      {op: 'update', mode: 'where', data: {title: 'y'}, where: {title: 'x'}, subjects: [one]},
+      {op: 'upsert', mode: 'for', data: {title: 'y'}, targetId: one, subjects: [one]},
+      ...[[], [one], null].map((subjects) => ({op: 'delete', mode: 'all', subjects})),
+      {op: 'delete', mode: 'ids', ids: [one], subjects: [one]},
+      {op: 'delete', mode: 'where', where: {title: 'x'}, subjects: [one]},
+    ].map((write) => decode(null, {shape: TASK, ...write}, {with: 'main'})), {note: 'Ignored, it would write to every instance.'}),
     catalogs('null-members', 'a target or filter that is `null` is not one that is absent', both, [
       {op: 'delete', mode: 'all', where: null},
       {op: 'delete', mode: 'all', ids: null},

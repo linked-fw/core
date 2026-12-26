@@ -171,8 +171,19 @@ export const routingFeatures: DataFeature<RoutingCaseDefinition>[] = [
     routing('block-unknown', 'a function whose commit got no clear answer', one, [
       setDefault('a'), {do: 'transaction', tx: 'tx', steps: [sendIn(CREATE)], answers: [unclear('no answer')]},
     ]),
-    routing('query-unknown', 'a write in a store with transactions: rolled back, so nothing is kept', one, [setDefault('a'), begin, sendIn(CREATE, value('tx-a'), unclear('no answer'))]),
-    routing('unsupported-unknown', 'the first write in a store without transactions got no clear answer: it counts as kept', {a: PLAIN}, [setDefault('a'), begin, sendIn(CREATE, unclear('no answer'))]),
+    routing('query-unknown', 'a write in a store with transactions: rolled back, so its outcome is known', one, [setDefault('a'), begin, sendIn(CREATE, value('tx-a'), unclear('no answer'))]),
+    routing('begin-unknown', 'so is a begin without a clear answer', one, [setDefault('a'), begin, sendIn(CREATE, unclear('no answer'))]),
+    routing('block-query-unknown', 'and in a function', one, [setDefault('a'), {do: 'transaction', tx: 'tx', steps: [sendIn(CREATE, value('tx-a'), unclear('no answer'))]}]),
+    routing('unsupported-unknown', 'a write in a store without transactions got no clear answer: it may have been kept', {a: PLAIN}, [setDefault('a'), begin, sendIn(CREATE, unclear('no answer')), rollback()]),
+    routing('unsupported-unknown-later', 'after a write that was kept: `failed`, and the outcome is unknown', {a: PLAIN}, [setDefault('a'), begin, sendIn(CREATE), sendIn(UPDATE, unclear('no answer'))]),
+    routing('unsupported-unknown-read', 'a read without a clear answer keeps nothing', {a: PLAIN}, [setDefault('a'), begin, sendIn(PERSON, unclear('no answer'))]),
+    routing('unsupported-block-unknown', 'in a function', {a: PLAIN}, [setDefault('a'), {do: 'transaction', tx: 'tx', steps: [sendIn(CREATE, unclear('no answer'))]}]),
+    routing('unsupported-block-throws', 'a function that catches it and throws an error of its own', {a: PLAIN}, [
+      setDefault('a'), {do: 'transaction', tx: 'tx', steps: [sendIn(CREATE, unclear('no answer'))], throws: 'no'},
+    ]),
+    routing('block-outside-unknown', 'a write that a function sends outside its transaction may have been kept, though all else is rolled back', one, [
+      setDefault('a'), {do: 'transaction', tx: 'tx', steps: [sendIn(CREATE), {do: 'send', query: UPDATE, answers: [unclear('no answer')]}], throws: 'no'},
+    ], 'Here the function catches that error and throws its own. The flag belongs to the error of the write; had the function passed that one on, the call would have it.'),
     routing('nobody', 'a read of nobody reaches no store', one, [setDefault('a'), begin, sendIn('select.target/several-none'), sendIn('count/nobody'), commit()]),
     routing('rollback-fails', 'a store that cannot roll back is reported, not thrown', two, [...both, begin, sendIn(CREATE), sendIn(METRIC), rollback(fails('out of order'))]),
     routing('after-commit', 'after a commit it is over', one, [setDefault('a'), begin, sendIn(CREATE), commit(), sendIn(CREATE), commit(), rollback()]),

@@ -59,6 +59,26 @@
       "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}"
     },
     {
+      "id": "delete/all-list",
+      "title": "`deleteAll` takes no list: it would delete every instance",
+      "ts": "(Person as any).deleteAll([entity('p1')])",
+      "error": {
+        "name": "Error",
+        "message": "deleteAll() takes no argument: it reaches every instance. To delete some, use .delete(ids).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "delete/all-builder-list",
+      "title": "nor does the builder",
+      "ts": "(DeleteBuilder.from(Person) as any).all([])",
+      "error": {
+        "name": "Error",
+        "message": "all() takes no argument: it reaches every instance. To delete some, use .delete(ids).",
+        "when": "build"
+      }
+    },
+    {
       "id": "delete/where",
       "title": "those that match",
       "kind": "delete",

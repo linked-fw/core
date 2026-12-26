@@ -2,12 +2,12 @@
 
 For the author of a library that passes contract 1.10.8. The steps are in the order of work: each builds on those before it and can be committed alone. For each: what core offers, the JSON, the cases, and what goes wrong easily. SPEC has the full rule; its section is in brackets. The spelling in your language is yours, the JSON is not.
 
-The JSON of a query that could be written before differs in `v` alone, with one exception: `.forAll([])` (step 2). 239 cases are new, 48 changed (20 of them in a mark only), none is gone.
+The JSON of a query that could be written before differs in `v` alone, with one exception: `.forAll([])` (step 2). 251 cases are new, 48 changed (20 of them in a mark only), none is gone.
 
 | Step | New cases | What it needs |
 | --- | --- | --- |
 | [1 Fixtures, `v` and the suite](#1-fixtures-v-and-the-suite) | | first |
-| [2 An empty list, and shapes](#2-an-empty-list-is-nobody) | 20 | |
+| [2 An empty list, and shapes](#2-an-empty-list-is-nobody) | 24 | |
 | [3 Conditions](#3-conditions-a-boolean-property-and-bare-quantifiers) | 26 | |
 | [4 Arguments, casts, field sets, names in answers](#4-arguments-casts-field-sets-names-in-answers) | 23 | |
 | [5 Paths of the nodes around](#5-paths-of-the-nodes-around) | 48 | the largest |
@@ -16,8 +16,8 @@ The JSON of a query that could be written before differs in `v` alone, with one 
 | [8 Literals of any datatype](#8-literals-of-any-datatype) | 12 | |
 | [9 Paths that end at the same node](#9-paths-that-end-at-the-same-node) | 26 | |
 | [10 Query extensions](#10-query-extensions) | 30 | 8 |
-| [11 Transactions and unknown outcomes](#11-transactions-and-unknown-outcomes) | 7 | |
-| [12 Only if your library reads JSON](#12-only-if-your-library-reads-json) | 11 | |
+| [11 Transactions and unknown outcomes](#11-transactions-and-unknown-outcomes) | 14 | |
+| [12 Only if your library reads JSON](#12-only-if-your-library-reads-json) | 12 | |
 
 ## 1. Fixtures, `v` and the suite
 
@@ -27,6 +27,7 @@ The JSON of a query that could be written before differs in `v` alone, with one 
 - `extension.json` is new, for step 10.
 - **The mark `library` is gone** from the layers `routing` and `store`, since core follows those rules now. In `routing`, `state` is the state in your library too. In `store`, each write and commit that fails has `outcomeUnknown`, `true` or `false`: your flag for an unknown outcome. For a commit that is refused or lost in a transaction of its own, `false` means the state `rolledBack` and `true` the state `unknown`. A suite that looks for `library` finds nothing and passes without testing: remove it.
 - In `routing`, an answer that `fails` may have `outcomeUnknown: true`: let your test store raise an error that carries your flag.
+- Other cases with a new outcome: `select.target/several-none`, `/none-after-one`, `routing.shapes/nobody` (step 2); `results.labels/subselect`, `/filtered` (step 4). In `routing.transactions/unsupported`, `/unsupported-fails`, `/unsupported-block`, `/mixed-rollback` and `/mixed-commit-fails` only the place of `failed` changed, from `library` to `state`. `store.transactions/graph-page` has one step less. The rest are notes and messages.
 - Lists of refused cases: 10 are written now. `where.quantifiers/outer-path`, `/outer-alone`, `/outer-prebuilt`, `select.inline-filter/outer-path`, `select.subselect/outer-path`, `/outer-computed` (step 5), `where.quantifiers/filtered-earlier` (step 6), `where.logic/boolean-property-alone` with `/boolean-property-last` and `/boolean-property-last-or` (step 3).
 
 ## 2. An empty list is nobody
@@ -42,8 +43,9 @@ The JSON of a query that could be written before differs in `v` alone, with one 
 - `.forAll()` **without** a list is still everyone. If your language gives both the same signature (an empty varargs call, a default of an empty list), keep them apart: `forAll(ids)` with an empty collection must never be everyone.
 - `.for(x)`, `.for(null)` and `.forAll()` after it take it back. `.one()` after it adds `"limit":1` and `"one":true`.
 - `.for(null)` is as before: `"one":true,"nullSubject":true`, answer `null`.
+- **A write to every instance takes no list** (13). Core refuses an argument to `forAll()` of an update and to `all()` and `deleteAll()`, for ignored it would write to everyone. When your methods have no parameter, the compiler does it and those cases go on the list of what cannot be written. When a surplus argument is dropped in silence, as in PHP, check for it.
 
-Cases: `select.target/several-none`, `/none-after-one` (both changed), `/one-after-none`, `/all-after-none`, `/null-after-none`, `/none-first`, `count/nobody-list`, `ask/nobody-list`, `group-by/nobody`, `results.scalars/*nobody-list*`, `results.grouped/nobody`, `routing.shapes/nobody`, `routing.transactions/nobody`.
+Cases: `select.target/several-none`, `/none-after-one` (both changed), `/one-after-none`, `/all-after-none`, `/null-after-none`, `/none-first`, `count/nobody-list`, `ask/nobody-list`, `group-by/nobody`, `results.scalars/*nobody-list*`, `results.grouped/nobody`, `routing.shapes/nobody`, `routing.transactions/nobody`, `update.bulk/all-list`, `/all-empty-list`, `delete/all-list`, `/all-builder-list`.
 
 ### Shapes
 
@@ -82,7 +84,7 @@ An override may only narrow (2). Refuse when the shape is declared, and warn for
 - `every(f => f.isRealPerson)` is `{"friends.every":["and",{"@path":"isRealPerson"}]}`, by the usual rule for `every`.
 - A missing value is not true: `.not()` also finds the nodes without one.
 - In a typed language a method on boolean properties alone gives the first row; the second needs a check when the query is built.
-- `.minus(p => p.isRealPerson)` stays what it was: nodes that **have** the property (10).
+- In `.minus` a property alone means "has a value", not "is true": `.minus(p => p.isRealPerson)` is `{"propertyPaths":…}` as before (10).
 
 Cases: `where.logic/boolean-property*`, `/untyped-property*`, `/other-datatype*`, `/relation*`, `/node`, `where.quantifiers/boolean-property-alone`, `/boolean-property-every-one`, `/relation-alone`, `where.quantifier-logic/and-boolean-property`, `/and-relation`, `results.conditions/boolean*`. `where.quantifiers/not-a-condition` and `select.inline-filter/not-a-condition` stay refused.
 
@@ -243,22 +245,30 @@ What was a rule for libraries is core's now (27, points 5 and 7; 28). A library 
 | refused, nothing kept | `rolledBack` |
 | no clear answer, nothing kept for certain | `unknown` |
 | either, after another store had committed | `failed`, and the flag when the outcome is unknown |
-| either, when a store without transactions kept a write | `failed` |
+| either, when a store without transactions kept a write | `failed`, and the flag likewise |
+
+| A store without transactions, when the transaction ends without a commit | State |
+| --- | --- |
+| only reads, or writes that were refused | `rolledBack` |
+| a write without a clear answer | `unknown` |
+| a write that was kept, whatever else | `failed` |
 
 - The store that gave no clear answer gets a `rollback` too, and the state stays `unknown`. A later rollback does nothing; a query and a commit are refused.
-- A write without a clear answer **inside** a transaction of the store is rolled back with it: `rolledBack`. In a store without transactions it counts as kept: `failed`.
+- **The error has the flag** when it is that of an unclear commit, or of an unclear write in a store without transactions or outside the transaction. It has not when a begin, a read or a write got lost **inside** a transaction of a store: all of it was rolled back, and the state is `rolledBack`. So the transaction decides, not the error of the store: clear the flag, or wrap the error.
+- A function that runs in a transaction: when the transaction may have kept something, whatever error the call ends with has the flag, also one the function threw itself (`routing.transactions/unsupported-block-throws`). An unclear write it sent outside the transaction has the flag on its own error only (`routing.transactions/block-outside-unknown`).
+- If your library tells the caller which writes were applied, report the unclear one once, as unknown and without a result.
 
-Cases: `routing.transactions/commit-unknown*`, `/block-unknown`, `/query-unknown`, `/unsupported-unknown`, and `outcomeUnknown` in `store`.
+Cases: `routing.transactions/commit-unknown*`, `/block-unknown`, `/block-query-unknown`, `/block-outside-unknown`, `/begin-unknown`, `/query-unknown`, `/unsupported-unknown*`, `/unsupported-block-unknown`, `/unsupported-block-throws`, and `outcomeUnknown` in `store`.
 
 An update that computes a value (`{score: m.score.plus(m.bonus)}`) keeps the old value when the computation has no result, where it cleared it before. Nothing changes on the wire. Say it in your documentation.
 
 ## 12. Only if your library reads JSON
 
-`catalogs.decode` (13, 34): take any `1.x` and a missing `v`, refuse another major (`/version`, `/other-major`); an unknown name in `requires` (`/requires`); an extension that is not there (`/unknown-extension`); a `^` that leaves the query (`/outer-path`); an unknown or ambiguous `match(…)`; a malformed literal. An empty `subjects` is nobody, also without `nullSubject` (`/empty-subjects`). A relation is no condition (`/not-a-condition`).
+`catalogs.decode` (13, 34): take any `1.x` and a missing `v`, refuse another major (`/version`, `/other-major`); an unknown name in `requires` (`/requires`); an extension that is not there (`/unknown-extension`); a `^` that leaves the query (`/outer-path`); an unknown or ambiguous `match(…)`; a malformed literal. An empty `subjects` is nobody, also without `nullSubject` (`/empty-subjects`). On an update, upsert or delete `subjects` is refused in every mode, also `[]` and `null` (`/write-subjects`): ignored, it would write to everyone. A relation is no condition (`/not-a-condition`).
 
 ## Done when
 
 - The digest of the folder is the one in `version.json`, and `contract.lock.json` has it with `1.11.0`.
 - Every case of the layers you implement runs or is in a list with a reason. No list still has a case that is written now (step 1).
 - No code of the suite reads `library` in `store` or `routing`.
-- The release notes name what breaks: `.forAll([])`, the result key of a named sub-select, the refused overrides, and that a server has to be upgraded before its clients (34).
+- The release notes name what breaks: `.forAll([])`, the result key of a named sub-select, the refused overrides, a refused list on a write to everyone, and that a server has to be upgraded before its clients (34).

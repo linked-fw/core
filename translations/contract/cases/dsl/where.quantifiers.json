@@ -169,7 +169,7 @@
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name as never))",
       "error": {
         "name": "Error",
-        "message": "Not a condition: `name` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
+        "message": "Not a condition: `name` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.",
         "when": "serialize"
       }
     },
@@ -200,7 +200,7 @@
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends as any))",
       "error": {
         "name": "Error",
-        "message": "Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
+        "message": "Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.",
         "when": "serialize"
       }
     },

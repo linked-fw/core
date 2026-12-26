@@ -10,6 +10,26 @@
       "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"forAll\",\"data\":{\"hobby\":\"Chess\"}}"
     },
     {
+      "id": "update.bulk/all-list",
+      "title": "`forAll` takes no list: it would write every instance",
+      "ts": "(Person.update({hobby: 'Chess'}) as any).forAll([entity('p1')])",
+      "error": {
+        "name": "Error",
+        "message": "forAll() takes no argument: it reaches every instance. To update some, use .for(id) for each, or .where((p) => p.equals({id: a}).or(p.equals({id: b}))).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "update.bulk/all-empty-list",
+      "title": "nor an empty one, which is nobody on a read",
+      "ts": "(Person.update({hobby: 'Chess'}) as any).forAll([])",
+      "error": {
+        "name": "Error",
+        "message": "forAll() takes no argument: it reaches every instance. To update some, use .for(id) for each, or .where((p) => p.equals({id: a}).or(p.equals({id: b}))).",
+        "when": "build"
+      }
+    },
+    {
       "id": "update.bulk/where",
       "title": "those that match",
       "kind": "update",
