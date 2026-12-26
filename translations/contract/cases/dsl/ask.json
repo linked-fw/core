@@ -24,6 +24,13 @@
       "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"nullSubject\":true}"
     },
     {
+      "id": "ask/nobody-list",
+      "title": "whether any of an empty list exists",
+      "kind": "ask",
+      "ts": "AskBuilder.of({shapeClass: Person, subjects: []})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subjects\":[],\"nullSubject\":true}"
+    },
+    {
       "id": "ask/by-string",
       "title": "the id as a string",
       "kind": "ask",

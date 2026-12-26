@@ -1248,6 +1248,24 @@
           "query": "count/nobody",
           "sent": [],
           "value": 0
+        },
+        {
+          "do": "send",
+          "query": "select.target/several-none",
+          "sent": [],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "count/nobody-list",
+          "sent": [],
+          "value": 0
+        },
+        {
+          "do": "send",
+          "query": "ask/nobody-list",
+          "sent": [],
+          "value": false
         }
       ]
     }

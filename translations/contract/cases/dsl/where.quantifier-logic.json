@@ -10,6 +10,23 @@
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
     },
     {
+      "id": "where.quantifier-logic/and-boolean-property",
+      "title": "a quantifier, and a boolean property",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.isRealPerson))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},[\"and\",{\"@path\":\"isRealPerson\"}]]}}"
+    },
+    {
+      "id": "where.quantifier-logic/and-relation",
+      "title": "and a relation, which is no condition",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.bestFriend as any))",
+      "error": {
+        "name": "Error",
+        "message": "Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
+        "when": "serialize"
+      }
+    },
+    {
       "id": "where.quantifier-logic/or-condition",
       "title": "a quantifier, or a plain condition",
       "kind": "select",

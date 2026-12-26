@@ -956,7 +956,7 @@
           "items": {
             "$ref": "#/$defs/iri"
           },
-          "minItems": 1
+          "description": "Several nodes. An empty list is nobody; it is written with `nullSubject`."
         },
         "one": {
           "const": true
@@ -1104,7 +1104,12 @@
               {
                 "required": [
                   "nullSubject"
-                ]
+                ],
+                "not": {
+                  "required": [
+                    "subjects"
+                  ]
+                }
               }
             ]
           },
@@ -1139,6 +1144,9 @@
         "op": {
           "const": "count"
         },
+        "requires": {
+          "$ref": "#/$defs/extensionNames"
+        },
         "shape": {
           "$ref": "#/$defs/iri"
         },
@@ -1157,7 +1165,7 @@
           "items": {
             "$ref": "#/$defs/iri"
           },
-          "minItems": 1
+          "description": "Several nodes. An empty list is nobody; it is written with `nullSubject`."
         },
         "where": {
           "$ref": "#/$defs/condition"
@@ -1195,6 +1203,9 @@
         "op": {
           "const": "ask"
         },
+        "requires": {
+          "$ref": "#/$defs/extensionNames"
+        },
         "shape": {
           "$ref": "#/$defs/iri"
         },
@@ -1213,7 +1224,7 @@
           "items": {
             "$ref": "#/$defs/iri"
           },
-          "minItems": 1
+          "description": "Several nodes. An empty list is nobody; it is written with `nullSubject`."
         },
         "where": {
           "$ref": "#/$defs/condition"
@@ -1305,6 +1316,9 @@
                 "upsert"
               ]
             },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
+            },
             "shape": {
               "$ref": "#/$defs/iri"
             },
@@ -1347,6 +1361,9 @@
             "op": {
               "const": "update"
             },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
+            },
             "shape": {
               "$ref": "#/$defs/iri"
             },
@@ -1377,6 +1394,9 @@
             },
             "op": {
               "const": "update"
+            },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
             },
             "shape": {
               "$ref": "#/$defs/iri"
@@ -1529,6 +1549,9 @@
             },
             "op": {
               "const": "delete"
+            },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
             },
             "shape": {
               "$ref": "#/$defs/iri"
@@ -1897,6 +1920,28 @@
           }
         }
       ]
+    },
+    "extensionNames": {
+      "description": "The query extensions a count, an ask or a write calls, sorted; never the features of core. Absent when it calls none.",
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/requiredFeature"
+          },
+          {
+            "not": {
+              "enum": [
+                "groupBy",
+                "min",
+                "max",
+                "sharedNodes"
+              ]
+            }
+          }
+        ]
+      },
+      "minItems": 1
     }
   }
 }

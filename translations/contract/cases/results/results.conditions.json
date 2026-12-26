@@ -3,6 +3,74 @@
   "title": "What a missing value and a count mean in a condition",
   "cases": [
     {
+      "id": "results.conditions/boolean",
+      "title": "a boolean property holds when it is true, not when it is false or missing",
+      "query": "where.logic/boolean-property-alone",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/boolean-not",
+      "title": "so its `not` holds for false and for missing",
+      "query": "where.logic/boolean-property-not",
+      "answer": "[{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/boolean-last",
+      "title": "beside another condition",
+      "query": "where.logic/boolean-property-last-or",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.conditions/boolean-every",
+      "title": "`every` fails for a member without the value",
+      "query": "where.quantifiers/boolean-property-every-one",
+      "answer": "[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
       "id": "results.conditions/not",
       "title": "a comparison with a missing value is false, so `not` holds",
       "query": "where.logic/not-and",

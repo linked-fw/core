@@ -105,14 +105,21 @@
     },
     {
       "id": "extensions.calls/count",
-      "title": "a count names nothing",
+      "title": "a count names it as well",
       "kind": "count",
       "ts": "Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5'))).count()",
-      "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}"
+    },
+    {
+      "id": "extensions.calls/ask",
+      "title": "an ask too",
+      "kind": "ask",
+      "ts": "Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5'))).exists()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}"
     },
     {
       "id": "extensions.calls/create",
-      "title": "a value that is written",
+      "title": "a value that is written: nothing is required",
       "kind": "create",
       "ts": "Booking.create({name: 'Hall', during: new Span('1..5'), breaks: [new Span('2..3')]} as any)",
       "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"name\":\"Hall\",\"during\":{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"},\"breaks\":{\"@list\":[{\"@value\":\"2..3\",\"@type\":\"https://example.org/field/span\"}]}}}"
@@ -122,14 +129,35 @@
       "title": "an update that computes",
       "kind": "update",
       "ts": "Booking.update((b: any) => ({during: b.during.widen(1)})).for(entity('b1'))",
-      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"during\":[\"span.widen\",{\"@path\":\"during\"},1]},\"targetId\":\"linked://tmp/entities/b1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"during\":[\"span.widen\",{\"@path\":\"during\"},1]},\"targetId\":\"linked://tmp/entities/b1\"}"
+    },
+    {
+      "id": "extensions.calls/update-where",
+      "title": "the filter of an update",
+      "kind": "update",
+      "ts": "Booking.update({name: 'Hall'}).where((b: any) => b.during.measure().gt(3))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"data\":{\"name\":\"Hall\"},\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}"
+    },
+    {
+      "id": "extensions.calls/upsert",
+      "title": "an upsert",
+      "kind": "upsert",
+      "ts": "Booking.upsert(((b: any) => ({during: b.during.widen(1)})) as any).for(entity('b1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"upsert\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"during\":[\"span.widen\",{\"@path\":\"during\"},1]},\"targetId\":\"linked://tmp/entities/b1\"}"
+    },
+    {
+      "id": "extensions.calls/transaction",
+      "title": "the name stands before the `txId`",
+      "kind": "delete",
+      "ts": "inTransaction(Booking.deleteWhere((b) => b.during.measure().gt(3)), 'tx-1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3],\"txId\":\"tx-1\"}"
     },
     {
       "id": "extensions.calls/delete",
       "title": "the filter of a delete",
       "kind": "delete",
       "ts": "Booking.deleteWhere((b) => b.during.measure().gt(3))",
-      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}"
     }
   ]
 }

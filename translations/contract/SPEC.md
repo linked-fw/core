@@ -107,7 +107,7 @@ White space between tokens is ignored; anything left over is an error. A step th
 
 ### Overrides
 
-A sub-shape may declare an inherited label again, to narrow it. What it leaves out it takes from the inherited property: `minCount`, `maxCount`, `nodeKind`, `datatype` (unless a datatype, class or value shape is given), `class` (unless a class or datatype is given), `valueShape` (unless a value shape or datatype is given), `contains`, `deactivated`, `list` with `listMemberKind`. Everything else (`pattern`, lengths, ranges, `in`, …) is **not** taken over. `shape.inheritance` has the refusals: lower `minCount`, higher `maxCount`, a `maxCount` below the `minCount` of any shape it extends (disallowing a required property is that too), wider `nodeKind`, another datatype or path, a value shape that is not the same or a sub-shape, dropping `contains`, becoming a list, deactivating, and the same path under a second label. The refusal comes when the shape is declared. A shape given as data is registered all the same, with a warning.
+A sub-shape may declare an inherited label again, to narrow it. What it leaves out it takes from the inherited property: `minCount`, `maxCount`, `nodeKind`, `datatype` (unless a datatype, class or value shape is given), `class` (unless a class or datatype is given), `valueShape` (unless a value shape or datatype is given), `contains`, `deactivated`, `list` with `listMemberKind`. Everything else (`pattern`, lengths, ranges, `in`, …) is **not** taken over. `shape.inheritance` has the refusals: lower `minCount`, higher `maxCount`, a `maxCount` below the `minCount` of any shape it extends (disallowing a required property is that too), a `minCount` above the `maxCount` of any of them (requiring a disallowed property is that too), wider `nodeKind`, another datatype or path, a value shape that is not the same or a sub-shape, dropping `contains`, becoming a list, deactivating, and the same path under a second label. The refusal comes when the shape is declared. A shape given as data is registered all the same, with a warning.
 
 *Disallowing* an inherited property declares a copy of it on the sub-shape, under the sub-shape's own id, with `maxCount: 0`, whatever the inherited one states: nothing, a number, or the 1 of a list. A sub-shape that declares a disallowed property again without a `maxCount` keeps the 0. Such a property takes no value: a value, a list, `{add}`, a computed value and a query context are refused (`validation/disallowed*`); clearing it and `{remove}` pass. A property that a shape above requires cannot be disallowed: no data would conform to both. One that is required and `deactivated` can. The copy then is active, `deactivated: false`, and drops `minCount`, `hasValue` and `equals`, which ask for a value; without that nothing would be disallowed (`Awake`). (`Sealed`, `Resealed`, `Reopened` and `Awake` in `shape-hash.shapes` and `turtle.shapes`)
 
@@ -246,7 +246,15 @@ A condition is `encodeCondition(expression, shape)`; it is `where` everywhere, a
 2. **`or`** → `{"or":[…]}`. **`not`** → `{"not":…}`; a double `not` stays double.
 3. **Membership of a path** → `{path:{"oneOf":[…]}}` or `{path:{"notOneOf":[…]}}`.
 4. **Comparison with a path on the left** → `=` : `{path: value}`; the others: `{path:{op: value}}` with `op` one of `!= > >= < <=`. The right side is an encoded value of any kind, computed values and paths included.
-5. **A path alone** (a boolean property) has no object form. An `and`, `or` or `not` that has one as a direct part takes the array form of section 4, with everything in it: `["and",{"@path":"isRealPerson"},["=",{"@path":"name"},"Moa"]]`. What holds that node keeps its own form: `{"or":[["and",…],{…}]}` (`where.logic/boolean-property-nested`). A path alone that is a whole condition is `["and",{"@path":…}]`; that comes from `none(f => f.active.not())`, which is `every` of the bare property (`where.quantifiers/boolean-property-every`). Core refuses it where it is written alone and as the predicate of a quantifier (`where.logic/boolean-property-alone`): refuse too, and point to `p.active.equals(true)`, which writes `{"active":true}`. As the **second part** of an `and` or `or` (`a.and(p.isRealPerson)`) it was refused up to 1.10; what it means now is open (section 19), and a library goes on refusing it.
+5. **A path alone** (a boolean property) has no object form. An `and`, `or` or `not` that has one as a direct part takes the array form of section 4, with everything in it: `["and",{"@path":"isRealPerson"},["=",{"@path":"name"},"Moa"]]`. What holds that node keeps its own form: `{"or":[["and",…],{…}]}` (`where.logic/boolean-property-nested`). A path alone that is a whole condition is `["and",{"@path":…}]`; that comes from `none(f => f.active.not())`, which is `every` of the bare property (`where.quantifiers/boolean-property-every`). It also comes from the property itself where a whole condition stands: `where(p => p.isRealPerson)`, a filter, `some(f => f.isRealPerson)` (`where.logic/boolean-property-alone`, `where.quantifiers/boolean-property-alone`); and after a quantifier, `Q.and(p.isRealPerson)` is `{"and":[Q,["and",{"@path":"isRealPerson"}]]}` (`where.quantifier-logic/and-boolean-property`). Which paths may stand there:
+
+   | Path | alone: `where`, a filter, a quantifier | a part of `and`, `or`; before `.not()` |
+   | --- | --- | --- |
+   | a literal property that states `xsd:boolean` | yes | yes |
+   | a literal property that states no datatype | refused | yes: it may hold a boolean |
+   | a property with another datatype, a relation, a node, a text | refused | refused |
+
+   A missing value is not true: `p.isRealPerson` leaves such a node out, and `.not()` finds it. (`where.logic/untyped-property*`, `/other-datatype*`, `/relation*`, `/node`, `results.conditions/boolean*`)
 6. Anything else → the array form of section 4: a computed or aggregated left side, a function (`["CONTAINS",…]`, `["BOUND",…]`), a context on the left. Inside an array form everything is array form (logic too).
 
 A path in rules 3 and 4 that is exactly `and`, `or` or `not` would take the array form; labels cannot be those names.
@@ -315,7 +323,7 @@ Core refuses the other order, `condition.and(quantifier)`, only because its buil
 | `where` | section 6 |
 | `sortBy` | section 9 |
 | `minusEntries` | section 10 |
-| `nullSubject` | `true` after `.for(null)` |
+| `nullSubject` | `true` after `.for(null)` and `.forAll([])` |
 | `graphs` | after `.from(…)`, section 15 |
 | `txId` | in a transaction, section 15 |
 
@@ -327,16 +335,16 @@ Core refuses the other order, `condition.and(quantifier)`, only because its buil
 | `sharedNodes` | when a field at any depth, preloaded ones included, has `sharedAs` (section 8) |
 | the names of extensions, sorted | when a function or aggregate of one occurs **anywhere**: also in sort keys, filters, `minus` and preloaded fields (section 35) |
 
-`count` never needs one. In a grouped select `sharedNodes` comes first, then `groupBy`, `min`, `max` and the extensions (`select.shared-nodes/grouped`, `extensions.calls/grouped`).
+A count, an ask, an update, an upsert and a delete have `requires` after `op`, with the extensions they call and nothing else; without a call the key is absent. A create cannot call one. In a grouped select `sharedNodes` comes first, then `groupBy`, `min`, `max` and the extensions (`select.shared-nodes/grouped`, `extensions.calls/grouped`).
 
 The builder is immutable: every call gives a new query, and the call order does not show, except:
 
 - `select`, `orderBy`, `limit`, `offset`, `from` replace what was there; `where`, `minus` and `preload` add.
 - `limit` and `offset` are whole numbers from 0, here and in a sub-select; others are refused. (`select.paging`)
 - `.one()` sets `limit` to 1, whatever it was: `.limit(5).one()` writes `1`. `.for()` leaves the limit as it is.
-- The last target counts: `.for(node)` clears `subjects` and `nullSubject`; `.forAll(nodes)` and `.forAll()` clear `subject`, `one` and `nullSubject`; `.for(null)` clears `subject` and `subjects` and writes `one` and `nullSubject`. (`select.target`, `context/subject-after-null`, `/subject-set-after-null`)
+- The last target counts: `.for(node)` clears `subjects` and `nullSubject`; `.forAll(nodes)` and `.forAll()` clear `subject`, `one` and `nullSubject` (an empty list sets it again); `.for(null)` clears `subject` and `subjects` and writes `one` and `nullSubject`. (`select.target`, `context/subject-after-null`, `/subject-set-after-null`)
 - `.forAll(nodes)` and `.forAll()` after `.one()` drop `one` and keep `"limit":1`. (`select.target/several-after-first`, `/all-after-first`)
-- An empty `.forAll([])` writes nothing: the query reads **all** instances.
+- **An empty `.forAll([])` is nobody**, never everyone: `"subjects":[],"nullSubject":true`. So it is on a count, an ask and before `groupBy`. `.forAll()` without a list is everyone. `.one()` after it adds `limit` and `one` as usual. A reader takes an empty `subjects` as nobody also without `nullSubject`. (`select.target/*none*`, `count/nobody-list`, `ask/nobody-list`, `group-by/nobody`, `catalogs.decode/empty-subjects`)
 
 **Ids in strings.** `.for`, `.forAll` and `exists` resolve a string: with `://` in it, or with one of the schemes `http https urn mailto did file data` before its first colon (any case), it is an IRI and stays. Otherwise the part before the first colon is a prefix, replaced by its namespace; an unknown prefix, or no colon at all, is refused. An `{id}` is never touched. (`select.target`)
 
@@ -588,9 +596,8 @@ What core does and a careful reader may take for a mistake in this contract. Rep
 - `topics.equals(x)` on a relation with only a `class` is `topics.as(Shape).some`.
 - A boolean property as a condition turns the `and`, `or` or `not` around it into the array form (section 6).
 - A required property can be cleared with "undefined", not with `null`, and `create({heading: undefined})` passes.
-- `count` and `ask` never carry `requires`.
+- The `requires` of a count, an ask and a write names extensions only, never `min` or `max`.
 - An override of a property loses the pattern, lengths, ranges and `in` of the one it narrows.
-- `.forAll([])` reads everything.
 - An aggregate as the value of an update is written, though no store runs it (`update.expression/aggregate`, `/size`).
 
 ### What a library may refuse
@@ -606,15 +613,6 @@ Size is no reason to refuse. Core overflows its stack on a list of 200,000 value
 | a filter, computed field, name, count or sub-select in a field set nested under a relation (`{bestFriend: fieldSet}`) | `whereIndex` one too high; the relation instead of the computed field; the bare path |
 | named fields whose names are array indexes (`{'10': …, '2': …}`) | JavaScript's order, `2` before `10`, not the order written. A library that takes them must follow that order: names that are whole numbers from 0 to 4294967294 without leading zeros first, by value, then the others as written. The same goes for keys of a graph record. |
 | a field with an empty name (`{'': p.name}`) | the field without a name |
-
-### Open
-
-Core writes these since 5.1, and its owner has not said whether it should. No case shows them; a library refuses them until one does.
-
-| Query | What core writes |
-| --- | --- |
-| a boolean property as the second part of `and` or `or`, `a.and(p.isRealPerson)`; after a quantifier too | `["and",a,{"@path":"isRealPerson"}]`; after a quantifier `["and",{"@path":"isRealPerson"}]` as the second part |
-| a relation, a text or a count there, `a.and(p.friends)` | the same, with a path that is no condition |
 
 Cases marked `reencoded` or `undecodable` show where core cannot read back exactly what it wrote. That matters only to a library that decodes.
 
@@ -801,7 +799,7 @@ Values that JSON does not tell apart are written with their datatype, `{"@type":
 
 - A select gives a list of rows, and `[]` without a match. With `.for` or `.one` it gives one row, or `null`.
 - A row has the `id` of its node and the fields. The field that names the node itself is `id` too.
-- **The key of a field** is its name, else the label of the last step of its path. A computed field without a name is `expr`, a `.size()` without one has the label of its property. A sub-select answers under its name too, so one relation can stand twice in a row (`results.labels/subselect*`; up to 1.10 it answered under the label of the property). Of a name with a dot core keeps the part after the last one (`results.labels`). What a filtered relation with a name and without fields answers under is open: accept its name and the label of the property. Read the key core writes; a library that gives results under names of its own may still offer the one from the query.
+- **The key of a field** is its name, else the label of the last step of its path. A computed field without a name is `expr`, a `.size()` without one has the label of its property. A sub-select answers under its name too, so one relation can stand twice in a row (`results.labels/subselect*`; up to 1.10 it answered under the label of the property). Of a name with a dot core keeps the part after the last one (`results.labels`). So does a filtered relation with a name and no fields (`/filtered`). Read the key core writes; a library that gives results under names of its own may still offer the one from the query.
 - **A path** gives rows in rows: `bestFriend.name` is `{"bestFriend": {"id", "name"}}`, and through a multi-valued property a list of such rows. A sub-select has the same form. A field and a path over the same relation give one key, with the rows.
 - **A relation** that is selected itself is `{"id"}`, or a list of them.
 - **A computed field and a `.size()` of a sub-select** stand on their member, not on the root. One over a relation that is missing is `null`, a count 0; the row stays. (`results.nested/computed*`, `/size-filtered*`)
@@ -841,10 +839,10 @@ Core hands an answer on as it is. A typed library cannot, so two groups of cases
 
 ### Count, ask, writes
 
-- **A read of nobody** (`nullSubject`) gives `null`, a count `0`, an ask `false`, whatever its condition says. It need not be sent; a server that gets one answers the same. That is `nullSubject` alone: a query whose subject is a context without a value is about somebody not known yet, and a store that has to run it refuses it (unresolved context), as `null` or `0` would hide the mistake. (`results.scalars/nobody`, `/count-nobody*`, `/ask-nobody*`)
+- **A read of nobody** (`nullSubject`, or an empty `subjects`) gives `null`, or `[]` for a list and for groups (an empty `subjects` without `one`), a count `0`, an ask `false`, whatever its condition says. It need not be sent; a server that gets one answers the same. That is `nullSubject` alone: a query whose subject is a context without a value is about somebody not known yet, and a store that has to run it refuses it (unresolved context), as `null` or `0` would hide the mistake. (`results.scalars/nobody`, `/count-nobody*`, `/ask-nobody*`)
 - A count is a whole number from 0, an ask a boolean; anything else is refused (section 27).
 - **Create** answers the new row: its `id`, then the fields as they were given, nested nodes with their ids.
-- **Update and upsert** answer `{"id"}` with the fields that were given, as they were given: the values of the caller and not a new read. A field that was cleared is `null`; a computed one is `null`, since the new value is not read. A replaced list answers the new list. A change with `add` or `remove` answers `{"added": […], "removed": […]}`, both always lists (`results.writes/update-add-remove`). (Core's README and types also name `updatedTo`; nothing writes it.) The same answer comes for a node that is not there. An update of every node or with a condition answers `{"id": ""}`.
+- **Update and upsert** answer `{"id"}` with the fields that were given, as they were given: the values of the caller and not a new read. A field that was cleared is `null`; a computed one is `null`, since the new value is not read. (In the store a computed value without a result, because a value it reads is missing, keeps the old value and what that value owns; it does not clear the property.) A replaced list answers the new list. A change with `add` or `remove` answers `{"added": […], "removed": […]}`, both always lists (`results.writes/update-add-remove`). (Core's README and types also name `updatedTo`; nothing writes it.) The same answer comes for a node that is not there. An update of every node or with a condition answers `{"id": ""}`.
 - **Delete** answers `{"deleted": [{"id"}…], "count"}` with the ids that were asked for, whether or not they existed. A delete of every node or with a condition answers `{"deleted": [], "count": 0}`, whatever it deleted.
 
 So a write answer is an echo: say in your documentation that only a read tells what is in the store.
@@ -864,7 +862,7 @@ A library has a registry of stores: a default one, and stores for certain shapes
 - Triples and terms go to all stores one after the other. Triples are joined, up to `limit`; terms are given once each, in the order of the question, and no store is asked once all are found. With a record class they go to the store of that class of graphs. (`routing.triples`)
 - A whole-graph query goes to the store of the shape of its record class, else to the default one. A store without `graphQuery` refuses with `unsupported-query-kind`. (`routing.graphs`)
 
-**Before anything is sent**, a query that needs what the store does not list in `supports` is refused, and for a query to several stores each must list it: `groupBy`, `min`, `max`, `shapelessDelete`, `triples`, `triplesPattern`, `triplesTerms`, `transactions`, `sharedNodes`, and the name of each extension it calls (`routing.features`). A count and a write that call an extension do not say so on the wire, but need it as well (`routing.features/extension`). The store of section 28 lists `ask`, `groupBy`, `min` and `max`. `ask` is the exception: a store without it gets the select `{…,"limit":1}` of the same subject or condition, and a row in the answer is a yes; an ask without a shape has no such select and is refused (`routing.ask`).
+**Before anything is sent**, a query that needs what the store does not list in `supports` is refused, and for a query to several stores each must list it: `groupBy`, `min`, `max`, `shapelessDelete`, `triples`, `triplesPattern`, `triplesTerms`, `transactions`, `sharedNodes`, and the name of each extension it calls (`routing.features`). The store of section 28 lists `ask`, `groupBy`, `min` and `max`. `ask` is the exception: a store without it gets the select `{…,"limit":1}` of the same subject or condition, and a row in the answer is a yes; an ask without a shape has no such select and is refused (`routing.ask`).
 
 **Answers are checked**: a count that is no whole number from 0, or an ask that is no boolean, is refused, never converted. A `0` for "could not be reached" would pass for data. (`routing.count`, `routing.ask`)
 
@@ -874,10 +872,19 @@ A library has a registry of stores: a default one, and stores for certain shapes
 2. Commit goes to the stores in the order they were reached, rollback to all. Without queries neither sends anything.
 3. A query that fails rolls back every store and ends the transaction. (One that was not sent because a query context has no value does not.) So does one that is refused for what its store does not list, or for want of a store, **and one that is refused because it is not valid**, though it never reaches the store: a value that breaks a rule of the shape, a delete without an id. An application that catches that error and commits gets the refusal of the commit, and nothing is stored. Otherwise half of what it meant would be. (`routing.transactions/invalid-*`, `/unset-context`) A mistake found while a query is being built, before a transaction has it, cannot end one. A library that finds one there which core finds on sending (`when: "serialize"`) should let the transaction refuse it, if it knows the transaction by then. After that, queries and commit are refused with the first error in the message; a rollback does nothing.
 4. Four things are refused and leave it open: a query with a `txId` of its own, triples or terms, a whole-graph query, and a transaction within the transaction.
-5. When a commit fails, that store and the ones after it are rolled back. Those before it keep their writes: the state is then `failed` and the error says which committed. When none had, it is `rolledBack`. **A rule for libraries**: a commit without an answer of the server itself (none, one that breaks off, a 2xx that is not its JSON, or a status that section 28 calls unknown) has an unknown outcome, since the server may have committed. Say `unknown` then, never `rolledBack`, which is what core says; with earlier stores committed it is `failed`, and the error names the store whose outcome is unknown. Any other error answer is a refusal, as above. The caller can tell by the state or by the flag of section 28. (`library` in `store.transactions`)
+5. When a commit fails, that store and the ones after it are rolled back, and the state says what is known:
+
+   | The commit | State |
+   | --- | --- |
+   | refused, and nothing was kept | `rolledBack` |
+   | no clear answer (section 28: none, one that breaks off, a gateway), and nothing was kept for certain | `unknown`: the store may have committed |
+   | refused or no clear answer, after another store committed | `failed`; the error names both stores, and carries the flag of section 28 when the outcome is unknown |
+   | refused or no clear answer, and a store without transactions kept a write | `failed` |
+
+   The store without a clear answer is rolled back too, which proves nothing. After `unknown` a rollback does nothing; a query and a commit are refused, and the message says that the outcome is not known. (`routing.transactions/commit-*`, `/block-unknown`)
 6. A store that cannot roll back is reported, not thrown.
-7. A store without `transactions` runs the queries at once, without `txId`: warn, once for each store. What it wrote stays, so a transaction that rolls back after that, by a call, a failed query, a failed commit or a function that throws, has not undone everything. **A rule for libraries**: the state is then `failed`, where core says `rolledBack`. When no write had succeeded there, only reads or a first write that was refused, `rolledBack` is right; a write there with an unknown outcome counts as kept. The stores with transactions are rolled back in either case, and the call gives the value or error it has in core. (`library` in `routing.transactions/unsupported*`, `/mixed-*`) Warn also when a transaction reaches a second store, for the stores together are not atomic.
-8. Without a shape a query needs exactly one store.
+7. A store without `transactions` runs the queries at once, without `txId`: warn, once for each store. What it wrote stays. So a transaction that ends without a commit, by a rollback, a failed query, a failed commit or a function that throws, is `failed` and not `rolledBack`. When no write had succeeded there, only reads or a first write that was refused, it is `rolledBack`; a write there with an unknown outcome counts as kept. The stores with transactions are rolled back in either case, and the rollback itself succeeds. (`routing.transactions/unsupported*`, `/mixed-*`) Warn also when a transaction reaches a second store, for the stores together are not atomic.
+8. Without a shape a query needs exactly one store. A read of nobody needs none and reaches none (`/nobody`).
 9. A function to run in a transaction: commit when it returns, roll back when it throws. When it returns although a query failed, raise that; when it ended the transaction itself, do nothing.
 
 The routes of shapes to graphs within a store (`{graph: …}` in core) are not covered: they act when a store writes its own query language.
@@ -905,8 +912,8 @@ What the coming `RemoteDataset` sends and makes of each answer (`store.*`; `stor
   - any other 5xx whose body is not the server's own JSON, an object with a text `error`. A page or a `{"message"}` is from something before the server. With that JSON it is a refusal (`store.transactions/commit-page`, `/write-page`, `/write-unknown`);
   - a 2xx that is empty or no JSON.
 
-  A 501 without a code to a whole-graph query stays a refusal: the method is not there (`store.transactions/graph-page`).
-- **A caller must be able to tell such a write by code**: a public flag on the error, or a type of its own, that a program can test, and not by documentation or message alone. A commit and a function that runs in a transaction give it as well, also when they wrap the error. Every other failed write must not have it. The cases mark each with `library: "unknown"`. Never call such a write undone. A write within a transaction of the server need not have it, since nothing stays without the commit.
+  A 501 without a code to a whole-graph query is a refusal: the method is not there. (Core calls it unknown, which is on its list to change; no case shows it.)
+- **A caller must be able to tell such a write by code**: a public flag on the error, or a type of its own, that a program can test, and not by documentation or message alone. A commit and a function that runs in a transaction give it as well, also when they wrap the error. Every other failed write must not have it. The cases state it for each write and commit that fails: `outcomeUnknown`, `true` or `false`; in a transaction, `unknown` and `rolledBack` are the states that go with it. Never call such a write undone. A write within a transaction of the server need not have it, since nothing stays without the commit.
 - **A redirect is not followed**: the token belongs to this server and to no other. A 3xx is an ordinary error.
 - **`supports`** is always `ask`, `groupBy`, `min` and `max`, also before `init`, and `transactions` once a `ping` listed them; nothing else is taken from that list. So a select with `sharedAs` and a query of an extension are refused before they are sent, also when the store behind the server could answer them; that is so in the recorded build and open. So grouped selects and `min`/`max` are sent (`store.features`). The server checks each against the store it routes the query to, and refuses what that one lacks with 501 and the code `unsupported-query-feature` (`store.features/unsupported`). Triples and terms are refused without a request. The graph names `graphs.allOntologies` and `.allShapes` are sent as they are; the store of `@_linked/server` may expand them itself from the graph registry, which is an optimisation.
 - **Query contexts are filled in when a query is sent** (`store.contexts`): the server refuses `{"@ctx"}` with 400, since a context of its own is not that of the caller. `subject`, `targetId` and the members of `subjects` and `ids` become the IRI as text, every other place `{"@id":"<iri>"}`. The value is that of the moment of sending, in the scope of the caller (the running request or task), also for a query made earlier.
@@ -1081,7 +1088,8 @@ So a reader of 1.11 takes everything a writer of 1.10 gives, and it means the sa
 | --- | --- |
 | `^.name`, `match(Shape)` | refuses: an unknown property |
 | `sharedAs`, a function of an extension in a select | refuses: an unknown name in `requires` |
-| a function of an extension in a count or a write | reads it, and its store refuses to run it |
+| a function of an extension in a count, an ask or a write | does not look at `requires` there; its store refuses to run the function |
+| `"subjects":[]` with `nullSubject` | reads it as nobody; a select answers `null` and not `[]` |
 | `{"@value","@type"}` in the data of a write | refuses |
 | `{"@value","@type"}` in a condition or as an argument | **reads it and compares with a text that is not the value**: no row, or with `!=` every row |
 
@@ -1107,7 +1115,7 @@ A package can add functions, aggregates and value types to the query language, `
 - **An extension** has a name, functions and aggregates with their IRIs, and datatypes. A function may have IRIs that a store gets after the arguments of the query (`trailing`, a unit); like the IRIs of the functions they never show on the wire.
 - **A name** is a lower-case letter, then letters and digits, and not the name of a feature of core (section 27). A function starts with a letter of any case. No function and aggregate share a name, every IRI is absolute, and a datatype belongs to one extension. Registering a name again replaces the extension. (`extensions.register`)
 - **A call** is an expression like any other: a field, a condition, an argument, a sort key, a value of an update. The result has the methods of its type, so `measure()` those of a number. (`extensions.calls`)
-- **`requires`** of a select names the extension wherever it is called (section 7). A count, an ask and a write have no `requires`; there the calls speak for themselves. A value of the datatype alone is a literal (section 4) and needs nothing (`/value-only`, `/create`).
+- **`requires`** names the extension wherever it is called: in a select, a count, an ask, an update, an upsert and a delete (section 7). A value of the datatype alone is a literal (section 4) and needs nothing (`/value-only`, `/create`).
 - **A store** is sent such a query only when it lists the name in `supports` (section 27).
 - **A reader** refuses a function whose extension it does not have, or that the extension does not have (`catalogs.decode/unknown-extension`).
 - **A value type** makes a value of the text of a literal. When it cannot, the literal is read as one of an unknown datatype; one malformed value does not fail a read.

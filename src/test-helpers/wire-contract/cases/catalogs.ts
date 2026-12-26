@@ -132,6 +132,12 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
       decode(null, {op: 'create', shape: TASK, data: {priority: 1}}, {with: 'main'}),
       decode(null, {op: 'delete', shape: TASK, mode: 'ids', ids: [one]}, {with: 'draft'}),
     ]),
+    catalogs('empty-subjects', 'an empty `subjects` is nobody, with or without `nullSubject`', both, [
+      {...TITLE, v: '1.11', subjects: []}, {v: '1.11', op: 'count', shape: TASK, subjects: []}, {v: '1.11', op: 'ask', shape: TASK, subjects: []},
+    ].map((wire) => decode(null, wire, {with: 'main'}))),
+    catalogs('not-a-condition', 'a path that is no condition is refused as a part of `and` and `not`', both, [
+      ['and', {'@path': 'blockedBy'}], ['not', {'@path': 'blockedBy'}],
+    ].map((where) => decode(null, {...TITLE, v: '1.11', where}, {with: 'main'}))),
     catalogs('contradictions', 'a write whose mode does not fit its target or filter is refused', both, [
       {op: 'delete', mode: 'all', where: {title: 'x'}},
       {op: 'delete', mode: 'all', ids: [one]},

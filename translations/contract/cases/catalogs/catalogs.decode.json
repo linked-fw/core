@@ -894,6 +894,361 @@
       ]
     },
     {
+      "id": "catalogs.decode/empty-subjects",
+      "title": "an empty `subjects` is nobody, with or without `nullSubject`",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"subjects\":[]}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"subjects\":[],\"nullSubject\":true}"
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://example.org/catalog/shape/Task\",\"subjects\":[]}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://example.org/catalog/shape/Task\",\"subjects\":[],\"nullSubject\":true}"
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://example.org/catalog/shape/Task\",\"subjects\":[]}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://example.org/catalog/shape/Task\",\"subjects\":[],\"nullSubject\":true}"
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/not-a-condition",
+      "title": "a path that is no condition is refused as a part of `and` and `not`",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":[\"and\",{\"@path\":\"blockedBy\"}]}",
+          "with": "main",
+          "error": {
+            "message": "Not a condition: `blockedBy` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":[\"not\",{\"@path\":\"blockedBy\"}]}",
+          "with": "main",
+          "error": {
+            "message": "Not a condition: `blockedBy` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property."
+          }
+        }
+      ]
+    },
+    {
       "id": "catalogs.decode/contradictions",
       "title": "a write whose mode does not fit its target or filter is refused",
       "catalogs": {

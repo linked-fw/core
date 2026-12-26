@@ -2,6 +2,7 @@
 import type {IDataset} from '../../interfaces/IDataset';
 import {isGraphQueryKind} from '../../queries/graphQuery';
 import {type QueryFeature} from '../../queries/queryFeatures';
+import {isOutcomeUnknown} from '../../utils/outcomeUnknown';
 import {UnresolvedContextError} from '../../queries/QueryContext';
 import {resolveGraphQuery, resolveRead} from '../../queries/queryDispatch';
 import {DraftGraph, NamedGraph, OntologyGraph} from '../../shapes/NamedGraph';
@@ -13,14 +14,12 @@ import {type Corpus, decode, type Refusals, wireOf} from './decode';
 const shapes = {Person, Employee, Pet, Dog, Metric, NamedGraph, OntologyGraph, DraftGraph};
 export type RoutedShape = keyof typeof shapes;
 
-/** An answer of a store, its failure, or a query context without a value that keeps it from running the query. */
-export type StoreAnswer = {value: unknown} | {fails: string} | {unset: string};
+/** An answer of a store, its failure (with `outcomeUnknown` when no clear answer came), or a query context without a value that keeps it from running the query. */
+export type StoreAnswer = {value: unknown} | {fails: string; outcomeUnknown?: true} | {unset: string};
 
 export type RoutingStep = {
   /** Answers of the stores, in the order they are asked; then the usual ones (see `usual`). */
   answers?: StoreAnswer[];
-  /** A rule for libraries: the state after the step, where core says `rolledBack` though a store without transactions kept a write. */
-  library?: 'failed';
 } & (
   | {do: 'default'; store: string | null}
   | {do: 'pin'; store: string; shapes: RoutedShape[]}
@@ -54,6 +53,7 @@ interface Sent {
   txId?: string;
   answer?: unknown;
   fails?: string;
+  outcomeUnknown?: true;
   unset?: string;
 }
 
@@ -86,7 +86,7 @@ const usual = (store: string, method: string, wire: string | undefined): unknown
 const describeError = (error: any): Record<string, unknown> => {
   const wrapped = error.message.startsWith('Error while executing query: ') && error.cause;
   const {name, message, code} = wrapped || error;
-  return {name, message, ...(code && {code}), ...(!wrapped && error.cause instanceof Error && {cause: error.cause.message})};
+  return {name, message, ...(code && {code}), ...(!wrapped && error.cause instanceof Error && {cause: error.cause.message}), ...(isOutcomeUnknown(error) && {outcomeUnknown: true})};
 };
 
 class RoutingRun {
@@ -107,7 +107,8 @@ class RoutingRun {
       this.sent.push(entry);
       if (given && 'fails' in given) {
         entry.fails = given.fails;
-        throw new Error(given.fails);
+        if (given.outcomeUnknown) entry.outcomeUnknown = true;
+        throw Object.assign(new Error(given.fails), given.outcomeUnknown && {outcomeUnknown: true});
       }
       if (given && 'unset' in given) {
         entry.unset = given.unset;

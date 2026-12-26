@@ -33,6 +33,40 @@
       "reference": true
     },
     {
+      "id": "results.match/unnamed",
+      "title": "without a name the key is the label of the shape",
+      "query": "select.match/unnamed",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\",\"match(Article)\":[{\"id\":\"linked://tmp/entities/a1\",\"title\":\"Birds of the delta\"}]},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"match(Article)\":[]},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"match(Article)\":[]},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\",\"match(Article)\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy",
+          "match(Article)": [
+            {
+              "id": "linked://tmp/entities/a1",
+              "title": "Birds of the delta"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa",
+          "match(Article)": []
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx",
+          "match(Article)": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀",
+          "match(Article)": []
+        }
+      ],
+      "reference": true
+    },
+    {
       "id": "results.match/nodes",
       "title": "the nodes",
       "query": "select.match/nodes",

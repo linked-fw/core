@@ -184,9 +184,25 @@ export const whereFeatures = [
     wire('boolean-property-not-and', 'its `not` beside another condition', () =>
       Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson.not())),
     ),
-    refused('boolean-property-alone', 'alone it is no condition: `.equals(true)` is', () =>
-      Person.select((p) => p.name).where((p) => p.isRealPerson as any),
+    wire('boolean-property-alone', 'alone: an `and` of one', () => Person.select((p) => p.name).where((p) => p.isRealPerson)),
+    wire('boolean-property-last', 'as the second part of an `and`', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson)),
     ),
+    wire('boolean-property-last-or', 'and of an `or`', () => Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson))),
+    wire('boolean-property-both', 'two of them', () => Article.select((a) => a.title).where((a) => a.published.and(a.published.not()))),
+    wire('boolean-property-path', 'through a relation', () => Person.select((p) => p.name).where((p) => p.bestFriend.isRealPerson)),
+    wire('boolean-property-outer', 'of the node around', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(p.isRealPerson)))),
+    wire('untyped-property', 'a literal property that states no datatype may hold a boolean, so it is taken as a part', () =>
+      Article.select((a) => a.title).where((a) => a.title.equals('Dikes').and(a.legacyId)),
+    ),
+    wire('untyped-property-not', 'and negated', () => Article.select((a) => a.title).where((a) => (a.legacyId as any).not())),
+    refused('untyped-property-alone', 'but not alone', () => Article.select((a) => a.title).where((a) => a.legacyId as any)),
+    refused('other-datatype', 'one that states another datatype is no condition', () => Article.select((a) => a.title).where((a) => a.publishedOn as any)),
+    refused('other-datatype-last', 'nor a part of one', () => Article.select((a) => a.title).where((a) => a.published.and(a.publishedOn as any))),
+    refused('other-datatype-not', 'nor negated', () => Article.select((a) => a.title).where((a) => (a.publishedOn as any).not())),
+    refused('relation', 'nor is a relation', () => Person.select((p) => p.name).where((p) => p.friends as any)),
+    refused('relation-last', 'also as a part', () => Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.bestFriend as any))),
+    refused('node', 'nor a node', () => Person.select((p) => p.name).where((p) => p as any)),
   ]),
 
   feature('where.quantifiers', 'Conditions on the members of a relation', [
@@ -255,6 +271,9 @@ export const whereFeatures = [
     wire('boolean-property', 'a boolean property of the member', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson.and(f.name.equals('Moa')))),
     ),
+    wire('boolean-property-alone', 'and nothing else', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson))),
+    wire('boolean-property-every-one', '`every` of it', () => Person.select((p) => p.name).where((p) => p.friends.every((f) => f.isRealPerson))),
+    refused('relation-alone', 'a relation of the member is no condition', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends as any))),
     wire('boolean-property-every', 'one that stands alone: an `and` of one', () =>
       Person.select((p) => p.name).where((p) => p.friends.none((f) => f.isRealPerson.not())),
     ),
@@ -408,6 +427,9 @@ export const whereFeatures = [
     wire('then-relation', 'a quantifier on a relation of theirs', () =>
       Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).author.friends.some((f: any) => f.name.equals('Moa'))),
     ),
+    wire('cast-relation', 'on one that is cast', () =>
+      Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).topics.as(Topic).some((t: any) => t.name.equals('Birds'))),
+    ),
     wire('nested', 'inside a quantifier', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => Article.match((a) => a.author.equals(f).and(a.title.equals(p.name))).some())),
     ),
@@ -460,6 +482,12 @@ export const whereFeatures = [
   feature('where.quantifier-logic', 'Quantifiers combined with other conditions', [
     wire('and-condition', 'a quantifier, and a plain condition', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy'))),
+    ),
+    wire('and-boolean-property', 'a quantifier, and a boolean property', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.isRealPerson)),
+    ),
+    refused('and-relation', 'and a relation, which is no condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.bestFriend as any)),
     ),
     wire('or-condition', 'a quantifier, or a plain condition', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).or(p.name.equals('Semmy'))),

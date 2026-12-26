@@ -375,7 +375,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}",
               "answer": 1
             }
           ],
@@ -403,7 +403,7 @@
             {
               "store": "b",
               "method": "updateQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"during\":[\"span.widen\",{\"@path\":\"during\"},1]},\"targetId\":\"linked://tmp/entities/b1\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"during\":[\"span.widen\",{\"@path\":\"during\"},1]},\"targetId\":\"linked://tmp/entities/b1\"}",
               "answer": {
                 "id": "linked://tmp/entities/b1"
               }
@@ -421,7 +421,7 @@
             {
               "store": "b",
               "method": "deleteQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}",
               "answer": {
                 "deleted": [],
                 "count": 0
@@ -448,7 +448,7 @@
           }
         }
       ],
-      "note": "A create that only holds a value of the extension needs nothing. A count and a write do not name the extension on the wire, but need it all the same."
+      "note": "A create that only holds a value of the extension needs nothing."
     },
     {
       "id": "routing.features/named",

@@ -297,6 +297,13 @@
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}"
     },
     {
+      "id": "group-by/nobody",
+      "title": "over an empty list",
+      "kind": "select",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).forAll([]).groupBy('hobby')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"subjects\":[],\"nullSubject\":true,\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}"
+    },
+    {
       "id": "group-by/everything",
       "title": "the key order of a full grouped select",
       "kind": "select",

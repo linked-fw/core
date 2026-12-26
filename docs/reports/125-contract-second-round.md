@@ -101,15 +101,17 @@ From the open review comments on PR 443, checked one by one. Two cases of `resul
 
 ## Revision 1.11.0
 
-On core with 5.1 and 5.2 merged in, whose wire version is 1.11. It includes 1.10.9, which was never published. Beside `v`, nine cases changed, three are out and 183 are new.
+On core with 5.1 to 5.3 and the follow-ups of report 128, whose wire version is 1.11. It includes 1.10.9, which was never published. Against 1.10.8, beside `v`, 28 cases changed, 20 more only in the mark below, and 239 are new. `UPGRADE-1.11.md` is the way there for a library.
 
 - **Written instead of refused**: paths of the nodes around (`where.quantifiers/outer-path`, `/outer-alone`, `/outer-prebuilt`, `select.inline-filter/outer-path`, `select.subselect/outer-path`, `/outer-computed`) and a filter before a later quantifier (`where.quantifiers/filtered-earlier`). `select.nested-paging/order-outer` stays refused, with another message.
-- **Another answer**: `results.labels/subselect`, under the name of the sub-select ("Changed result key" of 5.1).
-- **Out**, since no changelog or report explains the change: `where.logic/boolean-property-last`, `/boolean-property-last-or`, `results.labels/filtered` (findings 111 and 112). SPEC 19 and 26 call them open.
+- **Another answer**: `results.labels/subselect` and `/filtered`, under the name in the query.
+- **An empty `.forAll([])` is nobody**: `select.target/several-none` and `/none-after-one` have another `wire`.
+- **The mark `library` is gone**: core has the state `unknown`, and `failed` for a store that kept a write. `outcomeUnknown` is recorded from core's `isOutcomeUnknown`, and equals the mark in every case but one: core calls a 501 without a code to a whole-graph query unknown (finding 122), and that step is out.
+- **A boolean property is a condition**, alone and as a part; what is refused beside it has cases of its own.
 - **New**: `match`, `sharedAs`, literals of any datatype, quantifiers without a condition, one relation in several sub-selects, query extensions, paths to nodes, more arguments, field sets that keep what differs.
 - **An extension made for the cases.** Core has the hook and no extension of its own; `@_linked/geo` is a package apart. `span` is small enough to register in every language, and `extension.json` describes it.
 - **Versions** (SPEC 34). The rule is `assertWireVersion`: a writer stamps its own, a reader takes its major. What a 1.10 reader makes of 1.11 was tried with a build of 1.10.
-- **The reference server** runs `match`, `sharedAs` and outer paths. It has no extension and answers 400 to those cases; five other new or changed ones it cannot lower.
+- **The reference server** runs `match`, `sharedAs` and outer paths. It has no extension and answers 400 to those cases; three other new or changed ones it cannot lower.
 - **No answer holds a literal of another datatype**: the published code of the data server writes it in a form nobody reads (finding 115).
 
 ## Open

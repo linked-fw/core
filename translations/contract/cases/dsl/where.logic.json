@@ -207,11 +207,127 @@
     },
     {
       "id": "where.logic/boolean-property-alone",
-      "title": "alone it is no condition: `.equals(true)` is",
-      "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson as any)",
+      "title": "alone: an `and` of one",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"and\",{\"@path\":\"isRealPerson\"}]}"
+    },
+    {
+      "id": "where.logic/boolean-property-last",
+      "title": "as the second part of an `and`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"and\",[\"=\",{\"@path\":\"name\"},\"Moa\"],{\"@path\":\"isRealPerson\"}]}"
+    },
+    {
+      "id": "where.logic/boolean-property-last-or",
+      "title": "and of an `or`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"or\",[\"=\",{\"@path\":\"name\"},\"Moa\"],{\"@path\":\"isRealPerson\"}]}"
+    },
+    {
+      "id": "where.logic/boolean-property-both",
+      "title": "two of them",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => a.published.and(a.published.not()))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":[\"and\",{\"@path\":\"published\"},[\"not\",{\"@path\":\"published\"}]]}"
+    },
+    {
+      "id": "where.logic/boolean-property-path",
+      "title": "through a relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.isRealPerson)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"and\",{\"@path\":\"bestFriend.isRealPerson\"}]}"
+    },
+    {
+      "id": "where.logic/boolean-property-outer",
+      "title": "of the node around",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(p.isRealPerson)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\"and\",[\"=\",{\"@path\":\"name\"},\"Moa\"],{\"@path\":\"^.isRealPerson\"}]}}"
+    },
+    {
+      "id": "where.logic/untyped-property",
+      "title": "a literal property that states no datatype may hold a boolean, so it is taken as a part",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => a.title.equals('Dikes').and(a.legacyId))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":[\"and\",[\"=\",{\"@path\":\"title\"},\"Dikes\"],{\"@path\":\"legacyId\"}]}"
+    },
+    {
+      "id": "where.logic/untyped-property-not",
+      "title": "and negated",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => (a.legacyId as any).not())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":[\"not\",{\"@path\":\"legacyId\"}]}"
+    },
+    {
+      "id": "where.logic/untyped-property-alone",
+      "title": "but not alone",
+      "ts": "Article.select((a) => a.title).where((a) => a.legacyId as any)",
       "error": {
         "name": "Error",
-        "message": "WHERE callback must return ExpressionNode or ExistsCondition",
+        "message": "Not a condition: `legacyId` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.logic/other-datatype",
+      "title": "one that states another datatype is no condition",
+      "ts": "Article.select((a) => a.title).where((a) => a.publishedOn as any)",
+      "error": {
+        "name": "Error",
+        "message": "Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.logic/other-datatype-last",
+      "title": "nor a part of one",
+      "ts": "Article.select((a) => a.title).where((a) => a.published.and(a.publishedOn as any))",
+      "error": {
+        "name": "Error",
+        "message": "Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.logic/other-datatype-not",
+      "title": "nor negated",
+      "ts": "Article.select((a) => a.title).where((a) => (a.publishedOn as any).not())",
+      "error": {
+        "name": "Error",
+        "message": "Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.logic/relation",
+      "title": "nor is a relation",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends as any)",
+      "error": {
+        "name": "Error",
+        "message": "Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.logic/relation-last",
+      "title": "also as a part",
+      "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.bestFriend as any))",
+      "error": {
+        "name": "Error",
+        "message": "Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.logic/node",
+      "title": "nor a node",
+      "ts": "Person.select((p) => p.name).where((p) => p as any)",
+      "error": {
+        "name": "Error",
+        "message": "Not a condition: a node is none. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.",
         "when": "serialize"
       }
     }

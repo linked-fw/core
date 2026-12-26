@@ -183,7 +183,8 @@
             "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot createQuery",
             "url": "",
             "status": 0
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "beginTransaction",

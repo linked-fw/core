@@ -24,6 +24,20 @@
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"pets.bestFriend\"]}"
     },
     {
+      "id": "select.cast/same-shape",
+      "title": "a cast to the shape the relation has",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.as(Person).name.equals('Moa'))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.name\":\"Moa\"}}"
+    },
+    {
+      "id": "select.cast/behind-set",
+      "title": "on a relation of a relation, both with several values",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => a.related.topics.as(Topic).some((t: any) => t.name.equals('Birds')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"related.topics.some\":{\"name\":\"Birds\"}}}"
+    },
+    {
       "id": "select.cast/alone",
       "title": "a cast without a property is only the relation",
       "kind": "select",

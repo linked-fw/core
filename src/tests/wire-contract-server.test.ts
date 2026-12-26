@@ -85,8 +85,6 @@ const NOT_LOWERED = [
   'select.all/no-properties',
   'select.combinations/report',
   'select.match/paging',
-  'select.match/property',
-  'select.match/unnamed',
   'select.nested-paging/everything',
   'select.nested-paging/limit',
   'select.nested-paging/limit-offset',
@@ -108,7 +106,7 @@ const NOT_LOWERED = [
 /** The store has no name for its default graph, so it cannot read it beside others. */
 const NO_DEFAULT_GRAPH_NAME = ['count/graphs-on-count', 'select.graphs/portable'];
 /** The server has no query extension, so it cannot read a query that calls one. */
-const CALLS_EXTENSION = queries.filter(({wire}) => wire.includes('"span.')).map(({id}) => id);
+const CALLS_EXTENSION = queries.filter(({wire}) => wire.includes('"span.') && !wire.includes('"txId"')).map(({id}) => id);
 /** The fixture `PathNode` has the IRI of a shape of core, which keeps its own. */
 const OWN_PATH_NODE = ['select.fields/complex-paths', 'where.equals/complex-path'];
 

@@ -247,6 +247,35 @@
       "reference": true
     },
     {
+      "id": "results.labels/filtered",
+      "title": "a name on a filtered relation",
+      "query": "select.inline-filter/named",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"moas\":[{\"id\":\"linked://tmp/entities/p2\"}]},{\"id\":\"linked://tmp/entities/p2\",\"moas\":[]},{\"id\":\"linked://tmp/entities/p3\",\"moas\":[]},{\"id\":\"linked://tmp/entities/p4\",\"moas\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "moas": [
+            {
+              "id": "linked://tmp/entities/p2"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "moas": []
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "moas": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "moas": []
+        }
+      ],
+      "reference": true
+    },
+    {
       "id": "results.labels/subselect-twice",
       "title": "one relation twice, each under its name",
       "query": "select.subselect/twice",

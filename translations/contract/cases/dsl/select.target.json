@@ -61,10 +61,10 @@
     },
     {
       "id": "select.target/several-none",
-      "title": "an empty list writes nothing",
+      "title": "an empty list is nobody",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([])",
-      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[],\"nullSubject\":true}"
     },
     {
       "id": "select.target/all-after-one",
@@ -145,10 +145,38 @@
     },
     {
       "id": "select.target/none-after-one",
-      "title": "so does an empty list, for `.for()` too",
+      "title": "an empty list replaces `.for()`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(entity('p1')).forAll([])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[],\"nullSubject\":true}"
+    },
+    {
+      "id": "select.target/one-after-none",
+      "title": "and `.for()` an empty list",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([]).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
+    },
+    {
+      "id": "select.target/all-after-none",
+      "title": "as does `.forAll()`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([]).forAll()",
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "select.target/null-after-none",
+      "title": "and `.for(null)`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([]).for(null)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+    },
+    {
+      "id": "select.target/none-first",
+      "title": "`.one()` of an empty list",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([]).one()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"subjects\":[],\"one\":true,\"nullSubject\":true}"
     },
     {
       "id": "select.target/several-repeated",

@@ -80,6 +80,13 @@
       "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"},\"nullSubject\":true}"
     },
     {
+      "id": "count/nobody-list",
+      "title": "of an empty list",
+      "kind": "count",
+      "ts": "Person.select().forAll([]).toCount()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subjects\":[],\"nullSubject\":true}"
+    },
+    {
       "id": "count/one",
       "title": "`.one()` is dropped too",
       "kind": "count",

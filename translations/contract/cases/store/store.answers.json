@@ -115,7 +115,6 @@
         {
           "call": "query",
           "query": "update/several",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -143,7 +142,8 @@
             "message": "RemoteDataset: the data server at {base} answered updateQuery with an empty body",
             "url": "{base}",
             "status": 204
-          }
+          },
+          "outcomeUnknown": true
         }
       ],
       "note": "Only `null` is no match. The write may have been carried out."
@@ -595,7 +595,8 @@
             "status": 403,
             "code": "read-only",
             "detail": "read only"
-          }
+          },
+          "outcomeUnknown": false
         }
       ]
     },
@@ -638,7 +639,8 @@
             "url": "{base}",
             "status": 403,
             "detail": "Query not permitted: the server assigns the ids of new nodes"
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "query",
@@ -672,7 +674,8 @@
             "url": "{base}",
             "status": 403,
             "detail": "Query not permitted: the server assigns the ids of new nodes"
-          }
+          },
+          "outcomeUnknown": false
         }
       ]
     },
@@ -856,7 +859,6 @@
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -882,7 +884,8 @@
             "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
             "url": "{base}",
             "status": 0
-          }
+          },
+          "outcomeUnknown": true
         }
       ]
     },
@@ -929,7 +932,6 @@
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "reused": true,
           "exchanges": [
             {
@@ -956,7 +958,8 @@
             "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
             "url": "{base}",
             "status": 0
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
@@ -1065,7 +1068,6 @@
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1091,7 +1093,8 @@
             "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
             "url": "{base}",
             "status": 0
-          }
+          },
+          "outcomeUnknown": true
         }
       ]
     },
@@ -1139,7 +1142,6 @@
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1169,7 +1171,8 @@
             "messageStart": "RemoteDataset: the answer of the data server at {base} broke off (createQuery)",
             "url": "{base}",
             "status": 0
-          }
+          },
+          "outcomeUnknown": true
         }
       ]
     },

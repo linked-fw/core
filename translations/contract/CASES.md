@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1421 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1456 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -13,7 +13,7 @@ Generated from core by `npm run contract:update`; do not edit. 1421 cases. The J
 - [`shape.display`](#shapedisplay) Names, order, groups and display hints (0)
 - [`shape.lists`](#shapelists) List properties (4)
 - [`shape.paths`](#shapepaths) Property paths (3)
-- [`shape.inheritance`](#shapeinheritance) Inheritance: overrides may only narrow (13)
+- [`shape.inheritance`](#shapeinheritance) Inheritance: overrides may only narrow (15)
 - [`shape.labels`](#shapelabels) Labels that are refused (2)
 - [`shape.owned-refusals`](#shapeowned-refusals) Ownership needs a shape (1)
 - [`select.fields`](#selectfields) Selecting paths (22)
@@ -26,10 +26,10 @@ Generated from core by `npm run contract:update`; do not edit. 1421 cases. The J
 - [`select.shared-nodes`](#selectshared-nodes) Paths that must end at the same node (`as`, `matches`) (21)
 - [`select.size`](#selectsize) Counting the values of a property (7)
 - [`select.nested-paging`](#selectnested-paging) Sorting and paging inside a sub-select (14)
-- [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (16)
+- [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (18)
 - [`select.type`](#selecttype) The types of a node (`$type()`) (13)
 - [`select.preload`](#selectpreload) Preloading what a component needs (8)
-- [`select.target`](#selecttarget) Reading named nodes (33)
+- [`select.target`](#selecttarget) Reading named nodes (37)
 - [`select.paging`](#selectpaging) Limit and offset (8)
 - [`select.sort`](#selectsort) Sorting (20)
 - [`select.minus`](#selectminus) Leaving instances out (`minus`) (14)
@@ -42,14 +42,14 @@ Generated from core by `npm run contract:update`; do not edit. 1421 cases. The J
 - [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (7)
 - [`where.compare`](#wherecompare) Comparison operators (21)
 - [`where.one-of`](#whereone-of) Membership (15)
-- [`where.logic`](#wherelogic) Combining conditions (30)
-- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (37)
+- [`where.logic`](#wherelogic) Combining conditions (44)
+- [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (40)
 - [`where.quantifier-bare`](#wherequantifier-bare) Quantifiers without a condition, and filters before a later quantifier (11)
 - [`where.outer`](#whereouter) Paths of the nodes around a member (`^`) (23)
 - [`where.node-path`](#wherenode-path) Nodes compared with the end of a path (3)
-- [`where.match`](#wherematch) Conditions on the nodes of a shape that no relation reaches (`match`) (11)
+- [`where.match`](#wherematch) Conditions on the nodes of a shape that no relation reaches (`match`) (12)
 - [`where.quantifier-nesting`](#wherequantifier-nesting) Quantifiers inside quantifiers (13)
-- [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (18)
+- [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (20)
 - [`where.cast`](#wherecast) Casts in conditions (14)
 - [`where.existence`](#whereexistence) Having a value (7)
 - [`where.terms`](#whereterms) Tests on the kind of term (7)
@@ -84,9 +84,9 @@ Generated from core by `npm run contract:update`; do not edit. 1421 cases. The J
 - [`delete.shapeless`](#deleteshapeless) Deleting nodes of unknown type (7)
 - [`validation`](#validation) Data that does not fit its shape is refused when it is serialized (37)
 - [`validation.patterns`](#validationpatterns) What a pattern matches: the rules of JavaScript (25)
-- [`count`](#count) How many instances match (17)
-- [`ask`](#ask) Whether something exists (15)
-- [`group-by`](#group-by) Grouping and aggregates (44)
+- [`count`](#count) How many instances match (18)
+- [`ask`](#ask) Whether something exists (16)
+- [`group-by`](#group-by) Grouping and aggregates (45)
 - [`group-by.refusals`](#group-byrefusals) What cannot be grouped (17)
 - [`triples`](#triples) Reading triples without a shape (17)
 - [`triples.terms`](#triplesterms) Which terms of a list occur (17)
@@ -94,7 +94,7 @@ Generated from core by `npm run contract:update`; do not edit. 1421 cases. The J
 - [`fieldset`](#fieldset) Reusable selections (`FieldSet`) (16)
 - [`fieldset.all`](#fieldsetall) Every property (6)
 - [`fieldset.compose`](#fieldsetcompose) Composing selections (20)
-- [`extensions.calls`](#extensionscalls) Functions and aggregates of a query extension (18)
+- [`extensions.calls`](#extensionscalls) Functions and aggregates of a query extension (22)
 - [`extensions.register`](#extensionsregister) What an extension may be called (7)
 - [`fixtures.queries`](#fixturesqueries) The queries of core's own test suites (136)
 - [`fixtures.counts`](#fixturescounts) The counts of core's own test suites (9)
@@ -457,6 +457,53 @@ Refused (build):
 
 ```text
 Invalid override for MaxBelowMin.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.
+```
+
+#### `shape.inheritance/min-above-max`
+
+A minimum above the inherited maximum.
+
+```ts
+class MinAboveMax extends Section {
+  @literalProperty({path: field('position'), minCount: 2})
+  get position(): number {
+    return null;
+  }
+}
+linkedShape(MinAboveMax);
+```
+
+Refused (build): 
+
+```text
+Invalid override for MinAboveMax.position: minCount 2 is above the maxCount 1 of Section, which allows no more. Raise its maxCount in Section, or do not extend Section.
+```
+
+#### `shape.inheritance/require-disallowed`
+
+Requiring a property a shape above disallows.
+
+```ts
+class WithoutPosition extends Section {
+  @disallowProperty
+  get position(): number {
+    return null;
+  }
+}
+linkedShape(WithoutPosition);
+class RequireDisallowed extends WithoutPosition {
+  @literalProperty({path: field('position'), minCount: 1})
+  get position(): number {
+    return null;
+  }
+}
+linkedShape(RequireDisallowed);
+```
+
+Refused (build): 
+
+```text
+Invalid override for RequireDisallowed.position: minCount 1 is above the maxCount 0 of WithoutPosition, which disallows the property. Allow it in WithoutPosition, or do not extend WithoutPosition.
 ```
 
 #### `shape.inheritance/other-datatype`
@@ -2997,7 +3044,7 @@ Person.select((p) => p.friends.where((f) => f.name as never))
 Refused (serialize): 
 
 ```text
-WHERE callback must return ExpressionNode or ExistsCondition
+Not a condition: `name` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
 ```
 
 #### `select.inline-filter/count-named`
@@ -4817,6 +4864,50 @@ Person.select((p) => p.pets.as(Dog).bestFriend)
 }
 ```
 
+#### `select.cast/same-shape`
+
+A cast to the shape the relation has.
+
+```ts
+Person.select((p) => p.name).where((p) => p.bestFriend.as(Person).name.equals('Moa'))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "bestFriend.name": "Moa"
+  }
+}
+```
+
+#### `select.cast/behind-set`
+
+On a relation of a relation, both with several values.
+
+```ts
+Article.select((a) => a.title).where((a) => a.related.topics.as(Topic).some((t: any) => t.name.equals('Birds')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": {
+    "related.topics.some": {
+      "name": "Birds"
+    }
+  }
+}
+```
+
 #### `select.cast/alone`
 
 A cast without a property is only the relation.
@@ -5870,7 +5961,7 @@ Person.select((p) => p.name).forAll(['ex:p1', entity('p2')])
 
 #### `select.target/several-none`
 
-An empty list writes nothing.
+An empty list is nobody.
 
 ```ts
 Person.select((p) => p.name).forAll([])
@@ -5882,7 +5973,9 @@ Person.select((p) => p.name).forAll([])
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
-  ]
+  ],
+  "subjects": [],
+  "nullSubject": true
 }
 ```
 
@@ -6105,7 +6198,7 @@ Person.select((p) => p.name).forAll([entity('p1')]).forAll()
 
 #### `select.target/none-after-one`
 
-So does an empty list, for `.for()` too.
+An empty list replaces `.for()`.
 
 ```ts
 Person.select((p) => p.name).for(entity('p1')).forAll([])
@@ -6117,7 +6210,89 @@ Person.select((p) => p.name).for(entity('p1')).forAll([])
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
+  ],
+  "subjects": [],
+  "nullSubject": true
+}
+```
+
+#### `select.target/one-after-none`
+
+And `.for()` an empty list.
+
+```ts
+Person.select((p) => p.name).forAll([]).for(entity('p1'))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "subject": "linked://tmp/entities/p1",
+  "one": true
+}
+```
+
+#### `select.target/all-after-none`
+
+As does `.forAll()`.
+
+```ts
+Person.select((p) => p.name).forAll([]).forAll()
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
   ]
+}
+```
+
+#### `select.target/null-after-none`
+
+And `.for(null)`.
+
+```ts
+Person.select((p) => p.name).forAll([]).for(null)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "one": true,
+  "nullSubject": true
+}
+```
+
+#### `select.target/none-first`
+
+`.one()` of an empty list.
+
+```ts
+Person.select((p) => p.name).forAll([]).one()
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "limit": 1,
+  "subjects": [],
+  "one": true,
+  "nullSubject": true
 }
 ```
 
@@ -11317,16 +11492,328 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerso
 
 #### `where.logic/boolean-property-alone`
 
-Alone it is no condition: `.equals(true)` is.
+Alone: an `and` of one.
 
 ```ts
-Person.select((p) => p.name).where((p) => p.isRealPerson as any)
+Person.select((p) => p.name).where((p) => p.isRealPerson)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "and",
+    {
+      "@path": "isRealPerson"
+    }
+  ]
+}
+```
+
+#### `where.logic/boolean-property-last`
+
+As the second part of an `and`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "and",
+    [
+      "=",
+      {
+        "@path": "name"
+      },
+      "Moa"
+    ],
+    {
+      "@path": "isRealPerson"
+    }
+  ]
+}
+```
+
+#### `where.logic/boolean-property-last-or`
+
+And of an `or`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "or",
+    [
+      "=",
+      {
+        "@path": "name"
+      },
+      "Moa"
+    ],
+    {
+      "@path": "isRealPerson"
+    }
+  ]
+}
+```
+
+#### `where.logic/boolean-property-both`
+
+Two of them.
+
+```ts
+Article.select((a) => a.title).where((a) => a.published.and(a.published.not()))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": [
+    "and",
+    {
+      "@path": "published"
+    },
+    [
+      "not",
+      {
+        "@path": "published"
+      }
+    ]
+  ]
+}
+```
+
+#### `where.logic/boolean-property-path`
+
+Through a relation.
+
+```ts
+Person.select((p) => p.name).where((p) => p.bestFriend.isRealPerson)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "and",
+    {
+      "@path": "bestFriend.isRealPerson"
+    }
+  ]
+}
+```
+
+#### `where.logic/boolean-property-outer`
+
+Of the node around.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(p.isRealPerson)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": [
+      "and",
+      [
+        "=",
+        {
+          "@path": "name"
+        },
+        "Moa"
+      ],
+      {
+        "@path": "^.isRealPerson"
+      }
+    ]
+  }
+}
+```
+
+#### `where.logic/untyped-property`
+
+A literal property that states no datatype may hold a boolean, so it is taken as a part.
+
+```ts
+Article.select((a) => a.title).where((a) => a.title.equals('Dikes').and(a.legacyId))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": [
+    "and",
+    [
+      "=",
+      {
+        "@path": "title"
+      },
+      "Dikes"
+    ],
+    {
+      "@path": "legacyId"
+    }
+  ]
+}
+```
+
+#### `where.logic/untyped-property-not`
+
+And negated.
+
+```ts
+Article.select((a) => a.title).where((a) => (a.legacyId as any).not())
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "fields": [
+    "title"
+  ],
+  "where": [
+    "not",
+    {
+      "@path": "legacyId"
+    }
+  ]
+}
+```
+
+#### `where.logic/untyped-property-alone`
+
+But not alone.
+
+```ts
+Article.select((a) => a.title).where((a) => a.legacyId as any)
 ```
 
 Refused (serialize): 
 
 ```text
-WHERE callback must return ExpressionNode or ExistsCondition
+Not a condition: `legacyId` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+```
+
+#### `where.logic/other-datatype`
+
+One that states another datatype is no condition.
+
+```ts
+Article.select((a) => a.title).where((a) => a.publishedOn as any)
+```
+
+Refused (serialize): 
+
+```text
+Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+```
+
+#### `where.logic/other-datatype-last`
+
+Nor a part of one.
+
+```ts
+Article.select((a) => a.title).where((a) => a.published.and(a.publishedOn as any))
+```
+
+Refused (serialize): 
+
+```text
+Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+```
+
+#### `where.logic/other-datatype-not`
+
+Nor negated.
+
+```ts
+Article.select((a) => a.title).where((a) => (a.publishedOn as any).not())
+```
+
+Refused (serialize): 
+
+```text
+Not a condition: `publishedOn` has the datatype <http://www.w3.org/2001/XMLSchema#date>. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+```
+
+#### `where.logic/relation`
+
+Nor is a relation.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends as any)
+```
+
+Refused (serialize): 
+
+```text
+Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+```
+
+#### `where.logic/relation-last`
+
+Also as a part.
+
+```ts
+Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.bestFriend as any))
+```
+
+Refused (serialize): 
+
+```text
+Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
+```
+
+#### `where.logic/node`
+
+Nor a node.
+
+```ts
+Person.select((p) => p.name).where((p) => p as any)
+```
+
+Refused (serialize): 
+
+```text
+Not a condition: a node is none. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
 ```
 
 ## where.quantifiers
@@ -11923,7 +12410,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name as never)
 Refused (serialize): 
 
 ```text
-Validation callback must return an ExpressionNode or ExistsCondition
+Not a condition: `name` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
 ```
 
 #### `where.quantifiers/boolean-property`
@@ -11957,6 +12444,72 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson.a
     ]
   }
 }
+```
+
+#### `where.quantifiers/boolean-property-alone`
+
+And nothing else.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": [
+      "and",
+      {
+        "@path": "isRealPerson"
+      }
+    ]
+  }
+}
+```
+
+#### `where.quantifiers/boolean-property-every-one`
+
+`every` of it.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.every((f) => f.isRealPerson))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.every": [
+      "and",
+      {
+        "@path": "isRealPerson"
+      }
+    ]
+  }
+}
+```
+
+#### `where.quantifiers/relation-alone`
+
+A relation of the member is no condition.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends as any))
+```
+
+Refused (serialize): 
+
+```text
+Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
 ```
 
 #### `where.quantifiers/boolean-property-every`
@@ -13590,6 +14143,40 @@ Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p
 }
 ```
 
+#### `where.match/cast-relation`
+
+On one that is cast.
+
+```ts
+Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).topics.as(Topic).some((t: any) => t.name.equals('Birds')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "match(Article).some": {
+      "and": [
+        {
+          "topics.some": {
+            "name": "Birds"
+          }
+        },
+        {
+          "author": {
+            "@path": "^"
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
 #### `where.match/nested`
 
 Inside a quantifier.
@@ -14094,6 +14681,53 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
     ]
   }
 }
+```
+
+#### `where.quantifier-logic/and-boolean-property`
+
+A quantifier, and a boolean property.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.isRealPerson))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "and": [
+      {
+        "friends.some": {
+          "name": "Jinx"
+        }
+      },
+      [
+        "and",
+        {
+          "@path": "isRealPerson"
+        }
+      ]
+    ]
+  }
+}
+```
+
+#### `where.quantifier-logic/and-relation`
+
+And a relation, which is no condition.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.bestFriend as any))
+```
+
+Refused (serialize): 
+
+```text
+Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a boolean property.
 ```
 
 #### `where.quantifier-logic/or-condition`
@@ -26636,6 +27270,24 @@ Person.select().where((p) => p.name.equals('Semmy')).for(null).toCount()
 }
 ```
 
+#### `count/nobody-list`
+
+Of an empty list.
+
+```ts
+Person.select().forAll([]).toCount()
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "count",
+  "shape": "https://linked.cm/shape/core/Person",
+  "subjects": [],
+  "nullSubject": true
+}
+```
+
 #### `count/one`
 
 `.one()` is dropped too.
@@ -26811,6 +27463,24 @@ AskBuilder.forNode(null)
 {
   "v": "1.11",
   "op": "ask",
+  "nullSubject": true
+}
+```
+
+#### `ask/nobody-list`
+
+Whether any of an empty list exists.
+
+```ts
+AskBuilder.of({shapeClass: Person, subjects: []})
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "ask",
+  "shape": "https://linked.cm/shape/core/Person",
+  "subjects": [],
   "nullSubject": true
 }
 ```
@@ -29017,6 +29687,46 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).forAll([entity('p1'), 
     "linked://tmp/entities/p1",
     "linked://tmp/entities/p2"
   ],
+  "op": "select",
+  "requires": [
+    "groupBy"
+  ],
+  "groupBy": [
+    "hobby"
+  ]
+}
+```
+
+#### `group-by/nobody`
+
+Over an empty list.
+
+```ts
+Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).forAll([]).groupBy('hobby')
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "hobby": {
+        "customKey": "hobby"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "subjects": [],
+  "nullSubject": true,
   "op": "select",
   "requires": [
     "groupBy"
@@ -32011,7 +32721,7 @@ Booking.select((b) => [b.name, b.during])
 
 #### `extensions.calls/count`
 
-A count names nothing.
+A count names it as well.
 
 ```ts
 Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5'))).count()
@@ -32021,6 +32731,38 @@ Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5'))).
 {
   "v": "1.11",
   "op": "count",
+  "requires": [
+    "span"
+  ],
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "where": [
+    "span.overlaps",
+    {
+      "@path": "during"
+    },
+    {
+      "@value": "1..5",
+      "@type": "https://example.org/field/span"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/ask`
+
+An ask too.
+
+```ts
+Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5'))).exists()
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "ask",
+  "requires": [
+    "span"
+  ],
   "shape": "https://linked.cm/shape/field-notes/Booking",
   "where": [
     "span.overlaps",
@@ -32037,7 +32779,7 @@ Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5'))).
 
 #### `extensions.calls/create`
 
-A value that is written.
+A value that is written: nothing is required.
 
 ```ts
 Booking.create({name: 'Hall', during: new Span('1..5'), breaks: [new Span('2..3')]} as any)
@@ -32078,6 +32820,9 @@ Booking.update((b: any) => ({during: b.during.widen(1)})).for(entity('b1'))
 {
   "v": "1.11",
   "op": "update",
+  "requires": [
+    "span"
+  ],
   "shape": "https://linked.cm/shape/field-notes/Booking",
   "mode": "for",
   "data": {
@@ -32093,6 +32838,100 @@ Booking.update((b: any) => ({during: b.during.widen(1)})).for(entity('b1'))
 }
 ```
 
+#### `extensions.calls/update-where`
+
+The filter of an update.
+
+```ts
+Booking.update({name: 'Hall'}).where((b: any) => b.during.measure().gt(3))
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "update",
+  "requires": [
+    "span"
+  ],
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "mode": "where",
+  "data": {
+    "name": "Hall"
+  },
+  "where": [
+    ">",
+    [
+      "span.measure",
+      {
+        "@path": "during"
+      }
+    ],
+    3
+  ]
+}
+```
+
+#### `extensions.calls/upsert`
+
+An upsert.
+
+```ts
+Booking.upsert(((b: any) => ({during: b.during.widen(1)})) as any).for(entity('b1'))
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "upsert",
+  "requires": [
+    "span"
+  ],
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "mode": "for",
+  "data": {
+    "during": [
+      "span.widen",
+      {
+        "@path": "during"
+      },
+      1
+    ]
+  },
+  "targetId": "linked://tmp/entities/b1"
+}
+```
+
+#### `extensions.calls/transaction`
+
+The name stands before the `txId`.
+
+```ts
+inTransaction(Booking.deleteWhere((b) => b.during.measure().gt(3)), 'tx-1')
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "delete",
+  "requires": [
+    "span"
+  ],
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "mode": "where",
+  "where": [
+    ">",
+    [
+      "span.measure",
+      {
+        "@path": "during"
+      }
+    ],
+    3
+  ],
+  "txId": "tx-1"
+}
+```
+
 #### `extensions.calls/delete`
 
 The filter of a delete.
@@ -32105,6 +32944,9 @@ Booking.deleteWhere((b) => b.during.measure().gt(3))
 {
   "v": "1.11",
   "op": "delete",
+  "requires": [
+    "span"
+  ],
   "shape": "https://linked.cm/shape/field-notes/Booking",
   "mode": "where",
   "where": [

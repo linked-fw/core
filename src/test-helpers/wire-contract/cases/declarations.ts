@@ -144,6 +144,31 @@ export const declarationFeatures = [
       }
       linkedShape(MaxBelowMin);
     }),
+    refused('min-above-max', 'a minimum above the inherited maximum', () => {
+      class MinAboveMax extends Section {
+        @literalProperty({path: field('position'), minCount: 2})
+        get position(): number {
+          return null;
+        }
+      }
+      linkedShape(MinAboveMax);
+    }),
+    refused('require-disallowed', 'requiring a property a shape above disallows', () => {
+      class WithoutPosition extends Section {
+        @disallowProperty
+        get position(): number {
+          return null;
+        }
+      }
+      linkedShape(WithoutPosition);
+      class RequireDisallowed extends WithoutPosition {
+        @literalProperty({path: field('position'), minCount: 1})
+        get position(): number {
+          return null;
+        }
+      }
+      linkedShape(RequireDisallowed);
+    }),
     refused('other-datatype', 'another datatype', () => {
       class OtherDatatype extends Section {
         @literalProperty({path: field('position'), datatype: xsd.decimal})

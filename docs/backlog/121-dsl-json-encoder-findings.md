@@ -7,17 +7,15 @@ packages: [core]
 
 Found while writing `translations/contract/` (reports 122 and 123) and the first libraries against it. The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
 
-Report 126 has the fixes of 30 findings, and of those from its pull request. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64 and 65 the open part is left.
+Reports 126 and 128 have the fixes of most findings, and of those from their pull requests. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64 and 65 the open part is left.
 
 ## Fix first
 
 By what goes wrong without a word, writes before reads.
 
 1. **Wrong pages on Jena when a condition compares with a property of a context** (105): rows are missing or too many, without a word.
-2. **A commit or a write whose outcome is unknown is called undone** (89).
-3. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
-4. **A field set nested under a relation, and `merge` or `add` with computed fields** (33, 34): lost filters, counts and fields.
-5. **A relation as an argument of `Expr`** (40) writes `{}`.
+2. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
+3. **A field set nested under a relation** (33): lost filters, counts and fields.
 
 ## Envelopes core writes and cannot read back
 
@@ -37,7 +35,6 @@ By what goes wrong without a word, writes before reads.
 
 ## Errors and types
 
-16. A property (`p.name`) is refused as an argument of `Expr.*` and in `oneOf` of a computed value, at run time only; `p.name.str()` works. The README's examples use the first form.
 17. `condition.and(quantifier)` is refused with "Invalid expression input: [object Object]"; `quantifier.and(condition)` works.
 18. **Comparing a relation with a node of the query** fails when the JSON is written, with "Converting circular structure to JSON": `p.bestFriend.equals(p)`, `p.bestFriend.equals(p.bestFriend.bestFriend)`, `p.friends.some((f) => f.equals(p))`. It has no form; the refusal should say so.
 19. **A cast reached through a set and one more step crashes** with "Cannot read properties of null (reading 'getLeastSpecificShape')", in fields and in conditions: `p.friends.pets.as(Dog)`, `p.friends.firstPet.as(Dog)`, `p.friends.friends.as(Employee)`, also with a filter on either step (`p.friends.where(…).pets.as(Dog)`). `p.pets.as(Dog)`, `p.pets.where(…).as(Dog)` and `p.bestFriend.pets.as(Dog)` work, and so does a sub-select: `p.friends.select((f) => f.pets.as(Dog).guardDogLevel)`.
@@ -65,13 +62,11 @@ Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
 
 ## Found by writing the other languages
 
-33, 34, 37, 40 and 50 lose or garble part of a query without a word. The contract has no case for those; its SPEC section 19 lets a library refuse them.
+33, 37 and 50 lose or garble part of a query without a word. The contract has no case for those; its SPEC section 19 lets a library refuse them.
 
 33. **A field set nested under a relation** (`{bestFriend: fieldSet}`) counts `whereIndex` one too high (2 for the segment at 1), writes a computed field as the relation itself, and loses names and counts.
-34. **`FieldSet.merge` and `.add` compare paths only.** Every computed field has the empty path, so `merge` keeps the first only and `.add` none beside one already there. Of two filters on one path the first survives.
 37. **Names that are array indexes change the order of the fields**: `{'10': p.name, '2': p.hobby}` writes `2` first, since `Object.entries` does.
 39. **A preloaded component that uses `min` or `max` does not add `requires`** (`select.preload/field-min`). After `fromJSON` the same query does carry it, so an older store reads the first envelope wrongly.
-40. **A relation as an argument of `Expr.*`** writes `{}`: `Expr.firstDefined(p.bestFriend, p.firstPet)` gives `["COALESCE",{},{}]`. In a comparison it fails (finding 18).
 41. **An empty `orderBy(() => [])`** writes `"sortBy":[]`, which is gone after `fromJSON`.
 42. `sources.label` through a relation that names neither a shape nor a class is written in a condition and cannot be read back, like finding 4.
 
@@ -131,8 +126,6 @@ Every query of the layer `dsl` ran once on `SparqlDataset` over `oxigraph`; `src
 
 Found while the rules for libraries were written:
 
-89. **A commit whose answer got lost is reported as `rolledBack`** (`src/utils/Transaction.ts`), also after a 408, 502, 504 or 524 of a gateway or a 5xx page of a proxy, though the server may have committed.
-
 ## After the fixes of report 126
 
 Its own open points, and what the contract showed on the new build.
@@ -141,13 +134,11 @@ Its own open points, and what the contract showed on the new build.
 92. **An `and` with one operand** (`["and", {"@path": …}]`) is a new shape of the array form, written for `none(p => p.active.not())`. Readers other than core's must take it.
 93. **A count as the value of an update** is written and refused only where the query is lowered, like finding 11 (`update.expression/size`).
 94. **The message about a path of an outer node names its last label only**, which does not say which node was meant.
-95. **A filtered relation with a name** (`{chess: p.friends.where(…)}`) was answered under `friends`; since the merge of 5.1 it is answered under its name. See 112.
 96. **A count over two relations** (`{m: p.friends.friends.size()}`) is one total on the root, but beside any other field a count per friend.
 97. **Two reads of one relation under one name are refused**: a field named like a relation another field reads, and a filtered beside an unfiltered read. They could be answered under their own names.
 98. **A computed value takes no quantifier as its argument.** A count works since 5.1 (`expr.functions/computed-argument-size`). See 17.
 99. **A `where` with a count on a grouped select is refused**, though the lowering could answer it now.
 100. **A cast names a shape by its label**, so of two registered shapes with one label the first is taken.
-101. **A transaction that kept a write says `rolledBack`** (`failWith`, `rollback` and `commit` in `src/utils/Transaction.ts`). A store without transactions has applied it already, which only a warning tells. The libraries say `failed` (`routing.transactions/unsupported`).
 102. **Two conditions on one path with several values ask for one value that fits both** on a SPARQL store: `p.nickNames.equals('a').and(p.nickNames.equals('b'))` finds nothing, while `InMemoryDataset` tests each apart. Two `some` on a relation work.
 103. **A condition on a relation also limits a field that reads it**: `Person.select((p) => p.friends.name).where((p) => p.friends.name.equals('Moa'))` answers only the friends called Moa. Its negation does not limit.
 104. **A count inside a quantifier is slow on an engine that evaluates each sub-select on its own**, such as the one of the reference server: half a minute for 2,000 people with eight friends each. Jena is fast.
@@ -173,25 +164,18 @@ Found by running a library on the reference server:
 
 107. **`SparqlDataset` answers a blank node in a relation as a bare text**, `{"friends": ["b1", {"id": "…"}]}`, which a client cannot tell from a literal (seen with `rdfs:subClassOf` of a class with an OWL restriction). With a field asked of the members (`p.friends.name`, or a sub-select) the answer is `{"friends": "b1"}`: no list, the other friends are gone, and so is the name the blank node has.
 
-Left open by report 126:
-
-109. **`forAll([])` reads every instance** on a select, a count and an ask; there is no form for "none of them". An empty list should read nobody.
-
 Found by running the ontology sync of a library on the reference server:
 
 110. **The hierarchy probe leaves its two graphs behind on a store that refuses its update** (`runProbe` in `src/ontology/hierarchyProbe.ts`). When the axiom cannot be written, `axiomAdded` is true already, so the probe tries to take it away; that is refused too, and the graphs stay as a mark for the next sweep. The sweep begins with the same update, so it fails at the first old probe and drops none. The probe rejects and is not cached, so every sync adds two graphs. Shown with a store that infers nothing and refuses every update: two probes, four graphs. An axiom whose write was refused needs no removal, unless the outcome of that write is unknown.
 
 ## After the merge of 5.1 and 5.2
 
-What revision 1.11.0 of the contract showed. 111 and 112 are changes no changelog names: their cases are out of the contract until somebody decides.
+What revision 1.11.0 of the contract showed, on the follow-ups of report 128.
 
-111. **A path is taken as the second part of `and` and `or`.** `p.name.equals('Moa').and(p.isRealPerson)` was refused and is written `["and",["=",…],{"@path":"isRealPerson"}]`. So is `.and(p.friends)`, a relation, which is no condition. After a quantifier it is `{"and":[…,["and",{"@path":"isRealPerson"}]]}`. Either allow only a boolean property, alone too, or refuse all of them as before.
-112. **A filtered relation with a name and no fields is answered under its name** (`{chess: p.friends.where(…)}`), where it was `friends`. The changelog says so of nested selects only, and report 126 (4) still says the opposite.
-113. **A cast of a class relation behind a set crashes**: `related.topics.as(Topic).some(…)` and `Article.match().topics.as(Topic)` throw "Cannot read properties of null (reading 'getLeastSpecificShape')" (`QueryShapeSet.as` in `src/queries/SelectQuery.ts`).
 114. **The store of a data server never sends `sharedNodes` or a query of an extension.** `RemoteDataset` of `@_linked/server` lists `ask`, `groupBy`, `min` and `max`, and takes only `transactions` from `ping`. Such a query is refused, though the server could run it.
 115. **A literal of another datatype comes back in a form nobody reads.** `JSONWriter` of `@_linked/server-utils` 2.1.1 writes a `TypedLiteral` as `{"lexical","datatype"}`, and `JSONParser` leaves it an object. It should be `{"@value","@type"}`, as in a query. No case shows an answer with one.
 116. **A write takes a literal of any datatype for a property whose own datatype is not of XSD.** Only a declared XSD datatype is compared.
 117. **A 1.10 reader misreads a literal with a datatype in a condition.** It compares with the text `[object Object]`: nothing in `requires` protects it. A server from before 1.11 has to be upgraded first.
-118. **A count, an ask and a write name no feature they need**, so an extension they call is found by reading the calls. `requires` on every envelope would say it.
 119. **`p.bestFriend.equals(p.firstPet)` runs and does not compile**, see 91.
-120. **An unnamed `match` in a select with a shape catalog fails after the store has answered**: "match(): the shape … is not registered". `mapSparqlSelectResult` (`src/sparql/resultMapping.ts`) asks for the label of the shape after a wait, outside the catalog, in the registry. A named one works. The reference server cannot answer `select.match/unnamed` and `/property` for it.
+121. **With an extension loaded, an update whose data holds a query context that has a value cannot be written.** `Person.update({bestFriend: getQueryContext('user')}).for(id).toJSON()` throws "Person.kind is accessed in a query": `extensionFeaturesOf` looks for calls in the data and reads `kind` of the context, which is a proxy. Since report 128 `toJSON` asks for `requires`; running such an update failed before that. Without an extension it returns early. `context/add-set`, `/remove-set`, `/remove-then-changed` and `/update-value-set` show it.
+122. **A whole-graph query answered with 501 and no code is called unknown** by `isOutcomeUnknown`, though the store turns it into `unsupported-query-kind`: the method is not there, so nothing was done. SPEC 28 says it is a refusal. The step is out of `store.transactions/graph-page` until core agrees.
