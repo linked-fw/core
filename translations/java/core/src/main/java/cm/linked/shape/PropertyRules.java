@@ -1,8 +1,10 @@
 package cm.linked.shape;
 
+import java.lang.System.Logger.Level;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Turns the options of a property into its metadata: fills in what an inherited property already says, and refuses what
@@ -10,7 +12,12 @@ import java.util.Set;
  */
 final class PropertyRules {
 
+    private static final System.Logger LOG = System.getLogger(PropertyRules.class.getName());
+
     private static final Set<String> RESERVED = Set.of("and", "or", "not");
+
+    /** What was warned of already. */
+    private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
 
     private PropertyRules() {}
 
@@ -58,9 +65,9 @@ final class PropertyRules {
                             + "follows it to what they own in turn.");
         }
         if (inherited != null) {
-            checkNarrows(shapeName, property, inherited);
+            checkNarrows(shapeName, property, inherited, parent);
         } else {
-            checkPathIsNew(shapeName, property, parent);
+            refuse(shapeName, label, takenPath(property, parent));
         }
         return property;
     }
@@ -71,10 +78,16 @@ final class PropertyRules {
             throw new ShapeException(
                     label, "Cannot disallow '" + label + "' on " + shapeName + ": it inherits no such property.");
         }
-        if (inherited.minCount() != null && inherited.minCount() > 0) {
-            throw invalidOverride(shapeName, label, "a required property cannot be disallowed");
+        PropertyDefinition.Builder property = inherited.copy().maxCount(0);
+        if (inherited.deactivated()) {
+            // That there is no value is active, unlike what it says about one.
+            property.deactivated = false;
+            property.minCount = null;
+            property.hasValue = null;
+            property.equalTo = null;
         }
-        return inherited.copy().maxCount(0);
+        checkNarrows(shapeName, property, inherited, parent);
+        return property;
     }
 
     /** Whether a property takes no value. One that is declared again keeps that, unless it says otherwise. */
@@ -191,46 +204,121 @@ final class PropertyRules {
 
     /** An override may only narrow: whatever is valid for the shape must be valid for the one it extends. */
     private static void checkNarrows(
-            String shapeName, PropertyDefinition.Builder property, PropertyDefinition inherited) {
-        String problem = null;
-        if (inherited.minCount() != null && property.minCount != null && property.minCount < inherited.minCount()) {
-            problem = "minCount cannot be lowered (" + inherited.minCount() + " -> " + property.minCount + ")";
-        } else if (inherited.maxCount() != null
-                && property.maxCount != null
-                && property.maxCount > inherited.maxCount()) {
-            problem = "maxCount cannot be increased (" + inherited.maxCount() + " -> " + property.maxCount + ")";
-        } else if (inherited.nodeKind() != null
-                && property.nodeKind != null
-                && !inherited.nodeKind().parts().containsAll(property.nodeKind.parts())) {
-            problem = "nodeKind cannot be widened (" + inherited.nodeKind() + " -> " + property.nodeKind + ")";
-        } else if (inherited.datatype() != null
-                && property.datatype != null
-                && !inherited.datatype().equals(property.datatype)) {
-            problem = "the datatype cannot change (" + inherited.datatype() + " -> " + property.datatype + ")";
-        } else if (inherited.listMemberKind() != null && inherited.listMemberKind() != property.listMemberKind) {
-            problem = "the members of the list cannot change kind (" + inherited.listMemberKind() + " -> "
-                    + (property.listMemberKind == null ? "any" : property.listMemberKind) + ")";
-        } else if (Boolean.TRUE.equals(property.deactivated) && !inherited.deactivated()) {
-            problem = "an active inherited property cannot be deactivated";
-        } else if (!ShapeDefinition.samePath(property.path, inherited.path())) {
-            problem = "the path cannot change (" + inherited.path() + " -> " + property.path + ")";
-        }
+            String shapeName, PropertyDefinition.Builder property, PropertyDefinition inherited, ShapeDefinition parent) {
+        refuse(shapeName, property.label, widening(property, inherited, parent));
+    }
+
+    private static void refuse(String shapeName, String label, String problem) {
         if (problem != null) {
-            throw invalidOverride(shapeName, property.label, problem);
+            throw invalidOverride(shapeName, label, problem);
         }
     }
 
-    private static void checkPathIsNew(String shapeName, PropertyDefinition.Builder property, ShapeDefinition parent) {
-        for (ShapeDefinition shape = parent; shape != null; shape = shape.parent()) {
-            for (PropertyDefinition other : shape.properties()) {
-                if (ShapeDefinition.samePath(property.path, other.path())) {
-                    throw invalidOverride(
-                            shapeName,
-                            property.label,
-                            "the path " + property.path + " is already that of the inherited property '" + other.label()
-                                    + "'; declare it again under that label");
+    /** Warns of what would be refused in a shape from code. A shape that is given as data is used all the same. */
+    static void warnOfWidening(ShapeDefinition shape) {
+        for (PropertyDefinition property : shape.properties()) {
+            PropertyDefinition inherited =
+                    shape.parent() == null ? null : shape.parent().findProperty(property.label());
+            String problem = inherited == null
+                    ? takenPath(property.copy(), shape.parent())
+                    : widening(property.copy(), inherited, shape.parent());
+            if (problem == null && inherited != null) {
+                problem = otherValues(property, inherited);
+            }
+            if (problem != null && WARNED.add(shape.id() + " " + property.label() + " " + problem)) {
+                LOG.log(
+                        Level.WARNING,
+                        "The override " + shape.name() + "." + property.label() + " does not narrow what it inherits: "
+                                + problem + ". The shape is only data, so it is used all the same. Correct it where it "
+                                + "is stored.");
+            }
+        }
+    }
+
+    /** What an override allows that the inherited property does not, or {@code null}. */
+    private static String widening(
+            PropertyDefinition.Builder property, PropertyDefinition inherited, ShapeDefinition parent) {
+        if (inherited.minCount() != null && property.minCount != null && property.minCount < inherited.minCount()) {
+            return "minCount cannot be lowered (" + inherited.minCount() + " -> " + property.minCount + ")";
+        } else if (inherited.maxCount() != null
+                && property.maxCount != null
+                && property.maxCount > inherited.maxCount()) {
+            return "maxCount cannot be increased (" + inherited.maxCount() + " -> " + property.maxCount + ")";
+        }
+        String impossible = impossibleCount(property, parent);
+        if (impossible != null) {
+            return impossible;
+        } else if (inherited.nodeKind() != null
+                && property.nodeKind != null
+                && !inherited.nodeKind().parts().containsAll(property.nodeKind.parts())) {
+            return "nodeKind cannot be widened (" + inherited.nodeKind() + " -> " + property.nodeKind + ")";
+        } else if (inherited.datatype() != null
+                && property.datatype != null
+                && !inherited.datatype().equals(property.datatype)) {
+            return "the datatype cannot change (" + inherited.datatype() + " -> " + property.datatype + ")";
+        } else if (inherited.contains() && !property.contains) {
+            return "the inherited property owns its values, which cannot be dropped";
+        } else if (inherited.list() != property.list) {
+            return inherited.list() ? "a list stays a list" : "a property that is not a list cannot become one";
+        } else if (inherited.listMemberKind() != null && inherited.listMemberKind() != property.listMemberKind) {
+            return "the members of the list cannot change kind (" + inherited.listMemberKind() + " -> "
+                    + (property.listMemberKind == null ? "any" : property.listMemberKind) + ")";
+        } else if (Boolean.TRUE.equals(property.deactivated) && !inherited.deactivated()) {
+            return "an active inherited property cannot be deactivated";
+        } else if (!ShapeDefinition.samePath(property.path, inherited.path())) {
+            return "the path cannot change (" + inherited.path() + " -> " + property.path + ")";
+        }
+        return null;
+    }
+
+    /**
+     * Why no node can have as many values as the property and the shapes above say together, or {@code null}. It looks at
+     * each of them, and names the one furthest up, as those below it may only have inherited the number.
+     */
+    private static String impossibleCount(PropertyDefinition.Builder property, ShapeDefinition parent) {
+        String problem = null;
+        for (ShapeDefinition above = parent; above != null; above = above.parent()) {
+            for (PropertyDefinition own : above.properties()) {
+                if (!own.label().equals(property.label) || own.deactivated()) {
+                    continue;
+                }
+                String name = above.name();
+                if (property.maxCount != null && own.minCount() != null && own.minCount() > property.maxCount) {
+                    problem = "maxCount " + property.maxCount + " is below the minCount " + own.minCount() + " of " + name
+                            + ", which requires the property. " + (property.maxCount == 0 ? "Make it optional" : "Lower it")
+                            + " in " + name + ", or do not extend " + name;
+                } else if (property.minCount != null && own.maxCount() != null && own.maxCount() < property.minCount) {
+                    problem = "minCount " + property.minCount + " is above the maxCount " + own.maxCount() + " of " + name
+                            + ", which "
+                            + (own.maxCount() == 0
+                                    ? "disallows the property. Allow it"
+                                    : "allows no more. Raise its maxCount")
+                            + " in " + name + ", or do not extend " + name;
                 }
             }
         }
+        return problem;
+    }
+
+    /** Why a relation leads to other nodes than the inherited one, or {@code null}. */
+    static String otherValues(PropertyDefinition property, PropertyDefinition inherited) {
+        ShapeDefinition wanted = inherited.valueShape();
+        ShapeDefinition stated = property.valueShape();
+        return wanted == null || stated == null || stated.isOrExtends(wanted)
+                ? null
+                : "value shape " + stated.id() + " is not " + wanted.id() + " or a shape that extends it";
+    }
+
+    /** Why the path of a new property is not free, or {@code null}. */
+    private static String takenPath(PropertyDefinition.Builder property, ShapeDefinition parent) {
+        for (ShapeDefinition shape = parent; shape != null; shape = shape.parent()) {
+            for (PropertyDefinition other : shape.properties()) {
+                if (ShapeDefinition.samePath(property.path, other.path())) {
+                    return "the path " + property.path + " is already that of the inherited property '" + other.label()
+                            + "'; declare it again under that label";
+                }
+            }
+        }
+        return null;
     }
 }

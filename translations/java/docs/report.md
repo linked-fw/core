@@ -154,10 +154,10 @@ void refuseAWrongPostcode() {
 }
 ```
 
-**What is sent.** The first query is this DSL-JSON 1.10, byte for byte what `@_linked/core` writes:
+**What is sent.** The first query is this DSL-JSON 1.11, byte for byte what `@_linked/core` writes:
 
 ```json
-{"v":"1.10","shape":"https://linked.cm/shape/bikes/Customer","fields":["name","address.postcode","bikes.name"],"where":{"bikes.some":{"kind":"cargo"}},"sortBy":[{"name":"ASC"}]}
+{"v":"1.11","shape":"https://linked.cm/shape/bikes/Customer","fields":["name","address.postcode","bikes.name"],"where":{"bikes.some":{"kind":"cargo"}},"sortBy":[{"name":"ASC"}]}
 ```
 
 **Try it** from `translations/java`. The example brings two small servers that stand in for yours:
@@ -169,7 +169,7 @@ java -jar examples/target/linked-examples-0.1.0-SNAPSHOT.jar
 
 What is in it:
 
-- **The whole DSL**, with the names of the core. Every case of contract 1.10.8 gives the same bytes, or is refused as the
+- **The whole DSL**, with the names of the core. Every case of contract 1.11.0 gives the same bytes, or is refused as the
   case says. The README has the query examples of the core in the same order.
 - **Ontologies** as classes of constants, registered with their Turtle files, and one prefix map for each application.
 - **Routing.** `LinkedStorage` sends a query to the dataset of its shape. `RemoteDataset` speaks with a data server, and

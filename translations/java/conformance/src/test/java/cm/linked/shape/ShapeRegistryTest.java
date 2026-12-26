@@ -51,7 +51,7 @@ class ShapeRegistryTest {
                         .shapesForClass("https://acme.example/Box")
                         .get(0));
         assertEquals(
-                "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/registry/Box\",\"op\":\"create\",\"data\":{\"size\":3}}"
+                "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/registry/Box\",\"op\":\"create\",\"data\":{\"size\":3}}"
                         .length(),
                 DynamicShape.of(box.id()).create(b -> b.set("size", 3)).toJson().length());
     }

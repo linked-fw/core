@@ -49,6 +49,7 @@ final class ShapeJson {
         for (ShapeDefinition shape : made.values()) {
             shape.properties().forEach(PropertyDefinition::valueShape);
         }
+        made.values().forEach(PropertyRules::warnOfWidening);
         Map<String, ShapeDefinition> inOrder = new LinkedHashMap<>();
         given.keySet().forEach(iri -> inOrder.put(iri, made.get(iri)));
         return inOrder;

@@ -29,6 +29,7 @@ import cm.linked.storage.LinkedStorage;
 import cm.linked.storage.QueryFeature;
 import cm.linked.storage.Transaction;
 import cm.linked.storage.TransactionEndedException;
+import cm.linked.storage.WriteFailure;
 import cm.linked.wire.ContextValues;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayDeque;
@@ -77,6 +78,20 @@ class RoutingTest {
 
         private Stop(String message) {
             super(message);
+        }
+    }
+
+    /** A failure that does not say whether a write was done. */
+    private static final class Unclear extends IllegalStateException implements WriteFailure {
+        private static final long serialVersionUID = 1L;
+
+        private Unclear(String message) {
+            super(message);
+        }
+
+        @Override
+        public boolean mayHaveBeenDone() {
+            return true;
         }
     }
 
@@ -186,10 +201,8 @@ class RoutingTest {
             assertTrue(!step.has("warnings") || !warnings.isEmpty(), "No warning");
             if (step.has("state")) {
                 String tx = step.path("tx").asText(step.path("in").asText());
-                // Where the core says rolledBack of a write that stayed, the case has another state for libraries.
-                String state = step.path("library").asText(step.get("state").textValue());
                 assertEquals(
-                        state.toUpperCase(java.util.Locale.ROOT),
+                        step.get("state").textValue().toUpperCase(java.util.Locale.ROOT),
                         transactions.get(tx).state().name().replace("_", ""));
             }
         }
@@ -226,6 +239,10 @@ class RoutingTest {
             RuntimeException before = failed;
             failed = problem;
             JsonNode error = step.get("error");
+            assertEquals(
+                    error.path("outcomeUnknown").booleanValue(),
+                    problem instanceof WriteFailure failure && failure.mayHaveBeenDone(),
+                    problem::toString);
             String message = error.get("message").textValue();
             if (message.length() < 25) {
                 // What a store or the code of a transaction said is passed on.
@@ -301,7 +318,9 @@ class RoutingTest {
                 assertEquals(next.get("wire").textValue(), json);
             }
             assertEquals(next.path("txId").textValue(), transactionId);
-            if (next.has("fails")) {
+            if (next.path("outcomeUnknown").booleanValue()) {
+                throw new Unclear(next.get("fails").textValue());
+            } else if (next.has("fails")) {
                 throw new IllegalStateException(next.get("fails").textValue());
             }
             if (next.has("unset")) {

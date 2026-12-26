@@ -6,6 +6,7 @@ import cm.linked.Ref;
 import cm.linked.fixtures.inventory.Crate_;
 import cm.linked.fixtures.inventory.Part_;
 import cm.linked.fixtures.notes.Article_;
+import cm.linked.fixtures.notes.Awake_;
 import cm.linked.fixtures.notes.Blank_;
 import cm.linked.fixtures.notes.Clash_;
 import cm.linked.fixtures.notes.Entry_;
@@ -197,6 +198,7 @@ final class ShapeLayerCases {
                 .turtle("Sealed", () -> FIELD.write(Sealed_.SHAPE))
                 .turtle("Resealed", () -> FIELD.write(Resealed_.SHAPE))
                 .turtle("Reopened", () -> FIELD.write(Reopened_.SHAPE))
+                .turtle("Awake", () -> FIELD.write(Awake_.SHAPE))
                 .turtle("Blank", () -> FIELD.write(Blank_.SHAPE))
                 .turtle("Translated", () -> FIELD.write(Translated_.SHAPE))
                 .turtle("Sparse", () -> FIELD.write(HandBuilt.SPARSE));
@@ -344,6 +346,7 @@ final class ShapeLayerCases {
                 .hash("Sealed", Sealed_.SHAPE)
                 .hash("Resealed", Resealed_.SHAPE)
                 .hash("Reopened", Reopened_.SHAPE)
+                .hash("Awake", Awake_.SHAPE)
                 .hash("NativeTypes", NativeTypes_.SHAPE)
                 .hash("Blank", Blank_.SHAPE)
                 .hash("Translated", Translated_.SHAPE)

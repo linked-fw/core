@@ -33,6 +33,35 @@ final class ShapeCases {
                         shape("Person", "@LiteralProperty(path = PROPS + \"name\", maxCount = 2) String name();"),
                         "maxCount = 2 there are more values: declare a Set")
                 .doesNotCompile(
+                        "disallow-required",
+                        narrower,
+                        shape("Section", "@Disallowed String heading();"),
+                        "maxCount 0 is below the minCount 1 of Section")
+                .doesNotCompile(
+                        "disallow-required-above",
+                        narrower,
+                        "@LinkedShape interface PlainSection extends Section {}\n"
+                                + shape("PlainSection", "@Disallowed String heading();"),
+                        "maxCount 0 is below the minCount 1 of Section")
+                .doesNotCompile(
+                        "max-below-min",
+                        "to allow no values has a form of its own, which is refused for this property",
+                        shape("Section", "@LiteralProperty(path = NS + \"heading\", maxCount = 0) String heading();"),
+                        "declare the inherited method @Disallowed")
+                .doesNotCompile(
+                        "min-above-max",
+                        narrower,
+                        shape("Section", "@LiteralProperty(path = NS + \"position\", minCount = 2) Integer position();"),
+                        "minCount 2 is above the maxCount 1 of Section")
+                .doesNotCompile(
+                        "require-disallowed",
+                        narrower,
+                        "@LinkedShape interface WithoutPosition extends Section { @Disallowed Integer position(); }\n"
+                                + shape(
+                                        "WithoutPosition",
+                                        "@LiteralProperty(path = NS + \"position\", minCount = 1) Integer position();"),
+                        "minCount 1 is above the maxCount 0 of WithoutPosition")
+                .doesNotCompile(
                         "other-datatype",
                         narrower,
                         shape(

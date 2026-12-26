@@ -355,15 +355,9 @@ public final class ShapeDefinition implements ShapeSource {
     public void checkValueShapes() {
         for (PropertyDefinition property : properties) {
             PropertyDefinition inherited = parent == null ? null : parent.findProperty(property.label());
-            if (inherited == null || inherited.valueShape() == null || property.valueShape() == null) {
-                continue;
-            }
-            if (!property.valueShape().isOrExtends(inherited.valueShape())) {
-                throw PropertyRules.invalidOverride(
-                        name,
-                        property.label(),
-                        "value shape " + property.valueShape().id() + " is not "
-                                + inherited.valueShape().id() + " or a shape that extends it");
+            String problem = inherited == null ? null : PropertyRules.otherValues(property, inherited);
+            if (problem != null) {
+                throw PropertyRules.invalidOverride(name, property.label(), problem);
             }
         }
     }

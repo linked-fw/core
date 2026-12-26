@@ -4,7 +4,7 @@ package cm.linked;
 public final class Contract {
 
     /** The {@code v} of every envelope. */
-    public static final String WIRE_VERSION = "1.10";
+    public static final String WIRE_VERSION = "1.11";
 
     private Contract() {}
 }

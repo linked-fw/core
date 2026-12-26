@@ -162,7 +162,7 @@ class StoreTest {
         if (step.has("error")) {
             RuntimeException problem = assertThrows(RuntimeException.class, call::get);
             checkError(step.get("error"), problem, base, closed);
-            boolean unknown = step.path("library").asText().equals("unknown");
+            boolean unknown = step.path("outcomeUnknown").booleanValue();
             assertEquals(unknown, problem instanceof WriteFailure failure && failure.mayHaveBeenDone());
             // Nor does what is behind it say otherwise.
             assertTrue(unknown || !(problem.getCause() instanceof WriteFailure failure && failure.mayHaveBeenDone()));

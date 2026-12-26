@@ -241,7 +241,7 @@ class QueryTest {
 
     @Test
     void readsLiteralsOfAnyType() {
-        String start = "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",";
+        String start = "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",";
         assertEquals(
                 start + "\"fields\":[{\"remarks\":{\"aggregation\":\"count\"}},"
                         + "{\"subtitle\":{\"where\":{\"\":\"x\"},\"whereIndex\":0}}]}",

@@ -1,7 +1,7 @@
 # Linked for Java
 
 Declare the shapes of your data as interfaces, and write queries that the compiler checks. A query goes to the data
-server that keeps its shape, and the answer comes back as your own types. What is sent is DSL-JSON 1.10, byte for byte
+server that keeps its shape, and the answer comes back as your own types. What is sent is DSL-JSON 1.11, byte for byte
 what the TypeScript library `@_linked/core` writes.
 
 **1. The words of your data**, in one class. They are plain constants, so annotations can use them.
