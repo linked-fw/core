@@ -433,9 +433,9 @@ public final class Encoder {
         return value(term, shape);
     }
 
-    /** Whether a term is a boolean alone. A condition with one takes the form of a value, as an object needs a comparison. */
+    /** Whether a term is a value alone. A condition with one takes the form of a value, as an object needs a comparison. */
     private static boolean isBare(Term term) {
-        return term instanceof Term.Path || term instanceof Term.Context;
+        return term instanceof Term.Path || term instanceof Term.Context || term instanceof Term.Value;
     }
 
     private static Object binary(Term.Binary binary, ShapeDefinition shape) {

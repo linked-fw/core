@@ -15,6 +15,7 @@ import cm.linked.fixtures.people.Person_;
 import cm.linked.fixtures.people.Pet_;
 import cm.linked.query.BooleanExpression;
 import cm.linked.query.Condition;
+import cm.linked.query.DynamicShape;
 import cm.linked.query.Expr;
 import cm.linked.query.Query;
 import cm.linked.query.SetCondition;
@@ -27,7 +28,7 @@ import java.util.function.Supplier;
 /** The {@code where.*} features: conditions. */
 final class WhereCases {
 
-    private static final String BARE = "a boolean property is no condition by itself";
+    private static final String NO_CONDITION = "a node or a relation is no condition";
 
     private static final Instant IN_2000 = Instant.parse("2000-01-01T00:00:00Z");
 
@@ -36,6 +37,18 @@ final class WhereCases {
     /** The names of the people that meet a condition. */
     private static Supplier<? extends Query<?>> people(Function<Person_.Node, Condition> condition) {
         return () -> Person_.select(p -> p.name).where(condition);
+    }
+
+    /** The titles of the articles that meet a condition. */
+    private static Supplier<? extends Query<?>> articles(Function<Article_.Node, Condition> condition) {
+        return () -> Article_.select(a -> a.title).where(condition);
+    }
+
+    /** The same for properties by label, where the type that is asked for need not be the declared one. */
+    private static Supplier<? extends Query<?>> untyped(Function<DynamicShape.Node, Condition> condition) {
+        return () -> DynamicShape.of(Article_.SHAPE.definition())
+                .select(a -> a.string("title"))
+                .where(condition);
     }
 
     /** The counts of the metrics that meet a condition. */
@@ -62,6 +75,7 @@ final class WhereCases {
         quantifiers(cases.feature("where.quantifiers"));
         quantifierLogic(cases.feature("where.quantifier-logic"));
         quantifierNesting(cases.feature("where.quantifier-nesting"));
+        quantifierBare(cases.feature("where.quantifier-bare"));
     }
 
     private static void equality(Cases cases) {
@@ -176,21 +190,37 @@ final class WhereCases {
                         people(p -> p.nickNames.eq("S").or(p.name.eq("Moa")).not()))
                 .query("several-not-field", () -> Person_.select(p -> p.nickNames)
                         .where(p -> p.nickNames.eq("X").not()))
+                .query("boolean-property-alone", people(p -> p.isRealPerson))
+                .query("boolean-property-last", people(p -> p.name.eq("Moa").and(p.isRealPerson)))
+                .query("boolean-property-last-or", people(p -> p.name.eq("Moa").or(p.isRealPerson)))
+                .query("boolean-property-both", articles(a -> a.published.and(a.published.not())))
+                .query("boolean-property-path", people(p -> p.bestFriend().isRealPerson))
+                .query("boolean-property-outer", people(p -> p.friends()
+                        .some(f -> f.name.eq("Moa").and(p.isRealPerson))))
+                .query("untyped-property", untyped(a -> a.string("title")
+                        .eq("Dikes")
+                        .and(a.value("legacyId").asBoolean())))
+                .query(
+                        "untyped-property-not",
+                        untyped(a -> a.value("legacyId").asBoolean().not()))
+                .refused(
+                        "untyped-property-alone",
+                        untyped(a -> a.value("legacyId").asBoolean()))
+                .refused("other-datatype", untyped(a -> a.bool("publishedOn")))
+                .refused("other-datatype-last", untyped(a -> a.bool("published").and(a.bool("publishedOn"))))
+                .refused("other-datatype-not", untyped(a -> a.bool("publishedOn").not()))
                 .doesNotCompile(
-                        "boolean-property-alone",
-                        BARE,
-                        "Person_.select().where(p -> p.isRealPerson)",
-                        "bad return type")
+                        "relation",
+                        NO_CONDITION,
+                        "Person_.select().where(p -> p.friends())",
+                        "cannot be converted to Condition")
                 .doesNotCompile(
-                        "boolean-property-last",
-                        BARE,
-                        "Person_.select().where(p -> p.name.eq(\"Moa\").and(p.isRealPerson))",
-                        "BooleanPath cannot be converted")
+                        "relation-last",
+                        NO_CONDITION,
+                        "Person_.select().where(p -> p.isRealPerson.and(p.bestFriend()))",
+                        "cannot be converted to")
                 .doesNotCompile(
-                        "boolean-property-last-or",
-                        BARE,
-                        "Person_.select().where(p -> p.name.eq(\"Moa\").or(p.isRealPerson))",
-                        "BooleanPath cannot be converted");
+                        "node", NO_CONDITION, "Person_.select().where(p -> p)", "cannot be converted to Condition");
     }
 
     private static void oneOf(Cases cases) {
@@ -377,6 +407,13 @@ final class WhereCases {
                         "StringPath cannot be converted to Condition")
                 .query("boolean-property", people(p -> p.friends().some(f -> f.isRealPerson.and(f.name.eq("Moa")))))
                 .query("boolean-property-every", people(p -> p.friends().none(f -> f.isRealPerson.not())))
+                .query("boolean-property-alone", people(p -> p.friends().some(f -> f.isRealPerson)))
+                .query("boolean-property-every-one", people(p -> p.friends().every(f -> f.isRealPerson)))
+                .doesNotCompile(
+                        "relation-alone",
+                        NO_CONDITION,
+                        "Person_.select().where(p -> p.friends().some(f -> f.friends()))",
+                        "cannot be converted to Condition")
                 .query("filtered-cast", people(p -> p.pets()
                         .as(Dog_.SHAPE)
                         .where(d -> d.guardDogLevel.gt(1))
@@ -439,6 +476,14 @@ final class WhereCases {
                 .query("not-twice", people(p -> Expr.not(hasJinx(p).and(p.name.eq("Semmy")))
                         .not()))
                 // Core refuses this order. Here it is written the way core writes the other one.
+                .query("and-boolean-property", people(p -> p.friends()
+                        .some(f -> f.name.eq("Jinx"))
+                        .and(p.isRealPerson)))
+                .doesNotCompile(
+                        "and-relation",
+                        NO_CONDITION,
+                        "Person_.select().where(p -> p.friends().some(f -> f.isRealPerson).and(p.bestFriend()))",
+                        "cannot be converted to Condition")
                 .queryLike("condition-first", "where.quantifier-logic/and-condition", people(p -> p.name.eq("Semmy")
                         .and(hasJinx(p))))
                 .queryLike("condition-first-or", "where.quantifier-logic/or-condition", people(p -> p.name.eq("Semmy")
@@ -479,5 +524,17 @@ final class WhereCases {
                         .every(f -> f.friends().some(g -> g.name.eq("Moa")).or(f.name.eq("Jinx")))))
                 .query("chain-inside-none", people(p -> p.friends()
                         .none(f -> f.friends().some(g -> g.name.eq("Moa")).and(f.name.eq("Jinx")))));
+    }
+
+    private static void quantifierBare(Cases cases) {
+        cases.query("some", people(p -> p.friends().some()))
+                .query("none", people(p -> p.friends().none()))
+                .query(
+                        "filtered-some",
+                        people(p -> p.friends().where(f -> f.hobby.eq("Chess")).some()))
+                .query(
+                        "filtered-none",
+                        people(p -> p.friends().where(f -> f.hobby.eq("Chess")).none()))
+                .query("nested", people(p -> p.friends().some(f -> f.pets().none())));
     }
 }

@@ -75,7 +75,8 @@ abstract class SelectQuery<Q extends SelectQuery<Q, T, N, R>, T, N extends NodeP
     /** Leaves out nodes: those that meet a condition, or that have a value for one path or for {@code fields(…)}. */
     public final Q minus(Function<? super N, ? extends Exclusion> excluded) {
         Exclusion exclusion = Checks.call(excluded, subject(), "What to leave out");
-        if (exclusion instanceof Condition condition) {
+        // A property says here that there is a value, whatever its type.
+        if (exclusion instanceof Condition condition && !(exclusion instanceof BooleanPath)) {
             return with(query.withMinus(new Minus.Matching(Terms.whole(condition))));
         }
         List<PropertyPath> paths = new ArrayList<>();

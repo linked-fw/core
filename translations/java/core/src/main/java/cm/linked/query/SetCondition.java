@@ -24,12 +24,12 @@ public final class SetCondition implements Condition {
 
     /** Whether this and the other condition both hold. */
     public SetCondition and(Condition other) {
-        return new SetCondition(new Term.Chain("and", term, Terms.of(other)));
+        return new SetCondition(new Term.Chain("and", term, Terms.part(Terms.of(other))));
     }
 
     /** Whether this or the other condition holds, or both. */
     public SetCondition or(Condition other) {
-        return new SetCondition(new Term.Chain("or", term, Terms.of(other)));
+        return new SetCondition(new Term.Chain("or", term, Terms.part(Terms.of(other))));
     }
 
     /** Whether this does not hold. */

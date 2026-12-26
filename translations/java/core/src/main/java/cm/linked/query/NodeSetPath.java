@@ -7,6 +7,7 @@ import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.Term;
 import java.time.temporal.Temporal;
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
@@ -29,6 +30,16 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     /** Whether some member meets a condition. A {@link #where} right before it holds for the member too. */
     public final SetCondition some(Function<? super N, ? extends Condition> condition) {
         return quantified(condition, UnaryOperator.identity(), false);
+    }
+
+    /** Whether there is a member: after a {@link #where}, one that it keeps. */
+    public final SetCondition some() {
+        return new SetCondition(anybody(false));
+    }
+
+    /** Whether there is no member: after a {@link #where}, none that it keeps. */
+    public final SetCondition none() {
+        return new SetCondition(anybody(true));
     }
 
     /** Whether every member meets a condition: after a {@link #where}, every one that it keeps. */
@@ -104,6 +115,10 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
             Route member = Route.start(route.shape);
             return new SetCondition(quantifier(form.apply(predicate(condition, member)), negated));
         });
+    }
+
+    private Term anybody(boolean negated) {
+        return quantifier(new Term.Call("BOUND", List.of(new Term.Path(PropertyPath.SELF))), negated);
     }
 
     private Term quantifier(Term predicate, boolean negated) {

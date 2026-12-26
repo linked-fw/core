@@ -131,12 +131,10 @@ class RefusalsTest {
         refused("concat(", () -> Person_.create(d -> d.name("Dr. " + Person_.SHAPE)));
     }
 
-    /** The core refuses a boolean that is a whole condition. */
+    /** A property that is a boolean is a condition, a plain boolean is none. */
     @Test
-    void comparesABooleanThatWouldStandAlone() {
+    void comparesAPlainBoolean() {
         for (Function<Person_.Node, Condition> condition : List.<Function<Person_.Node, Condition>>of(
-                p -> p.isRealPerson.and(p.friends().some(f -> f.name.eq("Moa"))),
-                p -> p.isRealPerson.or(p.friends().some(f -> f.name.eq("Moa"))),
                 p -> Expr.val(true),
                 p -> p.friends().some(f -> Expr.val(true)),
                 p -> p.friends().none(f -> Expr.val(false)))) {
@@ -144,6 +142,20 @@ class RefusalsTest {
             refused(".eq(true)", () -> Person_.deleteWhere(condition));
             refused(".eq(true)", () -> Person_.select().minus(condition));
         }
+        Person_.Node user = Context.named("user").as(Person_.SHAPE);
+        Map.of(
+                        Person_.select().where(p -> user.isRealPerson),
+                        "\"where\":[\"and\",{\"@ctx\":\"user\",\"@path\":\"isRealPerson\"}]",
+                        Person_.select()
+                                .where(p -> p.isRealPerson.or(p.friends().some())),
+                        "{\"or\":[{\"friends.some\":[\"BOUND\",{\"@path\":\"\"}]},[\"and\",{\"@path\":\"isRealPerson\"}]]}",
+                        Person_.deleteWhere(p -> p.isRealPerson),
+                        "\"where\":[\"and\",{\"@path\":\"isRealPerson\"}]",
+                        Person_.select().where(p -> p.friends().some().and(user.isRealPerson)),
+                        "[\"and\",{\"@ctx\":\"user\",\"@path\":\"isRealPerson\"}]",
+                        Person_.select().minus(p -> p.isRealPerson),
+                        "\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.isRealPerson\"]]")
+                .forEach((query, part) -> assertTrue(query.toJson().contains(part), query.toJson()));
         refused(".eq(true)", () -> Person_.select(
                         p -> Linked.fields(p.hobby.as("hobby"), Expr.count().as("n")))
                 .groupBy("hobby")
@@ -288,8 +300,8 @@ class RefusalsTest {
                     Person_.select(p -> p.name).where(p -> p.name.eq(p.friends().size()))              | SizeExpression cannot be converted
                     Person_.select(p -> p.friends().size().plus(1).as("x"))                            | cannot find symbol
                     Person_.select(p -> p.name).where(p -> p.name.strlen().gt(p.friends().size()))     | SizeExpression cannot be converted
-                    Person_.select(p -> p.name).where(p -> p.name.eq("x").and(p.isRealPerson))         | BooleanPath cannot be converted
-                    Person_.select(p -> p.name).where(p -> p.isRealPerson)                             | BooleanPath cannot be converted to Condition
+                    Person_.select(p -> p.name).where(p -> p.name.eq("x").and(p.hobby))                | StringPath cannot be converted
+                    Person_.select(p -> p.name).where(p -> p.nickNames)                                | StringSetPath cannot be converted to Condition
                     Person_.select(p -> p.name).inTransaction("t").where(p -> p.name.eq("x"))          | cannot find symbol
                     Person_.update(p -> p.name("x")).inTransaction("t").where(p -> p.name.eq("y"))     | cannot find symbol
                     """)

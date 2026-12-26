@@ -1,6 +1,9 @@
 package cm.linked.query;
 
 import cm.linked.Ref;
+import cm.linked.ontology.Xsd;
+import cm.linked.shape.NodeKind;
+import cm.linked.shape.PropertyDefinition;
 import cm.linked.wire.DebugText;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.Json;
@@ -77,17 +80,25 @@ final class Terms {
     }
 
     static Term of(Condition condition) {
-        if (condition instanceof BooleanExpression expression) {
-            return expression.term();
+        if (condition instanceof BooleanValue truth) {
+            return truth.term();
         } else if (condition instanceof SetCondition set) {
             return set.term();
         }
         throw new IllegalArgumentException("A condition is needed, such as p.name.eq(\"Moa\"); got " + condition + ".");
     }
 
-    /** A condition that stands on its own. A boolean that is not compared is none, as in the core. */
+    /** A condition that stands on its own. */
     static Term whole(Condition condition) {
-        return compared(of(condition));
+        Term term = of(condition);
+        PropertyDefinition property = property(term);
+        if (term instanceof Term.Value || property != null && !Xsd.boolean_.equals(property.datatype())) {
+            throw new IllegalArgumentException("A condition on its own compares something, or is a property with the "
+                    + "datatype xsd:boolean; "
+                    + (property == null ? "a plain value" : "'" + property.label() + "'")
+                    + " is neither. Compare it: .eq(true).");
+        }
+        return part(term);
     }
 
     /** What a callback gives as a condition on its own. */
@@ -95,17 +106,33 @@ final class Terms {
         return whole(Checks.<N, Condition>call(condition, subject, "The condition"));
     }
 
-    /** The term of a condition, refused when it is a boolean alone. */
-    static Term compared(Term condition) {
-        if (isBare(condition)) {
-            throw new IllegalArgumentException("A boolean on its own is no condition here, as the JSON has no form for "
-                    + "it. Compare it: p.isActive.eq(true).");
+    /**
+     * A condition inside another. A property alone may stand there when its values can be booleans: it states that they
+     * are, or no datatype.
+     */
+    static Term part(Term condition) {
+        PropertyDefinition property = property(condition);
+        if (property == null) {
+            if (condition instanceof Term.Path || condition instanceof Term.Context) {
+                throw new IllegalArgumentException("A node or a value is no condition by itself. Compare it: .eq(…).");
+            }
+            return condition;
+        }
+        boolean literal = property.nodeKind() == NodeKind.LITERAL && !property.list();
+        if (!literal || property.datatype() != null && !Xsd.boolean_.equals(property.datatype())) {
+            throw new IllegalArgumentException("'" + property.label() + "' is no condition: it holds "
+                    + (literal ? "values of the datatype " + property.datatype() : "nodes or a list")
+                    + " and no booleans. Compare it, or ask isDefined().");
         }
         return condition;
     }
 
-    private static boolean isBare(Term term) {
-        return term instanceof Term.Path || term instanceof Term.Context || term instanceof Term.Value;
+    /** The property a term is by itself, or {@code null}. */
+    private static PropertyDefinition property(Term term) {
+        if (term instanceof Term.Path path) {
+            return path.path().last();
+        }
+        return term instanceof Term.Context context ? context.property() : null;
     }
 
     /** The terms a term is made of. */

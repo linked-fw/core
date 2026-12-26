@@ -18,28 +18,38 @@ public abstract class BooleanValue extends LiteralExpression<Boolean, BooleanVal
         return new BooleanExpression(computed);
     }
 
-    /** Whether this and the other condition both hold. */
-    public final BooleanExpression and(BooleanExpression other) {
-        return wrap(binary("and", Terms.of(other)));
+    /** Whether this and the other both hold. */
+    public final BooleanExpression and(BooleanValue other) {
+        return combine("and", other);
     }
 
     /** Whether this and a condition on a set both hold. */
     public final SetCondition and(SetCondition other) {
-        return Checks.given(other, "The condition").and(wrap(Terms.compared(term())));
+        return Checks.given(other, "The condition").and(wrap(truth()));
     }
 
-    /** Whether this or the other condition holds, or both. */
-    public final BooleanExpression or(BooleanExpression other) {
-        return wrap(binary("or", Terms.of(other)));
+    /** Whether this or the other holds, or both. */
+    public final BooleanExpression or(BooleanValue other) {
+        return combine("or", other);
     }
 
     /** Whether this or a condition on a set holds, or both. */
     public final SetCondition or(SetCondition other) {
-        return Checks.given(other, "The condition").or(wrap(Terms.compared(term())));
+        return Checks.given(other, "The condition").or(wrap(truth()));
     }
 
-    /** Whether this does not hold. */
+    /** Whether this does not hold. A property without a value does not hold either, so this finds those nodes too. */
     public final BooleanExpression not() {
-        return wrap(new Term.Not(term()));
+        return wrap(new Term.Not(truth()));
+    }
+
+    private BooleanExpression combine(String operator, BooleanValue other) {
+        return wrap(new Term.Binary(
+                operator, truth(), Checks.given(other, "The condition").truth()));
+    }
+
+    /** This as a part of a condition. */
+    private Term truth() {
+        return Terms.part(term());
     }
 }

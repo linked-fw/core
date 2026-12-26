@@ -77,6 +77,14 @@ public class AnyExpression extends Expression {
         return new NumberExpression(term());
     }
 
+    /**
+     * The same expression, known to be a boolean. Of a property that states no datatype it is a condition with others,
+     * {@code p.name.eq("Moa").and(p.flag.asBoolean())}, or with {@code not()}, but not by itself.
+     */
+    public final BooleanExpression asBoolean() {
+        return new BooleanExpression(term());
+    }
+
     /** The same expression, known to be a date with a time. */
     public final DateTimeExpression<java.time.Instant> asDateTime() {
         return new DateTimeExpression<>(term());
