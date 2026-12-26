@@ -301,6 +301,12 @@ const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
   return {kind: 'selection_path', steps};
 };
 
+/** An entry under its own key, among entries that have none (field sets merged from both forms). */
+const desugarKeyedEntry = (entry: FieldSetEntry): DesugaredSelection =>
+  entry.customKey
+    ? {kind: 'custom_object_select', entries: [{key: entry.customKey, value: desugarEntry(entry)}]}
+    : desugarEntry(entry);
+
 /**
  * Convert sub-select FieldSetEntry[] to a single DesugaredSelection.
  */
@@ -317,7 +323,7 @@ const desugarSubSelectEntries = (entries: FieldSetEntry[]): DesugaredSelection =
     };
   }
 
-  const selections = entries.map((e) => desugarEntry(e));
+  const selections = entries.map(desugarKeyedEntry);
   if (selections.length === 1) {
     return selections[0];
   }
@@ -340,7 +346,7 @@ const desugarFieldSetEntries = (entries: readonly FieldSetEntry[]): DesugaredSel
     }];
   }
 
-  return (entries as FieldSetEntry[]).map((e) => desugarEntry(e));
+  return (entries as FieldSetEntry[]).map(desugarKeyedEntry);
 };
 
 const isSizeStep = (step: QueryStep): step is SizeStep => 'count' in step;

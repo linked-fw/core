@@ -58,9 +58,9 @@ export type SparqlBinding = Record<
   }
 >;
 
-import {xsd} from '../ontologies/xsd.js';
+import {xsd, ns as xsdNs} from '../ontologies/xsd.js';
 import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
-import {rdf} from '../ontologies/rdf.js';
+import {rdf, ns as rdfNs} from '../ontologies/rdf.js';
 import {propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {isLiteralObject} from '../extensions/TypedLiteral.js';
 import {extensionDatatype, typedLiteralValue} from '../extensions/queryExtensions.js';
@@ -77,6 +77,12 @@ const XSD_FLOAT = xsd.float.id;
 const XSD_DOUBLE = xsd.double.id;
 const XSD_DATE_TIME = xsd.dateTime.id;
 const XSD_DATE = xsd.date.id;
+
+const XSD_NS = xsdNs('').id;
+const RDF_NS = rdfNs('').id;
+
+/** A datatype of XSD or RDF itself (`xsd:time`, `rdf:langString`), read as its text when it has no value above. */
+const isTextDatatype = (datatype: string): boolean => datatype.startsWith(XSD_NS) || datatype.startsWith(RDF_NS);
 
 const NUMERIC_DATATYPES = new Set([
   XSD_INTEGER,
@@ -182,7 +188,9 @@ function coerceValue(
     if (binding.datatype === XSD_DATE_TIME || binding.datatype === XSD_DATE) {
       return new Date(binding.value);
     }
-    if (extensionDatatype(binding.datatype)) return typedLiteralValue(binding.value, binding.datatype);
+    if (extensionDatatype(binding.datatype) || !isTextDatatype(binding.datatype)) {
+      return typedLiteralValue(binding.value, binding.datatype);
+    }
   }
 
   // Untyped literal or bnode → string

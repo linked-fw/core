@@ -7,6 +7,7 @@ import {TO_EXPRESSION} from './toExpression.js';
 import {isTypedLiteral, type TypedLiteral} from '../extensions/TypedLiteral.js';
 import {assertExtensionCall, extensionAggregate} from '../extensions/queryExtensions.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
+import {sharedState} from '../utils/sharedState.js';
 
 export type ExpressionInput =
   | ExpressionNode
@@ -497,7 +498,8 @@ brandLinkedClass(AggregateExpression, '@_linked/core', 'AggregateExpression');
 // Proxy tracing helpers
 // ---------------------------------------------------------------------------
 
-let _refCounter = 0;
+/** Shared by every loaded copy of core: an expression may combine references two copies made. */
+const refState = sharedState('@_linked/core', 'ExpressionNode.refs', () => ({next: 0}));
 
 /**
  * Create an ExpressionNode from a proxy-traced property access.
@@ -510,7 +512,7 @@ let _refCounter = 0;
 export function tracedPropertyExpression(
   segmentIds: readonly string[],
 ): ExpressionNode {
-  const placeholder = `__ref_${_refCounter++}__`;
+  const placeholder = `__ref_${refState.next++}__`;
   const lastSegment = segmentIds[segmentIds.length - 1];
   const ir: IRExpression = {
     kind: 'property_expr',
@@ -529,7 +531,7 @@ export function tracedPropertyExpression(
 export function tracedAliasExpression(
   traversalSegmentIds: readonly string[],
 ): ExpressionNode {
-  const placeholder = `__alias_ref_${_refCounter++}__`;
+  const placeholder = `__alias_ref_${refState.next++}__`;
   const ir: IRExpression = {
     kind: 'alias_expr',
     alias: placeholder,
