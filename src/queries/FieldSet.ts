@@ -411,7 +411,9 @@ export class FieldSet<R = any, Source = any> {
   }
 
   /**
-   * Merge multiple FieldSets into one, deduplicating by path equality.
+   * Merge multiple FieldSets into one. A field two sets both have is kept once; fields of one path
+   * that differ (a filter, a result key, a computed value) are all kept. A relation both sets
+   * select with nested fields has the nested fields of both.
    * All FieldSets must share the same root shape.
    */
   static merge(sets: FieldSet[]): FieldSet {
@@ -426,21 +428,56 @@ export class FieldSet<R = any, Source = any> {
         );
       }
     }
-    const merged: FieldSetEntry[] = [];
-    const seen = new Set<string>();
+    const catalog = sets[0]._catalog;
+    const merged = withShapeCatalog(catalog, () =>
+      FieldSet.combine(shape, sets.flatMap((set) => set.entries as FieldSetEntry[])),
+    );
+    return new FieldSet(shape, merged, catalog);
+  }
 
-    for (const set of sets) {
-      for (const entry of set.entries) {
-        // Include aggregation in the dedup key so that 'friends' and 'friends(count)' are distinct
-        const key = `${entry.path.toString()}:${entry.aggregation ?? ''}:${entry.sharedAs ?? ''}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          merged.push(entry);
-        }
+  /** The entries without repeats: equal fields once, and the nested fields of equal relations together. */
+  private static combine(shape: NodeShapeData, entries: readonly FieldSetEntry[]): FieldSetEntry[] {
+    const owner = new FieldSet(shape, []);
+    const combined: FieldSetEntry[] = [];
+    const seen = new Map<string, number>();
+    for (const entry of entries) {
+      const key = owner.entryKey(entry);
+      const at = seen.get(key);
+      if (at === undefined) {
+        seen.set(key, combined.length);
+        combined.push(entry);
+        continue;
       }
+      const first = combined[at];
+      combined[at] = {
+        ...first,
+        ...FieldSet.combineNested('subSelect', first, entry),
+        ...FieldSet.combineNested('preloadSubSelect', first, entry),
+      };
     }
+    return combined;
+  }
 
-    return new FieldSet(shape, merged, sets[0]._catalog);
+  private static combineNested(
+    field: 'subSelect' | 'preloadSubSelect',
+    a: FieldSetEntry,
+    b: FieldSetEntry,
+  ): Pick<FieldSetEntry, 'subSelect' | 'preloadSubSelect'> {
+    const [x, y] = [a[field], b[field]];
+    if (!x || !y || x === y) return x || y ? {[field]: x ?? y} : {};
+    const both = x.cloneWith({});
+    (both as {entries: readonly FieldSetEntry[]}).entries = inInnerScope(a.path.rootShape, () =>
+      FieldSet.combine(x.shape, [...(x.entries as FieldSetEntry[]), ...(y.entries as FieldSetEntry[])]),
+    );
+    return {[field]: both};
+  }
+
+  /** What tells an entry from another field: all of its wire form but the nested fields. */
+  private entryKey(entry: FieldSetEntry): string {
+    const {subSelect, preloadSubSelect, ...own} = entry;
+    const nested = subSelect ?? preloadSubSelect;
+    const shape = nested?.shape.id ?? FieldSet.nestedShapeOf(entry.path)?.id;
+    return JSON.stringify([entry.path.toString(), shape, this.serializeEntry(own)]);
   }
 
   // ---------------------------------------------------------------------------
@@ -566,15 +603,7 @@ export class FieldSet<R = any, Source = any> {
       return withShapeCatalog(catalog, () => this.add(fields));
     }
     const newEntries = FieldSet.resolveInputs(this.shape, fields);
-    // Deduplicate
-    const keyOf = (e: FieldSetEntry) => `${e.path.toString()}:${e.sharedAs ?? ''}`;
-    const existing = new Set((this.entries as FieldSetEntry[]).map(keyOf));
-    const combined = [...this.entries];
-    for (const entry of newEntries) {
-      if (!existing.has(keyOf(entry))) {
-        combined.push(entry);
-      }
-    }
+    const combined = FieldSet.combine(this.shape, [...(this.entries as FieldSetEntry[]), ...newEntries]);
     return new FieldSet(this.shape, combined, this._catalog);
   }
 

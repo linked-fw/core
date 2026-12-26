@@ -1854,8 +1854,9 @@ declare module '@_linked/core/extensions/queryExtensions' {
 
 A property with that datatype then has the methods, and reads and writes the value:
 `Paint.select((p) => p.name).where((p) => p.colour.distanceTo(new Colour('#fff')).lt(0.1))`.
-A literal of a datatype no extension has registered is written and compared as a `TypedLiteral`, and
-read as its text.
+A literal of a datatype no extension has registered is a `TypedLiteral` when written, compared and
+read: `row.code.lexical` is its text, `row.code.datatype` its IRI. Datatypes of XSD and RDF that have
+no JavaScript value (`xsd:time`, `xsd:anyURI`, `rdf:HTML`) read as text.
 
 A dataset must declare the extension, or a query that uses it is refused before it is sent:
 
@@ -1977,7 +1978,8 @@ const minimal = extended.remove(['birthDate']);
 // Pick specific fields
 const picked = extended.pick(['name', 'knows']);
 
-// Merge multiple FieldSets
+// Merge multiple FieldSets: an equal field once, the nested fields of one relation together,
+// and fields that differ (a filter, a result key, a computed value) all kept
 const merged = FieldSet.merge([fieldSet1, fieldSet2]);
 ```
 
