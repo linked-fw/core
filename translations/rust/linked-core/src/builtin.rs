@@ -1,14 +1,15 @@
 //! Shapes the library declares itself: the root every shape extends, lists, and the records of
 //! named graphs. Those that describe shapes are in [`shapes`](crate::shapes).
 
-use std::sync::OnceLock;
+use std::collections::BTreeMap;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use crate::dynamic::Dynamic;
 use crate::expr::kind;
 use crate::handle::{Cardinality, Node, Prop};
 use crate::iri::Iri;
 use crate::iri::{NodeId, NodeIds};
-use crate::meta::{FieldSpec, PropertyDef, PropertyMeta, ShapeDef, ShapeMeta, ValueSpec};
+use crate::meta::{FieldSpec, Link, PropertyDef, PropertyMeta, ShapeDef, ShapeMeta, ValueSpec};
 use crate::mutation::Delete;
 use crate::ontologies::{linked_core, prov, rdf, rdfs, sd, xsd};
 use crate::package::Package;
@@ -111,6 +112,26 @@ pub(crate) fn types_property() -> &'static PropertyMeta {
         value_shape: None,
         ..root_property("type").clone()
     })
+}
+
+/// The step to all nodes of a shape, which no property leads to.
+pub(crate) fn match_step(shape: &'static ShapeMeta) -> &'static PropertyMeta {
+    static STEPS: Mutex<BTreeMap<usize, &'static PropertyMeta>> = Mutex::new(BTreeMap::new());
+    let mut steps = STEPS.lock().unwrap_or_else(PoisonError::into_inner);
+    steps.entry(std::ptr::from_ref(shape) as usize).or_insert_with(|| {
+        Box::leak(Box::new(PropertyMeta {
+            id: format!("{MATCH}{})", shape.id()),
+            label: format!("{MATCH}{})", shape.name()),
+            value_shape: Some(Link::Known(shape)),
+            ..root_property("type").clone()
+        }))
+    })
+}
+
+const MATCH: &str = "match(";
+
+pub(crate) fn is_match(property: &PropertyMeta) -> bool {
+    property.id().starts_with(MATCH)
 }
 
 pub(crate) fn list() -> &'static ShapeMeta {

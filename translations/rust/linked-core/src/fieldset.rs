@@ -341,6 +341,9 @@ impl<T: FieldItems> FieldItem for Nested<'_, T> {
                     self.relation
                 ))
             };
+            if field.segments().first().is_some_and(|step| builtin::is_match(step)) {
+                return lost("the matches");
+            }
             let Item::Path(trail) = &field.item else { return lost("a computed value, count or sub-select") };
             if field.name.is_some() {
                 return lost("the name");

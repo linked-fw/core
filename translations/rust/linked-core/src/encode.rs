@@ -139,7 +139,9 @@ impl Encoder {
         let mut steps = Vec::new();
         for property in path {
             let known = current.query_property(property.label());
-            if known.is_none_or(|known| known.id() != property.id()) {
+            if crate::builtin::is_match(property) {
+                // It starts anew, whatever node comes before it.
+            } else if known.is_none_or(|known| known.id() != property.id()) {
                 current = property.owner();
                 if let Some(problem) =
                     self.sorted_by.and_then(|relation| registry::forgotten(relation, current))

@@ -39,6 +39,17 @@ use crate::seal::Seal;
 #[derive(Clone, Copy, Debug)]
 pub enum Dynamic {}
 
+impl Node<Dynamic, Many> {
+    /// Every node of a shape, for a closure of another query, as `Article::match_all()` for a struct.
+    /// With [`where_`](Node::where_) after it, those that meet a condition.
+    pub fn match_shape(shape: impl RuntimeShape) -> Self {
+        Node::new(match shape.runtime_shape(Seal, None) {
+            Ok(shape) => Trail::every(shape),
+            Err(problem) => Trail::subject(builtin::root()).fail(problem),
+        })
+    }
+}
+
 impl<C: Cardinality> Node<Dynamic, C> {
     fn walk(&self, path: &str, fits: impl Fn(&PropertyMeta) -> Option<&'static str>) -> Trail {
         match walk(self.trail.shape, path) {

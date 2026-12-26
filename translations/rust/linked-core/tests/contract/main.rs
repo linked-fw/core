@@ -40,6 +40,7 @@ suite::features! {
     "select.nested-paging" => select::select_nested_paging;
     "select.cast" => select::select_cast;
     "select.type" => select::select_type;
+    "select.match" => select::select_match;
     "select.preload" => select::select_preload;
     "select.target" => select::select_target;
     "select.paging" => select::select_paging;
@@ -61,6 +62,7 @@ suite::features! {
     "where.outer" => where_::where_outer;
     "where.node-path" => where_::where_node_path;
     "where.quantifier-bare" => where_::where_quantifier_bare;
+    "where.match" => where_::where_match;
     "where.cast" => where_::where_cast;
     "where.existence" => where_::where_existence;
     "where.terms" => where_::where_terms;

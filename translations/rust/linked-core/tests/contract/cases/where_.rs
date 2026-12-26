@@ -1,4 +1,4 @@
-use linked_core::{prelude::*, DateTime, One, Select};
+use linked_core::{prelude::*, DateTime, Many, One, Select};
 
 use super::{day, entity, time};
 use crate::shapes::*;
@@ -628,4 +628,37 @@ pub fn where_special_labels(t: &mut Feature) {
     t.case("type", names().where_(|p| p.label().equals("Moa")));
     t.case("type-property", names().where_(|p| p.type_property().equals(field("Topic"))));
     t.case("count-property", counts().where_(|m| m.counted().gt(1) & m.score().gt(1)));
+}
+
+/// The articles of a person, for whom their relation leads the other way.
+fn articles(p: &PersonFields) -> ArticleFields<Article, Many> {
+    Article::match_(|a| a.author().equals(p))
+}
+
+pub fn where_match(t: &mut Feature) {
+    t.case("some", names().where_(|p| articles(&p).some_exist()));
+    t.case("some-condition", names().where_(|p| articles(&p).some(|a| a.title().equals("Dikes"))));
+    t.case("none", names().where_(|p| articles(&p).none_exist()));
+    t.case("every", names().where_(|p| articles(&p).every(|a| a.title().equals("Dikes"))));
+    t.case("every-node", names().where_(|p| Article::match_all().some(|a| a.title().equals(p.name()))));
+    t.case("size", names().where_(|_| Article::match_all().size().gt(1)));
+    t.case("filtered-size", names().where_(|p| articles(&p).size().gt(1)));
+    t.case(
+        "then-relation",
+        names().where_(|p| articles(&p).author().friends().some(|f| f.name().equals("Moa"))),
+    );
+    t.case(
+        "cast-relation",
+        names().where_(|p| articles(&p).topics().as_::<Topic>().some(|t| t.name().equals("Birds"))),
+    );
+    t.case(
+        "nested",
+        names().where_(|p| {
+            p.friends().some(|f| {
+                Article::match_(|a| a.author().equals(&f) & a.title().equals(p.name())).some_exist()
+            })
+        }),
+    );
+    t.case("minus", names().minus(|p| articles(&p).some_exist()));
+    t.case("delete", Person::delete_where(|p| articles(&p).none_exist()));
 }

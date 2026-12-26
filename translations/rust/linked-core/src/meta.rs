@@ -23,6 +23,8 @@ pub(crate) enum Link {
     Declared(ShapeRef),
     /// The shape at an index of a [catalog](crate::ShapeCatalog).
     Catalog(&'static Catalog, usize),
+    /// A shape that is at hand.
+    Known(&'static ShapeMeta),
 }
 
 impl Link {
@@ -30,6 +32,7 @@ impl Link {
         match self {
             Link::Declared(shape) => shape(),
             Link::Catalog(catalog, index) => catalog.shape(index),
+            Link::Known(shape) => shape,
         }
     }
 }
@@ -40,6 +43,7 @@ impl std::fmt::Debug for Link {
         match self {
             Link::Declared(_) => f.write_str("Declared"),
             Link::Catalog(catalog, index) => write!(f, "{catalog:?}[{index}]"),
+            Link::Known(shape) => f.write_str(shape.id()),
         }
     }
 }
@@ -464,7 +468,7 @@ impl ShapeMeta {
     /// The catalog the shape is of, if it was read at run time.
     pub(crate) fn catalog(&self) -> Option<&'static Catalog> {
         match self.this {
-            Link::Declared(_) => None,
+            Link::Declared(_) | Link::Known(_) => None,
             Link::Catalog(catalog, _) => Some(catalog),
         }
     }

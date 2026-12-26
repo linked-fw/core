@@ -1,5 +1,6 @@
 use crate::answer::FromAnswer;
-use crate::handle::{Cardinality, Context, Node, One};
+use crate::expr::Condition;
+use crate::handle::{Cardinality, Context, Many, Node, One, Trail};
 use crate::iri::NodeId;
 use crate::meta::ShapeMeta;
 use crate::select::{AskQuery, CountQuery, Select};
@@ -62,6 +63,34 @@ pub trait Queries: Shape {
     /// Asks whether this node has the shape.
     fn exists(node: impl Into<NodeId>) -> AskQuery {
         Self::query().for_(node).exists()
+    }
+
+    /// The nodes of this shape for which a condition holds, for a closure of another query that has no
+    /// relation to them. They read as those of a relation with several values:
+    ///
+    /// ```
+    /// # use linked_core::prelude::*;
+    /// # #[derive(Shape)]
+    /// # struct Person { #[property(path = "https://example.org/name")] name: Option<String> }
+    /// # #[derive(Shape)]
+    /// # struct Article {
+    /// #     #[property(path = "https://example.org/title")] title: Option<String>,
+    /// #     #[property(path = "https://example.org/author")] author: Option<Box<Person>>,
+    /// # }
+    /// let query = Person::select(|p| {
+    ///     Article::match_(|a| a.author().equals(&p)).select(|a| a.title()).named("articles")
+    /// });
+    /// let idle = Person::select(|p| p.name()).where_(|p| Article::match_(|a| a.author().equals(&p)).none_exist());
+    /// # query.to_json().unwrap(); idle.to_json().unwrap();
+    /// ```
+    fn match_<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Self::Fields<Self, Many> {
+        Node::<Self, Many>::new(Trail::every(Self::shape())).where_(condition)
+    }
+
+    /// Every node of this shape, for a closure of another query. [`match_`](Self::match_) takes a
+    /// condition with it.
+    fn match_all() -> Self::Fields<Self, Many> {
+        Handle::wrap(Node::new(Trail::every(Self::shape())))
     }
 
     /// The node of this shape that is known by a name where the query runs, such as `"user"`.

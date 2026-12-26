@@ -31,4 +31,6 @@ fn main() {
     let _ = Person::query().offset(-1);
     // select.nested-paging/limit-negative
     let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(-1));
+    // select.match/outside
+    let _ = Article::match_(|a| a.title().equals("Dikes")).to_json();
 }

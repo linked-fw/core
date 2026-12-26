@@ -205,3 +205,18 @@ help: you may have meant the maximum value of `u64`
 33 -     let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(-1));
 33 +     let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(u64::MAX));
    |
+
+error[E0599]: no method named `to_json` found for struct `ArticleFields<shapes::Article, Many>` in the current scope
+  --> tests/refused/selections.rs:35:60
+   |
+35 |     let _ = Article::match_(|a| a.title().equals("Dikes")).to_json();
+   |                                                            ^^^^^^^ method not found in `ArticleFields<shapes::Article, Many>`
+   |
+  ::: tests/refused/../contract/shapes.rs
+   |
+   | #[derive(Shape)]
+   |          ----- method `to_json` not found for this struct
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `to_json`, perhaps you need to implement it:
+           candidate #1: `linked_core::Query`

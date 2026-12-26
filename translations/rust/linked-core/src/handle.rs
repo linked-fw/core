@@ -127,6 +127,16 @@ impl Trail {
         }
     }
 
+    /// All nodes of a shape. It has no relation to the node it is written for.
+    pub(crate) fn every(shape: &'static ShapeMeta) -> Self {
+        let step = crate::builtin::match_step(shape);
+        let trail = Trail { shape, catalog: shape.catalog(), ..Trail::by_name(vec![step]) };
+        match shape.check() {
+            Ok(()) => trail,
+            Err(error) => trail.fail(error.to_string()),
+        }
+    }
+
     /// A path that starts at the node it is written for.
     pub(crate) fn by_name(path: Segments) -> Self {
         Trail { path, ..Trail::of(Scope::INNERMOST, crate::builtin::root()) }

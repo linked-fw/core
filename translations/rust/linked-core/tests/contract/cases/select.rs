@@ -759,3 +759,32 @@ pub fn transactions(t: &mut Feature) {
     t.case("exists-after", names().in_transaction("t-1").exists());
     t.case("target-after", Person::update(|p| p.name().set("Moa")).in_transaction("t-1").for_(entity("p1")));
 }
+
+pub fn select_match(t: &mut Feature) {
+    let articles = |p: &PersonFields| Article::match_(|a| a.author().equals(p));
+    t.case("subselect", Person::select(|p| articles(&p).select(|a| a.title()).named("articles")));
+    t.case("unnamed", Person::select(|p| (p.name(), articles(&p).select(|a| a.title()))));
+    t.case("property", Person::select(|p| articles(&p).title()));
+    t.case("nodes", Person::select(|p| articles(&p).named("articles")));
+    t.case("all", Person::select(|_| Article::match_all().select(|a| a.title()).named("articles")));
+    t.case("size", Person::select(|p| articles(&p).size().named("n")));
+    t.case("size-all", Person::select(|_| Article::match_all().size().named("n")));
+    t.case(
+        "paging",
+        Person::select(|p| {
+            articles(&p).select(|a| a.title()).order_by(|a| a.title()).limit(2).named("articles")
+        }),
+    );
+    t.case(
+        "nested",
+        Person::select(|p| {
+            p.friends().select(|f| {
+                Article::match_(|a| a.author().equals(&f) & a.title().equals(p.name()))
+                    .select(|a| a.title())
+                    .named("articles")
+            })
+        }),
+    );
+    t.case("sort", Person::select(|p| p.name()).order_by(|p| articles(&p).title()));
+    t.no_compile("outside", "nodes that match are a part of a query, and no query by themselves");
+}
