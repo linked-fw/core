@@ -20,7 +20,7 @@ import {contextNameOf, FieldSet} from './FieldSet.js';
 import {PropertyPath} from './PropertyPath.js';
 import type {QueryBuilder, QueryBuilderJSON} from './QueryBuilder.js';
 import {assertCondition} from '../expressions/assertCondition.js';
-import {AggregateExpression, ExpressionNode, type ConditionInput, type ValueExpression, ExistsCondition, isExpressionNode, isExistsCondition, tracedPropertyExpression, tracedAliasExpression} from '../expressions/ExpressionNode.js';
+import {AggregateExpression, ExpressionNode, type TracedPath, type ValueExpression, ExistsCondition, isExpressionNode, isExistsCondition, tracedPropertyExpression, tracedAliasExpression} from '../expressions/ExpressionNode.js';
 import {TO_EXPRESSION} from '../expressions/toExpression.js';
 import {PendingQueryContext} from './QueryContext.js';
 import type {
@@ -146,8 +146,8 @@ export type AccessorReturnValue =
   | JSPrimitive
   | NodeReferenceValue;
 
-/** What the callback of a condition answers: a condition, or the path of a boolean property (see `assertCondition`). */
-export type ConditionResult = ExpressionNode | ExistsCondition | Exclude<ConditionInput, boolean | PendingQueryContext>;
+/** What the callback of a condition answers: a condition, or the path of a boolean property. */
+export type ConditionResult = ExpressionNode | ExistsCondition | (TracedPath & Pick<BooleanExpressionMethods, 'and' | 'or'>);
 
 export type WhereClause<S extends Shape | AccessorReturnValue> =
   | ExpressionNode
@@ -879,7 +879,7 @@ const conditionFrom = (result: unknown, otherwise: string): ExpressionNode | Exi
   const isPath = isLinkedInstance(result, QueryBuilderObject);
   if (!isPath && !isExpressionNode(result)) throw new Error(otherwise);
   const condition = isPath ? toExpressionNode(result as QueryBuilderObject) : (result as ExpressionNode);
-  assertCondition(condition.ir);
+  assertCondition(condition.ir, isPath);
   return condition;
 };
 

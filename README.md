@@ -1117,7 +1117,7 @@ const every = await Person.select().where((p) =>
 #### Missing values in a condition
 
 A condition is a comparison, a quantifier or a boolean property (give it `datatype: xsd.boolean`): `p.isActive`,
-`p.isActive.not()`, `p.name.equals('Moa').and(p.isActive)`. A missing value is not true, so `p.isActive.not()` also
+`p.isActive.not()`, `p.name.equals('Moa').and(p.isActive)`. Alone it must state that datatype. A missing value is not true, so `p.isActive.not()` also
 finds the nodes without one. A relation or a property with another datatype is refused where a condition
 stands: say `p.friends.some()` or `p.birthDate.isDefined()`.
 

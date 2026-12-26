@@ -71,7 +71,9 @@ Before 5.1 the path was refused. It is released on its own (#457), as a patch.
 
 A boolean property is one everywhere: alone, in `and`, `or`, `not` and in a quantifier. What core knows to be no boolean is
 refused: a relation, a node, a text, and a property with another stated datatype. A literal property that states no
-datatype is taken, as before. A missing value is
+datatype is taken as a part of `and`, `or` and `not`, and refused alone in a callback, both as before: `p.friends.where((f) => f.name)`
+is a mistake worth catching. An envelope with `["and", {"@path": …}]` of such a property is still read, since taking back a
+negation writes it. A missing value is
 not true: `p.flag` leaves the node out and `p.flag.not()` finds it, also inside `and(…).not()`. On the wire it stays
 `["and", {"@path": "flag"}]` and `["not", {"@path": "flag"}]`.
 
@@ -90,7 +92,7 @@ not true: `p.flag` leaves the node out and `p.flag.not()` finds it, also inside 
 | `"subjects": []` with `nullSubject` | `"subjects": []` alone | An older reader took that for everyone |
 | `failed` when one store committed and another is unclear | `unknown` | Something was kept for certain; the error tells the rest |
 | Status and body decide, with a flag to override | A flag only | The errors of `RemoteDataset` have what is needed |
-| A literal property without a datatype is taken | Refuse it | It may be a flag, and code that uses one works today |
+| A literal property without a datatype is taken as a part | Refuse it | It may be a flag, and code that uses one works today |
 | `requires` without a new wire version | 1.12 | A reader that ignores it refuses the call by its name |
 
 ## Left

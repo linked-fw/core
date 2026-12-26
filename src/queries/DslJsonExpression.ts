@@ -289,7 +289,7 @@ function propertyOrAlias(
 /** Build an IR node from an S-expr head symbol/name + decoded args. */
 function headToIR(head: string, args: IRExpression[]): IRExpression {
   if (head === 'and' || head === 'or') {
-    args.forEach(assertCondition);
+    args.forEach((arg) => assertCondition(arg));
     return {kind: 'logical_expr', operator: head, expressions: args};
   }
   if (head === 'not') {
