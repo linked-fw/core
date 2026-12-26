@@ -1,0 +1,40 @@
+@prefix shop: <https://bookshop.example/ont/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+shop:Book a owl:Class ;
+    rdfs:label "book"@en .
+
+shop:AudioBook a owl:Class ;
+    rdfs:label "audio book"@en ;
+    rdfs:subClassOf shop:Book .
+
+shop:Chapter a owl:Class ;
+    rdfs:label "chapter"@en .
+
+shop:Author a owl:Class ;
+    rdfs:label "author"@en .
+
+shop:Customer a owl:Class ;
+    rdfs:label "customer"@en .
+
+shop:Genre a owl:Class ;
+    rdfs:label "genre"@en .
+
+shop:Review a owl:Class ;
+    rdfs:label "review"@en .
+
+shop:EditionCode a rdfs:Datatype ;
+    rdfs:label "edition code"@en .
+
+shop:PageRange a rdfs:Datatype ;
+    rdfs:label "pages from one to another"@en .
+
+shop:Fiction a shop:Genre ;
+    rdfs:label "fiction"@en .
+
+shop:Poetry a shop:Genre ;
+    rdfs:label "poetry"@en .
+
+shop:Travel a shop:Genre ;
+    rdfs:label "travel"@en .

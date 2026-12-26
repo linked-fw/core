@@ -1,0 +1,8 @@
+rules:
+    - Linked\PHPStan\UnsentQueryRule
+
+services:
+    -
+        class: Linked\PHPStan\ShapePropertiesExtension
+        tags:
+            - phpstan.broker.propertiesClassReflectionExtension

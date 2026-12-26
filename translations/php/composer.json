@@ -1,0 +1,58 @@
+{
+    "name": "linked-fw/core",
+    "description": "Declare RDF shapes as PHP classes, and read and write linked data with typed queries.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["rdf", "shacl", "linked-data", "query-builder", "dsl"],
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "nyholm/psr7": "^1.8",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpunit/phpunit": "^11.5",
+        "pietercolpaert/hardf": "^0.6.3",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "symfony/http-client": "^6.4 || ^7.0"
+    },
+    "conflict": {
+        "pietercolpaert/hardf": "<0.6"
+    },
+    "suggest": {
+        "pietercolpaert/hardf": "To write ontologies to a store: it reads their Turtle files",
+        "ext-curl": "To send queries to a data server without an HTTP client of your own",
+        "psr/http-client-implementation": "To send them with your own HTTP client, through Psr18Transport",
+        "psr/http-factory-implementation": "To send them with your own HTTP client, through Psr18Transport"
+    },
+    "bin": ["bin/linked-ide-helper"],
+    "autoload": {
+        "psr-4": {
+            "Linked\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Bookshop\\": "examples/bookshop/src/",
+            "Linked\\Tests\\": "tests/"
+        },
+        "files": ["tests/Corpus/functions.php", "tests/Fixtures/extension.php"]
+    },
+    "scripts": {
+        "test": "phpunit",
+        "stan": "phpstan analyse --memory-limit=1G",
+        "format": "php-cs-fixer fix",
+        "format:check": "php-cs-fixer fix --dry-run --diff",
+        "check": ["@format:check", "@stan", "@test"]
+    },
+    "extra": {
+        "phpstan": {
+            "includes": ["extension.neon"]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
