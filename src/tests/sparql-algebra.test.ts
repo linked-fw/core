@@ -7,7 +7,7 @@ import {
   propBase,
 } from '../test-helpers/query-fixtures';
 import {captureQuery} from '../test-helpers/query-capture-store';
-import {selectToAlgebra} from '../sparql/irToAlgebra';
+import {selectToAlgebra, selectToSparql} from '../sparql/irToAlgebra';
 import {setQueryContext} from '../queries/QueryContext';
 import type {IRSelectQuery} from '../queries/IntermediateRepresentation';
 import type {
@@ -612,11 +612,12 @@ describe('selectToAlgebra — where clauses', () => {
     expect(countTriplesByPredicate(optionalTriples, `${PROP}name`)).toBe(0);
   });
 
-  test('countEquals keeps aggregate inputs optional', async () => {
+  test('countEquals counts in a block of its own, and compares what it counted', async () => {
     const plan = await capturePlan(() => queryFactories.countEquals());
 
-    const optionalTriples = collectOptionalTriples(plan.algebra);
-    expect(countTriplesByPredicate(optionalTriples, `${PROP}hasFriend`)).toBe(1);
+    expect(countTriplesByPredicate(collectAllTriples(plan.algebra), `${PROP}hasFriend`)).toBe(0);
+    const block = JSON.stringify(plan.algebra).match(/"type":"left_join".*"type":"subselect".*hasFriend/);
+    expect(block).not.toBeNull();
   });
 });
 
@@ -857,6 +858,42 @@ describe('EXISTS pattern conversion', () => {
       expect((joinNode.left as SparqlBGP).triples.length).toBeGreaterThan(0);
       expect((joinNode.right as SparqlBGP).triples.length).toBeGreaterThan(0);
     }
+  });
+
+  test('a filtered EXISTS about a member keeps what is joined to its path', () => {
+    const typed = (shape: string): any => ({kind: 'shape_scan', shape, alias: 'a1'});
+    const sparql = selectToSparql({
+      kind: 'select',
+      root: {kind: 'shape_scan', shape: P, alias: 'a0'},
+      patterns: [],
+      projection: [],
+      where: {
+        kind: 'exists_expr',
+        member: 'a1',
+        pattern: {
+          kind: 'join',
+          patterns: [
+            {kind: 'traverse', from: 'a0', to: 'a1', property: `${PROP}hasFriend`},
+            {kind: 'shape_scan', shape: Employee.shape.id, alias: 'a1'},
+            {kind: 'union', branches: [typed(P), typed(Employee.shape.id)]},
+          ],
+        },
+        filter: {kind: 'binary_expr', operator: '=', left: {kind: 'property_expr', sourceAlias: 'a1', property: `${PROP}name`}, right: {kind: 'literal_expr', value: 'Moa'}},
+      },
+      singleResult: false,
+    });
+    expect(sparql.slice(sparql.indexOf('EXISTS')).replace(/\s+/g, ' ')).toMatch(/hasFriend> \?a1 \..*\?a1 rdf:type <[^>]*Employee> \..*UNION/);
+  });
+
+  test('traverse patterns that lead back to themselves are refused, not followed for ever', () => {
+    const step = (from: string, to: string): any => ({kind: 'traverse', from, to, property: `${PROP}hasFriend`});
+    expect(() => selectToAlgebra({
+      kind: 'select',
+      root: {kind: 'shape_scan', shape: P, alias: 'a0'},
+      patterns: [step('a2', 'a1'), step('a1', 'a2')],
+      projection: [{alias: 'a3', expression: {kind: 'property_expr', sourceAlias: 'a1', property: `${PROP}name`}}],
+      singleResult: false,
+    })).toThrow(/lead from "a1" back to itself/);
   });
 
   test('EXISTS with optional pattern produces left_join', () => {

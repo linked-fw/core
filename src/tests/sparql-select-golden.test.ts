@@ -638,13 +638,16 @@ WHERE {
     const sparql = await goldenSelect(queryFactories.whereEvery);
     expect(sparql).toBe(
 `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 SELECT DISTINCT ?a0
 WHERE {
   ?a0 rdf:type <${PT}> .
   FILTER(!(EXISTS {
     ?a0 <${PROP}hasFriend> ?a1 .
-    ?a1 <${PROP}name> ?a1_name .
-    FILTER(!(?a1_name = "Moa" || ?a1_name = "Jinx"))
+    OPTIONAL {
+      ?a1 <${PROP}name> ?a1_name .
+    }
+    FILTER(!(COALESCE(?a1_name = "Moa" || ?a1_name = "Jinx", "false"^^xsd:boolean)))
   }))
 }`);
   });
@@ -689,11 +692,14 @@ WHERE {
     const sparql = await goldenSelect(queryFactories.whereEqualsNot);
     expect(sparql).toBe(
 `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 SELECT DISTINCT ?a0 ?a0_name
 WHERE {
   ?a0 rdf:type <${PT}> .
-  ?a0 <${PROP}name> ?a0_name .
-  FILTER(!(?a0_name = "Alice"))
+  OPTIONAL {
+    ?a0 <${PROP}name> ?a0_name .
+  }
+  FILTER(!(COALESCE(?a0_name = "Alice", "false"^^xsd:boolean)))
 }`);
   });
 
@@ -729,12 +735,17 @@ WHERE {
     const sparql = await goldenSelect(queryFactories.whereExprNot);
     expect(sparql).toBe(
 `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 SELECT DISTINCT ?a0 ?a0_name
 WHERE {
   ?a0 rdf:type <${PT}> .
-  ?a0 <${PROP}name> ?a0_name .
-  ?a0 <${PROP}hobby> ?a0_hobby .
-  FILTER(!(?a0_name = "Alice" && ?a0_hobby = "Chess"))
+  OPTIONAL {
+    ?a0 <${PROP}name> ?a0_name .
+  }
+  OPTIONAL {
+    ?a0 <${PROP}hobby> ?a0_hobby .
+  }
+  FILTER(!(COALESCE(?a0_name = "Alice" && ?a0_hobby = "Chess", "false"^^xsd:boolean)))
 }`);
   });
 
@@ -815,9 +826,11 @@ GROUP BY ?a0`);
 SELECT ?a0 (COUNT(DISTINCT ?a1_friends) AS ?a1_agg)
 WHERE {
   ?a0 rdf:type <${PT}> .
-  ?a0 <${PROP}hasFriend> ?a1 .
   OPTIONAL {
-    ?a1 <${PROP}hasFriend> ?a1_friends .
+    ?a0 <${PROP}hasFriend> ?a1 .
+    OPTIONAL {
+      ?a1 <${PROP}hasFriend> ?a1_friends .
+    }
   }
 }
 GROUP BY ?a0`);
@@ -827,15 +840,17 @@ GROUP BY ?a0`);
     const sparql = await goldenSelect(queryFactories.countLabel);
     expect(sparql).toBe(
 `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-SELECT ?a0 (COUNT(DISTINCT ?a1_friends) AS ?a1_agg)
+SELECT ?a0 (COUNT(DISTINCT ?a1_friends) AS ?a1_agg) ?a1
 WHERE {
   ?a0 rdf:type <${PT}> .
-  ?a0 <${PROP}hasFriend> ?a1 .
   OPTIONAL {
-    ?a1 <${PROP}hasFriend> ?a1_friends .
+    ?a0 <${PROP}hasFriend> ?a1 .
+    OPTIONAL {
+      ?a1 <${PROP}hasFriend> ?a1_friends .
+    }
   }
 }
-GROUP BY ?a0`);
+GROUP BY ?a0 ?a1`);
   });
 
   test('customResultNumFriends', async () => {
@@ -857,15 +872,18 @@ GROUP BY ?a0`);
     expect(sparql).toBe(
 `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
-SELECT ?a0
+SELECT DISTINCT ?a0
 WHERE {
   ?a0 rdf:type <${PT}> .
   OPTIONAL {
-    ?a0 <${PROP}hasFriend> ?a0_friends .
+    {
+      SELECT ?a0 (COUNT(DISTINCT ?a0_friends) AS ?a1_value) WHERE {
+        ?a0 <${PROP}hasFriend> ?a0_friends .
+      } GROUP BY ?a0
+    }
   }
-}
-GROUP BY ?a0
-HAVING(COUNT(DISTINCT ?a0_friends) = "2"^^xsd:integer)`);
+  FILTER(COALESCE(?a1_value, "0"^^xsd:integer) = "2"^^xsd:integer)
+}`);
   });
 
   test('customResultEqualsBoolean', async () => {
@@ -975,7 +993,7 @@ WHERE {
 ORDER BY DESC(BOUND(?page_order_0)) DESC(?page_order_0) ASC(?a0) DESC(BOUND(?a1_name)) DESC(?a1_name)`);
   });
 
-  test('an unpaged where-aggregate with multi-valued rows filters in a sub-SELECT of subjects', async () => {
+  test('a count in the where is per subject, whatever rows the fields add', async () => {
     const sparql = await goldenSelect(() =>
       Person.select((p) => [p.name, p.friends.name]).where((p) => p.friends.size().equals(2)) as never,
     );
@@ -984,14 +1002,6 @@ ORDER BY DESC(BOUND(?page_order_0)) DESC(?page_order_0) ASC(?a0) DESC(BOUND(?a1_
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 SELECT DISTINCT ?a0 ?a0_name ?a1_name ?a1
 WHERE {
-  {
-    SELECT ?a0 WHERE {
-      ?a0 rdf:type <${PT}> .
-      OPTIONAL {
-        ?a0 <${PROP}hasFriend> ?a1 .
-      }
-    } GROUP BY ?a0 HAVING(COUNT(DISTINCT ?a1) = "2"^^xsd:integer)
-  }
   ?a0 rdf:type <${PT}> .
   OPTIONAL {
     ?a0 <${PROP}hasFriend> ?a1 .
@@ -1002,6 +1012,14 @@ WHERE {
   OPTIONAL {
     ?a0 <${PROP}name> ?a0_name .
   }
+  OPTIONAL {
+    {
+      SELECT ?a0 (COUNT(DISTINCT ?a0_friends) AS ?a2_value) WHERE {
+        ?a0 <${PROP}hasFriend> ?a0_friends .
+      } GROUP BY ?a0
+    }
+  }
+  FILTER(COALESCE(?a2_value, "0"^^xsd:integer) = "2"^^xsd:integer)
 }`);
   });
 });

@@ -188,6 +188,18 @@ DSL: `Person.select().where((p) => p.friends.every((f) => f.name.equals('Moa')))
 }
 ```
 
+When the filter reads further relations, `pattern` is a join that also holds their traversals, and
+`member` names the node the filter is a condition on. The traversals leading to `member` are the
+quantified path. The others may be missing: a member without them is still tested.
+
+A comparison with a missing value is false, so a `not_expr` around it is true. This holds wherever
+an expression is a condition (`where`, `having`, a traversal's or an exists filter). As a projected
+value, an expression with a missing operand has no value.
+
+A negated comparison on a path with several values (`p.friends.name.equals('Moa').not()`) is a
+`not_expr` around an `exists_expr` whose `pattern` starts again at the root and whose `member` is
+the root's alias: it is a condition on the root with paths of its own.
+
 ### Logical expression (and/or)
 
 DSL: `p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy'))`
@@ -226,7 +238,40 @@ DSL: `Person.select((p) => p.friends.size())`
 
 A `count` always counts distinct values (`COUNT(DISTINCT …)` in SPARQL): a select that joins two
 multi-valued paths yields their cross product, and counting rows would multiply each count by
-the other path's size. `min` and `max` are aggregates too (`p.birthDate.max()`).
+the other path's size. A filtered relation (`p.friends.where(…).size()`) is counted over its own
+filtered traversal: the argument is that traversal's `alias_expr`.
+
+An aggregate in a condition, a computed value or an exists filter, or beside a field that reads the
+same relation, is a value of one entity. It is not computed over the query's rows, so nothing else
+in the query changes it. DSL: `.where((p) => p.friends.size().gt(1))`
+
+```ts
+where: {
+  kind: 'binary_expr',
+  operator: '>',
+  left: {
+    kind: 'entity_aggregate_expr',
+    entity: 'a0',                    // the entity it is computed for
+    alias: 'a2_value',               // unique in the query
+    aggregate: {kind: 'aggregate_expr', name: 'count', args: [{kind: 'alias_expr', alias: 'a1'}]},
+    patterns: [{kind: 'traverse', from: 'a0', to: 'a1', property: 'prop:friends'}]
+  },
+  right: {kind: 'literal_expr', value: 1}
+}
+```
+
+A count without values is 0; `min` and `max` have no value then. A plain `aggregate_expr` stands in
+a projection, and in `having`, only.
+
+A projected computed field is named after its position (`a2`), or `a2_expr` / `a2_agg` when a node of
+the query is named `a2`: an alias names one thing. A computed field or a count of a sub-select carries `scope`,
+the alias of the member it belongs to.
+
+A count of a filtered relation whose filter reads a node around its entity
+(`p.friends.select((f) => ({n: f.friends.where((g) => g.name.equals(p.name)).size(), long: f.name.strlen()}))`)
+names those nodes in `around`: it has a value for each of them, and its `patterns` start at the furthest.
+
+`min` and `max` are aggregates too (`p.birthDate.max()`).
 
 ### Grouped select (`groupBy`)
 
@@ -444,7 +489,7 @@ import type {IDataset} from '@_linked/core/interfaces/IDataset';
 import type {CreateQuery} from '@_linked/core/queries/CreateQuery';
 import type {UpdateQuery} from '@_linked/core/queries/UpdateQuery';
 import type {DeleteQuery, DeleteResponse} from '@_linked/core/queries/DeleteQuery';
-import {readKindOf, type ReadQuery, type ReadResult} from '@_linked/core/queries/readQuery';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '@_linked/core/queries/readQuery';
 import {lower} from '@_linked/core';
 
 interface IDataset {
@@ -460,6 +505,8 @@ interface IDataset {
 
 class MyStore implements IDataset {
   async readQuery<Q extends ReadQuery>(query: Q): Promise<ReadResult<Q>> {
+    const nobody = answerForNobody(query);     // `.for(null)`: nothing to ask
+    if (nobody) return nobody.answer as ReadResult<Q>;
     if (readKindOf(query) !== 'select') throw new Error('MyStore answers selects only');
     const ir = lower(query as SelectQuery);   // opt into the IR only if you want it
     return this.runMyEngine(ir) as ReadResult<Q>;
@@ -479,6 +526,13 @@ call), so a dataset written without them fails loudly instead of answering ungro
 `SparqlDataset` lists all (`ALL_QUERY_FEATURES`). A store that reads the IR finds the same list
 in `IRSelectQuery.requires`. A router lists what it forwards and checks each target itself, as
 `LinkedStorage` does.
+
+**A read of nobody.** A decoded query can be `.for(null)`. `answerForNobody(query)` (from `@_linked/core`) gives its answer (`null`, `0` or `false`) and
+`undefined` for every other read. `exec`, `LinkedStorage`, `resolveRead`, `SparqlDataset` and
+`InMemoryDataset` ask it first. `lower()` refuses such a query, because without a subject its
+pattern matches any instance. A subject that is a query context the store does not have set is not
+nobody but a mistake of the setup: `lower()` throws `UnresolvedContextError`. Only `exec()`, in the
+app, answers `null`, `0` or `false` for it.
 
 `SelectQuery`/`CreateQuery`/`UpdateQuery`/`DeleteQuery` are the **closed query interfaces** (the live
 query). The corresponding lowered IR types are `IRSelectQuery`/`IRCreateMutation`/`IRUpdateMutation`/`IRUpsertMutation`/
@@ -659,11 +713,13 @@ import type {CreateQuery} from '@_linked/core/queries/CreateQuery';
 import type {UpdateQuery} from '@_linked/core/queries/UpdateQuery';
 import type {DeleteQuery, DeleteResponse} from '@_linked/core/queries/DeleteQuery';
 import type {SelectResult, CreateResult, UpdateResult} from '@_linked/core/queries/IntermediateRepresentation';
-import {readKindOf, type ReadQuery, type ReadResult} from '@_linked/core/queries/readQuery';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '@_linked/core/queries/readQuery';
 import {lower} from '@_linked/core';
 
 export class MyStore implements IDataset {
   async readQuery<Q extends ReadQuery>(query: Q): Promise<ReadResult<Q>> {
+    const nobody = answerForNobody(query);     // `.for(null)`: nothing to ask
+    if (nobody) return nobody.answer as ReadResult<Q>;
     if (readKindOf(query) !== 'select') throw new Error('MyStore answers selects only');
     const ir = lower(query as SelectQuery);  // opt into the IR
     // 1. Read ir.root.shape to identify the target shape

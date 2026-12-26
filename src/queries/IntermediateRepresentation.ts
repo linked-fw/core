@@ -230,6 +230,7 @@ export type IRExpression =
   | IRNotExpression
   | IRFunctionExpression
   | IRAggregateExpression
+  | IREntityAggregateExpression
   | IRExistsExpression
   | IRInExpression;
 
@@ -351,16 +352,33 @@ export type IRAggregateExpression = {
   args: IRExpression[];
 };
 
+/**
+ * An aggregate over one entity's own values, as a value of that entity: `p.friends.size()` in a
+ * condition, a computed value or a sort key, or beside a field that reads the same relation. It
+ * is computed apart from the query's rows, so no filter or field of the query changes it.
+ */
+export type IREntityAggregateExpression = {
+  kind: 'entity_aggregate_expr';
+  /** The entity it is computed for. */
+  entity: IRAlias;
+  /** Nodes around the entity that a filter in `patterns` reads: the value is one for each of them too. */
+  around?: IRAlias[];
+  /** Names the value: unique in the query. */
+  alias: IRAlias;
+  aggregate: IRAggregateExpression;
+  /** The traversals from `entity` to what the aggregate reads; read by it alone. */
+  patterns: IRTraversePattern[];
+};
+
 export type IRExistsExpression = {
   kind: 'exists_expr';
   pattern: IRGraphPattern;
-  filter?: IRExpression;
   /**
-   * The node tested, when `pattern` also holds traversals the filter reads (`s.owner.name`): those
-   * beyond the ones that lead to it. One the filter can do without (a side of an `or`) must not
-   * leave out a member that lacks it.
+   * The node the filter is a condition on. The traversals of `pattern` that lead to it are the
+   * quantified path; the others only read what the filter needs, and may be missing.
    */
-  member?: string;
+  member?: IRAlias;
+  filter?: IRExpression;
 };
 
 export type IRCreateMutation = {

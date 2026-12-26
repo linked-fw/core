@@ -13,12 +13,15 @@ export const _ontologyResource: NodeReferenceValue = {id: base};
 base += '#';
 
 const ObjectProperty = {id: base + 'ObjectProperty'};
+const DatatypeProperty = {id: base + 'DatatypeProperty'};
+/** @deprecated No term of OWL: use `DatatypeProperty`. */
 const DataProperty = {id: base + 'DataProperty'};
 const equivalentClass = {id: base + 'equivalentClass'};
 
 export const owl = {
   _ontologyResource,
   ObjectProperty,
+  DatatypeProperty,
   DataProperty,
   equivalentClass,
 };

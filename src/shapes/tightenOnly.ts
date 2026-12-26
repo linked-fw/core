@@ -90,13 +90,16 @@ export function valueShapeNarrows(
 }
 
 /**
- * Every way `override` widens `base`, in a fixed order. `fields` limits the comparison (all nine
- * by default). The class (`sh:class`) is not compared here: deciding whether one class is
- * narrower than another needs the class hierarchy, so the shape check compares it.
+ * Every way `override` widens `base`, in a fixed order. `ancestors` are the shapes it inherits from,
+ * most specific first: a `maxCount` below what one of them requires is no narrowing, since no data
+ * conforms to both (`@disallowProperty` states 0). `fields` limits the comparison (all nine by default). The class (`sh:class`)
+ * is not compared here: deciding whether one class is narrower than another needs the class hierarchy,
+ * so the shape check compares it.
  */
 export function overrideWidenings(
   base: PropertyShapeData,
   override: PropertyShapeData,
+  ancestors: NodeShapeData[],
   fields?: ReadonlySet<OverrideField>,
 ): OverrideWidening[] {
   const out: OverrideWidening[] = [];
@@ -122,6 +125,23 @@ export function overrideWidenings(
       field: 'maxCount',
       reason: `maxCount cannot be increased (${base.maxCount} -> ${override.maxCount}).`,
     });
+  }
+  const max = override.maxCount;
+  if (wants('maxCount') && typeof max === 'number') {
+    // The least specific one: those below it may only have inherited the count.
+    const requiring = ancestors.flatMap((shape) => {
+      const own = getPropertyShapes(shape).find((ps) => ps.label === override.label);
+      return own && !own.deactivated && (own.minCount ?? 0) > max ? [{shape, minCount: own.minCount}] : [];
+    }).pop();
+    if (requiring) {
+      const parent = requiring.shape.label ?? requiring.shape.id;
+      out.push({
+        field: 'maxCount',
+        reason:
+          `maxCount ${max} is below the minCount ${requiring.minCount} of ${parent}, which requires the property. ` +
+          `${max === 0 ? 'Make it optional' : 'Lower its minCount'} in ${parent}, or do not extend ${parent}.`,
+      });
+    }
   }
   if (wants('nodeKind') && base.nodeKind && override.nodeKind) {
     const baseKinds = nodeKindToAtomics(base.nodeKind);
@@ -264,7 +284,7 @@ export function warnDataOnlyOverrides(shape: NodeShapeData, ancestors: NodeShape
   for (const property of getPropertyShapes(shape)) {
     const base = nearestInherited(ancestors, property.label);
     if (base) {
-      for (const widening of overrideWidenings(base, property)) {
+      for (const widening of overrideWidenings(base, property, ancestors)) {
         warnOverrideOnce(shape, property.label, widening);
       }
       continue;

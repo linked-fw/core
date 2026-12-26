@@ -138,8 +138,8 @@ function mergeRefs(into: Map<string, readonly string[]>, from: PropertyRefMap): 
 export function encodeValueExpr(
   ir: IRExpression,
   refs: PropertyRefMap,
-  /** The root of the expression's paths; given, a path through a cast writes it (`as(Dog)`). */
-  shape?: NodeShapeData,
+  /** The root of the expression's paths, which a path through a cast is written against (`as(Dog)`). */
+  shape: NodeShapeData,
 ): DslJsonValue {
   const value = (e: IRExpression) => encodeValueExpr(e, refs, shape);
   switch (ir.kind) {
@@ -153,7 +153,9 @@ export function encodeValueExpr(
       if (ir.contextName !== undefined) return {'@ctx': ir.contextName};
       return {'@id': ir.value as string};
     case 'context_property_expr':
-      return {'@ctx': ir.contextName as string, '@path': propertyLabelOf(ir.property)};
+      // The reader resolves the path on the shape it reads the expression on. A property that is
+      // not that shape's own by this label names its shape, as any cast: `as(Person).name`.
+      return {'@ctx': ir.contextName as string, '@path': scopedPathToString(shape, [ir.property])};
     case 'property_expr': {
       const segs = refs.get(ir.sourceAlias);
       return {'@path': segs ? scopedPathToString(shape, segs) : propertyLabelOf(ir.property)};
@@ -233,8 +235,12 @@ function decodeValueExprInner(
       return {ir: {kind: 'reference_expr', value: o['@id'] as string}, refs: new Map()};
     }
     if ('@ctx' in o) {
-      if (typeof o['@path'] === 'string') {
-        const property = pathToSegmentIds(shape, o['@path']).pop() as string;
+      // Present in any form, it is no bare context: read as one, a write would link the context's node.
+      if ('@path' in o) {
+        const [property, ...rest] = typeof o['@path'] === 'string' ? pathToSegmentIds(shape, o['@path']) : [];
+        if (property === undefined || rest.length > 0) {
+          throw new Error(`Invalid "@path" ${JSON.stringify(o['@path'])} beside "@ctx": it names one property of the context.`);
+        }
         return {
           ir: {kind: 'context_property_expr', contextName: o['@ctx'] as string, property},
           refs: new Map(),
@@ -367,6 +373,7 @@ function encodeBoolExpr(
   shape: NodeShapeData,
 ): DslJsonCondition {
   if (ir.kind === 'logical_expr') {
+    if (ir.expressions.some(isBareValue)) return encodeValueExpr(ir, refs, shape) as DslJsonCondition;
     const parts = ir.expressions.map((e) => encodeBoolExpr(e, refs, shape));
     if (ir.operator === 'and') {
       const merged = tryMergeAnd(parts);
@@ -375,6 +382,7 @@ function encodeBoolExpr(
     return {[ir.operator]: parts} as DslJsonCondition;
   }
   if (ir.kind === 'not_expr') {
+    if (isBareValue(ir.expression)) return encodeValueExpr(ir, refs, shape) as DslJsonCondition;
     return {not: encodeBoolExpr(ir.expression, refs, shape)};
   }
   if (ir.kind === 'in_expr') {
@@ -392,9 +400,20 @@ function encodeBoolExpr(
       return {[key]: {[ir.operator]: value}};
     }
   }
+  // A bare value as the whole condition: an `and` of one, the S-expr that says it.
+  if (isBareValue(ir)) return ['and', encodeValueExpr(ir, refs, shape)];
   // Fallback: S-expr (boolean expression that isn't a simple path-keyed shape).
   return encodeValueExpr(ir, refs, shape) as DslJsonCondition;
 }
+
+/**
+ * A value that is a condition by itself, such as a boolean property (`p.isActive.and(…)`). It has
+ * no keyed form (`{"@path": …}` reads as a property named `@path`), so the and/or/not that holds
+ * it is written as an S-expr, whose operands are values.
+ */
+const isBareValue = (ir: IRExpression): boolean =>
+  ir.kind === 'property_expr' || ir.kind === 'alias_expr' || ir.kind === 'context_property_expr' ||
+  ir.kind === 'literal_expr' || ir.kind === 'reference_expr';
 
 /**
  * A path key for a left operand that is a single property/alias/context property. A path that

@@ -49,7 +49,7 @@ import {
   type TriplesQuery,
   type TriplesTermsQuery,
 } from '../queries/triplesQuery.js';
-import {readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
 import {
   mapSparqlTriplesResult,
   mapSparqlTriplesTermsResult,
@@ -356,6 +356,8 @@ export abstract class SparqlDataset implements IDataset {
    * ({@link termsRead}). Every kind is answered (`supports` lists them all). Errors reject.
    */
   async readQuery<Q extends ReadQuery>(query: Q): Promise<ReadResult<Q>> {
+    const nobody = answerForNobody(query);
+    if (nobody) return nobody.answer as ReadResult<Q>;
     switch (readKindOf(query)) {
       case 'select':
       case 'count':

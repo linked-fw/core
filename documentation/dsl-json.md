@@ -139,8 +139,22 @@ fields in object form (every field named), and three more keys:
 
 A grouped envelope cannot also carry `sortBy`, `subject`, `one` or `nullSubject`.
 Aggregates are computed fields: `["count", x]` (a count always counts distinct values),
-`["min", x]`, `["max", x]`. `.size()` on a relation stays `{ "<path>": { "aggregation": "count" } }`;
+`["min", x]`, `["max", x]`. `.size()` on a relation stays `{ "<path>": { "aggregation": "count" } }`,
+with `where` and `whereIndex` when it counts a filtered relation;
 any other `aggregation` value is refused.
+
+Members without the value are left out of an aggregate, except of `["count", {"@path": ""}]`, which counts
+the members. With no value at all a count is 0 and `min` and `max` are `null`. An envelope may also hold
+`["sum", x]` and `["avg", x]`, which are `null` then too: they take each value once for a member and the path
+to it, so a value that two members reach is in the sum twice.
+
+In a condition or a computed value a count is the S-expr `["count", {"@path": "friends"}]`, for each
+row's own node: `"where": [">", ["count", {"@path": "friends"}], 1]`. It may stand in the `where` of
+a select, count, ask, update or delete, and in a quantifier's condition. It has no form for a
+filtered relation there.
+
+A comparison with a missing value is false, and its `not` is true: a reader keeps the nodes without
+a hobby for `{"not": {"hobby": "Chess"}}`, and `every` fails for a member without the value.
 
 ## Paths
 
@@ -333,7 +347,9 @@ operation to apply. **A bare array as an operator/method value is illegal** — 
 expressions are head-symbol arrays.
 
 The elements of an `and`/`or` list may each be a path-keyed object **or** an S-expr array (an
-S-expr evaluates to a boolean and is a valid condition). Conditions on the **same path** can't
+S-expr evaluates to a boolean and is a valid condition). A boolean property that is itself the
+condition has no keyed form, so what combines it is an S-expr:
+`["and", { "@path": "isActive" }, ["=", { "@path": "name" }, "Moa"]]`, `["not", { "@path": "isActive" }]`. Conditions on the **same path** can't
 repeat as keys (JSON keys are unique) — combine them under one operator map (`{ ">":18, "<":65 }`)
 or an explicit `and`.
 
@@ -418,7 +434,12 @@ access on it uses `@path` (the same dotted-path syntax):
 ```json
 { "@ctx": "user" }                       // the user entity
 { "@ctx": "user", "@path": "name" }      // getQueryContext('user').name
+{ "@ctx": "user", "@path": "as(Person).name" }   // the same, in a query on another shape
 ```
+
+The marker carries no shape, so a `@path` on it is read from the shape the query (or the quantifier)
+reads. A context whose property is not of that shape is written with a cast to its own. The path is one
+property, after at most one cast: a longer one is refused when it is written.
 
 The marker appears anywhere a node id can: the select `subject`, the update `targetId`, a delete
 `id`, a mutation field value, and as a condition value or expression operand.
@@ -428,6 +449,9 @@ Resolution at lowering:
 - **Mutations** must hit a concrete node — an unresolved context throws `UnresolvedContextError`.
 - **Selects** never throw — an unresolved context makes `exec()` resolve to `null` (a reactive
   layer re-runs once the context lands via `subscribeQueryContext`).
+
+`subjects` and `@remove` hold plain ids: a context there is written as the id it has, and an unset
+one is an `UnresolvedContextError` when the query is serialized.
 
 ## Calls (shape methods)
 
@@ -478,7 +502,10 @@ predefined id (and `__shape` records a concrete subclass — see mutation node d
 ```
 
 `mode` is `"for"` (single target — `targetId` is an id or `{@ctx}`), `"forAll"` (every instance),
-or `"where"` (a `where` condition, same as select's).
+or `"where"` (a `where` condition, same as select's). A target and a condition do not combine; a
+condition can name the node: `{ "": { "@id": "…/p1" }, "status": "inactive" }`. Decoding refuses an
+update, upsert or delete whose `mode` is unknown, lacks its member, or stands beside a `targetId`,
+`ids` or `where` it does not use (`null` included), so no filter is ever dropped from a write.
 
 **An `update` against an id that does not exist writes nothing.** The lowered `WHERE` requires the
 subject's type (`FILTER(EXISTS { <id> rdf:type ?t })`, any type), so an absent id, or an id with properties but no

@@ -295,6 +295,10 @@ class DependencyCollector {
         this.walkPattern(expr.pattern, true);
         if (expr.filter) this.collectFilter(expr.filter, scope);
         return;
+      case 'entity_aggregate_expr':
+        for (const pattern of expr.patterns) this.walkPattern(pattern, true);
+        this.collectFilter(expr.aggregate, scope);
+        return;
       default:
         for (const child of childExpressions(expr)) this.collectFilter(child, scope);
     }
@@ -318,6 +322,10 @@ class DependencyCollector {
 
   private collectHidden(expr: IRExpression): void {
     switch (expr.kind) {
+      case 'entity_aggregate_expr':
+        for (const pattern of expr.patterns) this.walkPattern(pattern, false);
+        this.collectHidden(expr.aggregate);
+        return;
       case 'property_expr':
         addAll(this.deps.hidden, this.propertyExprPredicates(expr));
         return;

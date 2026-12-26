@@ -10,12 +10,13 @@ import {
   getQueryShapeClass,
 } from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
-import type {WherePath} from './SelectQuery.js';
+import {refuseInlineFilter, toExpressionNode, type QueryBuilderObject, type WherePath} from './SelectQuery.js';
 import {closeExpression, inScopeOf, outerDistanceOf, rootOfPath, SCOPE_ROOT} from './queryScopes.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {TO_EXPRESSION} from '../expressions/toExpression.js';
 import {isExpressionNode, ExpressionNode} from '../expressions/ExpressionNode.js';
 import {encodeValueExpr, decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
+import {checkPageCount} from './pageCount.js';
 import {
   serializeWherePath,
   deserializeWherePath,
@@ -41,6 +42,13 @@ const isQueryBuilderObject = (obj: any): obj is QueryBuilderObjectLike =>
   'property' in obj &&
   'subject' in obj &&
   typeof obj.getPropertyPath === 'function';
+
+/** The name of the query context a traced path starts at (`getQueryContext('user').name`), if it does. */
+export const contextNameOf = (obj: QueryBuilderObjectLike): string | undefined => {
+  let start = obj;
+  while (start.subject) start = start.subject;
+  return (start as {originalValue?: {__queryContextName?: string}}).originalValue?.__queryContextName;
+};
 
 const isSetSize = (obj: any): boolean =>
   obj !== null &&
@@ -333,18 +341,11 @@ export class FieldSet<R = any, Source = any> {
     w.shapeType = shapeClass;
     const named = FieldSet.sharedNameOf(source);
     if (named) w.sharedAs = named;
-    // Carry an inline `.where()` from the parent traversal chain (walked
-    // leaf→root, same convention as convertTraceResult for plain paths).
-    let current = source;
-    let leafDistance = 0;
-    while (current) {
-      if (current.wherePath) {
-        w.parentWherePath = current.wherePath as WherePath;
-        w.parentWherePathIndex = parentSegments.length - 1 - leafDistance;
-        break;
-      }
-      current = current.subject;
-      leafDistance++;
+    // Carry an inline `.where()` from the parent traversal chain.
+    const filter = FieldSet.inlineFilterOf(source);
+    if (filter) {
+      w.parentWherePath = filter.where;
+      w.parentWherePathIndex = filter.index;
     }
     return fs;
   }
@@ -528,12 +529,12 @@ export class FieldSet<R = any, Source = any> {
    * pipeline throws (per-group pagination across multiple parents is unsupported).
    */
   limit(lim: number): this {
-    return this.cloneWith({innerLimit: lim});
+    return this.cloneWith({innerLimit: checkPageCount('limit', lim)});
   }
 
   /** Skip the first `off` items of a nested select's related collection (single-subject only). */
   offset(off: number): this {
-    return this.cloneWith({innerOffset: off});
+    return this.cloneWith({innerOffset: checkPageCount('offset', off)});
   }
 
   /**
@@ -555,10 +556,11 @@ export class FieldSet<R = any, Source = any> {
       typeof paths === 'function'
         ? this.orderByFromProxy(paths, direction)
         : (Array.isArray(paths) ? paths : [paths]).map((label) => {
-            const ps = walkPropertyPath(this.shape, label).terminal;
+            const {segments, terminal: ps} = walkPropertyPath(this.shape, label);
             if (!ps) {
               throw new Error(`orderBy: cannot resolve property '${label}' on shape '${this.shape.id}'`);
             }
+            if (segments.length > 1) throw new Error(`orderBy: a nested select sorts by the member's own properties, not by the path '${label}'.`);
             return {propertyShapeId: ps.id, direction};
           });
     return this.cloneWith({innerOrderBy: orderBy});
@@ -580,7 +582,7 @@ export class FieldSet<R = any, Source = any> {
       const response = fn(proxy);
       for (const key of Array.isArray(response) ? response : [response]) {
         if (isQueryBuilderObject(key) && outerDistanceOf(key) > 0) {
-          throw new Error('orderBy: a nested select is sorted by properties of its members, not of the select around it');
+          throw new Error("orderBy: a nested select sorts by the member's own properties, not by one of the select around it");
         }
       }
       return response;
@@ -592,6 +594,13 @@ export class FieldSet<R = any, Source = any> {
       if (!terminal) {
         throw new Error('orderBy: callback did not resolve to a property of the sub-select shape');
       }
+      if (segments.length > 1) {
+        throw new Error(
+          `orderBy: a nested select sorts by the member's own properties, and "${segments.map((s) => s.label).join('.')}" ` +
+            "is a path of another node. Use one property of the callback's own argument.",
+        );
+      }
+      refuseInlineFilter(result as QueryBuilderObject, 'the orderBy of a nested select');
       return {propertyShapeId: terminal.id, direction};
     });
   }
@@ -782,8 +791,8 @@ export class FieldSet<R = any, Source = any> {
       entry.scopedFilterIndex = idx;
     }
     // Nested-select pagination (G10).
-    if (typeof opts.limit === 'number') entry.innerLimit = opts.limit;
-    if (typeof opts.offset === 'number') entry.innerOffset = opts.offset;
+    if (opts.limit !== undefined) entry.innerLimit = checkPageCount('limit', opts.limit);
+    if (opts.offset !== undefined) entry.innerOffset = checkPageCount('offset', opts.offset);
     if (opts.orderBy && opts.orderBy.length > 0) {
       const nested = FieldSet.nestedShapeOf(path) ?? shape;
       entry.innerOrderBy = opts.orderBy.map((e) => {
@@ -1056,7 +1065,7 @@ export class FieldSet<R = any, Source = any> {
       return {
         path: new PropertyPath(rootShape, segments),
         aggregation: 'count',
-        ...FieldSet.filterOf(obj.subject, segments),
+        ...FieldSet.scopedFilterOf(obj.subject),
       };
     }
 
@@ -1068,13 +1077,24 @@ export class FieldSet<R = any, Source = any> {
       return {
         path: new PropertyPath(rootShape, segments),
         preloadSubSelect: componentFieldSet,
+        ...FieldSet.scopedFilterOf(obj.source),
       };
     }
 
     // QueryBuilderObject → walk the chain to collect PropertyPath segments
     if (isQueryBuilderObject(obj)) {
+      // A query context's own property is a value beside the node's fields: a computed field.
+      if (contextNameOf(obj) !== undefined) {
+        if (obj.property && obj.property.maxCount !== 1) {
+          throw new Error(
+            `"${obj.property.label}" of a query context can hold several values, and a computed field holds one. ` +
+              'Read it with a select of its own.',
+          );
+        }
+        return {path: new PropertyPath(rootShape, []), expressionNode: toExpressionNode(obj as QueryBuilderObject)};
+      }
       const segments = FieldSet.collectPropertySegments(obj);
-      return {path: new PropertyPath(rootShape, segments), ...FieldSet.filterOf(obj, segments)};
+      return {path: new PropertyPath(rootShape, segments), ...FieldSet.scopedFilterOf(obj)};
     }
 
     // The FieldSet and ExpressionNode checks come after the QueryBuilderObject branch: most
@@ -1118,25 +1138,25 @@ export class FieldSet<R = any, Source = any> {
   }
 
   /**
-   * The inline filter on a path (`p.friends.where(…).hobby`), found walking leaf to root, and the
-   * segment it belongs to, so desugaring attaches it there.
-   */
-  private static filterOf(
-    obj: QueryBuilderObjectLike,
-    segments: readonly PropertyShapeData[],
-  ): Pick<FieldSetEntry, 'scopedFilter' | 'scopedFilterIndex'> {
-    let index = segments.length - 1;
-    for (let current: QueryBuilderObjectLike | undefined = obj; current; current = current.subject, index--) {
-      if (current.wherePath) return {scopedFilter: current.wherePath as WherePath, scopedFilterIndex: index};
-    }
-    return {};
-  }
-
-  /**
-   * Walk a QueryBuilderObject-like chain (via .subject) collecting PropertyShapeData segments
-   * from leaf to root, then reverse to get root-to-leaf order.
+   * The path of a traced object from the node the callback reads, root first. A path of a query
+   * context (`getQueryContext('user').name`) starts at another node and is refused: only an
+   * expression can hold one (`toExpressionNode`).
    */
   static collectPropertySegments(obj: QueryBuilderObjectLike): PropertyShapeData[] {
+    const context = contextNameOf(obj);
+    const segments = FieldSet.segmentsFromStart(obj);
+    if (context !== undefined) {
+      const path = [`getQueryContext('${context}')`, ...segments.map((s) => s.label)].join('.');
+      throw new Error(
+        `\`${path}\` starts at a query context, and this place holds a path of the queried node only. ` +
+          'Use it as a value in a condition, or select it as a field of its own.',
+      );
+    }
+    return segments;
+  }
+
+  /** The properties of a traced path, root first, whatever node it starts at. */
+  static segmentsFromStart(obj: QueryBuilderObjectLike): PropertyShapeData[] {
     const segments: PropertyShapeData[] = [];
     let current: QueryBuilderObjectLike | undefined = obj;
     while (current) {
@@ -1146,6 +1166,27 @@ export class FieldSet<R = any, Source = any> {
       current = current.subject;
     }
     return segments;
+  }
+
+  /**
+   * The inline `.where()` on a traced path (`p.friends.where(…).name`), and the index of the
+   * segment it filters. A path holds one at most: `where()` refuses a second.
+   */
+  static inlineFilterOf(obj: QueryBuilderObjectLike | undefined): {where: WherePath; index: number} | undefined {
+    let segmentsAfter = 0;
+    for (let current = obj; current; current = current.subject) {
+      if (current.wherePath) {
+        const index = FieldSet.segmentsFromStart(obj!).length - 1 - segmentsAfter;
+        return {where: current.wherePath as WherePath, index};
+      }
+      segmentsAfter++;
+    }
+    return undefined;
+  }
+
+  private static scopedFilterOf(obj: QueryBuilderObjectLike): Pick<FieldSetEntry, 'scopedFilter' | 'scopedFilterIndex'> {
+    const filter = FieldSet.inlineFilterOf(obj);
+    return filter ? {scopedFilter: filter.where, scopedFilterIndex: filter.index} : {};
   }
 
   /**

@@ -6,6 +6,8 @@ import {
   mapSparqlUpdateResult,
   isSparqlSelectResults,
 } from '../sparql/resultMapping';
+import {lower} from '../queries/lower';
+import {Person} from '../test-helpers/query-fixtures';
 import type {SparqlJsonResults} from '../sparql/resultMapping';
 import type {
   IRCreateMutation,
@@ -1511,5 +1513,20 @@ describe('isSparqlSelectResults', () => {
     expect(
       isSparqlSelectResults({head: {vars: []}, results: {bindings: []}}),
     ).toBe(true);
+  });
+});
+
+describe('mapSparqlUpdateResult — members added and removed', () => {
+  test('answers both lists, also from an update query', () => {
+    const update = (friends: unknown) =>
+      mapSparqlUpdateResult(lower((Person as any).update({friends}).for({id: E('p1')})) as any);
+    expect(update({add: [{id: E('p2')}], remove: [{id: E('p3')}]})).toEqual({
+      id: E('p1'),
+      friends: {added: [{id: E('p2')}], removed: [{id: E('p3')}]},
+    });
+    expect(update({add: [{id: E('p2')}]}).friends).toEqual({added: [{id: E('p2')}], removed: []});
+    expect(update({remove: [{id: E('p3')}]}).friends).toEqual({added: [], removed: [{id: E('p3')}]});
+    const {friends} = update({add: [{name: 'New'}]}) as any;
+    expect(friends.added[0].name).toBe('New');
   });
 });

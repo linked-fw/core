@@ -18,7 +18,9 @@
  * appear: the select subject, the update target, where-clause arguments, and
  * mutation field values. One marker, one resolver, everywhere.
  */
-import {getQueryContext, UnresolvedContextError} from './QueryContext.js';
+import {getQueryContext, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
+import type {NodeReferenceValue} from '../utils/NodeReference.js';
+import {isLinkedInstance} from '../utils/linkedError.js';
 
 /**
  * The reserved key that tags a **context reference** in DSL-JSON (`{@ctx: name}`).
@@ -73,4 +75,27 @@ export function resolveContextId(
     throw new UnresolvedContextError(name);
   }
   return id;
+}
+
+/**
+ * The id of a node reference, where the wire has a place for an id only (`subjects`, `@remove`).
+ * A context that is still unset throws {@link UnresolvedContextError}: a read answers `null` for it
+ * ("not ready"), a write fails. It never becomes a `null` among the ids.
+ */
+export function resolvedId(ref: NodeReferenceValue): string {
+  if (!ref.id && isLinkedInstance(ref, PendingQueryContext)) throw new UnresolvedContextError(ref.contextName);
+  return ref.id;
+}
+
+/**
+ * `ref`, unless it is a path (`getQueryContext('user').bestFriend`): that has no id, and a query
+ * whose target is lost reads or writes other nodes. A context itself has its id and passes.
+ */
+export function targetRef<T extends NodeReferenceValue>(ref: T): T {
+  const {id, property} = ref as {id?: unknown; property?: {label: string}};
+  // A plain node can have a field named `property` too, beside its id.
+  if (typeof id !== 'string' && property?.label !== undefined) {
+    throw new Error(`"${property.label}" of a query context is no target: a query's target is an id or a query context itself.`);
+  }
+  return ref;
 }

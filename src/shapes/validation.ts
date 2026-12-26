@@ -37,8 +37,8 @@
  * A deactivated property shape (`sh:deactivated true`) is checked for none of these: its values
  * are accepted as they are.
  *
- * Not covered: `sh:languageIn` / `sh:uniqueLang` (skipped at serialization time
- * too, so there is no metadata to check against) and `sh:hasValue`.
+ * Not covered: `sh:languageIn` / `sh:uniqueLang` (values carry no language tag here; the stored
+ * shape has both, for a SHACL validator) and `sh:hasValue`.
  */
 import {getShapeRegistryInstanceCount, getQueryShapeClass} from '../utils/ShapeClass.js';
 import {shacl} from '../ontologies/shacl.js';
@@ -134,7 +134,10 @@ type LiteralTerm = string | number | boolean | Date;
 export interface ValidateOptions {
   /** Defaults to `complete`. */
   mode?: ValidationMode;
-  /** How deep to descend into nested node descriptions. Defaults to 10. */
+  /**
+   * How deep to descend into nested node descriptions. Defaults to all of them. A description
+   * left out because of this bound is reported as one `sh:Info` result, which does not affect `conforms`.
+   */
   maxDepth?: number;
 }
 
@@ -741,8 +744,8 @@ export function validate(
   data: unknown,
   options: ValidateOptions = {},
 ): ValidationReport {
-  const {mode = 'complete', maxDepth = 10} = options;
-  const results = validateNode(resolveShapeData(shape), data, {
+  const {mode = 'complete', maxDepth = Infinity} = options;
+  const results = walk(resolveShapeData(shape), data, {
     mode,
     maxDepth,
     depth: 0,
@@ -809,7 +812,7 @@ export function validateByClass(
   data: unknown,
   options: ValidateOptions & {types?: string[]} = {},
 ): ValidationReport {
-  const {mode = 'complete', maxDepth = 10, types: givenTypes} = options;
+  const {mode = 'complete', maxDepth = Infinity, types: givenTypes} = options;
   const types = givenTypes ?? typesOf(data);
   const shapes = new Map<string, NodeShapeData>();
   for (const type of types) {
@@ -860,14 +863,14 @@ export function validateByClass(
   const seen = new Set<string>();
   const results: ValidationResult[] = [];
   selected.forEach((shape, index) => {
-    for (const result of validateNode(shape, input, {
+    for (const result of walk(shape, input, {
       mode,
       maxDepth,
       depth: 0,
       prefix: '',
       declaredByAny,
       reportUndeclared: index === 0,
-    })) {
+    }, data)) {
       const key = JSON.stringify(result);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -888,6 +891,10 @@ interface WalkContext {
   mode: ValidationMode;
   maxDepth: number;
   depth: number;
+  /** The shapes each description was validated against: one that several values share, or that contains itself, is entered once. */
+  entered: Map<unknown, Set<string>>;
+  /** The nested descriptions still to validate, the least deep first. */
+  pending: {shape: NodeShapeData; data: unknown; ctx: WalkContext; into: Results}[];
   /** Dot-joined label path of the node being validated (`''` at the root). */
   prefix: string;
   focusNode?: string;
@@ -900,11 +907,42 @@ interface WalkContext {
   reportUndeclared?: boolean;
 }
 
+/** Results in the order of the data; those of a nested description are an array of their own. */
+type Results = (ValidationResult | Results)[];
+
+/**
+ * Validate a node and every description nested in it, without recursion: the depth of the data is
+ * bounded by memory only. `original` is the caller's object when `data` is a copy of it.
+ */
+function walk(
+  shape: NodeShapeData,
+  data: unknown,
+  root: Omit<WalkContext, 'entered' | 'pending'>,
+  original: unknown = data,
+): ValidationResult[] {
+  const ctx: WalkContext = {...root, entered: new Map([[original, new Set([shape.id])]]), pending: []};
+  const results: Results = [];
+  ctx.pending.push({shape, data, ctx, into: results});
+  for (const next of ctx.pending) {
+    // One by one: a call takes a limited number of arguments.
+    for (const result of validateNode(next.shape, next.data, next.ctx)) next.into.push(result);
+  }
+
+  const flat: ValidationResult[] = [];
+  const left = results.reverse();
+  while (left.length > 0) {
+    const next = left.pop()!;
+    if (Array.isArray(next)) for (let i = next.length - 1; i >= 0; i--) left.push(next[i]);
+    else flat.push(next);
+  }
+  return flat;
+}
+
 function validateNode(
   shape: NodeShapeData,
   data: unknown,
   ctx: WalkContext,
-): ValidationResult[] {
+): Results {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     return [
       nodeViolation(
@@ -927,7 +965,7 @@ function validateNode(
       : typeof obj.id === 'string'
         ? obj.id
         : ctx.focusNode;
-  const results: ValidationResult[] = [];
+  const results: Results = [];
 
   // A shape declaring a superclass carries only its *own* property shapes; the
   // inherited ones are resolved through the registry by id. If this shape's id
@@ -985,15 +1023,14 @@ function validateNode(
       );
       continue;
     }
-    results.push(
-      ...validateProperty(value, {
-        shape,
-        propertyShape,
-        property: join(ctx.prefix, key),
-        focusNode,
-        mode: ctx.mode,
-      }, ctx),
-    );
+    const found = validateProperty(value, {
+      shape,
+      propertyShape,
+      property: join(ctx.prefix, key),
+      focusNode,
+      mode: ctx.mode,
+    }, ctx);
+    for (const result of found) results.push(result);
   }
 
   return results;
@@ -1003,7 +1040,7 @@ function validateProperty(
   value: unknown,
   propCtx: PropertyContext,
   walk: WalkContext,
-): ValidationResult[] {
+): Results {
   const ps = propCtx.propertyShape;
 
   // A deactivated property shape (`sh:deactivated true`) is declared, so its values are no
@@ -1026,10 +1063,13 @@ function validateProperty(
   }
 
   // Ruled out first: reading `.add` off a resolved context proxy would throw.
-  if (isDeferredValue(value)) return [];
+  // A property that takes no value (`@disallowProperty`) takes none that is resolved later either.
+  if (isDeferredValue(value)) return value !== undefined && ps.maxCount === 0 ? maxCountCheck([value], propCtx) : [];
 
   // A list property holds one list, given as the array of its members.
-  if (ps.list) return listViolations(value, propCtx);
+  if (ps.list) {
+    return ps.maxCount === 0 ? maxCountCheck([value], propCtx) : listViolations(value, propCtx);
+  }
 
   // A set modification adds to and removes from what the store already holds,
   // so the resulting *count* is unknowable here — but each added value is as
@@ -1039,7 +1079,9 @@ function validateProperty(
   if (isSetModification(value)) {
     const {add} = value as {add?: unknown};
     if (add === undefined) return [];
-    return runChecks(VALUE_CONSTRAINTS, toValues(add), propCtx, walk);
+    // Of a property that takes no value (`@disallowProperty`) none can be added either.
+    const checks = ps.maxCount === 0 ? [maxCountCheck, ...VALUE_CONSTRAINTS] : VALUE_CONSTRAINTS;
+    return runChecks(checks, toValues(add), propCtx, walk);
   }
 
   return runChecks(PROPERTY_CONSTRAINTS, toValues(value), propCtx, walk);
@@ -1047,7 +1089,7 @@ function validateProperty(
 
 /**
  * A list property's value (`list: true`): an array of members, each a literal or an `{id}`
- * reference. The array is the one list, so `maxCount` and the value shape do not apply to it.
+ * reference. The array is the one list, so a `maxCount` above 0 and the value shape do not apply to it.
  */
 function listViolations(value: unknown, propCtx: PropertyContext): ValidationResult[] {
   const label = labelOf(propCtx.propertyShape);
@@ -1084,15 +1126,26 @@ function runChecks(
   values: unknown[],
   propCtx: PropertyContext,
   walk: WalkContext,
-): ValidationResult[] {
-  const results: ValidationResult[] = [];
+): Results {
+  const results: Results = [];
   for (const check of checks) {
-    results.push(...check(values, propCtx));
+    for (const result of check(values, propCtx)) results.push(result);
   }
 
-  if (walk.depth < walk.maxDepth) {
-    for (const el of values) {
-      if (!isNodeDescription(el)) continue;
+  const descriptions = values.filter(isNodeDescription);
+  if (walk.depth >= walk.maxDepth) {
+    if (descriptions.length > 0) {
+      results.push({
+        ...violation(
+          propCtx,
+          shacl.NodeConstraintComponent,
+          `The value of '${labelOf(propCtx.propertyShape)}' was not validated: it is nested deeper than maxDepth ${walk.maxDepth}.`,
+        ),
+        resultSeverity: shacl.Info,
+      });
+    }
+  } else {
+    for (const el of descriptions) {
       const nestedShape = resolveValueShape(propCtx.propertyShape, el);
       if (!nestedShape) {
         // The value is a node description we have no shape for, so nothing about
@@ -1107,16 +1160,24 @@ function runChecks(
         );
         continue;
       }
-      results.push(
-        ...validateNode(nestedShape, el, {
+      const entered = walk.entered.get(el) ?? new Set();
+      if (entered.has(nestedShape.id)) continue;
+      walk.entered.set(el, entered.add(nestedShape.id));
+      const into: Results = [];
+      results.push(into);
+      walk.pending.push({
+        shape: nestedShape,
+        data: el,
+        into,
+        ctx: {
           ...walk,
           depth: walk.depth + 1,
           prefix: propCtx.property,
           focusNode: undefined,
           declaredByAny: undefined,
           reportUndeclared: undefined,
-        }),
-      );
+        },
+      });
     }
   }
 

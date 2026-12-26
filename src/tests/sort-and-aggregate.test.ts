@@ -35,24 +35,24 @@ describe('G9 — per-path sort directions survive the wire', () => {
 });
 
 describe('G11 — SetSize comparisons (.size().gt/lt/…)', () => {
-  test('.size().gt(2) → HAVING COUNT(...) > 2', () => {
+  test('.size().gt(2) → FILTER on the count, > 2', () => {
     const sparql = sparqlOf(
       Person.select((p) => p.name).where((p) => p.friends.size().gt(2)),
     );
-    expect(sparql).toMatch(/HAVING\(COUNT\([^)]*\) > "2"/);
+    expect(sparql).toMatch(/FILTER\(COALESCE\(\?a1_value, "0"[^)]*\) > "2"/);
   });
 
-  test('.size().lte(1) → HAVING COUNT(...) <= 1', () => {
+  test('.size().lte(1) → FILTER on the count, <= 1', () => {
     const sparql = sparqlOf(
       Person.select((p) => p.name).where((p) => p.friends.size().lte(1)),
     );
-    expect(sparql).toMatch(/HAVING\(COUNT\([^)]*\) <= "1"/);
+    expect(sparql).toMatch(/FILTER\(COALESCE\(\?a1_value, "0"[^)]*\) <= "1"/);
   });
 
   test('.size().equals(3) still works', () => {
     const sparql = sparqlOf(
       Person.select((p) => p.name).where((p) => p.friends.size().equals(3)),
     );
-    expect(sparql).toMatch(/HAVING\(COUNT\([^)]*\) = "3"/);
+    expect(sparql).toMatch(/FILTER\(COALESCE\(\?a1_value, "0"[^)]*\) = "3"/);
   });
 });

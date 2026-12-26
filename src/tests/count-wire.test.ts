@@ -319,16 +319,15 @@ describe('count never flattens a failure into 0', () => {
   });
 
   test('a lowering failure inside the store rejects', async () => {
-    // The store lowers, and lowering throws (a `.for(null)` builder handed straight
-    // to a store, off the exec() path). The rejection must reach the caller.
+    // The store lowers something that throws. The rejection must reach the caller.
     const builder = SelectBuilder.from(Person).for(null).toCount();
     expect(() => lower(builder)).toThrow(/no subject/i);
     await expect(
       resolveRead(
         {
-          readQuery: async (q) => lower(q as never) as never,
+          readQuery: async () => lower(builder) as never,
         },
-        builder as unknown as CountQuery,
+        SelectBuilder.from(Person).toCount() as unknown as CountQuery,
       ),
     ).rejects.toThrow(/no subject/i);
   });

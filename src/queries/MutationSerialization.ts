@@ -32,7 +32,7 @@ import {
 import {getPropertyShape} from '../shapes/nodeShapeData.js';
 import {ExpressionNode, isExpressionNode} from '../expressions/ExpressionNode.js';
 import type {WherePathJSON} from './QueryBuilderSerialization.js';
-import type {ContextRefJSON} from './ContextRef.js';
+import {resolvedId, type ContextRefJSON} from './ContextRef.js';
 import {PendingQueryContext} from './QueryContext.js';
 import {resolveShapeConstructor, getQueryShapeClass} from '../utils/ShapeClass.js';
 import type {ShapeConstructor} from '../shapes/Shape.js';
@@ -189,6 +189,46 @@ export function readKeepIncoming(json: DeleteMutationJSON, options?: InboundMuta
   return true;
 }
 
+/** The member that names the nodes of an update or delete, by mode; none for all instances. */
+const TARGET_OF_MODE = {
+  update: {for: 'targetId', forAll: undefined, where: 'where'},
+  upsert: {for: 'targetId'},
+  delete: {ids: 'ids', shapeless: 'ids', all: undefined, where: 'where'},
+} as const;
+
+/** Refuses an envelope of another operation than its reader makes: an update read as a delete would delete what it matches. */
+export function assertMutationOp(json: MutationJSON, ...ops: MutationJSON['op'][]): void {
+  if (!ops.includes(json.op)) {
+    throw new Error(`DSL-JSON with op ${JSON.stringify(json.op)} cannot be read as: ${ops.join(', ')}.`);
+  }
+}
+
+/**
+ * Refuses an update, upsert or delete whose mode is unknown, lacks its target, or stands beside a
+ * target or filter it does not use. Read by its mode alone, such an envelope would write to more
+ * nodes than it says: `{mode: 'all', where: …}` would delete every instance. A `null` counts as given: it
+ * can be a filter that got lost.
+ */
+export function assertMutationTarget(json: UpdateMutationJSON | UpsertMutationJSON | DeleteMutationJSON): void {
+  const modes: Record<string, string | undefined> = TARGET_OF_MODE[json.op];
+  if (typeof json.mode !== 'string' || !Object.hasOwn(modes, json.mode)) {
+    throw new Error(`${json.op} mode ${JSON.stringify(json.mode)} is invalid: it is one of ${Object.keys(modes).join(', ')}.`);
+  }
+  const given = json as {targetId?: unknown; ids?: unknown; where?: unknown};
+  const own = modes[json.mode];
+  if (own && (given[own as keyof typeof given] ?? null) === null) {
+    throw new Error(`${json.op} DSL-JSON: mode "${json.mode}" requires "${own}".`);
+  }
+  for (const member of ['targetId', 'ids', 'where'] as const) {
+    if (member !== own && given[member] !== undefined) {
+      throw new Error(
+        `${json.op} DSL-JSON: mode "${json.mode}" does not use "${member}", and a write that dropped it could ` +
+          'reach other nodes than meant.',
+      );
+    }
+  }
+}
+
 export type MutationJSON =
   | CreateMutationJSON
   | UpdateMutationJSON
@@ -205,15 +245,19 @@ export function valueShapeOf(prop?: PropertyShapeData): NodeShapeData | undefine
   return id ? getQueryShapeClass(id)?.shape : undefined;
 }
 
-/** Encode a single (non-array, non-setMod) property value. `prop` gives the nested-node shape. */
+/**
+ * Encode a single (non-array, non-setMod) property value. `prop` gives the nested-node shape;
+ * `nodeShape` is the shape of the node the value belongs to, where a computed value's paths start.
+ */
 function encodeSingleValue(
   value: SinglePropertyUpdateValue,
   prop?: PropertyShapeData,
+  nodeShape?: NodeShapeData,
 ): MutationValueJSON {
   if (value === undefined) return {'@unset': true};
   if (isExpressionNode(value)) {
     // A computed value is an S-expr (or {@path}) via the shared codec — no IR.
-    return encodeValueExpr(value.ir, value._refs) as MutationValueJSON;
+    return encodeValueExpr(value.ir, value._refs, requireShapeForExpr(nodeShape)) as MutationValueJSON;
   }
   if (value instanceof Date) return {'@date': value.toISOString()};
   if (isTypedLiteral(value)) return value.toJSON();
@@ -243,19 +287,20 @@ function encodeSingleValue(
 export function encodeValue(
   value: PropUpdateValue,
   prop?: PropertyShapeData,
+  nodeShape?: NodeShapeData,
 ): MutationValueJSON {
   if (value === undefined) return {'@unset': true};
   if (Array.isArray(value)) {
-    return {'@list': value.map((v) => encodeSingleValue(v, prop))};
+    return {'@list': value.map((v) => encodeSingleValue(v, prop, nodeShape))};
   }
   if (isSetModificationValue(value)) {
     const mod = value as SetModificationValue;
     const json: {'@add'?: MutationValueJSON[]; '@remove'?: string[]} = {};
-    if (mod.$add) json['@add'] = mod.$add.map((v) => encodeValue(v as PropUpdateValue, prop));
-    if (mod.$remove) json['@remove'] = mod.$remove.map((r) => r.id);
+    if (mod.$add) json['@add'] = mod.$add.map((v) => encodeValue(v as PropUpdateValue, prop, nodeShape));
+    if (mod.$remove) json['@remove'] = mod.$remove.map(resolvedId);
     return json;
   }
-  return encodeSingleValue(value as SinglePropertyUpdateValue, prop);
+  return encodeSingleValue(value as SinglePropertyUpdateValue, prop, nodeShape);
 }
 
 /**
@@ -273,7 +318,7 @@ export function encodeNodeData(
     json[NODE_SHAPE_KEY] = desc.shape.id;
   }
   for (const f of desc.fields) {
-    json[f.prop.label] = encodeValue(f.val, f.prop);
+    json[f.prop.label] = encodeValue(f.val, f.prop, desc.shape);
   }
   return json;
 }
@@ -315,6 +360,7 @@ function decodeValueToRawInner(
 ): unknown {
   // S-expr computed value
   if (Array.isArray(json)) {
+    if (typeof json[0] !== 'string') throw new Error('Several values are written `{"@list": […]}`: an array is an operator and its operands.');
     const {ir, refs} = decodeValueExpr(json as DslJsonValue, requireShapeForExpr(currentShape));
     return new ExpressionNode(ir, refs);
   }
@@ -326,25 +372,36 @@ function decodeValueToRawInner(
   if (isTypedLiteralJSON(o)) return decodeTypedLiteral(o);
   // Rehydration path: preserve the live reference so it re-serializes as a
   // `{@ctx}` marker and resolves at the rebuilt builder's own lowering.
-  if ('@ctx' in o) return new PendingQueryContext(o['@ctx'] as string);
+  if ('@ctx' in o && !('@path' in o)) return new PendingQueryContext(o['@ctx'] as string);
   if ('@id' in o) return {id: o['@id']};
   if ('@list' in o) {
-    return (o['@list'] as MutationValueJSON[]).map((i) => decodeValueToRaw(i, currentShape, prop));
+    return (o['@list'] as MutationValueJSON[]).map((i) => decodeListedValue(i, '@list', currentShape, prop));
   }
   if ('@add' in o || '@remove' in o) {
     // Raw DSL set-modifications use `@add`/`@remove` on the wire.
     const mod: {add?: unknown[]; remove?: {id: string}[]} = {};
-    if (o['@add']) mod.add = (o['@add'] as MutationValueJSON[]).map((i) => decodeValueToRaw(i, currentShape, prop));
+    if (o['@add']) mod.add = (o['@add'] as MutationValueJSON[]).map((i) => decodeListedValue(i, '@add', currentShape, prop));
     if (o['@remove']) mod.remove = (o['@remove'] as string[]).map((id) => ({id}));
     return mod;
   }
-  // A computed-path value (`{@path}`) used as a value.
+  // A path used as a value: `{@path}`, or `{@ctx, @path}` for a property of a query context.
   if ('@path' in o) {
     const {ir, refs} = decodeValueExpr(json as DslJsonValue, requireShapeForExpr(currentShape));
     return new ExpressionNode(ir, refs);
   }
   // Otherwise: a bare path-keyed nested-node create.
   return decodeNestedNodeDataToRaw(o as MutationNodeDataJSON, valueShapeOf(prop) ?? currentShape);
+}
+
+/** One of several values: a write computes a property's value as a whole only. */
+function decodeListedValue(
+  json: MutationValueJSON, list: '@list' | '@add', shape: NodeShapeData | undefined, prop: PropertyShapeData | undefined,
+): unknown {
+  const value = decodeValueToRaw(json, shape, prop);
+  if (isLinkedInstance(value, ExpressionNode)) {
+    throw new Error(`${JSON.stringify(json)} cannot be in "${list}": a computed value, or a property of the node or of a query context, can only be the whole value of a property.`);
+  }
+  return value;
 }
 
 /**
@@ -381,7 +438,7 @@ function decodeNestedNodeDataToRaw(
 
 function requireShapeForExpr(shape: NodeShapeData | undefined): NodeShapeData {
   if (!shape) {
-    throw new Error('A shape is required to decode a computed mutation value');
+    throw new Error('A shape is required to encode or decode a computed mutation value');
   }
   return shape;
 }

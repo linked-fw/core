@@ -5,6 +5,8 @@
  */
 import {getPropertyShapes, type NodeShapeData, type PropertyShapeData} from './nodeShapeData.js';
 import {getSimplePathId} from '../paths/normalizePropertyPath.js';
+import {isPathRef} from '../paths/PropertyPathExpr.js';
+import {pathRefIri} from '../paths/propertyPathSafety.js';
 import {serializePathToNodeData} from './serializePathToNodeData.js';
 import {NodeShape} from './SHACL.js';
 import {childIri} from '../utils/childIri.js';
@@ -100,9 +102,9 @@ export function buildSingleOwnerConstraints(
   }
   const owners = ownerShapeData(nodeShape.targetClass.id);
   return properties.flatMap((ps) => {
-    // Always set: `singleOwnerProperties` keeps simple paths only. The guard narrows the type.
-    const predicate = getSimplePathId(ps.path);
-    if (!predicate) return [];
+    // Always a single step: `singleOwnerProperties` keeps simple paths only. The guard narrows the type.
+    if (!isPathRef(ps.path)) return [];
+    const predicate = pathRefIri(ps.path);
     const iri = singleOwnerShapeIri(childIri(shapeIri, ps.label));
     const psIri = childIri(iri, 'owners');
     return [{

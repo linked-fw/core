@@ -12,6 +12,8 @@ export type ProjectionPathLoweringOptions = {
    * a filter or a key of their own; without it `resolveTraversal` makes every traversal.
    */
   enterStep?: (step: DesugaredPropertyStep, index: number, aliases: readonly string[]) => string;
+  /** The traversal of a filtered relation that is counted: one of its own, which no other field reads. */
+  enterCounted?: (step: DesugaredPropertyStep, index: number, aliases: readonly string[]) => string;
 };
 
 export type CanonicalProjectionResult = {
@@ -78,14 +80,10 @@ export const lowerSelectionPathExpression = (
       return {
         kind: 'aggregate_expr',
         name: 'count',
-        // No path: the count of the nodes the steps before it reach (a filtered set's members).
-        args: step.path.length === 0
-          ? [{kind: 'alias_expr', alias: currentAlias}]
-          : step.path.map((propertyStep) => ({
-              kind: 'property_expr' as const,
-              sourceAlias: currentAlias,
-              property: propertyStep.propertyShapeId,
-            })),
+        args: step.path.map((counted): IRExpression =>
+          counted.where && options.enterCounted
+            ? {kind: 'alias_expr', alias: options.enterCounted(counted, i, aliases)}
+            : {kind: 'property_expr', sourceAlias: currentAlias, property: counted.propertyShapeId}),
       };
     }
     aliases[i + 1] = currentAlias;
@@ -126,3 +124,39 @@ export const buildCanonicalProjection = (
     resultMap: entries,
   };
 };
+
+/** The entity a projected field belongs to: the one its path reads (`a1` for `?a1_name` and for `?a1`), or the one it names. */
+export function fieldEntityAlias({expression, scope}: IRProjectionItem): string | undefined {
+  if (scope !== undefined) return scope;
+  if (expression.kind === 'property_expr') return expression.sourceAlias;
+  return expression.kind === 'alias_expr' ? expression.alias : undefined;
+}
+
+/** The entities an ungrouped select's rows are nested by: those its fields belong to, and those above them. */
+export function projectedEntityAliases(
+  projection: readonly IRProjectionItem[],
+  traverses: ReadonlyMap<string, {from: string}>,
+): Set<string> {
+  const aliases = new Set<string>();
+  for (const item of projection) {
+    const path = new Set<string>();
+    for (let alias = fieldEntityAlias(item); alias; alias = traverses.get(alias)?.from) {
+      if (path.has(alias)) throw new Error(`The traverse patterns of this query lead from "${alias}" back to itself.`);
+      path.add(alias);
+      aliases.add(alias);
+    }
+  }
+  return aliases;
+}
+
+const COMPARISONS = new Set(['=', '!=', '>', '<', '>=', '<=']);
+const TESTS = new Set(['BOUND', 'CONTAINS', 'STRSTARTS', 'STRENDS', 'REGEX', 'LANGMATCHES', 'SAMETERM', 'ISIRI', 'ISURI', 'ISBLANK', 'ISLITERAL', 'ISNUMERIC']);
+/** Whether an expression says yes or no: a comparison, a combination of them, or a test. */
+export const isCondition = (expr: IRExpression): boolean =>
+  ['not_expr', 'logical_expr', 'in_expr', 'exists_expr'].includes(expr.kind) ||
+  (expr.kind === 'binary_expr' && COMPARISONS.has(expr.operator)) ||
+  (expr.kind === 'function_expr' && TESTS.has(expr.name.toUpperCase()));
+
+/** `A = B` or `A != B` of two conditions, which compares their truth. */
+export const comparesConditions = (expr: IRExpression): boolean =>
+  expr.kind === 'binary_expr' && (expr.operator === '=' || expr.operator === '!=') && isCondition(expr.left) && isCondition(expr.right);

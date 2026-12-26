@@ -22,6 +22,7 @@ import {describeFuseki} from '../test-helpers/fuseki-live';
 import {FusekiStore} from '../test-helpers/FusekiStore';
 import {NG, NGAlbum, NGArticle, NGPerson, NGPhoto} from '../test-helpers/graph-routing-nested-fixtures';
 import {Employee, Person, employeeClass, personClass, propBase} from '../test-helpers/query-fixtures';
+import {getQueryContext, setQueryContext} from '../queries/QueryContext';
 import {setShapeGraphs} from '../utils/graphRouting';
 import {isSparqlSelectResults} from '../sparql/resultMapping';
 
@@ -207,6 +208,21 @@ describeFuseki('writes across graphs', () => {
       await Person.update((p: any) => ({hobby: p.bestFriend.name.ucase()})).for({id: BOB}).exec(store);
       expect(await valuesOf(BOB, `${propBase}hobby`)).toEqual(['ANN']);
       expect(await graphsOf(BOB, `<${propBase}hobby>`)).toEqual([G_STAFF]);
+    });
+
+    test('an update computed from two properties of a query context that stand in two graphs', async () => {
+      // Bob's name is in staff, his hobby in people.
+      await executeSparqlUpdate(`INSERT DATA { GRAPH <${G_PEOPLE}> { <${BOB}> <${propBase}hobby> "chess" . <${ANN}> <${propBase}hobby> "chess" . } }`);
+      setQueryContext('writer-across-graphs', {id: BOB}, Person);
+      const writer = getQueryContext('writer-across-graphs') as any;
+      await Person.update(() => ({hobby: writer.name.concat(writer.hobby.ucase())})).for({id: ANN}).exec(store);
+      expect(await valuesOf(ANN, `${propBase}hobby`)).toEqual(['BobCHESS']);
+      await Person.update(() => ({hobby: writer.hobby.ucase()})).where((p: any) => p.name.equals('Ann').and(writer.name.equals('Bob'))).exec(store);
+      expect(await valuesOf(ANN, `${propBase}hobby`)).toEqual(['CHESS']);
+      // Two values of one property, in two graphs: the negated comparison sees the second.
+      await executeSparqlUpdate(`INSERT DATA { GRAPH <${G_PEOPLE}> { <${BOB}> <${propBase}nickName> "b1" } GRAPH <${G_STAFF}> { <${BOB}> <${propBase}nickName> "b2" } }`);
+      await Person.update({hobby: 'none'}).where((p: any) => p.name.equals('Ann').and(writer.nickNames.equals('b1')).and(writer.nickNames.equals('b2').not())).exec(store);
+      expect(await valuesOf(ANN, `${propBase}hobby`)).toEqual(['CHESS']);
     });
 
     test('an update where through a link to another graph, in bulk over the read set', async () => {

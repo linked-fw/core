@@ -19,6 +19,7 @@ import {serializePathToNodeData} from './serializePathToNodeData.js';
 import {buildSingleOwnerConstraints} from './singleOwnerConstraint.js';
 import {QueryBuilder} from '../queries/QueryBuilder.js';
 import {graphs} from '../ontologies/graphs.js';
+import {assertSafeIri} from '../sparql/sparqlUtils.js';
 import {sha256Hex} from '../utils/sha256.js';
 import {builtInShapeIris} from '../utils/ShapeCatalog.js';
 import {isTypedLiteral} from '../extensions/TypedLiteral.js';
@@ -75,13 +76,15 @@ export function buildPropertyShapeData(ps: PropertyShapeData, shapeIri: string):
   if (ps.maxExclusive !== undefined) d.maxExclusive = ps.maxExclusive;
   if (typeof ps.minLength === 'number') d.minLength = ps.minLength;
   if (typeof ps.maxLength === 'number') d.maxLength = ps.maxLength;
-  // sh:pattern is serialized as its regex source string.
+  // sh:pattern is serialized as its regex source string, and sh:flags as those of its flags that
+  // an XPath regular expression has (`g`, `y`, `d`, `u` and `v` change no answer or have no form).
   if (ps.pattern) d.pattern = ps.pattern.source;
+  const flags = ps.flags ?? ps.pattern?.flags.replace(/[^ims]/g, '');
   if (ps.hasValueConstraint !== undefined) d.hasValue = ps.hasValueConstraint;
   if (ps.defaultValue !== undefined) d.defaultValue = ps.defaultValue;
   if (ps.valueShape) d.valueShape = ps.valueShape;
   if (ps.contains) d.contains = true;
-  if (ps.flags) d.flags = ps.flags;
+  if (flags) d.flags = flags;
   if (ps.languageIn) d.languageIn = rdfList(ps.languageIn, {base: childIri(psIri, 'languageIn')});
   if (ps.uniqueLang !== undefined) d.uniqueLang = ps.uniqueLang;
   if (typeof ps.qualifiedMinCount === 'number') d.qualifiedMinCount = ps.qualifiedMinCount;
@@ -163,7 +166,7 @@ export function buildNodeShapeData(
  *
  * @internal Exported for tests only — not part of the public API.
  */
-export const SHAPE_HASH_VERSION = 5;
+export const SHAPE_HASH_VERSION = 6;
 
 /**
  * The labels of the shape-graph list properties (`list: true` on NodeShape and PropertyShape:
@@ -242,8 +245,14 @@ function buildSyncData(
   nodeShape: NodeShapeData,
   iri: string,
 ): {data: Record<string, unknown>; hash: string} {
-  const data = buildNodeShapeData(nodeShape, iri);
-  return {data, hash: shapeSyncHash(data, iri)};
+  try {
+    const data = buildNodeShapeData(nodeShape, iri);
+    return {data, hash: shapeSyncHash(data, iri)};
+  } catch (error) {
+    // The plan covers every shape, so say which one stops it.
+    if (error instanceof Error && !error.message.includes(iri)) error.message = `The shape ${iri} cannot be stored: ${error.message}`;
+    throw error;
+  }
 }
 
 /**
@@ -293,13 +302,35 @@ function buildSyncThunk(nodeShape: NodeShapeData, iri: string, ds?: IDataset): (
  * Delete (cascade) then create one shape, storing the hash of the written data. The delete keeps
  * the links other nodes hold to the shape (`core:isExtending` of its sub-shapes, `sh:node`, a
  * catalog's references): the shape is rewritten in place, not removed, so they stay valid.
+ *
+ * Two requests, without a transaction: a create the store refuses leaves the shape out until the next
+ * sync, which writes it because no hash is stored. The stores that hold transactions refuse one that
+ * another write overtook, and the thunks of a plan may run in parallel (backlog 018).
  */
 async function writeShape(nodeShape: NodeShapeData, iri: string, ds?: IDataset): Promise<void> {
   const {data, hash} = buildSyncData(nodeShape, iri);
+  assertWritableIris(data, iri);
+  const create = NodeShape.create({...data, shapeHash: hash} as never).withId(iri);
+  // Serializing validates the data: a shape that cannot be written fails here, with the stored one intact.
+  create.toJSON();
   await DeleteBuilder.from(NodeShape, {id: iri})._keepingIncoming().exec(ds);
-  await (NodeShape.create({...data, shapeHash: hash} as never).withId(iri) as unknown as {
+  await (create as unknown as {
     exec: (target?: IDataset) => Promise<unknown>;
   }).exec(ds);
+}
+
+/** Refuse an IRI that no store can write (one with a space), before the stored shape is deleted for it. */
+function assertWritableIris(value: unknown, iri: string): void {
+  if (!value || typeof value !== 'object') return;
+  for (const [key, member] of Object.entries(value)) {
+    if ((key === 'id' || key === '__id') && typeof member === 'string') {
+      try {
+        assertSafeIri(member);
+      } catch (error) {
+        throw new Error(`The shape ${iri} cannot be stored: ${(error as Error).message}`);
+      }
+    } else assertWritableIris(member, iri);
+  }
 }
 
 /** The generated single-owner shape IRIs a code shape writes. */
@@ -457,8 +488,8 @@ export async function syncShapes(
   if (orphanScope !== 'none') {
     // The default graph, which this sync writes (NodeShape's default read set is the shape graphs).
     const existingRows = (await (NodeShape as unknown as {
-      select: () => {from: (g: string) => {exec: (target?: IDataset) => Promise<Array<{id: string}>>}};
-    }).select().from(graphs.default).exec(ds)) as Array<{id: string}>;
+      select: () => {from: (g: string) => {exec: (target?: IDataset) => Promise<Array<{id: string}> | null>}};
+    }).select().from(graphs.default).exec(ds)) ?? [];
 
     // Orphan shapes (in store, not in code) → delete (cascade cleans their owned subtree). In
     // `'ownedNamespaces'` mode, only shapes within a namespace this process writes are eligible —

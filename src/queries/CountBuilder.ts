@@ -25,7 +25,7 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {NodeReferenceValue} from './QueryFactory.js';
 import type {IDataset} from '../interfaces/IDataset.js';
 import {PendingQueryContext} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON} from './ContextRef.js';
+import {encodeContextRef, isContextRefJSON, resolvedId} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
@@ -163,7 +163,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
       json.subject = (subject as NodeReferenceValue).id;
     }
     if (subjects && subjects.length > 0) {
-      json.subjects = subjects.map((s) => s.id);
+      json.subjects = subjects.map(resolvedId);
     }
     if (where) {
       json.where = serializeWherePath(where, shapeClass.shape);
@@ -217,6 +217,11 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     return new CountBuilder(spec);
   }
 
+  /** Whether the query is `.for(null)` (`answerForNobody`). */
+  _readsNobody(): boolean {
+    return !!this._spec.nullSubject;
+  }
+
   /**
    * Execute and resolve to a real number.
    *
@@ -230,9 +235,9 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
    * is `0`.
    */
   async exec(target?: IDataset): Promise<number> {
-    const {nullSubject, subject} = this._spec;
-    if (nullSubject) return 0;
-    if (isLinkedInstance(subject, PendingQueryContext) && !subject.id) return 0;
+    const {subject} = this._spec;
+    // A context that is not set yet is "nobody" for the app that runs the query only; a store refuses it.
+    if (this._readsNobody() || (isLinkedInstance(subject, PendingQueryContext) && !subject.id)) return 0;
     // `async` ensures a missing global dispatch rejects rather than throwing
     // synchronously past the caller's `.catch()`.
     const dispatch = target ?? getQueryDispatch();

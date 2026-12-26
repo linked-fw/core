@@ -4,6 +4,7 @@ import type {
   IRGraphPattern,
   IRFieldValue,
   IRNodeData,
+  IRSetModificationValue,
   IRCountQuery,
   IRSelectQuery,
   IRUpdateMutation,
@@ -60,6 +61,8 @@ export type SparqlBinding = Record<
 
 import {xsd, ns as xsdNs} from '../ontologies/xsd.js';
 import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
+import {projectedNames, type VariableNames} from './variableNames.js';
+import {projectedEntityAliases} from '../queries/IRProjection.js';
 import {rdf, ns as rdfNs} from '../ontologies/rdf.js';
 import {propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {isLiteralObject} from '../extensions/TypedLiteral.js';
@@ -101,8 +104,8 @@ const traverseKey = (alias: string, property: string): string => `${alias}::${pr
 
 /**
  * Every traverse of the query, at any depth, as (from, property) → target alias: the bindings
- * `irToAlgebra`'s variable registry makes for them (a later traverse of the same pair wins, as
- * it does there).
+ * `irToAlgebra`'s variable registry makes for them (a later traverse of the same pair wins, and
+ * a filtered one is left out, as it is there).
  */
 function collectTraverseVars(patterns: readonly IRGraphPattern[], out = new Map<string, string>()): Map<string, string> {
   for (const pattern of patterns) {
@@ -130,7 +133,7 @@ function collectTraverseVars(patterns: readonly IRGraphPattern[], out = new Map<
  * for a given projection expression.
  *
  * Convention (aligned with irToAlgebra variable naming):
- * - `property_expr(sourceAlias, property)` → `{sourceAlias}_{propertyLabelOf(property)}`
+ * - `property_expr(sourceAlias, property)` → its name in {@link VariableNames}, `{sourceAlias}_{label}` when that is free
  * - `alias_expr(alias)` → `{alias}`
  * - `aggregate_expr` → uses the projection alias directly
  * - Anything else → falls back to the projection alias
@@ -139,6 +142,7 @@ function sparqlVarName(
   expression: IRExpression,
   projectionAlias: string,
   traverseVars: ReadonlyMap<string, string>,
+  names: VariableNames,
 ): string {
   switch (expression.kind) {
     case 'property_expr': {
@@ -147,14 +151,7 @@ function sparqlVarName(
       // traverse target and projects that variable, not `{alias}_{local name}`.
       const traversed = traverseVars.get(traverseKey(expression.sourceAlias, expression.property));
       if (traversed) return traversed;
-      // SANITIZED, because `algebraToString` sanitizes when it WRITES the variable and this
-      // reads the same variable back. A SPARQL variable may hold only letters, digits and `_`,
-      // so a property named by a person — "Volume share", "Avg. basket" — is emitted as
-      // `?a0_Volume_share` while this returned `a0_Volume share`, which matches no binding.
-      // The lookup then yielded undefined, the value became null, and the CMS drew the column
-      // with an empty cell and no error anywhere. Single-word names were unaffected, which is
-      // what made it look like missing data rather than a naming mismatch.
-      return sanitizeVarName(`${expression.sourceAlias}_${propertyLabelOf(expression.property)}`);
+      return names.of(expression.sourceAlias, expression.property);
     }
     case 'alias_expr':
       return expression.alias;
@@ -310,6 +307,7 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   }
 
   const traverseVars = collectTraverseVars(query.patterns);
+  const names = projectedNames(query.projection);
 
   const descriptor: NestingDescriptor = {
     rootVar: rootAlias,
@@ -318,18 +316,29 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   };
 
   const resultMap = query.resultMap ?? [];
+  const fieldAliases = projectedEntityAliases(query.projection, traverseMap);
   const projectionByAlias = new Map(
     query.projection.map((p) => [p.alias, p]),
   );
 
   for (const entry of resultMap) {
-    // irToAlgebra renames an output whose alias is also a traversal's (a1 → a1_agg, a1 → a1_expr) in
-    // the resultMap, not in the projection: the item is the one of the original alias.
-    const projItem = projectionByAlias.get(entry.alias) ?? projectionByAlias.get(entry.alias.replace(/_(agg|expr)$/, ''));
-    if (!projItem) throw new Error(`Result field "${entry.key}" has no projection "${entry.alias}".`);
+    const projItem = projectionByAlias.get(entry.alias);
+
+    // A result map without its projection: read as an aggregate (single-value, root-level).
+    if (!projItem) {
+      const resultKey = propertyLabelOf(entry.key);
+      const field: FieldDescriptor = {
+        key: resultKey,
+        sparqlVar: entry.alias,
+        expression: {kind: 'aggregate_expr', name: 'count', args: []} as any,
+        maxCount: 1,
+      };
+      descriptor.flatFields.push(field);
+      continue;
+    }
 
     const expression = projItem.expression;
-    const sparqlVar = sparqlVarName(expression, entry.alias, traverseVars);
+    const sparqlVar = sparqlVarName(expression, entry.alias, traverseVars, names);
     const resultKey = propertyLabelOf(entry.key);
 
     // Determine which entity this field belongs to
@@ -342,21 +351,17 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
     } else if (expression.kind === 'alias_expr') {
       sourceAlias = expression.alias;
     } else if (expression.kind === 'aggregate_expr') {
-      // An aggregate over a traversed entity's property (e.g. a sub-select
-      // `f.friends.size()`) is grouped per that entity — anchor the field to
-      // the argument's source alias, not the root.
-      const propArg = expression.args.find((a) => a.kind === 'property_expr');
-      // The size of a filtered set names the select it is written in, unless that is the root's.
-      sourceAlias =
-        projItem.scope ??
-        // A renamed count of the root's own select (`p.friends.friends.size()`) is one value per row.
-        (!projectionByAlias.has(entry.alias)
-          ? rootAlias
-          : propArg?.kind === 'property_expr'
-          ? propArg.sourceAlias
-          : rootAlias);
+      // Grouped per the entity it reads when the result holds that entity (a sub-select's
+      // `f.friends.size()`), else per the one it was selected on. A filtered count reads the
+      // counted traversal's own alias, which hangs from the entity.
+      const arg = expression.args.find((a) => a.kind === 'property_expr' || a.kind === 'alias_expr');
+      const read =
+        arg?.kind === 'property_expr' ? arg.sourceAlias
+        : arg?.kind === 'alias_expr' ? traverseMap.get(arg.alias)?.from
+        : undefined;
+      sourceAlias = read !== undefined && fieldAliases.has(read) ? read : projItem.scope ?? rootAlias;
     } else {
-      sourceAlias = rootAlias;
+      sourceAlias = projItem.scope ?? rootAlias;
     }
 
     const field: FieldDescriptor = {key: resultKey, sparqlVar, expression};
@@ -380,17 +385,42 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
     }
   }
 
-  // Validate: no duplicate keys at the flat level
-  const flatKeys = descriptor.flatFields.map((f) => f.key);
-  const dupFlat = flatKeys.find((k, i) => flatKeys.indexOf(k) !== i);
-  if (dupFlat) {
-    throw new Error(
-      `Duplicate result key "${dupFlat}" in projection. ` +
-      `Two properties with the same local name cannot appear in the same projection.`,
-    );
-  }
-
+  refuseDuplicateKeys(descriptor);
   return descriptor;
+}
+
+/** Refuses two fields one entity's row would hold under the same key, at every depth: one would overwrite the other. The same value twice is one. */
+function refuseDuplicateKeys(
+  {flatFields, nestedGroups}: {flatFields: FieldDescriptor[]; nestedGroups: NestedGroup[]},
+  path = '',
+): void {
+  flatFields.forEach(({key, sparqlVar}, i) => {
+    if (flatFields.some((other, j) => j < i && other.key === key && other.sparqlVar !== sparqlVar)) {
+      throw new Error(
+        `Duplicate result key "${path}${key}" in projection. ` +
+        (key === 'expr'
+          ? 'Computed fields share the name "expr": give each a name of its own, such as {long: p.name.strlen()}.'
+          : `Two properties with the same local name are two values under one key. Name the fields: {a: p.${path}${key}, b: p.${path}as(Sub).${key}}.`),
+      );
+    }
+  });
+  nestedGroups.forEach((group, i) => {
+    if (nestedGroups.some((other, j) => j < i && other.key === group.key)) {
+      throw new Error(
+        `Duplicate result key "${path}${group.key}" in projection. Fields through one relation are ` +
+        `answered under its own name, so a select cannot hold two different filters of it, or a filtered ` +
+        `and an unfiltered one. Select them in two queries.`,
+      );
+    }
+    // The relation itself beside fields through it (`[p.friends, p.friends.name]`) reads the same members.
+    if (flatFields.some((field) => field.key === group.key && field.sparqlVar !== group.traverseAlias)) {
+      throw new Error(
+        `Duplicate result key "${path}${group.key}" in projection. Fields through a relation are answered under ` +
+        `its own name: give the other field a name of its own, such as {count: p.${path}${group.key}.size()}.`,
+      );
+    }
+    refuseDuplicateKeys(group, `${path}${group.key}.`);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -455,12 +485,13 @@ export function mapSparqlSelectResult(
  */
 function mapGroupedRows(bindings: SparqlBinding[], query: IRSelectQuery): ResultRow[] {
   const traverseVars = collectTraverseVars(query.patterns);
+  const names = projectedNames(query.projection);
   const projectionByAlias = new Map(query.projection.map((p) => [p.alias, p]));
   const fields = (query.resultMap ?? []).map((entry) => {
     const item = projectionByAlias.get(entry.alias);
     // No projection item under the alias: an aggregate or expression renamed to avoid a
     // traversal variable, read under its new name.
-    const sparqlVar = item ? sparqlVarName(item.expression, entry.alias, traverseVars) : entry.alias;
+    const sparqlVar = item ? sparqlVarName(item.expression, entry.alias, traverseVars, names) : entry.alias;
     return {key: propertyLabelOf(entry.key), sparqlVar};
   });
   return bindings.map((binding) => {
@@ -864,6 +895,11 @@ function fieldValueToResult(value: IRFieldValue): ResultFieldValue {
   return null;
 }
 
+const isSetModification = (value: IRFieldValue): value is IRSetModificationValue =>
+  typeof value === 'object' && value !== null && ('add' in value || 'remove' in value);
+
+const resultRows = (values: IRFieldValue[] = []): ResultRow[] => fieldValueToResult(values) as ResultRow[];
+
 // ---------------------------------------------------------------------------
 // mapSparqlUpdateResult
 // ---------------------------------------------------------------------------
@@ -954,7 +990,9 @@ export function mapSparqlUpdateResult(
 
   for (const field of query.data.fields) {
     const key = propertyLabelOf(field.property);
-    result[key] = fieldValueToResult(field.value);
+    result[key] = isSetModification(field.value)
+      ? {added: resultRows(field.value.add), removed: resultRows(field.value.remove)}
+      : fieldValueToResult(field.value);
   }
 
   return result;

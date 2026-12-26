@@ -27,6 +27,7 @@ CONDITION  { "name":"Alice" }                       equals (implicit)
            { "name":"Alice", "age":{">":18} }       AND across keys
            { "and":[…] } | { "or":[…] } | { "not":<cond> }
            { "rel.some":<cond> } | "rel.every" | "rel.none"   quantifier over a relation
+           [ ">", ["count", {"@path":"rel"}], 1 ]   a number of values
            [ "op", <operand>, … ]                   S-expr: any computed/chained expr
                                                     (e.g. [">", ["STRLEN", {"@path":"name"}], 5])
 
@@ -67,6 +68,7 @@ MUTATE     create/update data is path-keyed:
 - Combining a quantifier with other conditions must be **quantifier-first**:
   `{ "friends.some":{…}, "name":"Alice" }` (implicit AND) is fine; do not nest the quantifier under a
   leaf comparison.
+- A **boolean property as a condition** goes in an S-expr: `["and", {"@path":"isActive"}, …]`, `["not", {"@path":"isActive"}]`.
 - **Reserved labels:** `and`, `or`, `not` are combinators and can never be property names.
 - For a **subclass instance** in a create, add `"__shape":<subclass-iri>` to that node.
 - A relation → node comparison uses a value ref: `{ "bestFriend":{ "@id":<iri> } }`.

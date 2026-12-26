@@ -269,22 +269,18 @@ describe('count invariants', () => {
   });
 });
 
+test('a count in the where clause filters the counted', async () => {
+  const ir = await captureCount(() => Person.select().where((p) => p.friends.size().gt(2)).count());
+  const sparql = countToSparql(ir);
+  expect(sparql).toContain('COUNT(DISTINCT ?a0_friends)');
+  expect(sparql).toMatch(/FILTER\(COALESCE\(\?a1_value, "0"\^\^xsd:integer\) > "2"\^\^xsd:integer\)/);
+});
+
 // ---------------------------------------------------------------------------
 // Loud refusals
 // ---------------------------------------------------------------------------
 
 describe('count refusals', () => {
-  test('an aggregate in the where clause is refused, not silently uncounted', async () => {
-    // `.size().gt(2)` lowers to HAVING over a per-subject GROUP BY. countToAlgebra
-    // keeps only the pattern, so the filter would vanish and the count would be of
-    // the UNFILTERED set — a plausible-looking wrong number.
-    const ir = await captureCount(() =>
-      Person.select().where((p) => p.friends.size().gt(2)).count(),
-    );
-    expect(() => countToAlgebra(ir)).toThrow(/aggregate/i);
-    expect(() => countToAlgebra(ir)).toThrow(/HAVING/);
-  });
-
   test('lowering a count with no subject is refused', async () => {
     // `.for(null)` answers 0 without querying; a store that lowers the builder
     // anyway must not get a pattern that counts every instance of the shape.

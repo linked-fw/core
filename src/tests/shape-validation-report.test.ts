@@ -346,3 +346,9 @@ describe('the mutation pipelines use the same validator', () => {
     }
   });
 });
+
+test('a report of any length is given in full', () => {
+  const many = 200_000;
+  const {results} = validate(Slide.shape, {title: 'x', tags: Array(many).fill({id: 'https://example.org/no-literal'})} as any, {mode: 'complete'});
+  expect(results.length).toBeGreaterThanOrEqual(many);
+});

@@ -490,6 +490,16 @@ describeFuseki('coverage §2 — null / introspection / hash', () => {
       'p3', 'p4', 'p5',
     ]);
   });
+  test('two conditions compare by whether each holds', async () => {
+    const found = async (where: (p: any) => any) =>
+      ((await store.readQuery((Person as any).select().where(where))) as Row[]).map((x) => x.id.replace(ENT, '')).sort();
+    const nick = (name: string) => (p: any) => p.nickNames.equals(name);
+    expect(await found((p) => nick('Sem')(p).equals(nick('Sem1')(p)))).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+    expect(await found((p) => nick('Sem')(p).neq(nick('other')(p)))).toEqual(['p1']);
+    expect(await found((p) => p.hobby.equals('Jogging').neq(p.name.equals('Jinx')))).toEqual(['p2', 'p3']);
+    expect(await found((p) => p.hobby.equals('Jogging').neq(nick('Sem')(p)).not())).toEqual(['p3', 'p4', 'p5']);
+    expect(await found((p) => p.friends.some((f: any) => f.hobby.equals('Jogging').equals(nick('Sem')(f))))).toEqual(['p1', 'p2']);
+  });
   test('Expr.ifThen picks the matching branch per row', async () => {
     const r = (await store.readQuery(
       Person.select((p: any) => ({r: Expr.ifThen(p.name.equals('Semmy'), 'yes', 'no')})),
@@ -760,10 +770,9 @@ describeFuseki('coverage §1 — expression WHERE', () => {
   test('whereExprNestedPath — bestFriend.name strlen>3 → p2', async () => {
     expect(ids((await runSel('whereExprNestedPath')) as Row[])).toEqual(['p2']);
   });
-  test('whereExprNot — NOT(name=Alice AND hobby=Chess); requires hobby bound → p1,p2', async () => {
-    // hobby is a required binding in the AND, so only rows with a hobby (p1,p2)
-    // are evaluated; both pass the negation.
-    expect(ids((await runSel('whereExprNot')) as Row[])).toEqual(['p1', 'p2']);
+  test('whereExprNot — NOT(name=Alice AND hobby=Chess); also without a hobby → all', async () => {
+    // A comparison with a missing value is false, so its negation is true.
+    expect(ids((await runSel('whereExprNot')) as Row[])).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
   });
   test('whereExprWithProjection — filter strlen>2 + nameLen projection', async () => {
     const rows = (await runSel('whereExprWithProjection')) as Row[];

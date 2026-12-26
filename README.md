@@ -167,6 +167,13 @@ store with graph queries; the ontology sync refuses one without them.
 **An app whose host reads package graphs must use `'package'` for both.** A host that reads them
 (catalogs, its gateway's graph rules) reports another mode as an error.
 
+**Shapes in the default graph are not replaced atomically.** `syncShapes` and `syncShape` send a delete and then
+a create for each shape they write. When the store accepts the delete and refuses the create (it is
+down, or restarts in between), the thunk rejects and that shape is missing from the store until the next
+sync, which writes it again. Check that the thunks resolved, and run the sync once more when one did not. The first
+sync after `SHAPE_HASH_VERSION` changes writes every shape this way. The `'package'` and shared modes
+replace a graph in one update.
+
 **Which datasets the syncs write to.** `syncShapeGraphs(ds)` and `syncOntologies(ds)` write into the
 one dataset they are given. The routed syncs (`syncShapeGraphsRouted`, `syncOntologiesRouted`,
 `@_linked/core/shapes/syncTargets`; what `@_linked/server`'s boot runs) follow the storage routing
@@ -1074,6 +1081,9 @@ const byRef = await Person.select().where((p) =>
 );
 ```
 
+Several `.where()` calls must all hold, on a select, a count, an ask, an update and a delete:
+`.where(a).where(b)` keeps what `.where((p) => a(p).and(b(p)))` keeps.
+
 #### And / Or
 ```typescript
 const andQuery = await Person.select((p) =>
@@ -1100,6 +1110,33 @@ const every = await Person.select().where((p) =>
   p.knows.every((f) => f.name.equals('Moa').or(f.name.equals('Jinx'))),
 );
 ```
+
+`every` also holds for a node without any value for the relation; add `.and(p.knows.some(…))` or
+`.and(p.knows.size().gt(0))` to ask for one.
+
+#### Missing values in a condition
+
+A comparison with a value the node does not have is false, and its negation is true. So `.not()`
+keeps the nodes without the value, `every` fails for a member without it, and an `or` holds when
+one of its sides does, also for a node that lacks what the other side reads:
+
+```typescript
+// Everybody but the chess players called Moa, also a person without a hobby.
+const others = await Person.select((p) => p.name).where((p) =>
+  p.name.equals('Moa').and(p.hobby.equals('Chess')).not(),
+);
+```
+
+A comparison on a path with several values holds when one of them fits, and its negation when none
+does: `p.friends.name.equals('Moa').not()` finds everybody without a friend called Moa, as
+`p.friends.some((f) => f.name.equals('Moa')).not()` does. Two comparisons on one such path under an
+`and` ask for one value that fits both; write two `some` for a value each.
+
+A field on the filtered path itself holds the fitting values only:
+`p.friends.where((f) => f.nickNames.equals('n1')).select((f) => f.nickNames)` answers just `n1`. A count is not limited.
+
+`p.hobby.neq('Chess')` is a comparison too: it is false for a person without a hobby. A computed
+value in a select (`p.hobby.strlen()`) stays `null` there.
 
 #### Comparing with the row around a filter
 
@@ -1195,6 +1232,26 @@ const matching = await Person.select().where((p) => p.name.equals('Semmy')).coun
 const perPerson = await Person.select((p) => p.knows.size());
 ```
 
+A filter on the relation counts what it keeps: `p.knows.where((f) => f.name.equals('Moa')).size()`,
+as a field of a select. In a condition, a computed value or `minus` a filtered path has no form, and
+the query is refused.
+
+An unfiltered `.size()` is a number like any other: compare it in a `where` (also of a count, an
+`exists()`, an update or a delete), in the callback of `some` or `every`, give it to a computed value (`p.age.minus(p.knows.size())`),
+or select it beside the relation it counts. It always counts all values of that one node, whatever
+the query filters:
+
+```typescript
+const social = await Person.select((p) => ({names: p.knows.name, total: p.knows.size()})).where((p) =>
+  p.hobby.equals('Chess').and(p.knows.size().gt(1)),
+);
+```
+
+A count in the callback of `some`, `every` or `none` is computed for the members of each node. An
+engine that evaluates a sub-select on its own (oxigraph does, Jena does not) computes it for the whole
+store each time, which is slow with thousands of nodes. Read one node (`.for(id)`) there, or count
+outside the callback.
+
 A count resolves to a real number and **rejects on failure** — it never reports an unreachable store
 as `0`. `.toCount()` gives you the count query itself, for a router that forwards
 (`builder.toCount().toJSON()`) rather than executes.
@@ -1222,14 +1279,20 @@ const latest = await Person.select((p) => ({friend: p.bestFriend, last: p.birthD
   .orderBy('last', 'DESC')
   .limit(10);
 
-// Lowers to: SELECT ?a0_bestFriend (MAX(?a0_birthDate) AS ?a2) WHERE { … }
-//            GROUP BY ?a0_bestFriend HAVING(MAX(?a0_birthDate) > "2000-01-01T00:00:00.000Z"^^xsd:dateTime)
-//            ORDER BY DESC(MAX(?a0_birthDate)) LIMIT 10
+// Lowers to: the groups and their counts, joined with the maximum over the members that have a birth date:
+//   SELECT ?a0_bestFriend (?value_0 AS ?a2) WHERE {
+//     { SELECT ?a0_bestFriend WHERE { … } GROUP BY ?a0_bestFriend } …
+//     OPTIONAL { { SELECT ?group_0 ?keyed_0 (MAX(?a0_birthDate) AS ?value_0) WHERE { … FILTER(BOUND(?a0_birthDate)) } GROUP BY ?group_0 ?keyed_0 } }
+//     FILTER(?value_0 > "2000-01-01T00:00:00.000Z"^^xsd:dateTime)
+//   } ORDER BY … DESC(?value_0) LIMIT 10
 ```
 
 - **Aggregates:** `Expr.count()` (the members of the group), `.countDistinct()` on a
   single-valued path, `.size()` on a multi-valued one, `.min()` / `.max()` on literal paths. Each
   is typed: a count is a `number`, `min`/`max` the value's type.
+- **Missing values:** `min` and `max` are over the values there are: a member without one counts in
+  `Expr.count()` and changes nothing else. In a group where no member has a value they are `null`, and
+  `.size()` and `.countDistinct()` are 0. Aggregates beside each other do not change one another.
 - **Keys:** `groupBy('a', 'b')` names one or more fields; every field that is not an aggregate
   must be a key (a type error and a runtime error otherwise). A key can be a nested path
   (`p.bestFriend.hobby`), a relation (its value is `{id}`), the subject itself (`{person: p}`), or
@@ -1485,6 +1548,7 @@ Cast to a subtype when you know the concrete shape — for example, selecting do
 ```typescript
 const guards = await Person.select((p) => p.pets.as(Dog).guardDogLevel);
 ```
+A field behind a cast is not limited by an inline filter on the same property before it: `p.items.where((i) => i.tags.equals('a')).as(Sub).tags`, where `Sub` redeclares `tags`, answers all tags of the items found; without the cast, only the ones that fit.
 
 #### MINUS (exclusion)
 ```typescript
@@ -1540,6 +1604,9 @@ or not, for `.one()` (the first instance that has the value, if any has it), and
 select's `orderBy` (the group without the key's value, or whose aggregate has no value, comes
 last).
 
+`limit` and `offset` take an integer of 0 or more, on a select and on a relation's sub-select;
+anything else is refused.
+
 An `orderBy` on a multi-valued or nested path (`p.nickNames`, `p.friends.name`) gives each
 instance one sort value: its first value in that direction, the lowest ascending and the
 highest descending, of the values it has. Each `orderBy` key is taken this way on its own, and
@@ -1576,6 +1643,11 @@ const ctx = await Person.select((p) => p.name).where((p) =>
   p.bestFriend.equals(getQueryContext('user')),
 );
 ```
+
+A context's own property can be compared with and selected (`getQueryContext('user').name`): it is
+the user's, never the selected node's. A path of more steps (`user.bestFriend.name`), and a callback
+on a context's relation (`user.knows.some(…)`), have no form in a query and are refused; set a
+context of its own for the node in between.
 
 #### Preload
 Preloading appends another query to the current query so the combined data is loaded in one round-trip. This is helpful when rendering a nested tree of components and loading all data at once.
@@ -1644,6 +1716,14 @@ const archived = await Person.update({status: 'archived'}).where(p => p.status.e
 await Person.update({verified: true}).forAll();
 ```
 
+A write takes a target or a filter: `.for(id)` and `.where()` on one update, or ids and `.where()` on
+one delete, are refused in either order. To write to a node only while a condition holds, name the
+node in the condition:
+
+```typescript
+await Person.update({status: 'archived'}).where((p) => p.equals({id}).and(p.status.equals('inactive')));
+```
+
 **Updating multi-value properties**
 When updating a property that holds multiple values (one that returns an array in the results), you can either overwrite all the values with a new explicit array of values, or delete from/add to the current values.
 
@@ -1674,13 +1754,13 @@ const addRemoveFriends = await Person.update({
   },
 }).for({id: 'https://my.app/person1'});
 ```
-This returns an object with the added and removed items
+This returns an object with the added and removed items; both are always there, empty when there is nothing
 ```json
 {
   id: "https://my.app/person1",
   knows: {
-    added?: [{id:"https://my.app/person2"},
-    removed?: [{id:"https://my.app/person3"}],
+    added: [{id:"https://my.app/person2"}],
+    removed: [{id:"https://my.app/person3"}],
   }
 }
 ```
@@ -1807,6 +1887,10 @@ Override behavior:
   must be the inherited one or a sub-shape of it, `contains` may not be dropped
   (`contains: false`), and the path may not change. A new label whose path an inherited property
   already declares is refused too (redeclare it under the inherited label).
+- A value the parent requires cannot be taken away: `@disallowProperty`, or a `maxCount` below the `minCount`
+  of any shape it extends, throws too, since no data would conform to both. Make the property optional in
+  the parent, or do not extend that shape. An optional property can be disallowed (`maxCount: 0`). So can one that is
+  deactivated in the parent: the prohibition is active, and what the parent's property asks for stays inactive.
 - A narrower `class` needs the class hierarchy, so the shape check (`checkShapeHierarchy`, run by
   `linked build`) reports an override whose `class` is not the inherited class or a subclass of it
   as an `override-not-tightened` error.
@@ -2234,6 +2318,8 @@ answer type follows the kind (`ReadResult<Q>`). Selects and counts are the basel
 declares the other reads it answers in `supports` (`'ask'`, `'triples'`, `'triplesTerms'`, next to
 `'groupBy'`, `'min'`, `'max'`, `'triplesPattern'`, …), and a read it does not declare is refused
 before it is sent; an ask to a dataset without `'ask'` is sent as a select `LIMIT 1` instead.
+A read of nobody (`.for(null)`) is not sent either: a select is `null`, a count `0`, an ask `false`. A dataset of your own that a server hands decoded queries
+answers it first, with `answerForNobody(query)`; `lower()` refuses it.
 Writes have their own methods (`createQuery`, `updateQuery`, `deleteQuery`, and `graphQuery` for
 a whole named graph). A router sends each read on with `resolveRead(dataset, query)`
 (`@_linked/core/queries/queryDispatch`), which makes those checks and checks the answer.

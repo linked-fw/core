@@ -698,6 +698,7 @@ describe("select canonical IR golden fixtures", () => {
             },
           },
           "kind": "exists_expr",
+          "member": "a1",
           "pattern": {
             "from": "a0",
             "kind": "traverse",

@@ -48,6 +48,7 @@ import {isContextRefJSON, resolveContextId} from './ContextRef.js';
 import {assertWireVersion} from './wireVersion.js';
 import {isGraphIri} from './graphQuery.js';
 import {
+  assertMutationOp, assertMutationTarget,
   decodeNodeDataToRaw,
   readKeepIncoming,
   type InboundMutationOptions,
@@ -116,7 +117,8 @@ function decodeValueInner(
   if ('@unset' in o) return undefined;
   if ('@date' in o) return new Date(o['@date'] as string) as unknown as PropUpdateValue;
   if (isTypedLiteralJSON(o)) return decodeTypedLiteral(o);
-  if ('@ctx' in o) {
+  // `{@ctx, @path}` is a property of the context, read as a path below.
+  if ('@ctx' in o && !('@path' in o)) {
     // Lowering path: a mutation must hit a concrete node, so resolve the
     // context now and throw if it isn't set.
     const id = resolveContextId(o['@ctx'] as string, true)!;
@@ -180,7 +182,7 @@ function lowerWhere(
   json: WherePathJSON,
 ): {where: IRExpression; wherePatterns: IRGraphPattern[]} {
   const wherePath = deserializeWherePath(shape, json);
-  return lowerWhereToIR(toWhere(wherePath));
+  return lowerWhereToIR(toWhere(wherePath), shape.id);
 }
 
 /**
@@ -211,6 +213,8 @@ export function lowerMutationJSON(
   options?: InboundMutationOptions,
 ): IRCreateQuery | IRUpdateQuery | IRDeleteQuery {
   assertWireVersion(json.v);
+  assertMutationOp(json, 'create', 'update', 'upsert', 'delete');
+  if (json.op !== 'create') assertMutationTarget(json);
   switch (json.op) {
     case 'create': {
       const shape = requireShape(json.shape);
@@ -250,8 +254,7 @@ export function lowerMutationJSON(
       let where: IRExpression | undefined;
       let wherePatterns: IRGraphPattern[] | undefined;
       if (json.mode === 'where') {
-        if (!json.where) throw new Error('update mode "where" requires a where clause');
-        ({where, wherePatterns} = lowerWhere(shape, json.where));
+        ({where, wherePatterns} = lowerWhere(shape, json.where!));
       }
       return buildCanonicalUpdateWhereMutationIR({shape, updates, where, wherePatterns});
     }

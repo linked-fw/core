@@ -526,6 +526,43 @@ describe('review round 1', () => {
     }
   });
 
+  test('a shape of a catalog goes to the dataset pinned for its IRI, or for one it extends', async () => {
+    const [pinned, fallback] = [new RecordingDataset(), new RecordingDataset()];
+    const previous = LinkedStorage.getDefaultDataset();
+    class Pinned extends Shape {
+      static targetClass = {id: `${EX}PinnedClass`};
+      static shape = {id: `${EX}shape/Pinned`, propertyShapes: []} as any;
+    }
+    LinkedStorage.setDefaultDataset(fallback as unknown as IDataset);
+    LinkedStorage.setDatasetForShapes(pinned as unknown as IDataset, Pinned);
+    const name = [{label: 'name', path: `${EX}name`}];
+    const extending = (id: string, parent: string) =>
+      shapeWire(`${EX}shape/${id}`, `${EX}${id}`, name, {extends: {id: `${EX}shape/${parent}`}} as any);
+    const catalog = ShapeCatalog.from([
+      shapeWire(`${EX}shape/Pinned`, `${EX}PinnedClass`, name),
+      extending('Child', 'Pinned'),
+      extending('GrandChild', 'Child'),
+      shapeWire(`${EX}shape/Other`, `${EX}Other`, name),
+    ]);
+    const alone = ShapeCatalog.from([extending('Child', 'Pinned')]);
+    const send = (id: string, inCatalog = catalog) =>
+      withShapeCatalog(inCatalog, () => ({query: SelectBuilder.from(`${EX}shape/${id}`).select(['name'])})).query.exec();
+    try {
+      await send('Pinned');
+      await send('Child');
+      await send('GrandChild');
+      await send('Child', alone);
+      expect(pinned.selects).toHaveLength(4);
+      await send('Other');
+      expect(fallback.selects).toHaveLength(1);
+      const adapter = withShapeCatalog(catalog, () => getOrCreateShapeAdapter(`${EX}shape/Pinned`));
+      expect(withShapeCatalog(catalog, () => LinkedStorage.getDatasetForShapeClass(adapter))).toBe(pinned);
+    } finally {
+      LinkedStorage.unsetDatasetForShape(Pinned);
+      if (previous) LinkedStorage.setDefaultDataset(previous);
+    }
+  });
+
   test('a NodeShape delete inside a catalog cascades through core’s metamodel, whatever the data holds', () => {
     const iri = `${EX}shape/Deleted`;
     const compile = (catalog?: ShapeCatalog) =>

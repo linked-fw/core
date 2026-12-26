@@ -33,6 +33,8 @@ export type RawSelectInput = {
   entries: readonly FieldSetEntry[];
   where?: WherePath;
   sortBy?: SortByPath;
+  /** Set by `.for(null)`: the query reads nobody. */
+  nullSubject?: boolean;
   subject?: unknown;
   subjects?: unknown[];
   shape?: {shape?: {id?: string}; id?: string};
@@ -216,26 +218,26 @@ const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
     };
   }
 
-  // A filtered set's size counts the members the filter keeps: the filtered path, then the count
-  // of its end.
-  if (entry.aggregation === 'count' && entry.scopedFilter) {
-    const {steps} = desugarEntry({...entry, aggregation: undefined, customKey: undefined}) as DesugaredSelectionPath;
-    const label = entry.customKey || segments[segments.length - 1].label;
-    return {kind: 'selection_path', steps: [...steps, {kind: 'count_step', path: [], label}]};
-  }
-
   // Count aggregation → DesugaredCountStep
   if (entry.aggregation === 'count') {
     if (segments.length === 0) {
       return {kind: 'selection_path', steps: []};
     }
     const lastSegment = segments[segments.length - 1];
+    const parentSteps = segmentsToSteps(segments.slice(0, -1));
+    let counted: DesugaredPropertyStep = {kind: 'property_step', propertyShapeId: lastSegment.id};
+    if (entry.scopedFilter) {
+      const where = toWhere(entry.scopedFilter);
+      const filterIndex = entry.scopedFilterIndex ?? segments.length - 1;
+      // A filtered path is counted through a traversal of its own, which needs the whole step.
+      if (filterIndex < parentSteps.length) parentSteps[filterIndex].where = where;
+      else counted = {...segmentsToSteps([lastSegment])[0], where};
+    }
     const countStep: DesugaredCountStep = {
       kind: 'count_step',
-      path: [{kind: 'property_step', propertyShapeId: lastSegment.id}],
+      path: [counted],
       label: entry.customKey || lastSegment.label,
     };
-    const parentSteps = segmentsToSteps(segments.slice(0, -1));
     return {
       kind: 'selection_path',
       steps: [...parentSteps, countStep],

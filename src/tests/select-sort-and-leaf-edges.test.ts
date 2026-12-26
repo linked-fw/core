@@ -174,7 +174,7 @@ describe('a quantifier inside a quantifier (lowering, wire)', () => {
     );
     // NOT EXISTS(friend, NOT(type is Person AND name = Anna)) = NOT EXISTS(friend, no type is
     // Person OR name != Anna).
-    expect(sparql).toMatch(/FILTER\(!\(EXISTS \{[\s\S]*FILTER\(!\(EXISTS \{[\s\S]*\|\|[\s\S]*!\(\?a1_name = "Anna"\)/);
+    expect(sparql).toMatch(/FILTER\(!\(EXISTS \{[\s\S]*FILTER\(!\(EXISTS \{[\s\S]*\|\|[\s\S]*!\(COALESCE\(\?a1_name = "Anna", /);
   });
 
   test('a quantifier\'s condition reads back against the member shape', () => {

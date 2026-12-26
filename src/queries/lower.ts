@@ -78,8 +78,8 @@ export type LowerableQuery =
   | LowerableDelete;
 
 /** Lower a pre-evaluated where path to its canonical IR fragment. */
-function lowerWherePath(where: WherePath) {
-  return lowerWhereToIR(toWhere(where));
+function lowerWherePath(where: WherePath, shape: string) {
+  return lowerWhereToIR(toWhere(where), shape);
 }
 
 /**
@@ -145,7 +145,7 @@ function lowerUpdate(spec: UpdateLowerSpec): IRUpdateQuery {
       : buildCanonicalUpdateMutationIR({id: spec.targetId!, shape, updates});
   }
   // forAll / where
-  const lowered = spec.wherePath ? lowerWherePath(spec.wherePath) : undefined;
+  const lowered = spec.wherePath ? lowerWherePath(spec.wherePath, shape.id) : undefined;
   return buildCanonicalUpdateWhereMutationIR({
     shape,
     updates,
@@ -162,7 +162,7 @@ function lowerDelete(spec: DeleteLowerSpec): IRDeleteQuery {
     return buildCanonicalDeleteAllMutationIR({shape});
   }
   if (spec.mode === 'where') {
-    const {where, wherePatterns} = lowerWherePath(spec.wherePath!);
+    const {where, wherePatterns} = lowerWherePath(spec.wherePath!, shape.id);
     return buildCanonicalDeleteWhereMutationIR({shape, where, wherePatterns});
   }
   // Resolve any context-ref ids ({@ctx}) against the live map — a delete must hit
@@ -196,6 +196,16 @@ function lowerShapelessDelete(spec: DeleteLowerSpec): IRDeleteQuery {
 }
 
 /**
+ * A read's subject, a query context resolved. One that is not set throws `UnresolvedContextError`:
+ * without a subject the read matches any instance.
+ */
+const resolvedSubject = (subject: unknown): unknown =>
+  isLinkedInstance(subject, PendingQueryContext) ? {id: resolveContextId(subject.contextName, true)!} : subject;
+
+/** The same for `.forAll([…])`: a context that is not set would leave a gap among the ids. */
+const resolvedSubjects = (subjects: unknown[] | undefined): unknown[] | undefined => subjects?.map(resolvedSubject);
+
+/**
  * Lower an ask to its canonical IR.
  *
  * The shaped case reuses the select pipeline to build the pattern — one
@@ -217,10 +227,7 @@ function lowerAsk(input: RawAskInput): IRAskQuery {
   const subject = input.subject;
   if (!input.shape) {
     // Shapeless: no rdf:type constraint, so no shape scan and no property refs.
-    const id =
-      isLinkedInstance(subject, PendingQueryContext)
-        ? resolveContextId(subject.contextName, true)!
-        : (subject as {id?: string} | undefined)?.id;
+    const id = (resolvedSubject(subject) as {id?: string} | undefined)?.id;
     return attachCatalog<IRAskQuery>({
       kind: 'ask',
       patterns: [],
@@ -231,8 +238,8 @@ function lowerAsk(input: RawAskInput): IRAskQuery {
   const selected = buildSelectQuery({
     entries: [],
     shape: input.shape,
-    subject,
-    subjects: input.subjects,
+    subject: resolvedSubject(subject),
+    subjects: resolvedSubjects(input.subjects),
     where: input.where,
     minusEntries: input.minusEntries,
   });
@@ -290,15 +297,12 @@ function lowerCount(input: RawCountInput): IRCountQuery {
   // straight to a store. Resolve it here, which throws `UnresolvedContextError` when
   // the context is unset — the same "not ready" a where-clause reference raises, and
   // never a plausible number.
-  const subject =
-    isLinkedInstance(input.subject, PendingQueryContext)
-      ? {id: resolveContextId(input.subject.contextName, true)!}
-      : input.subject;
+  const subject = resolvedSubject(input.subject);
   const selected = buildSelectQuery({
     entries: [],
     shape: input.shape,
     subject,
-    subjects: input.subjects,
+    subjects: resolvedSubjects(input.subjects),
     where: input.where,
     minusEntries: input.minusEntries,
   });
@@ -349,6 +353,14 @@ export function lower(
   switch (query.__queryKind) {
     case 'select': {
       const input = query.toRawInput();
+      // Without its subject the pattern would match any instance (see `lowerCount`).
+      if (input.nullSubject) {
+        throw new Error(
+          'Cannot lower a select query with no subject (`.for(null)`). It resolves to `null` without ' +
+          'querying — execute it through `exec()`, or answer it with `answerForNobody` in a store.',
+        );
+      }
+      input.subject = resolvedSubject(input.subject);
       const ir = buildSelectQuery(input);
       // `.from()` is not part of the pattern pipeline: it rides on the IR untouched. Without it, a
       // shape that declares a default read set (`static defaultReadGraphs`) reads that.

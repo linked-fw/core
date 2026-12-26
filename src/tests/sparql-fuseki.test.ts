@@ -1116,7 +1116,7 @@ describeFuseki('Fuseki SELECT — inline where', () => {
 // These fixtures previously produced invalid SPARQL. Phase 13 fixed them:
 // - whereEvery: now uses NOT EXISTS with proper parenthesization
 // - whereSequences: now uses EXISTS for .some() quantifier
-// - countEquals: now uses HAVING for aggregate comparisons
+// - countEquals: compares a count of its own
 // =========================================================================
 
 describeFuseki('Fuseki SELECT — quantifiers and aggregates', () => {
@@ -1164,10 +1164,20 @@ describeFuseki('Fuseki SELECT — quantifiers and aggregates', () => {
     expect(findRowById(rows, 'p4')).toBeUndefined();
   });
 
-  test('countEquals — HAVING with aggregate', async () => {
+  // Run in process too: several-values-and-quantifiers.test.ts.
+  test.each([
+    ['some member with more than one', (p: any) => p.friends.some((f: any) => f.friends.size().gt(1)), ['p1']],
+    ['some member with none', (p: any) => p.friends.some((f: any) => f.friends.size().equals(0)), ['p1', 'p2']],
+    ['every member with none', (p: any) => p.friends.every((f: any) => f.friends.size().equals(0)), ['p2', 'p3', 'p4']],
+    ['no member with one or more', (p: any) => p.friends.none((f: any) => f.friends.size().gte(1)), ['p2', 'p3', 'p4']],
+  ] as [string, (p: any) => any, string[]][])('a count inside a quantifier: %s', async (_name, where, expected) => {
+    const rows = (await new FusekiStore(FUSEKI_BASE_URL, DATASET_NAME).readQuery(Person.select().where(where))) as ResultRow[];
+    expect(rows.map((row) => row.id.replace(ENT, '')).sort()).toEqual(expected);
+  });
+
+  test('countEquals — a condition on a count', async () => {
 
     const {sparql, ir, results} = await runSelect('countEquals');
-    expect(sparql).toContain('HAVING');
     expect(sparql).toContain('COUNT');
 
     const mapped = mapSparqlSelectResult(results, ir);
@@ -1234,8 +1244,9 @@ describeFuseki('Fuseki SELECT — aggregation', () => {
     const rows = mapped as ResultRow[];
 
     // SPARQL: SELECT ?a0 (COUNT(?a1_friends) AS ?a1_agg) ... GROUP BY ?a0
-    // INNER JOIN on friends — only p1 and p2 have friends
-    expect(rows.length).toBe(2);
+    // friends is optional: p3 and p4 have none and count 0.
+    expect(rows.length).toBe(4);
+    expect(findCountValue(findRowById(rows, 'p3')!)).toBe(0);
 
     // p1→friends [p2, p3]. p2 has friends [p3, p4] → count = 2. p3 has none.
     const p1 = findRowById(rows, 'p1');
@@ -1255,16 +1266,15 @@ describeFuseki('Fuseki SELECT — aggregation', () => {
     expect(Array.isArray(mapped)).toBe(true);
     const rows = mapped as ResultRow[];
 
-    // Same SPARQL as countNestedFriends
-    expect(rows.length).toBe(2);
+    // One count per friend, as the result type says; p3 and p4 have no friends.
+    expect(rows.length).toBe(4);
 
     const p1 = findRowById(rows, 'p1');
-    expect(p1).toBeDefined();
-    expect(findCountValue(p1!)).toBe(2);
-
-    const p2 = findRowById(rows, 'p2');
-    expect(p2).toBeDefined();
-    expect(findCountValue(p2!)).toBe(0);
+    const p1Friends = p1!.friends as ResultRow[];
+    expect(p1Friends).toHaveLength(2);
+    expect(findRowById(p1Friends, 'p2')!.numFriends).toBe(2);
+    expect(findRowById(p1Friends, 'p3')!.numFriends).toBe(0);
+    expect(findRowById(rows, 'p3')!.friends).toEqual([]);
   });
 
   test('customResultNumFriends — {numFriends: friends.size()}', async () => {

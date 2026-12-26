@@ -32,7 +32,7 @@ import type {QueryFeature} from '../queries/queryFeatures.js';
 import {lower} from '../queries/lower.js';
 import {unsupportedGraphQuery} from '../queries/graphQuery.js';
 import {txIdOf} from '../queries/transactionQuery.js';
-import {readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
 import {graphs} from '../ontologies/graphs.js';
 import {rdf} from '../ontologies/rdf.js';
 import {findPropertyShapeById, getPropertyShapes, matchedShapeOf, propertyLabelOf} from '../shapes/nodeShapeData.js';
@@ -231,6 +231,8 @@ export class InMemoryDataset implements IDataset {
 
   /** Answer a select, count or ask; a triples or terms read is refused (not in `supports`). */
   async readQuery<Q extends ReadQuery>(query: Q): Promise<ReadResult<Q>> {
+    const nobody = answerForNobody(query);
+    if (nobody) return nobody.answer as ReadResult<Q>;
     const kind = readKindOf(query);
     if (kind === 'ask') return (await this.ask(query as AskQuery)) as ReadResult<Q>;
     if (kind === 'select' || kind === 'count') {
@@ -383,6 +385,10 @@ export class InMemoryDataset implements IDataset {
         return expr.operator === 'and'
           ? expr.expressions.every((e) => this.truthy(this.evaluate(data, subject, alias, e)))
           : expr.expressions.some((e) => this.truthy(this.evaluate(data, subject, alias, e)));
+      case 'exists_expr':
+        // The negation of a path with several values: a condition on this node itself.
+        if (expr.member !== alias || !expr.filter) throw new InMemoryQueryRefusal('a exists_expr condition');
+        return this.evaluate(data, subject, alias, expr.filter);
       case 'not_expr':
         return !this.truthy(this.evaluate(data, subject, alias, expr.expression));
       default:

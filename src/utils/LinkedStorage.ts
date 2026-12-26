@@ -21,13 +21,15 @@ import {
   resolveGraphQuery,
   resolveRead,
 } from '../queries/queryDispatch.js';
-import {readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
 import {ALL_QUERY_FEATURES, type QueryFeature} from '../queries/queryFeatures.js';
 import {queryExtensionNames} from '../extensions/queryExtensions.js';
 import {
   catalogOf,
   getActiveShapeCatalog,
+  getNodeShape,
   getShapeClass,
+  getSuperShapes,
   getShapesForTargetClass,
   outsideShapeCatalog,
   withShapeCatalog,
@@ -252,8 +254,16 @@ export abstract class LinkedStorage {
     return routingState.shapeToDataset;
   }
 
-  /** Resolve the IDataset for a given shape class. Walks the prototype chain. */
+  /**
+   * Resolve the IDataset for a given shape class. Walks the prototype chain; for a shape that is
+   * data only (a catalog's), what it extends.
+   */
   static getDatasetForShapeClass(shapeClass?: Function | null): IDataset | undefined {
+    const uri = shapeUriOf(shapeClass);
+    if (uri && !getShapeClass(uri)) {
+      const pinned = this.findPinForShapeData(uri);
+      if (pinned) return pinned;
+    }
     let current: Function | null = shapeClass ?? null;
     while (typeof current === 'function') {
       const dataset = routingState.shapeToDataset.get(current);
@@ -266,7 +276,7 @@ export abstract class LinkedStorage {
     }
     // Only once the identity walk has failed. `static shape` is inherited, so running
     // this at every level of the chain repeated the same scan for the same IRI.
-    return this.findPinByShapeUri(shapeClass) ?? routingState.defaultDataset;
+    return this.findPinByShapeUri(uri) ?? routingState.defaultDataset;
   }
 
   /**
@@ -290,13 +300,28 @@ export abstract class LinkedStorage {
    * one source of truth, over a map holding a few dozen entries, on a path only
    * reached after an identity lookup has already failed.
    */
-  private static findPinByShapeUri(shapeClass?: Function | null): IDataset | undefined {
-    const uri = shapeUriOf(shapeClass);
+  private static findPinByShapeUri(uri?: string): IDataset | undefined {
     if (!uri) return undefined;
     for (const [pinned, dataset] of routingState.shapeToDataset) {
       if (shapeUriOf(pinned) === uri) {
         return dataset;
       }
+    }
+    return undefined;
+  }
+
+  /**
+   * The pin of a shape without a class: its own IRI's, else that of the nearest shape it extends.
+   * A shape in a catalog is the registered shape of the same IRI, in another version.
+   */
+  private static findPinForShapeData(uri: string): IDataset | undefined {
+    const shape = getNodeShape(uri);
+    const supers = shape ? getSuperShapes(shape) : [];
+    // A parent the catalog does not hold ends the walk, but its IRI is known.
+    const beyond = (supers[supers.length - 1] ?? shape)?.extends?.id;
+    for (const id of [uri, ...supers.map((s) => s.id), beyond]) {
+      const pinned = this.findPinByShapeUri(id);
+      if (pinned) return pinned;
     }
     return undefined;
   }
@@ -326,16 +351,12 @@ export abstract class LinkedStorage {
     if (typeof shape === 'function') {
       return this.getDatasetForShapeClass(shape);
     }
-    if (typeof shape === 'string') {
-      const shapeClass = getShapeClass(shape);
-      return this.getDatasetForShapeClass(shapeClass);
-    }
     // NodeShapeData (the closed query's `shape` accessor) — resolve via its IRI.
-    if (typeof shape === 'object' && 'id' in shape) {
-      const shapeClass = getShapeClass((shape as {id: string}).id);
-      return this.getDatasetForShapeClass(shapeClass);
-    }
-    return routingState.defaultDataset;
+    const id = typeof shape === 'string' ? shape : shape.id;
+    const shapeClass = getShapeClass(id);
+    return shapeClass || !id
+      ? this.getDatasetForShapeClass(shapeClass)
+      : this.findPinForShapeData(id) ?? routingState.defaultDataset;
   }
 
   /**
@@ -449,6 +470,8 @@ export abstract class LinkedStorage {
     } catch (err) {
       return Promise.reject(err);
     }
+    const nobody = answerForNobody(query);
+    if (nobody) return Promise.resolve(nobody.answer as ReadResult<Q>);
     switch (kind) {
       case 'select':
       case 'count':

@@ -9,6 +9,9 @@ import {
   type SelectAllQueryResponse,
   type QueryComponentLike,
   processWhereClause,
+  processWhereClauses,
+  refuseInlineFilter,
+  SetSize,
   evaluateSortCallback,
 } from './SelectQuery.js';
 import type {SortByPath, WherePath} from './SelectQuery.js';
@@ -34,7 +37,8 @@ import type {NodeReferenceValue} from './QueryFactory.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {FieldSet, type FieldSetFieldJSON, type FieldSetEntry} from './FieldSet.js';
 import {PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON, type ContextRefJSON} from './ContextRef.js';
+import {encodeContextRef, isContextRefJSON, resolvedId, targetRef, type ContextRefJSON} from './ContextRef.js';
+import {checkPageCount} from './pageCount.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {
   serializeWherePath,
@@ -103,7 +107,8 @@ interface QueryBuilderInit<S extends Shape, R> {
   /** The catalog the builder resolves in; absent = captured from the active one. */
   catalog?: ShapeCatalog;
   selectFn?: QueryBuildFn<S, R>;
-  whereFn?: WhereClause<S>;
+  /** Every `.where()` called, in order; all must hold (with `_where`). */
+  whereFns?: readonly WhereClause<S>[];
   sortByFn?: QueryBuildFn<S, any>;
   sortDirection?: 'ASC' | 'DESC';
   limit?: number;
@@ -143,7 +148,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
 {
   private readonly _shape: ShapeConstructor<S>;
   private readonly _selectFn?: QueryBuildFn<S, R>;
-  private readonly _whereFn?: WhereClause<S>;
+  private readonly _whereFns?: readonly WhereClause<S>[];
   private readonly _sortByFn?: QueryBuildFn<S, any>;
   private readonly _sortDirection?: 'ASC' | 'DESC';
   private readonly _limit?: number;
@@ -168,7 +173,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     this._shape = init.shape;
     this._catalog = 'catalog' in init ? init.catalog : captureCatalog(init.shape);
     this._selectFn = init.selectFn;
-    this._whereFn = init.whereFn;
+    this._whereFns = init.whereFns;
     this._sortByFn = init.sortByFn;
     this._sortDirection = init.sortDirection;
     this._limit = init.limit;
@@ -193,7 +198,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     return new SelectBuilder<S, NR, NResult>({
       shape: this._shape,
       selectFn: this._selectFn as any,
-      whereFn: this._whereFn,
+      whereFns: this._whereFns,
       sortByFn: this._sortByFn,
       sortDirection: this._sortDirection,
       limit: this._limit,
@@ -275,9 +280,15 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     return this.clone({selectFn, selectAllLabels: propertyLabels});
   }
 
-  /** Add a where clause. */
-  where(fn: WhereClause<S>): SelectBuilder<S, R, Result> {
-    return this.clone({whereFn: fn});
+  /** Keep only the instances a condition holds for. Several calls must all hold (AND); `undefined` adds none. */
+  where(fn: WhereClause<S> | undefined): SelectBuilder<S, R, Result> {
+    if (fn === undefined) return this;
+    return this.clone({whereFns: [...(this._whereFns ?? []), fn]});
+  }
+
+  /** The whole filter: the one restored from JSON and every `.where()` since. */
+  private _wherePath(): WherePath | undefined {
+    return processWhereClauses(this._where, this._whereFns, this._shape);
   }
 
   /**
@@ -339,12 +350,12 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
    * "Sorting, limiting, one".
    */
   limit(n: number): SelectBuilder<S, R, Result> {
-    return this.clone({limit: n});
+    return this.clone({limit: checkPageCount('limit', n)});
   }
 
   /** Skip the first `n` instances (root subjects), in the select's order; see `limit`. */
   offset(n: number): SelectBuilder<S, R, Result> {
-    return this.clone({offset: n});
+    return this.clone({offset: checkPageCount('offset', n)});
   }
 
   /** Target a single entity by ID. Implies singleResult; unwraps array Result type. */
@@ -359,8 +370,13 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
       // This commonly happens when getQueryContext() returns null before the user is authenticated.
       return this.clone({subject: undefined, subjects: undefined, singleResult: true, _nullSubject: true, _pendingContextName: undefined}) as any;
     }
-    const subject: NodeReferenceValue = typeof id === 'string' ? {id: resolveUriOrThrow(id)} : id;
-    return this.clone({subject, subjects: undefined, singleResult: true, _pendingContextName: undefined}) as any;
+    const subject: NodeReferenceValue = typeof id === 'string' ? {id: resolveUriOrThrow(id)} : targetRef(id);
+    return this.clone({subject, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: undefined}) as any;
+  }
+
+  /** Whether the query is `.for(null)` (`answerForNobody`). */
+  _readsNobody(): boolean {
+    return !!this._nullSubject;
   }
 
   /**
@@ -374,10 +390,10 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
   /** Target multiple entities by ID, or all if no ids given. */
   forAll(ids?: (string | NodeReferenceValue)[]): SelectBuilder<S, R, Result> {
     if (!ids) {
-      return this.clone({subject: undefined, subjects: undefined, singleResult: false, _pendingContextName: undefined});
+      return this.clone({subject: undefined, subjects: undefined, singleResult: false, _nullSubject: false, _pendingContextName: undefined});
     }
-    const subjects = ids.map((id) => typeof id === 'string' ? {id: resolveUriOrThrow(id)} : id);
-    return this.clone({subject: undefined, subjects, singleResult: false, _pendingContextName: undefined});
+    const subjects = ids.map((id) => typeof id === 'string' ? {id: resolveUriOrThrow(id)} : targetRef(id));
+    return this.clone({subject: undefined, subjects, singleResult: false, _nullSubject: false, _pendingContextName: undefined});
   }
 
   /**
@@ -448,7 +464,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (catalog !== getActiveShapeCatalog()) {
       return withShapeCatalog(catalog, () => this.whereExpression());
     }
-    const where = this._whereFn ? processWhereClause(this._whereFn, this._shape) : this._where;
+    const where = this._wherePath();
     if (!where) return [];
     if ('expressionNode' in where) return [where.expressionNode.ir];
     const trees: IRExpression[] = [];
@@ -652,12 +668,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
           'hold. Compare them in its `.where(…)` instead.',
       );
     }
-    let where: WherePath | undefined;
-    if (this._whereFn) {
-      where = processWhereClause(this._whereFn, this._shape);
-    } else if (this._where) {
-      where = this._where;
-    }
+    const where = this._wherePath();
 
     let minusEntries: RawMinusEntry[] | undefined;
     if (this._minusEntries && this._minusEntries.length > 0) {
@@ -797,17 +808,17 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
       if (entry.whereFn) {
         const result = inScopeOf(proxy, () => (entry.whereFn as Function)(proxy));
 
-        if (Array.isArray(result)) {
-          const propertyPaths = result.map((item: any) => {
-            const segments = FieldSet.collectPropertySegments(item);
-            return segments.map((seg): PropertyPathSegment => ({propertyShapeId: seg.id}));
-          });
-          return {propertyPaths};
-        }
+        const pathOf = (item: any): PropertyPathSegment[] => {
+          refuseInlineFilter(item, 'minus()');
+          if (isLinkedInstance(item, SetSize)) {
+            throw new Error('minus() leaves out subjects that have a path; it cannot test a `.size()`. Use `.where((p) => p.friends.size().lte(2))`.');
+          }
+          return FieldSet.collectPropertySegments(item).map((seg) => ({propertyShapeId: seg.id}));
+        };
+        if (Array.isArray(result)) return {propertyPaths: result.map(pathOf)};
 
         if (result && typeof result === 'object' && 'property' in result && 'subject' in result) {
-          const segments = FieldSet.collectPropertySegments(result);
-          return {propertyPaths: [segments.map((seg): PropertyPathSegment => ({propertyShapeId: seg.id}))]};
+          return {propertyPaths: [pathOf(result)]};
         }
 
         // WHERE-based exclusion
@@ -869,24 +880,24 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
       json.subject = (this._subject as NodeReferenceValue).id;
     }
     if (this._subjects && this._subjects.length > 0) {
-      json.subjects = this._subjects.map((s) => s.id);
+      json.subjects = this._subjects.map(resolvedId);
     }
     if (this._singleResult) {
       json.one = true;
     }
 
-    if (this._whereFn) {
-      json.where = serializeWherePath(processWhereClause(this._whereFn, this._shape), this._shape.shape);
-    } else if (this._where) {
-      json.where = serializeWherePath(this._where, this._shape.shape);
+    const where = this._wherePath();
+    if (where) {
+      json.where = serializeWherePath(where, this._shape.shape);
     }
 
     if (this._sortByFn) {
       json.sortBy = serializeSortByPath(
         evaluateSortCallback(this._shape, this._sortByFn as unknown as (p: any) => any, this._sortDirection || 'ASC'),
+        this._shape.shape,
       );
     } else if (this._sortBy) {
-      json.sortBy = serializeSortByPath(this._sortBy);
+      json.sortBy = serializeSortByPath(this._sortBy, this._shape.shape);
     }
 
     if (this._minusEntries && this._minusEntries.length > 0) {
@@ -1034,12 +1045,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     const fs = this._fieldsWithPreloads();
     const entries = fs ? fs.entries : [];
 
-    let where: WherePath | undefined;
-    if (this._whereFn) {
-      where = processWhereClause(this._whereFn, this._shape);
-    } else if (this._where) {
-      where = this._where;
-    }
+    const where = this._wherePath();
 
     let sortBy: SortByPath | undefined;
     if (this._sortByFn) {
@@ -1068,11 +1074,12 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
         ),
     };
 
+    if (this._nullSubject) input.nullSubject = true;
     if (where) {
       input.where = where;
     }
     if (this._subjects && this._subjects.length > 0) {
-      input.subjects = this._subjects;
+      input.subjects = this._subjects.map((s) => ({id: resolvedId(s)}));
     }
     if (this._graphs) {
       input.graphs = this._graphs;
@@ -1127,14 +1134,8 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     target: IDataset | undefined,
     swallowUnresolvedContext: boolean,
   ): Promise<unknown> {
-    if (this._nullSubject) {
-      // .for(null/undefined) was called — return null instead of executing a broken query.
-      return null;
-    }
-    if (this._pendingContextName && !this._subject?.id) {
-      // Pending context hasn't resolved yet — return null rather than querying without a subject.
-      return null;
-    }
+    // A context that is not set yet is "nobody" for the app that runs the query only; a store refuses it.
+    if (this._readsNobody() || this.hasPendingContext()) return null;
     // Dispatch the live (closed) query; the dataset decides whether to lower it.
     // `async` ensures a missing global dispatch surfaces as a rejected promise, not a sync throw.
     const dispatch = target ?? getQueryDispatch();

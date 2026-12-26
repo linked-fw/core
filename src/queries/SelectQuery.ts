@@ -14,9 +14,9 @@ import {NodeReferenceValue,type Prettify,type ShapeReferenceValue} from './Query
 import {xsd} from '../ontologies/xsd.js';
 import type {IRSelectQuery} from './IntermediateRepresentation.js';
 import type {QueryFeature} from './queryFeatures.js';
-import {closeCondition, closeExpression, currentParameter, inScopeOf, SCOPE_ROOT, shiftOuterPaths, traceFrom, writtenHere} from './queryScopes.js';
+import {closeCondition, closeExpression, currentParameter, inScopeOf, rootOfPath, SCOPE_ROOT, shiftOuterPaths, traceFrom, writtenHere} from './queryScopes.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
-import {FieldSet} from './FieldSet.js';
+import {contextNameOf, FieldSet} from './FieldSet.js';
 import {PropertyPath} from './PropertyPath.js';
 import type {QueryBuilder, QueryBuilderJSON} from './QueryBuilder.js';
 import {AggregateExpression, ExpressionNode, type ValueExpression, ExistsCondition, isExpressionNode, isExistsCondition, tracedPropertyExpression, tracedAliasExpression} from '../expressions/ExpressionNode.js';
@@ -893,6 +893,51 @@ export const processWhereClause = (
   }
 };
 
+/**
+ * A builder's whole filter: the condition it was restored with (from JSON) and every `.where()`
+ * added since, all of which must hold. Undefined when it has none.
+ */
+export const processWhereClauses = (
+  restored: WherePath | undefined,
+  clauses: readonly WhereClause<any>[] | undefined,
+  shape: ShapeConstructor<any>,
+): WherePath | undefined =>
+  (clauses ?? []).reduce<WherePath | undefined>((all, clause) => {
+    const next = processWhereClause(clause, shape);
+    if (!all) return next;
+    const condition = bothHold(conditionOf(all), conditionOf(next));
+    return isExistsCondition(condition) ? {existsCondition: condition} : {expressionNode: condition};
+  }, restored);
+
+/**
+ * A condition on a member, as the callback that answers it: a condition built beforehand in the
+ * callback around it (`const c = p.name.equals('x'); p.friends.some(c)`) reads that one's node.
+ */
+const inCallback = <C>(condition: C): C =>
+  isExpressionNode(condition) || isExistsCondition(condition) ? ((() => condition) as C) : condition;
+
+const conditionOf = (where: WherePath): ExpressionNode | ExistsCondition =>
+  'existsCondition' in where ? where.existsCondition : where.expressionNode;
+
+/** `a AND b`. A quantifier takes an expression as a chained condition, not the other way round. */
+const bothHold = (a: ExpressionNode | ExistsCondition, b: ExpressionNode | ExistsCondition): ExpressionNode | ExistsCondition =>
+  isExistsCondition(a) ? a.and(b) : isExistsCondition(b) ? b.and(a) : a.and(b);
+
+/**
+ * Refuse a path with an inline filter (`p.friends.where(…).name`) where only the bare path can be
+ * written: a condition, a computed value, a `minus` path. Dropping the filter would read every
+ * member.
+ */
+export function refuseInlineFilter(path: QueryBuilderObject, use: string): void {
+  const filter = FieldSet.inlineFilterOf(path);
+  if (!filter) return;
+  const label = FieldSet.segmentsFromStart(path)[filter.index]?.label;
+  throw new Error(
+    `The inline filter on "${label}" cannot be used in ${use}: it filters selected fields only. ` +
+      `State the filter as a condition, such as \`p.${label}.some((m) => …)\` on a relation.`,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Expression method proxy for QueryPrimitive
 // ---------------------------------------------------------------------------
@@ -916,16 +961,25 @@ const EXPRESSION_METHODS = new Set([
  * property path segments and creating a property expression reference.
  * This is the bridge between the query proxy world and the expression IR world.
  */
-function toExpressionNode(qbo: QueryBuilderObject): ExpressionNode {
+export function toExpressionNode(qbo: QueryBuilderObject): ExpressionNode {
+  // `.size()` is the count of its path, never the path itself.
+  if (isLinkedInstance(qbo, SetSize)) return qbo.countExpression();
+  refuseInlineFilter(qbo, 'a condition or a computed value');
   // Check if this is a query context reference. We carry the context *name*
   // (not the resolved id): it serializes as `{@ctx}` and is resolved by `lower()`.
-  const contextName = findContextName(qbo);
-  if (contextName) {
-    const segments = FieldSet.collectPropertySegments(qbo);
+  const contextName = contextNameOf(qbo);
+  if (contextName !== undefined) {
+    const segments = FieldSet.segmentsFromStart(qbo);
+    if (segments.length > 1) {
+      const path = segments.map((s) => s.label).join('.');
+      throw new Error(
+        `\`getQueryContext('${contextName}').${path}\` is a path of ${segments.length} steps, and a query can read ` +
+          "a query context's own properties only. Set a context of its own for the node in between.",
+      );
+    }
     if (segments.length > 0) {
       // Context property access (e.g. getQueryContext('user').name) → context_property_expr
-      const lastSegment = segments[segments.length - 1].id;
-      const ir = {kind: 'context_property_expr' as const, contextName, property: lastSegment};
+      const ir = {kind: 'context_property_expr' as const, contextName, property: segments[0].id};
       return new ExpressionNode(ir);
     }
     // Context root reference (e.g. getQueryContext('user')) → reference_expr
@@ -938,6 +992,11 @@ function toExpressionNode(qbo: QueryBuilderObject): ExpressionNode {
   // No segments: the root itself (the entity).
   return segmentIds.length === 0 ? tracedAliasExpression(segmentIds) : tracedPropertyExpression(segmentIds);
 }
+
+/** An operand of an expression method: a query path as the expression it reads (also in the list of `oneOf`), any other value as it is. */
+const operand = (value: any): any =>
+  Array.isArray(value) ? value.map(operand)
+    : isLinkedInstance(value, QueryBuilderObject) ? toExpressionNode(value) : value;
 
 /** `node = value` for a relation (single- or multi-valued) or the subject itself. */
 function nodeEquals(
@@ -956,19 +1015,7 @@ function nodeEquals(
   if (!otherValue?.id) {
     throw Error(`Invalid value for .equals(). ${JSON.stringify(otherValue)}`);
   }
-  return self.eq(otherValue as any);
-}
-
-/** Walk up the QueryBuilderObject chain to find a query context *name* (for `{@ctx}`). */
-function findContextName(qbo: QueryBuilderObject): string | undefined {
-  let current: QueryBuilderObject | undefined = qbo;
-  while (current) {
-    if (isLinkedInstance(current, QueryShape) && (current.originalValue as any)?.__queryContextName) {
-      return (current.originalValue as any).__queryContextName;
-    }
-    current = current.subject as QueryBuilderObject | undefined;
-  }
-  return undefined;
+  return self.eq(operand(otherValue));
 }
 
 /**
@@ -987,7 +1034,7 @@ class InlineWhereProxy extends QueryBuilderObject {
   equals(otherValue: any): ExpressionNode {
     // Empty traversal = "the current alias" — resolved by lowering
     // against the property's own alias scope
-    return toExpressionNode(this).eq(otherValue);
+    return toExpressionNode(this).eq(operand(otherValue));
   }
 }
 brandLinkedClass(InlineWhereProxy, '@_linked/core', 'InlineWhereProxy');
@@ -1001,7 +1048,7 @@ function wrapWithExpressionProxy<T>(qp: QueryPrimitive<T>, extension?: Extension
   return new Proxy(qp, {
     get(target, key, receiver) {
       if (typeof key === 'string' && (EXPRESSION_METHODS.has(key) || isExtensionMethod(extension, key))) {
-        const segments = FieldSet.collectPropertySegments(target);
+        const segments = FieldSet.segmentsFromStart(target);
         // Only intercept if we have valid property segments to trace
         if (segments.length > 0) {
           // Use toExpressionNode so a context property as the *self* of an
@@ -1013,11 +1060,7 @@ function wrapWithExpressionProxy<T>(qp: QueryPrimitive<T>, extension?: Extension
             if (key === 'matches' && isLinkedInstance(args[0], QueryBuilderObject)) {
               return sharing(target, sharedNameFrom(args[0] as QueryBuilderObject));
             }
-            // Convert QueryBuilderObject arguments to ExpressionNode
-            const convertedArgs = args.map((arg) =>
-              isLinkedInstance(arg, QueryBuilderObject) ? (toExpressionNode(arg) ?? arg) : arg,
-            );
-            return (baseNode as any)[key](...convertedArgs);
+            return (baseNode as any)[key](...args.map(operand));
           };
         }
       }
@@ -1096,19 +1139,9 @@ function sortKeyOf(nodeShape: NodeShapeData, item: unknown): SortKey {
     throw new Error(AGGREGATE_SORT_REFUSAL);
   }
   if (isLinkedInstance(item, QueryBuilderObject)) {
-    const segments = FieldSet.collectPropertySegments(item);
-    const key: Extract<SortKey, {path: PropertyPath}> = {path: new PropertyPath(nodeShape, segments)};
-    // The inline filter of a segment (`p.friends.where(…).hobby`), found walking leaf to root.
-    // A path holds one at most: `where()` refuses a second.
-    let current: QueryBuilderObject | undefined = item;
-    for (let distance = 0; current; distance++, current = current.subject as QueryBuilderObject | undefined) {
-      if (current.wherePath) {
-        key.where = current.wherePath;
-        key.whereIndex = segments.length - 1 - distance;
-        break;
-      }
-    }
-    return key;
+    const path = new PropertyPath(nodeShape, FieldSet.collectPropertySegments(item));
+    const filter = FieldSet.inlineFilterOf(item);
+    return filter ? {path, where: filter.where, whereIndex: filter.index} : {path};
   }
   if (isExpressionNode(item)) {
     if (containsAggregate(item.ir)) throw new Error(AGGREGATE_SORT_REFUSAL);
@@ -1138,7 +1171,9 @@ function memberShapeClass(set: QueryShapeSet<any>): ShapeConstructor | undefined
 
 /**
  * A quantifier over a set's members, read as the set's member shape (its cast, if any:
- * `p.pets.as(Dog).some(…)`). A function, not a member, so it reserves no name on the query proxies.
+ * `p.pets.as(Dog).some(…)`). A filter on the set (`p.friends.where(A).some(B)`) is part of what a
+ * member must satisfy: `some` is A and B, `every` "none is A and not B", `none` "none is A and B".
+ * A function, not a member, so it reserves no name on the query proxies.
  */
 function quantified(set: QueryShapeSet<any>, predicate: ExpressionNode | ExistsCondition, negated: boolean): ExistsCondition {
   const segmentIds = traceFrom(FieldSet.collectPropertySegments(set).map((s) => s.id), set);
@@ -1162,7 +1197,7 @@ function quantified(set: QueryShapeSet<any>, predicate: ExpressionNode | ExistsC
         ? memberShapeClass(filtered)?.shape?.id
         : (filtered.getOriginalValue() as Shape | undefined)?.nodeShape?.id;
     }
-    condition = bothConditions(conditionOf(filtered.wherePath), condition);
+    condition = bothHold(conditionOf(filtered.wherePath), condition);
   }
   writtenHere(path);
   return new ExistsCondition(path, condition, negated, [], memberShapeId);
@@ -1220,18 +1255,6 @@ export function matchSet<S extends Shape>(
     QueryShape<Shape, null, ''>,
     `match(${string})`
   >;
-}
-
-const conditionOf = (where: WherePath): ExpressionNode | ExistsCondition =>
-  'existsCondition' in where ? where.existsCondition : where.expressionNode;
-
-/** `a and b`. An expression holds no quantifier, so a quantifier among them leads. */
-function bothConditions(
-  a: ExpressionNode | ExistsCondition,
-  b: ExpressionNode | ExistsCondition,
-): ExpressionNode | ExistsCondition {
-  if (isLinkedInstance(a, ExistsCondition)) return a.and(b);
-  return isLinkedInstance(b, ExistsCondition) ? b.and(a) : a.and(b);
 }
 
 /**
@@ -1482,10 +1505,11 @@ export class QueryShapeSet<
         'You cannot call where() from within a where() clause. Consider using some() or every() instead',
       );
     }
-    this.wherePath = processWhereClause(validation, memberShapeClassOrBase(this));
-    //return this.proxy because after Shape.friends.where() we can call other methods of Shape.friends
-    //and for that we need the proxy
-    return this.proxy;
+    // A set of its own: the callback may hold on to this one (`({friends}) => …`) and use it unfiltered.
+    const filtered = QueryShapeSet.create(this.originalValue, this.property, this.subject as any);
+    filtered.sharedAs = this.sharedAs;
+    filtered.wherePath = processWhereClause(inCallback(validation), memberShapeClassOrBase(this));
+    return filtered as this;
   }
 
   select<QF = unknown>(
@@ -1535,9 +1559,10 @@ export class QueryShapeSet<
     return quantified(this, this.buildPredicateExpression(validation), true);
   }
 
-  private buildPredicateExpression(validation: WhereClause<S> | undefined): ExpressionNode | ExistsCondition {
+  private buildPredicateExpression(condition: WhereClause<S> | undefined): ExpressionNode | ExistsCondition {
     // "It has a member": the member is there.
-    if (validation === undefined) return tracedAliasExpression([]).isDefined();
+    if (condition === undefined) return tracedAliasExpression([]).isDefined();
+    const validation = inCallback(condition);
     if (validation instanceof Function) {
       const proxy = createProxiedPathBuilder(memberShapeClassOrBase(this)) as any;
       return inScopeOf(proxy, () => {
@@ -1663,10 +1688,15 @@ export class QueryShape<
     //if the shape is not the same as the original value, then we need to create a new query shape
     if (!nodeShapeEquals(shape.shape, this.originalValue.nodeShape)) {
       const newOriginal = createShapeTarget(shape as any, this.originalValue.id);
+      // A cast query context is still that context.
+      const {__queryContextName, __queryContextId} = this.originalValue as any;
+      if (__queryContextName !== undefined) Object.assign(newOriginal, {__queryContextName, __queryContextId});
       const cast = QueryShape.create(newOriginal, this.property, this.subject as any);
       // An inline filter before the cast (`p.bestFriend.where(…).as(Employee)`) stays on the segment.
       cast.wherePath = this.wherePath;
       cast.sharedAs = this.sharedAs;
+      // A cast root starts the same paths as the root it was cast from.
+      if (!this.subject) (cast as {[SCOPE_ROOT]?: object})[SCOPE_ROOT] = rootOfPath(this);
       return cast;
     }
     return this as any as QShape<InstanceType<ShapeClass>, Source, Property>;
@@ -1740,14 +1770,10 @@ export class QueryShape<
   }
 
   oneOf(values: (NodeReferenceValue | QShape<any>)[]): ExpressionNode {
-    return toExpressionNode(this).oneOf(
-      values.map((v) => (isLinkedInstance(v, QueryBuilderObject) ? toExpressionNode(v) : v)) as any,
-    );
+    return toExpressionNode(this).oneOf(values.map(operand));
   }
   notOneOf(values: (NodeReferenceValue | QShape<any>)[]): ExpressionNode {
-    return toExpressionNode(this).notOneOf(
-      values.map((v) => (isLinkedInstance(v, QueryBuilderObject) ? toExpressionNode(v) : v)) as any,
-    );
+    return toExpressionNode(this).notOneOf(values.map(operand));
   }
 
   select<QF = unknown>(
@@ -1828,21 +1854,14 @@ export class QueryPrimitive<
 
   equals(otherValue: ComparisonValue): ExpressionNode {
     const self = toExpressionNode(this);
-    const arg = isLinkedInstance(otherValue, QueryBuilderObject)
-      ? toExpressionNode(otherValue)
-      : otherValue;
-    return self.eq(arg as any);
+    return self.eq(operand(otherValue));
   }
 
   oneOf(values: ComparisonValue[]): ExpressionNode {
-    return toExpressionNode(this).oneOf(
-      values.map((v) => (isLinkedInstance(v, QueryBuilderObject) ? toExpressionNode(v) : v)) as any,
-    );
+    return toExpressionNode(this).oneOf(values.map(operand));
   }
   notOneOf(values: ComparisonValue[]): ExpressionNode {
-    return toExpressionNode(this).notOneOf(
-      values.map((v) => (isLinkedInstance(v, QueryBuilderObject) ? toExpressionNode(v) : v)) as any,
-    );
+    return toExpressionNode(this).notOneOf(values.map(operand));
   }
 
   where(validation: InlinePrimitiveWhere): this {
@@ -1852,9 +1871,11 @@ export class QueryPrimitive<
     const selfAsAlias = new InlineWhereProxy(this);
     // The callback is typed by what `InlineWhereProxy` answers (`equals`), narrower than the
     // shape-path callback `processWhereClause` takes; it is called with that proxy only.
-    this.wherePath = processWhereClause(validation as WhereClause<any>, selfAsAlias as any);
-    //return this because after Shape.friends.where() we can call other methods of Shape.friends
-    return this as any;
+    // A value of its own, as for a relation: the one it is called on stays unfiltered.
+    const filtered = wrapWithExpressionProxy(new QueryPrimitive(this.originalValue, this.property, this.subject));
+    filtered.sharedAs = this.sharedAs;
+    filtered.wherePath = processWhereClause(inCallback(validation) as WhereClause<any>, selfAsAlias as any);
+    return filtered as this;
   }
 }
 brandLinkedClass(QueryPrimitive, '@_linked/core', 'QueryPrimitive');
@@ -1906,7 +1927,7 @@ export class QueryPrimitiveSet<
   //TODO: see if we can merge these methods of QueryPrimitive and QueryPrimitiveSet
   // so that they're only defined once
   equals(other): ExpressionNode {
-    return toExpressionNode(this).eq(other);
+    return toExpressionNode(this).eq(operand(other));
   }
 
   getPropertyStep(): QueryStep {
@@ -1958,7 +1979,7 @@ export class QueryPrimitiveSet<
 
   /** The values as one traced expression (the property, reached through the path). */
   private valuesExpression(): ExpressionNode {
-    return tracedPropertyExpression(traceFrom(FieldSet.collectPropertySegments(this).map((s) => s.id), this));
+    return toExpressionNode(this);
   }
 }
 brandLinkedClass(QueryPrimitiveSet, '@_linked/core', 'QueryPrimitiveSet');
@@ -1976,37 +1997,25 @@ export class SetSize<Source = null> extends QueryPrimitive<number, Source> {
     super();
   }
 
-  // Build an aggregate_expr(count, …) ExpressionNode for the counted property.
-  private toCountExpr(): ExpressionNode {
-    for (let path: QueryBuilderObject | undefined = this.subject; path; path = path.subject as QueryBuilderObject | undefined) {
-      if (path.wherePath) {
-        throw new Error(
-          'A condition cannot compare the size of a filtered set (`.where(…).size()`). Use .some(…), .every(…) or ' +
-            '.none(…), or select the size and compare it in the result.',
-        );
-      }
-    }
-    const countedIds = traceFrom(FieldSet.collectPropertySegments(this.subject).map((s) => s.id), this.subject);
-    const countedNode = tracedPropertyExpression(countedIds);
-    return new ExpressionNode(
-      {kind: 'aggregate_expr', name: 'count', args: [countedNode.ir]} as any,
-      countedNode._refs,
-    );
+  /** The count as an expression (`aggregate_expr`), for a condition or a computed value. */
+  countExpression(): ExpressionNode {
+    const counted = toExpressionNode(this.subject);
+    return new ExpressionNode({kind: 'aggregate_expr', name: 'count', args: [counted.ir]}, counted._refs);
   }
 
   // Comparisons on the count (lowered to a HAVING clause on COUNT(…)).
-  equals(v: any): ExpressionNode { return this.toCountExpr().eq(v); }
-  eq(v: any): ExpressionNode { return this.toCountExpr().eq(v); }
-  neq(v: any): ExpressionNode { return this.toCountExpr().neq(v); }
-  notEquals(v: any): ExpressionNode { return this.toCountExpr().neq(v); }
-  gt(v: any): ExpressionNode { return this.toCountExpr().gt(v); }
-  greaterThan(v: any): ExpressionNode { return this.toCountExpr().gt(v); }
-  gte(v: any): ExpressionNode { return this.toCountExpr().gte(v); }
-  greaterThanOrEqual(v: any): ExpressionNode { return this.toCountExpr().gte(v); }
-  lt(v: any): ExpressionNode { return this.toCountExpr().lt(v); }
-  lessThan(v: any): ExpressionNode { return this.toCountExpr().lt(v); }
-  lte(v: any): ExpressionNode { return this.toCountExpr().lte(v); }
-  lessThanOrEqual(v: any): ExpressionNode { return this.toCountExpr().lte(v); }
+  equals(v: any): ExpressionNode { return this.countExpression().eq(operand(v)); }
+  eq(v: any): ExpressionNode { return this.countExpression().eq(operand(v)); }
+  neq(v: any): ExpressionNode { return this.countExpression().neq(operand(v)); }
+  notEquals(v: any): ExpressionNode { return this.countExpression().neq(operand(v)); }
+  gt(v: any): ExpressionNode { return this.countExpression().gt(operand(v)); }
+  greaterThan(v: any): ExpressionNode { return this.countExpression().gt(operand(v)); }
+  gte(v: any): ExpressionNode { return this.countExpression().gte(operand(v)); }
+  greaterThanOrEqual(v: any): ExpressionNode { return this.countExpression().gte(operand(v)); }
+  lt(v: any): ExpressionNode { return this.countExpression().lt(operand(v)); }
+  lessThan(v: any): ExpressionNode { return this.countExpression().lt(operand(v)); }
+  lte(v: any): ExpressionNode { return this.countExpression().lte(operand(v)); }
+  lessThanOrEqual(v: any): ExpressionNode { return this.countExpression().lte(operand(v)); }
 
   as(label: string) {
     this.label = label;
