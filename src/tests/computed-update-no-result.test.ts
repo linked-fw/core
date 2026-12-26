@@ -74,7 +74,6 @@ const CASES: Case[] = [
 const BEFORE: Record<string, string> = {name: 'A', hobby: '', age: '5', tag: '7,x'};
 const TARGETS: [string, (u: any) => any][] = [
   ['for(id)', (u) => u.for(at('a'))],
-  ['forAll(ids)', (u) => u.forAll([at('a')])],
   ['where', (u) => u.where((p: any) => p.home.street.equals('hs'))],
   ['forAll()', (u) => u.forAll()],
 ];

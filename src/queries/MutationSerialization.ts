@@ -220,7 +220,13 @@ export function assertMutationTarget(json: UpdateMutationJSON | UpsertMutationJS
   if (typeof json.mode !== 'string' || !Object.hasOwn(modes, json.mode)) {
     throw new Error(`${json.op} mode ${JSON.stringify(json.mode)} is invalid: it is one of ${Object.keys(modes).join(', ')}.`);
   }
-  const given = json as {targetId?: unknown; ids?: unknown; where?: unknown};
+  const given = json as {targetId?: unknown; ids?: unknown; where?: unknown; subjects?: unknown};
+  if (given.subjects !== undefined) {
+    throw new Error(
+      `${json.op} DSL-JSON: "subjects" is for a read. Name the nodes of this write in ` +
+        `${json.op === 'delete' ? '"ids"' : json.op === 'upsert' ? '"targetId"' : '"targetId" (one update for each), or match them in "where"'}.`,
+    );
+  }
   const own = modes[json.mode];
   if (own && (given[own as keyof typeof given] ?? null) === null) {
     throw new Error(`${json.op} DSL-JSON: mode "${json.mode}" requires "${own}".`);

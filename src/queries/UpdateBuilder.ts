@@ -26,7 +26,7 @@ import {serializeWherePath, deserializeWherePath} from './QueryBuilderSerializat
 import type {UpdateLowerSpec} from './mutationLowerSpec.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
-import {targetWithFilterError} from './targetWithFilter.js';
+import {assertNoArgument, targetWithFilterError, UPDATE_SOME} from './targetWithFilter.js';
 import {extensionFeaturesOf, extensionRequires, parseRequires, type QueryFeature} from './queryFeatures.js';
 import {queryExtensionNames} from '../extensions/queryExtensions.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
@@ -184,8 +184,12 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
     return this.clone({targetId: resolvedId, targetContextName: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
   }
 
-  /** Update all instances of this shape type. Returns void. Refused after `.where()`. */
-  forAll(): UpdateBuilder<S, U, void> {
+  /**
+   * Update all instances of this shape type. Returns void. Refused after `.where()`, and with any
+   * argument: it takes no list of nodes.
+   */
+  forAll(...none: []): UpdateBuilder<S, U, void> {
+    assertNoArgument('forAll', none, UPDATE_SOME);
     this._assertNotUpsert('forAll()');
     this._refuseLosingFilter('.forAll()');
     return this.clone({mode: 'forAll', targetId: undefined, targetContextName: undefined}) as unknown as UpdateBuilder<S, U, void>;
