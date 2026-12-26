@@ -1705,6 +1705,11 @@ await Person.update((p) => ({name: 'Bob', age: p.age.plus(1)})).for({id: 'https:
 await Person.update({lastSeen: Expr.now()}).for({id: 'https://my.app/node1'});
 ```
 
+A computed value without a result (a value it reads is missing, or a function of it fails) keeps the old value of
+that property, on the node and with every target; `null` and `undefined` still clear it. The other fields are
+written as usual. An expression that reads the property it writes is computed for each of its values, and a value
+without a result stays. To write something else then, say so: `p.hobby.defaultTo('none')`.
+
 The callback is type-safe — `.plus()` only appears on number properties, `.ucase()` only on strings, etc.
 
 **Conditional and bulk updates:**

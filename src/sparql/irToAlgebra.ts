@@ -270,7 +270,7 @@ const IR_EXPRESSION_KINDS = new Set([
   'alias_expr', 'context_property_expr', 'exists_expr', 'in_expr', 'entity_aggregate_expr',
 ]);
 
-function isIRExpression(value: unknown): value is IRExpression {
+export function isIRExpression(value: unknown): value is IRExpression {
   return !!value && typeof value === 'object' && 'kind' in value &&
     typeof (value as {kind: unknown}).kind === 'string' &&
     IR_EXPRESSION_KINDS.has((value as {kind: string}).kind);
@@ -3829,6 +3829,12 @@ function keptReferences(value: IRFieldValue): SparqlTerm[] {
 }
 
 /**
+ * A computed field: `BIND(expression AS ?variable)`. `dropped` is the variable of the old value its
+ * result replaces; `read` that of the old value the expression itself reads, when it does.
+ */
+type ComputedField = {variable: string; expression: SparqlExpression; dropped: string; read?: string};
+
+/**
  * Processes IRNodeData fields into DELETE/INSERT/WHERE triples.
  * Shared between updateToAlgebra (IRI subject) and updateWhereToAlgebra (variable subject).
  */
@@ -3842,13 +3848,13 @@ function processUpdateFields(
   deletePatterns: SparqlTriple[];
   insertPatterns: SparqlTriple[];
   oldValueTriples: SparqlTriple[];
-  extends: Array<{variable: string; expression: SparqlExpression}>;
+  extends: ComputedField[];
   cascadeOptionals: SparqlAlgebraNode[];
 } {
   const deletePatterns: SparqlTriple[] = [];
   const insertPatterns: SparqlTriple[] = [];
   const oldValueTriples: SparqlTriple[] = [];
-  const extends_: Array<{variable: string; expression: SparqlExpression}> = [];
+  const extends_: ComputedField[] = [];
   // Owned cleanup on `contains` replace/remove: dropping a `contains` edge must delete
   // the old object itself (its own triples) AND its owned subtree, not just unlink the
   // one-hop edge — otherwise the old node orphans (backlog 032).
@@ -3869,6 +3875,9 @@ function processUpdateFields(
       value: listFieldValue(listedField, subjectTerm.kind === 'iri' ? subjectTerm.value : undefined),
     };
     const suffix = names.of('old', field.property).slice('old_'.length);
+    // A computed field drops an old value only when it has a result (see `buildUpdateWhere`), so what
+    // it drops has a variable apart from the old value its expression may read.
+    const oldName = isIRExpression(field.value) ? `drop_${suffix}` : `old_${suffix}`;
     const fieldShape = findPropertyShapeById(field.property);
     // Ownership is the property's own: a `contains` property with a value shape and a simple
     // path (an IRI predicate term). A plain property on a predicate another shape declares
@@ -3940,11 +3949,11 @@ function processUpdateFields(
     }
 
     // Replace / unset / overwrite of a blank-capable property: its old blank value and the
-    // blank nodes below it go (the branch binds `old_${suffix}` through the edge itself).
+    // blank nodes below it go (the branch binds `oldName` through the edge itself).
     if (isBlankCapable(fieldShape)) {
       const blank = buildBlankCascade(
-        [tripleOf(subjectTerm, propertyTerm, varTerm(`old_${suffix}`))],
-        varTerm(`old_${suffix}`),
+        [tripleOf(subjectTerm, propertyTerm, varTerm(oldName))],
+        varTerm(oldName),
         null,
         blankWalkPredicates([fieldShape!]),
         `ub_${suffix}_`,
@@ -3956,10 +3965,10 @@ function processUpdateFields(
     }
 
     // Non-set-modification replace of a `contains` property: cascade the old value's
-    // subtree (every branch below binds `old_${suffix}` in the WHERE).
+    // subtree (every branch below binds `oldName` in the WHERE).
     if (valueShapeId) {
       containsOldVars.push({
-        oldVar: `old_${suffix}`,
+        oldVar: oldName,
         propertyTerm,
         keep: keptReferences(field.value),
         valueShapeId,
@@ -4010,21 +4019,18 @@ function processUpdateFields(
     // IRExpression — computed value update (e.g. p.age.plus(1))
     if (isIRExpression(field.value)) {
       const expr = field.value as IRExpression;
-      const oldVar = varTerm(`old_${suffix}`);
+      const readName = `old_${suffix}`;
       const computedVarName = `computed_${suffix}`;
       const computedVar = varTerm(computedVarName);
 
       // DELETE old value
-      deletePatterns.push(tripleOf(subjectTerm, propertyTerm, oldVar));
-
-      // WHERE: OPTIONAL for old value
-      oldValueTriples.push(tripleOf(subjectTerm, propertyTerm, oldVar));
+      deletePatterns.push(tripleOf(subjectTerm, propertyTerm, varTerm(oldName)));
 
       // Discover additional property references in the expression and add OPTIONAL triples
       const registry = new VariableRegistry(names);
       const mutationSubjectAlias = COMPUTED_SUBJECT_ALIAS;
       // Pre-register the subject variable mapping for the field being updated
-      registry.set(mutationSubjectAlias, field.property, `old_${suffix}`);
+      registry.set(mutationSubjectAlias, field.property, readName);
 
       const additionalOptionals: SparqlTriple[] = [];
       processExpressionForProperties(expr, registry, additionalOptionals);
@@ -4043,7 +4049,15 @@ function processUpdateFields(
       const sparqlExpr = convertExpression(expr, registry, additionalOptionals);
 
       // BIND computed expression
-      extends_.push({variable: computedVarName, expression: sparqlExpr});
+      const readsOld = collectVariableNames(sparqlExpr, new Set()).has(readName);
+      if (readsOld) oldValueTriples.push(tripleOf(subjectTerm, propertyTerm, varTerm(readName)));
+      oldValueTriples.push(tripleOf(subjectTerm, propertyTerm, varTerm(oldName)));
+      extends_.push({
+        variable: computedVarName,
+        expression: sparqlExpr,
+        dropped: oldName,
+        ...(readsOld ? {read: readName} : {}),
+      });
 
       // INSERT computed value
       insertPatterns.push(tripleOf(subjectTerm, propertyTerm, computedVar));
@@ -4277,6 +4291,11 @@ function collectVariableNames(value: unknown, into: Set<string>): Set<string> {
  * Old values that a computed field's BIND reads stay in `base` as before, together with
  * the traversals they need, because the BIND needs them bound in the same solution. With
  * a single independent block the output is the one OPTIONAL it always was.
+ *
+ * A computed field without a result (a value it reads is missing, or a function fails) keeps its old
+ * value and what that owns. So the blocks follow the BINDs, and the OPTIONAL takes a block of a
+ * computed field only with a result; when the expression reads the old value itself, each old
+ * value goes by its own result.
  */
 function buildUpdateWhere(
   base: SparqlAlgebraNode,
@@ -4342,12 +4361,6 @@ function buildUpdateWhere(
     whereAlgebra = {type: 'left_join', left: whereAlgebra, right: travNode};
   }
 
-  // Independent old values + owned-subtree cleanup for `contains` replace/remove.
-  const blocks = [...independent, ...result.cascadeOptionals];
-  if (blocks.length > 0) {
-    whereAlgebra = {type: 'left_join', left: whereAlgebra, right: unionOf(blocks)};
-  }
-
   // Add BIND expressions for computed fields
   for (const ext of result.extends) {
     whereAlgebra = {
@@ -4357,7 +4370,41 @@ function buildUpdateWhere(
       expression: ext.expression,
     };
   }
+
+  // Independent old values + owned-subtree cleanup for `contains` replace/remove.
+  const blocks = [...independent, ...result.cascadeOptionals];
+  if (blocks.length > 0) {
+    const conditions = result.extends.map(dropsWithResult);
+    whereAlgebra = {
+      type: 'left_join',
+      left: whereAlgebra,
+      right: unionOf(blocks),
+      ...(conditions.length > 0
+        ? {condition: conditions.length === 1 ? conditions[0] : {kind: 'logical_expr', op: 'and', exprs: conditions}}
+        : {}),
+    };
+  }
   return whereAlgebra;
+}
+
+/**
+ * `!BOUND(?dropped) || !sameTerm(?dropped, ?computed)`: false for an old value without a result, since
+ * `sameTerm` of an unbound variable is an error, and for one that is the result, which stays with
+ * what it owns. With `read`, an old value goes only by the result computed from it.
+ */
+function dropsWithResult({variable, dropped, read}: ComputedField): SparqlExpression {
+  const same = (other: string): SparqlExpression => ({
+    kind: 'function_expr', name: 'sameTerm', args: [dropped, other].map((name) => ({kind: 'variable_expr', name})),
+  });
+  const replaced: SparqlExpression = {kind: 'not_expr', inner: same(variable)};
+  return {
+    kind: 'logical_expr',
+    op: 'or',
+    exprs: [
+      {kind: 'not_expr', inner: {kind: 'bound_expr', variable: dropped}},
+      read ? {kind: 'logical_expr', op: 'and', exprs: [same(read), replaced]} : replaced,
+    ],
+  };
 }
 
 // ---------------------------------------------------------------------------

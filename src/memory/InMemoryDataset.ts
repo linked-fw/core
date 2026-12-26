@@ -41,7 +41,7 @@ import {subClassesOf} from '../ontology/classHierarchy.js';
 import {catalogOf, getAllNodeShapes, getTargetClassId, withShapeCatalog} from '../utils/ShapeClass.js';
 import {inProduction} from '../utils/inProduction.js';
 import {generateEntityUri} from '../sparql/sparqlUtils.js';
-import {mintNestedIds} from '../sparql/irToAlgebra.js';
+import {isIRExpression, mintNestedIds} from '../sparql/irToAlgebra.js';
 import {listFieldValue} from '../queries/listValues.js';
 import {mapSparqlCreateResult, mapSparqlUpdateResult} from '../sparql/resultMapping.js';
 import {isLiteralObject, isTypedLiteral, type TypedLiteral} from '../extensions/TypedLiteral.js';
@@ -424,6 +424,8 @@ export class InMemoryDataset implements IDataset {
       this.refuseGraph(ir.graph);
       if (ir.writeGraphs?.length) this.refuseGraphs(ir.writeGraphs);
       if (ir.traversalPatterns?.length) throw new InMemoryQueryRefusal('an update through a path');
+      // Before anything is written: the other fields of the update must not stay half done.
+      if (ir.data.fields.some((f) => isIRExpression(f.value))) throw new InMemoryQueryRefusal('a computed value');
       mintNestedIds(ir, {dataRoot: this.root});
       if (ir.kind === 'update' && !this.isTyped(data, ir.id, this.classesOf(ir.shape))) {
         // As a SPARQL store: an update by id matches a typed node only; nothing is written and the
