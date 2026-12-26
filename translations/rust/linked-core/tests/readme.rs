@@ -3,8 +3,6 @@
 #![cfg(feature = "remote")]
 #![allow(dead_code, unused_variables)]
 
-use std::sync::LazyLock;
-
 use linked_core::ontologies::rdf;
 use linked_core::{expr, fields, ontology, prelude::*, registry};
 use linked_core::{
@@ -15,8 +13,9 @@ use serde_json::json;
 
 use linked_core::{Answer, BoxFuture, Dataset, DatasetError, QueryFeature, QueryKind, Request};
 
-const SOURCES: [&str; 6] = [
+const SOURCES: [&str; 7] = [
     include_str!("../examples/first.rs"),
+    include_str!("../examples/spans.rs"),
     include_str!("readme.rs"),
     // Its example for `package!` is a test of the documentation.
     include_str!("../src/package.rs"),
@@ -150,9 +149,7 @@ impl Echo {
 
 impl Dataset for Echo {
     fn supports(&self) -> &[QueryFeature] {
-        static FEATURES: LazyLock<Vec<QueryFeature>> =
-            LazyLock::new(|| [QueryFeature::ALL, &[QueryFeature::Extension("span")]].concat());
-        &FEATURES
+        QueryFeature::ALL
     }
     fn read_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
         Box::pin(async { Ok(Echo::answer(query)) })
@@ -601,78 +598,16 @@ fn a_catalog() -> Outcome {
     Ok(())
 }
 
-/// Literals with a datatype of their own, and an extension that computes with them.
-mod spans {
-    use std::{fmt, str::FromStr, sync::LazyLock};
+/// The whole block of the README about extensions, with its imports, is this program.
+#[path = "../examples/spans.rs"]
+mod spans;
 
-    use linked_core::expr::{arg, kind::*, Expr, OneValue, Operand};
-    use linked_core::{ontology, prelude::*, Extension, Literal, TypedLiteral};
-
-    ontology! {
-        mod ex = "https://example.org/ont/" { during, code, ProductCode, Span, overlaps }
-    }
-
-    pub static SPAN: LazyLock<Extension> = LazyLock::new(|| {
-        Extension::define("span")
-            .function("overlaps", ex::overlaps)
-            .datatype::<Span>()
-            .register()
-            .expect("a sound extension")
-    });
-
-    /// From one day of the year to another, `1..5`.
-    #[derive(Clone, Debug, PartialEq, Literal)]
-    #[literal(datatype = ex::Span)]
-    pub struct Span(i64, i64);
-
-    impl fmt::Display for Span {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            write!(f, "{}..{}", self.0, self.1)
-        }
-    }
-
-    impl FromStr for Span {
-        type Err = Box<dyn std::error::Error>;
-
-        fn from_str(text: &str) -> Result<Self, Self::Err> {
-            let (from, to) = text.split_once("..").ok_or("no span")?;
-            Ok(Span(from.parse()?, to.parse()?))
-        }
-    }
-
-    pub trait SpanMethods: OneValue<Span> {
-        fn overlaps(self, other: impl Operand<Span>) -> Expr<Bool> {
-            SPAN.call("overlaps", [arg(self), arg(other)])
-        }
-    }
-    impl<T: OneValue<Span>> SpanMethods for T {}
-
-    #[derive(Shape)]
-    struct Booking {
-        #[property(path = ex::code, datatype = ex::ProductCode)]
-        code: Option<TypedLiteral>,
-        #[property(path = ex::during)]
-        during: Span,
-    }
-
-    #[tokio::test]
-    async fn they_are_written_and_read() -> super::Outcome {
-        linked_core::registry::register::<Booking>()?;
-        let storage = linked_core::Storage::default();
-        storage.set_default_dataset(super::Echo);
-
-        let coded = Booking::query().where_(|b| b.code().equals(TypedLiteral::new("A-1", ex::ProductCode)));
-
-        let january = Booking::select(|b| b.during()).where_(|b| b.during().overlaps(Span(1, 31)));
-        let clashes = Booking::query().where_(|b| {
-            Booking::match_(|other| !other.equals(&b) & other.during().overlaps(b.during())).some_exist()
-        });
-
-        coded.exec_on(&storage).await?;
-        january.exec_on(&storage).await?;
-        clashes.exec_on(&storage).await?;
-        Ok(())
-    }
+#[test]
+fn the_example_of_an_extension_runs_as_copied() -> Outcome {
+    let program = include_str!("../examples/spans.rs");
+    let whole = blocks(README, "rust").into_iter().find(|block| block.contains("Extension::define"));
+    assert!(letters(program).contains(&letters(whole.expect("a block"))), "the README has something else");
+    spans::main()
 }
 
 mod survey {

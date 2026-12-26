@@ -512,8 +512,8 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
         self.clone()
     }
 
-    /// The `rdfs:label` every node can have.
-    pub fn label(&self) -> Prop<Text, C> {
+    /// The `rdfs:label` every node can have, and need not.
+    pub fn label(&self) -> Prop<Text, C::OrNone> {
         Prop::new(self.trail.step(builtin::root_property("label"), builtin::root()))
     }
 

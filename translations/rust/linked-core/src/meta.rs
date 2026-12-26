@@ -489,8 +489,11 @@ impl ShapeMeta {
 
     /// What is wrong with the declaration of the shape or of one it extends.
     pub fn check(&'static self) -> Result<(), Error> {
-        let problems = self.lineage().flat_map(|shape| shape.own_problems().iter().cloned()).collect();
-        Error::many(ErrorKind::Shape, problems)
+        Error::many(ErrorKind::Shape, self.problems())
+    }
+
+    pub(crate) fn problems(&'static self) -> Vec<String> {
+        self.lineage().flat_map(|shape| shape.own_problems().iter().cloned()).collect()
     }
 
     /// Overrides are compared here and not in the declaration, because a property may have the very

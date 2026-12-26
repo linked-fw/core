@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::ast::Ast;
 use crate::canonical::Canonical;
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::iri::expand_term;
 use crate::meta::{escape_pattern, Constant, NodeKind, PropertyMeta, ShapeMeta};
 use crate::mutation::{cells, Action, Change, Data, NodeData};
@@ -57,6 +57,8 @@ pub struct ShapeData {
     pub properties: Vec<PropertyData>,
     /// The Rust type it comes from, for messages.
     declared_by: Option<&'static str>,
+    /// What is wrong with the declaration it comes from: it is not written then.
+    problems: Vec<String>,
 }
 
 /// A property of a [`ShapeData`]. Its IRI is that of the shape, a dot, and the label.
@@ -158,12 +160,18 @@ impl ShapeData {
             not_shape: None,
             properties: Vec::new(),
             declared_by: None,
+            problems: Vec::new(),
         }
     }
 
     /// What declares the shape, for a message.
     pub(crate) fn origin(&self) -> &str {
         self.declared_by.unwrap_or("a ShapeData")
+    }
+
+    /// Whether it comes from a declaration that nothing is wrong with, or from none.
+    pub(crate) fn sound(&self) -> Result<()> {
+        Error::many(ErrorKind::Shape, self.problems.clone())
     }
 
     /// The hash that a [sync](crate::ShapeSync) stores with the shape and compares, to write only
@@ -241,6 +249,7 @@ impl From<&'static ShapeMeta> for ShapeData {
             ignored_properties: shape.ignored_properties.clone(),
             properties: shape.properties.iter().map(PropertyData::from).collect(),
             declared_by: Some(shape.declared_by),
+            problems: shape.problems(),
             ..ShapeData::new(shape.id())
         }
     }
@@ -369,6 +378,7 @@ fn list(base: String, members: impl IntoIterator<Item = Data>) -> Data {
 impl ShapeData {
     /// The description of the shape that a store holds.
     pub(crate) fn to_node(&self, generated: Generated) -> Result<NodeData> {
+        self.sound()?;
         let mut out = Description::new::<NodeShape>(Some(self.id.clone()));
         out.put_some("targetClass", self.target_class.as_deref().map(node));
         out.put_some("description", filled(&self.description).map(text));

@@ -51,6 +51,22 @@ fn start_log() {
     log::set_max_level(log::LevelFilter::Warn);
 }
 
+/// Allows more than the shape it extends.
+#[derive(Shape)]
+#[shape(package = "@example/notes", extends = Note)]
+struct Wider {
+    #[property(path = "https://example.org/text", label = "text", max_count = 9)]
+    texts: Vec<String>,
+}
+
+#[test]
+fn a_shape_that_widens_its_parent_is_not_sent() {
+    let store = Fake::new(|method, json| panic!("sent {method} {json}"));
+    let shapes = Registry::new().with::<(Note, Wider)>();
+    let error = block_on(shapes.sync_shape_graphs().run_on(&store)).unwrap_err();
+    assert!(error.to_string().contains("Invalid override for Wider.text"), "{error}");
+}
+
 #[test]
 fn a_package_nobody_registered_is_an_error() {
     let store = Fake::new(|method, json| panic!("sent {method} {json}"));

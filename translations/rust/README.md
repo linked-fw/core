@@ -203,7 +203,7 @@ linked_core::package!("acme-shop");
 
 ### Registering
 
-Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to. Two different shapes with one IRI are an error that names both types.
+Rust runs nothing when a crate is imported, so the program registers its shapes, once, at its start. Registering a shape registers the shapes it extends and points to. Two different shapes with one IRI are an error that names both types, and so is a property that allows more than the one it overrides: such a shape is not registered, and never written as Turtle or by a sync.
 
 ```rust
 registry::register::<(Person, Invoice, InvoiceLine)>()?;
@@ -774,6 +774,8 @@ Person::upsert(|p| p.name().set("Moa")).for_("https://my.app/moa").await?;
 
 A computed value that has no result, such as `p.age() + 1` for a person without an age, leaves the old one as it is.
 
+An upsert takes values only. One that computes, such as `p.age().set(p.age() + 1)`, can be built and sent, as in core, and the server refuses it: the node may not be there to read from.
+
 An update, an upsert or a delete has one target: a node, all of them, or a condition. A second one is refused, so that none is lost without a word. Only conditions add up, and `for_all()` may be narrowed by a `where_` behind it. To change one node if a condition holds, name it in the condition: `where_(|p| p.equals(iri("https://my.app/node1")) & p.status().equals("new"))`.
 
 #### Delete
@@ -798,20 +800,17 @@ An id given as a string is a whole IRI, or a name with a [loaded prefix](#prefix
 A `TypedLiteral` holds the text of a literal and its datatype, for the types that the library does not know:
 
 ```rust
-#[derive(Shape)]
-struct Booking {
-    #[property(path = ex::code, datatype = ex::ProductCode)]
-    code: Option<TypedLiteral>,
-    #[property(path = ex::during)]
-    during: Span,
-}
+#[property(path = ex::code, datatype = ex::ProductCode)]
+code: Option<TypedLiteral>,
 ```
 
 ```rust
 let coded = Booking::query().where_(|b| b.code().equals(TypedLiteral::new("A-1", ex::ProductCode)));
 ```
 
-A type of your own, such as `Span` above, says its datatype once. `Display` writes its text and `FromStr` reads it:
+Say `!b.code().equals(…)` for the others, not `not_equals`: for SPARQL, `!=` between literals of a datatype it does not know is an error, so that finds nobody. The negated `equals` also finds the nodes without a code; add `b.code().is_defined()` to leave them out.
+
+A type of your own says its datatype once. `Display` writes its text and `FromStr` reads it:
 
 ```rust
 /// From one day of the year to another, `1..5`.
@@ -824,9 +823,18 @@ A query answers a `Result<Span, TypedLiteral>` for each value: a text that is no
 
 ### Query extensions
 
-A store can know functions that core does not. A crate names them in an `Extension`, and gives them to the paths and values of its type with a trait:
+A store can know functions that core does not. A crate names them in an `Extension`, and gives them to the paths and values of its type with a trait. This is a whole file, `linked-core/examples/spans.rs`:
 
 ```rust
+use std::{fmt, str::FromStr, sync::LazyLock};
+
+use linked_core::expr::{arg, kind::Bool, Expr, OneValue, Operand};
+use linked_core::{ontology, prelude::*, Extension, Literal, TypedLiteral};
+
+ontology! {
+    mod ex = "https://example.org/ont/" { code, during, overlaps, ProductCode, Span }
+}
+
 pub static SPAN: LazyLock<Extension> = LazyLock::new(|| {
     Extension::define("span")
         .function("overlaps", ex::overlaps)
@@ -835,12 +843,40 @@ pub static SPAN: LazyLock<Extension> = LazyLock::new(|| {
         .expect("a sound extension")
 });
 
+/// From one day of the year to another, `1..5`.
+#[derive(Clone, Debug, PartialEq, Literal)]
+#[literal(datatype = ex::Span)]
+pub struct Span(i64, i64);
+
+impl fmt::Display for Span {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}..{}", self.0, self.1)
+    }
+}
+
+impl FromStr for Span {
+    type Err = Box<dyn std::error::Error>;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let (from, to) = text.split_once("..").ok_or("no span")?;
+        Ok(Span(from.parse()?, to.parse()?))
+    }
+}
+
 pub trait SpanMethods: OneValue<Span> {
     fn overlaps(self, other: impl Operand<Span>) -> Expr<Bool> {
         SPAN.call("overlaps", [arg(self), arg(other)])
     }
 }
 impl<T: OneValue<Span>> SpanMethods for T {}
+
+#[derive(Shape)]
+struct Booking {
+    #[property(path = ex::code, datatype = ex::ProductCode)]
+    code: Option<TypedLiteral>,
+    #[property(path = ex::during)]
+    during: Span,
+}
 ```
 
 Whoever has the trait in scope calls them like any other method, also with an outer node:

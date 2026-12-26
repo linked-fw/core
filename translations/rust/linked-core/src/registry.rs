@@ -59,19 +59,19 @@ impl Registry {
     }
 
     /// Adds these shapes and no others: `Registry::new().with::<(Person, Pet)>()`. Two different
-    /// shapes with one IRI are an error of the sync or the Turtle that the registry is used for.
+    /// shapes with one IRI, and a shape that its [`check`](ShapeMeta::check) refuses, are an error of the
+    /// sync or the Turtle that the registry is used for.
     pub fn with<T: Shapes>(mut self) -> Self {
         for shape in T::metas(Seal) {
-            if let Err(problem) = self.insert(shape) {
-                self.problems.push(problem);
-            }
+            self.insert_or_note(shape);
         }
         self
     }
 
-    /// Adds a shape at the end. It fails when another shape has its IRI.
+    /// Adds a shape at the end. It fails when another shape has its IRI, and when something is wrong with
+    /// the declaration, such as a property that allows more than the one it overrides.
     pub fn add(&mut self, shape: &'static ShapeMeta) -> Result<(), Error> {
-        self.insert(shape).map_err(Error::shape)
+        self.insert(shape).or_else(|problems| Error::many(ErrorKind::Shape, problems))
     }
 
     /// The shapes of a catalog after these. They have IRIs of their own.
@@ -80,13 +80,26 @@ impl Registry {
         self
     }
 
-    fn insert(&mut self, shape: &'static ShapeMeta) -> Result<(), String> {
+    fn insert_or_note(&mut self, shape: &'static ShapeMeta) {
+        for problem in self.insert(shape).err().into_iter().flatten() {
+            // A shape has those of the shapes it extends too.
+            if !self.problems.contains(&problem) {
+                self.problems.push(problem);
+            }
+        }
+    }
+
+    fn insert(&mut self, shape: &'static ShapeMeta) -> Result<(), Vec<String>> {
         if let Some(catalog) = shape.catalog() {
-            return Err(format!("{} is of the {catalog:?} and cannot be registered.", shape.id()));
+            return Err(vec![format!("{} is of the {catalog:?} and cannot be registered.", shape.id())]);
+        }
+        let problems = shape.problems();
+        if !problems.is_empty() {
+            return Err(problems);
         }
         match self.shape(shape.id()) {
             Some(known) if std::ptr::eq(known, shape) => Ok(()),
-            Some(known) => Err(same_iri(shape.id(), known.declared_by, shape.declared_by)),
+            Some(known) => Err(vec![same_iri(shape.id(), known.declared_by, shape.declared_by)]),
             None => {
                 self.shapes.push(shape);
                 Ok(())
@@ -107,9 +120,7 @@ impl Registry {
         if let Some(parent) = shape.parent() {
             self.add_with_relatives(parent, seen);
         }
-        if let Err(problem) = self.insert(shape) {
-            self.problems.push(problem);
-        }
+        self.insert_or_note(shape);
         for value_shape in shape.properties().iter().filter_map(PropertyMeta::value_shape) {
             self.add_with_relatives(value_shape, seen);
         }
@@ -237,7 +248,8 @@ shape_tuples!((A)(A B)(A B C)(A B C D)(A B C D E)(A B C D E F)(A B C D E F G)(A 
 /// properties, and so on. Doing it twice changes nothing.
 ///
 /// It fails, and registers nothing, when two different shapes have one IRI: two structs of one name
-/// in one package.
+/// in one package. So it does when something is wrong with a declaration, such as a property that
+/// allows more than the one it overrides.
 pub fn register<T: Shapes>() -> Result<(), Error> {
     // Every declaration is evaluated before the lock is taken.
     let mut found = Registry { shapes: Vec::new(), problems: Vec::new() };

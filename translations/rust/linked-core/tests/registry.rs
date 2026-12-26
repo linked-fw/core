@@ -67,6 +67,78 @@ fn both_types(problem: impl std::fmt::Display) {
     }
 }
 
+/// Shapes that allow more than the shape they extend.
+mod wider {
+    use super::*;
+
+    #[derive(Shape)]
+    #[shape(package = "wider")]
+    pub struct Base {
+        #[property(path = "https://example.org/title")]
+        title: String,
+        #[property(path = "https://example.org/tag", max_count = 3)]
+        tags: Vec<String>,
+    }
+
+    #[derive(Shape)]
+    #[shape(package = "wider", extends = Base)]
+    pub struct Wide {
+        #[property(path = "https://example.org/tag", max_count = 5)]
+        tags: Vec<String>,
+    }
+
+    #[derive(Shape)]
+    #[shape(package = "wider", extends = Base)]
+    pub struct Loose {
+        #[property(path = "https://example.org/title", min_count = 0)]
+        title: Option<String>,
+    }
+
+    /// Brings the others along.
+    #[derive(Shape)]
+    #[shape(package = "wider")]
+    pub struct Holder {
+        #[property(path = "https://example.org/wide")]
+        wide: Option<Wide>,
+        #[property(path = "https://example.org/loose")]
+        loose: Option<Loose>,
+    }
+
+    /// Says nothing wrong itself.
+    #[derive(Shape)]
+    #[shape(package = "wider", extends = Wide)]
+    pub struct Below {}
+}
+
+#[test]
+fn a_shape_that_widens_its_parent_is_never_published() {
+    const WIDE: &str = "Invalid override for Wide.tags: max_count cannot be increased (3 -> 5)";
+    const LOOSE: &str = "Invalid override for Loose.title: min_count cannot be lowered (1 -> 0)";
+    let says = |problem: linked_core::Error, expected: &[&str]| {
+        let problem = problem.to_string();
+        for text in expected {
+            assert_eq!(problem.matches(text).count(), 1, "{problem}");
+        }
+    };
+
+    says(registry::register::<wider::Wide>().expect_err("a refusal"), &[WIDE]);
+    says(registry::register::<wider::Below>().expect_err("a refusal"), &[WIDE]);
+    says(registry::register::<wider::Holder>().expect_err("a refusal"), &[WIDE, LOOSE]);
+    says(Registry::new().add(wider::Wide::shape()).expect_err("a refusal"), &[WIDE]);
+    assert!(registry::shapes().iter().all(|shape| !shape.id().contains("/wider/")));
+
+    let own = Registry::new().with::<(wider::Base, wider::Wide, wider::Loose)>();
+    says(own.sync_shapes().plan().expect_err("a refusal"), &[WIDE, LOOSE]);
+    says(Turtle::new().package(&own, "wider").expect_err("a refusal"), &[WIDE, LOOSE]);
+
+    // Without a registry.
+    says(Turtle::new().shapes([wider::Wide::shape()]).expect_err("a refusal"), &[WIDE]);
+    says(Turtle::new().shapes([wider::Below::shape()]).expect_err("a refusal"), &[WIDE]);
+    says(Turtle::new().single_owner_shapes([wider::Wide::shape()]).expect_err("a refusal"), &[WIDE]);
+    says(ShapeData::from(wider::Loose::shape()).hash().expect_err("a refusal"), &[LOOSE]);
+    assert!(Turtle::new().shapes([wider::Base::shape()]).is_ok());
+}
+
 /// One test, because the registry is one.
 #[test]
 fn the_registry_of_a_program() {

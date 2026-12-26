@@ -155,6 +155,7 @@ fn distinct<T: Into<ShapeData>>(shapes: impl IntoIterator<Item = T>) -> Result<V
     let mut places: BTreeMap<String, usize> = BTreeMap::new();
     for shape in shapes {
         let shape: ShapeData = shape.into();
+        shape.sound()?;
         if shape.id.is_empty() {
             return Err(Error::shape("A shape needs an IRI to be written as Turtle."));
         }

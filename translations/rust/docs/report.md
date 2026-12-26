@@ -117,6 +117,8 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 - `for_all` with an empty list is nobody, where it was everyone; `.all()` is everyone. A write takes no list: `for_all()` there is still everyone.
 - The key of a named sub-select, and of a relation with a filter, is the name in the row.
 - A property that overrides an inherited one may not widen `min_count` or `max_count`, measured against every shape above.
+- `registry::register` refuses a shape that allows more than the one it extends. Before, only `check()` and the first query did.
+- `label()`, the `rdfs:label` of any node, answers an `Option`.
 - `ExecError::Unknown` says that nobody knows whether a write was carried out, and `TransactionError::Partial` has the field `unknown`. The error of a function given to `transaction` also needs `Display` now.
 - An update whose computed value has no result keeps the old value. That is done by the server.
 
@@ -295,6 +297,9 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 134 | transactions | a function sends a write without `exec_on(&tx)` | a warning in the log more than core has; the suite expects just that one | silence | it stays when the transaction is taken back |
 | 135 | extensions | a call in a create | refused | written, as core | SPEC: a create has values only |
 | 136 | minus | `Article::match_all()` as a path | refused, with `some_exist()` as the fix | core's path | SPEC has no such form |
+| 137 | registry | a shape that widens its parent | not registered, and refused in Turtle, in a hash and in every sync, with the names of shape and property. Registration is the first moment, as a macro sees one struct at a time | a compile error; only `check()` and queries, as before | what is published must hold. SPEC 2 |
+| 138 | answers | `label()` of a node, which core gives no least number | `Option<String>`, on every path. All other properties of the built-in shapes are optional or lists already | required, as before | one node without a label failed the whole read |
+| 139 | upsert | a computed value | written and sent, as in core, and the server refuses it; the README says so | refused here | core refuses it where the store turns it into SPARQL, not when it is written |
 
 ### Beyond core
 

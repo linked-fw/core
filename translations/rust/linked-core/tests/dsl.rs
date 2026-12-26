@@ -928,3 +928,18 @@ fn minus_takes_the_nodes_of_a_shape_as_a_condition_only() {
     let error = Person::query().minus(|_| Person::match_all()).to_json().unwrap_err();
     assert!(error.to_string().contains("some_exist()"), "{error}");
 }
+
+#[test]
+fn a_node_without_a_label_does_not_fail_the_read() {
+    let dataset = Fake::new(|_, _| {
+        Ok(json!([
+            {"id": "ex:a", "name": "Moa", "label": "a person", "partner": null},
+            {"id": "ex:b", "name": "Jinx", "label": null, "partner": {"id": "ex:a", "label": null}},
+        ]))
+    });
+    let query = Person::select(|p| (p.name(), p.label(), p.partner().label()));
+    let rows = block_on(query.exec_on(&dataset)).unwrap();
+    let labels: Vec<(Option<&str>, Option<&str>)> =
+        rows.iter().map(|row| (row.fields.1.as_deref(), row.fields.2.as_deref())).collect();
+    assert_eq!(labels, [(Some("a person"), None), (None, None)]);
+}
