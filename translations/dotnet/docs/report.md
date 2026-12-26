@@ -123,7 +123,7 @@ var people = await Person
 `people[0].Name` is a `string`, and `people[0].BirthDate` a `DateOnly?`. `people[0].Person` can be used in the next query as it is. This is what was sent, byte for byte what the TypeScript core writes:
 
 ```text
-{"v":"1.10","shape":"https://linked.cm/shape/people/Person","fields":[{"":{"customKey":"person"}},{"name":{"customKey":"name"}},{"birthDate":{"customKey":"birthDate"}},{"knows":{"customKey":"friends","fields":["name"]}}],"where":{"name":"Semmy"}}
+{"v":"1.11","shape":"https://linked.cm/shape/people/Person","fields":[{"":{"customKey":"person"}},{"name":{"customKey":"name"}},{"birthDate":{"customKey":"birthDate"}},{"knows":{"customKey":"friends","fields":["name"]}}],"where":{"name":"Semmy"}}
 ```
 
 What does not fit the shape is refused before anything is sent: `Property 'name' must be at least 1 character(s), but was given 0.`

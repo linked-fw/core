@@ -217,7 +217,9 @@ internal sealed partial class Translator
                 return (null, new NullPlan());
             case var _ when IsOuterField(term):
                 RejectFilters(term, expression);
-                return Read(new Field(term, name) { IsOuter = true });
+                return term is PathTerm { SharedAs: not null }
+                    ? throw Unsupported(expression, "a value of a node around has no name of its own here: name it next to the sub-select.")
+                    : Read(new Field(term, name) { IsOuter = true });
             case PathTerm { Segments.IsEmpty: true, IsKey: false } when value is MemberExpression { Member.Name: nameof(Shape.Id) }:
                 return (null, new IdPlan());
             case SubSelectTerm { Fields: null }:

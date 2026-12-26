@@ -581,4 +581,35 @@ internal static class SelectCases
         ["sort"] = () => Person.Select(p => p.Name).OrderBy(p => Article.Match(a => a.Author == p).Each().Title),
         ["outside"] = () => throw Assert.Throws<QueryException>(() => Article.Match(a => a.Title == "Dikes")),
     };
+
+    public static readonly Feature SelectSharedNodesCases = new("select.shared-nodes")
+    {
+        ["texts"] = () => Person.Select(p => new[] { p.Name, p.BestFriend!.Hobby.SharedAs("hobby"), p.Hobby.SharedAs("hobby") }),
+        ["matches"] = () => Person.Select(p => new[] { p.Name, p.BestFriend!.Hobby.SharedAs("hobby"), p.Hobby.SharedAs("hobby") }),
+        ["through-set"] = () => Person.Select(p => new object?[] { p.Name, p.Friends.Each(f => f.Hobby).SharedAs("hobby"), p.Hobby.SharedAs("hobby") }),
+        ["labels"] = () => Person.Select(FieldSet.For<Person>("name").AddShared("hobby", "bestFriend.hobby", "hobby")),
+        ["named"] = () => Person.Select(p => new { Theirs = p.BestFriend!.Hobby.SharedAs("hobby"), Own = p.Hobby.SharedAs("hobby") }),
+        ["relations"] = () => Person.Select(p => new object?[] { p.Friends.SharedAs("mate"), p.BestFriend.SharedAs("mate") }),
+        ["subselect"] = () => Person.Select(p => new object?[] { p.Friends.SharedAs("mate").Select(f => new[] { f.Name }), p.BestFriend.SharedAs("mate") }),
+        ["filtered"] = () => Person.Select(p => new object?[] { p.Friends.Where(f => f.Name == "Moa").SharedAs("mate"), p.BestFriend.SharedAs("mate") }),
+        ["nested"] = () => Person.Select(p => new object?[] { p.Hobby.SharedAs("hobby"), p.Friends.Select(f => new[] { f.Hobby.SharedAs("hobby") }) }),
+        ["set"] = () => Person.Select(p => new object?[] { p.NickNames.SharedAs("nick"), p.Friends.Each(f => f.Name).SharedAs("nick") }),
+        ["set-matches"] = () => Person.Select(p => new object?[] { p.Name.SharedAs("nick"), p.NickNames.SharedAs("nick") }),
+        ["one"] = () => Person.Select(p => new[] { p.Name, p.Hobby.SharedAs("hobby") }),
+        ["with-min"] = () => Person.Select(p => new
+        {
+            A = p.Hobby.SharedAs("hobby"),
+            B = p.BestFriend!.Hobby.SharedAs("hobby"),
+            First = p.Friends.Min(f => f.Name),
+        }),
+        ["grouped"] = () => Person.Select()
+            .GroupBy(p => new { Hobby = p.Hobby.SharedAs("hobby"), Mates = p.BestFriend!.Hobby.SharedAs("hobby") })
+            .Select(g => new { g.Key.Hobby, g.Key.Mates, N = g.Count() }),
+        ["in-condition"] = () => Person.Select(p => p.Name).Where(p => p.Hobby.SharedAs("hobby") == "Go"),
+        ["onwards"] = () => Person.Select(p => new object?[] { p.Friends.SharedAs("mate").Each().Name, p.BestFriend.SharedAs("mate") }),
+        ["subject"] = () => Person.Select(p => new object?[] { p.SharedAs("me"), p.Name }),
+        ["empty-name"] = () => Person.Select(p => p.Hobby.SharedAs("")),
+        ["count"] = () => Person.Select(p => new[] { p.Hobby.SharedAs("hobby"), p.BestFriend!.Hobby.SharedAs("hobby") }).Count(),
+        ["exists"] = () => Person.Select(p => new[] { p.Hobby.SharedAs("hobby"), p.BestFriend!.Hobby.SharedAs("hobby") }).Exists(),
+    };
 }

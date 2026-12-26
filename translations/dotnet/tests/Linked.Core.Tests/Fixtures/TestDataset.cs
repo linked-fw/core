@@ -8,7 +8,7 @@ internal abstract class TestDataset : IDataset
     public virtual IReadOnlyCollection<string> Supports { get; init; } =
     [
         QueryFeatures.GroupBy, QueryFeatures.Min, QueryFeatures.Max, QueryFeatures.ShapelessDelete, QueryFeatures.TriplesPattern, QueryFeatures.Ask,
-        QueryFeatures.Triples, QueryFeatures.TriplesTerms, QueryFeatures.Transactions,
+        QueryFeatures.Triples, QueryFeatures.TriplesTerms, QueryFeatures.Transactions, QueryFeatures.SharedNodes,
     ];
 
     public virtual Task InitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;

@@ -134,6 +134,13 @@ public static class NodeExtensions
     public static IEnumerable<T> SelectAll<T>(this IEnumerable<T>? set)
         where T : Shape => throw Expr.Unusable();
 
+    /// <summary>
+    /// Names the end of a selected path. A row is kept only when all paths of the select with one name have a node or value in common
+    /// there: <c>new { p.Name, Theirs = p.BestFriend.Hobby.SharedAs("hobby"), Own = p.Hobby.SharedAs("hobby") }</c>.
+    /// </summary>
+    /// <remarks>In a condition it says nothing: compare the two there. Not every store can do it.</remarks>
+    public static T SharedAs<T>(this T value, string name) => throw Expr.Unusable();
+
     /// <summary>Selects what a component needs of the node, and gives the row its query or field set gives.</summary>
     public static TRow PreloadFor<T, TRow>(this T? node, IFieldSource<TRow> component)
         where T : Shape => throw Expr.Unusable();

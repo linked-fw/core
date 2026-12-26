@@ -15,7 +15,7 @@ internal static class QueryEncoder
             w.Key("v").String(Wire.Version).Key("shape").String(model.Shape.Id);
             if (requires.Length > 0)
             {
-                Requirements(w, grouping is null ? requires : requires.Insert(0, QueryFeatures.GroupBy));
+                Requirements(w, Features(model));
             }
 
             if (model.Fields is { } fields)
@@ -54,8 +54,14 @@ internal static class QueryEncoder
     }
 
     /// <summary>The features a dataset must have to answer the query, whichever operation it becomes.</summary>
-    public static IReadOnlyList<string> Features(SelectModel model) =>
-        model.Grouping is null ? Requires(model) : Requires(model).Insert(0, QueryFeatures.GroupBy);
+    public static ImmutableArray<string> Features(SelectModel model)
+    {
+        // Of groups, core names the paths that end at one node first.
+        var requires = Requires(model);
+        return model.Grouping is null ? requires
+            : requires.Contains(QueryFeatures.SharedNodes) ? [QueryFeatures.SharedNodes, QueryFeatures.GroupBy, .. requires.Remove(QueryFeatures.SharedNodes)]
+            : [QueryFeatures.GroupBy, .. requires];
+    }
 
     public static string Count(SelectModel model) => Aggregate("count", model.Shape, model);
 
@@ -79,8 +85,14 @@ internal static class QueryEncoder
     }
 
     // A count and an ask never name what they require, also when their condition holds an aggregate (SPEC section 19).
-    private static string Aggregate(string operation, ShapeMetadata? shape, SelectModel model) =>
-        new JsonWriter().Object(w =>
+    private static string Aggregate(string operation, ShapeMetadata? shape, SelectModel model)
+    {
+        if (SharedNames(model.Fields ?? []).FirstOrDefault() is { } name)
+        {
+            throw new QueryException($"The select has paths that end at one node, '{name}', and Count and Exists would not look at them. Compare the paths in Where instead.");
+        }
+
+        return new JsonWriter().Object(w =>
         {
             w.Key("v").String(Wire.Version).Key("op").String(operation);
             if (shape is not null)
@@ -93,6 +105,7 @@ internal static class QueryEncoder
             Tail(w, model);
             Transaction(w, model.TransactionId);
         }).ToString();
+    }
 
     private static void Requirements(JsonWriter json, ImmutableArray<string> names) =>
         json.Key("op").String("select").Key("requires").Array(names, (w, name) => w.String(name));
@@ -263,7 +276,7 @@ internal static class QueryEncoder
         var shapeId = subSelect is null || fields.IsEmpty || subSelect.Shape.Id == path.Last?.ValueShape ? null : subSelect.Shape.Id;
         var hasPaging = subSelect is not null && (subSelect.Limit is not null || subSelect.Offset is not null || !subSelect.Sort.IsEmpty);
         var key = TermEncoder.Path(path, frame);
-        if (!isSize && field.Name is null && filter is null && !hasPaging && shapeId is null)
+        if (!isSize && field.Name is null && path.SharedAs is null && filter is null && !hasPaging && shapeId is null)
         {
             if (fields.IsEmpty)
             {
@@ -294,6 +307,11 @@ internal static class QueryEncoder
             }
 
             CustomKey(x, field.Name);
+            if (path.SharedAs is { } shared)
+            {
+                x.Key("sharedAs").String(shared);
+            }
+
             if (filter is not null)
             {
                 Filter(x, path, frame, path.Segments[filter.Segment].ValueShapeMetadata);
@@ -345,8 +363,20 @@ internal static class QueryEncoder
     private static ImmutableArray<string> Requires(SelectModel model)
     {
         var fields = model.Fields ?? [];
-        return [.. new[] { "min", "max" }.Where(name => Uses(fields, name) || Terms.Contains(model.Where, t => t is CallTerm call && call.Name == name))];
+        return
+        [
+            .. new[] { QueryFeatures.Min, QueryFeatures.Max }.Where(name => Uses(fields, name) || Terms.Contains(model.Where, t => t is CallTerm call && call.Name == name)),
+            .. SharedNames(fields).Any() ? [QueryFeatures.SharedNodes] : ReadOnlySpan<string>.Empty,
+        ];
     }
+
+    /// <summary>The names paths end at together, at any depth and also in what a component needs.</summary>
+    private static IEnumerable<string> SharedNames(ImmutableArray<Field> fields) => fields.SelectMany(field => field.Value switch
+    {
+        PathTerm { SharedAs: { } name } => [name],
+        SubSelectTerm s => SharedNames(s.Fields ?? []).Concat(s.Path.SharedAs is { } name ? [name] : []),
+        _ => Enumerable.Empty<string>(),
+    });
 
     private static bool Uses(ImmutableArray<Field> fields, string aggregate) => fields.Any(field => field.Value switch
     {

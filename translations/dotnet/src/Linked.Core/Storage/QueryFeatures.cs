@@ -12,6 +12,9 @@ public static class QueryFeatures
     /// <summary>The highest of several values.</summary>
     public const string Max = "max";
 
+    /// <summary>Keeps the rows whose paths of one name end at a common node or value.</summary>
+    public const string SharedNodes = "sharedNodes";
+
     /// <summary>Asks whether a node exists. A store without it is asked for one row instead.</summary>
     public const string Ask = "ask";
 

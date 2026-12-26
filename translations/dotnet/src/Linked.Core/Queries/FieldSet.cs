@@ -79,6 +79,18 @@ public sealed class FieldSet : IFieldSource<Row>
     /// <summary>Also these fields, by label or dotted path. What is there already is not repeated.</summary>
     public FieldSet Add(params string[] labels) => Add(Of(Shape, labels));
 
+    /// <summary>
+    /// Also these fields, which must all end at one node or value: <c>FieldSet.For&lt;Person&gt;("name").AddShared("hobby", "bestFriend.hobby", "hobby")</c>
+    /// is <c>SharedAs("hobby")</c> on each.
+    /// </summary>
+    /// <param name="name">The name of the common end.</param>
+    /// <param name="labels">The fields, by label or dotted path.</param>
+    public FieldSet AddShared(string name, params string[] labels)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        return Add(new FieldSet(Shape, [.. Of(Shape, labels).Fields.Select(f => f with { Value = (PathTerm)f.Value with { SharedAs = name } })]));
+    }
+
     /// <summary>Also the fields of another set of the same shape. What is there already is not repeated, as in <see cref="Merge"/>.</summary>
     public FieldSet Add(FieldSet other)
     {
@@ -103,7 +115,7 @@ public sealed class FieldSet : IFieldSource<Row>
         Field Moved(Field field)
         {
             // Core writes anything else as another field than it is (SPEC section 19).
-            return field is { Name: null, Value: PathTerm { Filter: null } inner }
+            return field is { Name: null, Value: PathTerm { Filter: null, SharedAs: null } inner }
                 ? new Field(inner with { Segments = path.Segments.AddRange(inner.Segments) })
                 : throw new QueryException(
                     $"Only plain properties can be put under '{relation}': no name, filter, count, computed field or sub-select. " +

@@ -242,6 +242,14 @@ internal sealed partial class Translator
                     : throw Unsupported(call, "only a node has types.");
             case nameof(NodeExtensions.Get) or nameof(NodeExtensions.GetAll):
                 return ReadProperty(receiver, (string)Local.Evaluate(call.Arguments[1])!, call);
+            case nameof(NodeExtensions.SharedAs):
+                var name = LocalText(call.Arguments[1]);
+                return name.Length == 0 ? throw Unsupported(call, "the end of a path needs a name that is not empty.") : receiver switch
+                {
+                    PathTerm { Segments.Length: > 0 } path => path with { SharedAs = name },
+                    SubSelectTerm { Path: var path } relation => relation with { Path = path with { SharedAs = name } },
+                    _ => throw Unsupported(call, "only the end of a path of properties can have a name, not the node of the query or a computed value."),
+                };
             case nameof(NodeExtensions.Select):
                 return SubSelect(receiver, call, Lambda(call.Arguments[1]));
             case nameof(NodeExtensions.SelectAll):
@@ -415,6 +423,7 @@ internal sealed partial class Translator
         ContextPathTerm { Property.List: true } => throw ListIsWhole(receiver, expression),
         ContextPathTerm counted => new CallTerm("count", counted), // Not a size of the node, so it stands in a row as a computed value does.
         PathTerm { Last.List: true } => throw ListIsWhole(receiver, expression),
+        PathTerm { SharedAs: not null } => throw Unsupported(expression, "the end of a path that is counted has no name. Select the set itself."),
         PathTerm { Segments.Length: > 0 } path => new CallTerm("count", path) { IsSize = true },
         _ => throw Unsupported(expression, "count a set of the node itself, before sorting, paging or selecting from it."),
     };

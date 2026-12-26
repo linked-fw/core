@@ -63,6 +63,9 @@ internal sealed record PathTerm(ImmutableArray<PropertyMetadata> Segments, Shape
     /// <summary>The scope whose node the path starts at; null for the node of the query itself.</summary>
     public Scope? Scope { get; init; }
 
+    /// <summary>The name it shares with other paths of the select, which all end at one node or value.</summary>
+    public string? SharedAs { get; init; }
+
     /// <summary>The key of a group: one value, also when the property has many.</summary>
     public bool IsKey { get; init; }
 
@@ -75,8 +78,9 @@ internal sealed record PathTerm(ImmutableArray<PropertyMetadata> Segments, Shape
 
     public PropertyMetadata? Last => Segments.IsEmpty ? null : Segments[^1];
 
-    public PathTerm Append(PropertyMetadata property) =>
-        this with { Segments = Segments.Add(property), Shape = Relations.ShapeOfMembers(property), IsKey = false };
+    public PathTerm Append(PropertyMetadata property) => SharedAs is { } name
+        ? throw new QueryException($"'{Labels}' ends at a node named '{name}', and '{property.Label}' goes on from it. Name the end of the whole path, or select more of the node: .SharedAs(\"{name}\").Select(f => …).")
+        : this with { Segments = Segments.Add(property), Shape = Relations.ShapeOfMembers(property), IsKey = false };
 }
 
 /// <summary>

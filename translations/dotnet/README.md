@@ -360,6 +360,22 @@ var bought = Person.Select(p => new { p.Name, Invoices = Invoice.Match(i => i.Cu
 var withoutInvoice = Person.Select().Where(p => !Invoice.Match(i => i.Customer == p).Any());
 ```
 
+#### Paths that end at the same node
+
+`SharedAs` names the end of a path. A row is kept only when all paths of the select with one name have a node or a value in common there: core's `.as('street')`.
+
+```csharp
+var neighbours = Person.Select(p => new
+{
+    p.Name,
+    Theirs = p.Knows.Each(f => f.Address!.Street).SharedAs("street"),
+    Own = p.Address!.Street.SharedAs("street"),
+});
+var streets = FieldSet.For<Person>("name").AddShared("street", "knows.address.street", "address.street");
+```
+
+A store that can do it lists `sharedNodes` in `Supports`; `RemoteDataset` does not yet, so nothing is sent there. A condition can compare the two everywhere: `p.Knows.Any(f => f.Address!.Street == p.Address!.Street)`.
+
 #### Outer where chaining
 
 A second `Where` adds a condition.

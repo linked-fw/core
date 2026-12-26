@@ -17,6 +17,8 @@ internal static class NotExpressible
         ["where.quantifiers/not-a-condition"] = new("Any takes a condition.", "Person.Select().Where(p => p.Friends.Any(f => f.Name))", "CS1662"),
         ["where.outer/other-query"] = new(
             "Outside its lambda, a parameter has no name and no value.", "Person.Select().Where(p => p.Name == \"Moa\").Where(q => q.Name == p.Name)", "CS0103"),
+        ["select.shared-nodes/matches-unnamed"] = new(
+            "A lambda holds no variable for a path to match, so each path is given the name itself.", "Person.Select(p => p.Hobby.Matches(p.BestFriend!.Hobby))", "CS1061"),
         ["where.logic/node"] = new("Where takes a condition.", "Person.Select().Where(p => p)", "CS1662"),
         ["create/no-data"] = new("Create takes the data.", "Person.Create()", "CS1501"),
         ["create/into"] = new(NoInto, "Person.Create(new Person()).Into(\"urn:graph:a\")", "CS1061"),

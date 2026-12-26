@@ -584,6 +584,32 @@ public class QueryTests
     }
 
     [Fact]
+    public void Paths_that_share_a_name_end_at_one_node()
+    {
+        const string Requires = "\"requires\":[\"sharedNodes\"]";
+        Shared(
+            Person.Select(p => new object[] { p.Friends.SharedAs("m").Where(f => f.Name == "x").Select(f => f.Name).Take(2), Article.Match().SharedAs("m") }),
+            """[{"friends":{"sharedAs":"m","where":{"name":"x"},"whereIndex":0,"limit":2,"fields":["name"]}},{"match(Article)":{"sharedAs":"m"}}]""");
+        Shared(Person.Select(p => p.Friends.Select(f => f.Name).SharedAs("m")), """[{"friends":{"sharedAs":"m","fields":["name"]}}]""");
+        Shared(Person.Select(p => p.Pets.OfType<Dog>().SharedAs("m")), """[{"pets":{"sharedAs":"m"}}]""");
+        Assert.Contains(Requires, Person.Select(p => p.Friends.PreloadFor(Person.Select(f => f.Hobby.SharedAs("h")))).ToJson(), StringComparison.Ordinal);
+        Assert.Contains(
+            "\"requires\":[\"sharedNodes\",\"groupBy\",\"min\"]",
+            Person.Select().GroupBy(p => p.Hobby.SharedAs("h")).Select(g => new { g.Key, F = g.Min(p => p.Name) }).ToJson(), StringComparison.Ordinal);
+
+        static void Shared(LinkedQuery query, string fields) => Expect(query, $"\"op\":\"select\",{Requires},\"fields\":{fields}}}");
+
+        // Where nothing is selected, the name says nothing.
+        Assert.DoesNotContain("shared", Person.Select().OrderBy(p => p.Hobby.SharedAs("h")).MinusHaving(p => p.Hobby.SharedAs("h")).ToJson(), StringComparison.Ordinal);
+        Assert.DoesNotContain("shared", Person.Select(p => p.Hobby.SharedAs("h")!.Length).Where(p => p.Friends.SharedAs("h").Any()).ToJson(), StringComparison.Ordinal);
+
+        Refuses(() => Person.Select(p => p.Friends.SharedAs("m").Count), "is counted has no name");
+        Refuses(() => Person.Select(p => p.Friends.Select(f => p.Hobby.SharedAs("h"))), "next to the sub-select");
+        Refuses(() => Person.Select(p => p.Name!.ToUpper().SharedAs("h")), "the end of a path");
+        Assert.Throws<QueryException>(() => FieldSet.For<Person>().Under("bestFriend", FieldSet.For<Person>().AddShared("h", "hobby")));
+    }
+
+    [Fact]
     public void Two_fields_with_one_name_are_refused()
     {
         Refuses(() => Person.Select(p => new { p.Name, name = p.Hobby }), "p.Name and p.Hobby", "'name'");

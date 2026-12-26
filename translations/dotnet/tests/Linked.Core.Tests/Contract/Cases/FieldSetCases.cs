@@ -53,6 +53,7 @@ internal static class FieldSetCases
             FieldSet.For<Person>(p => new[] { p.Friends.Select(f => new[] { f.Name }) }), FieldSet.For<Person>(p => new[] { p.Friends.Select(f => new[] { f.Name, f.Hobby }) })),
         ["add-computed"] = () => FieldSet.For<Person>(p => new { Upper = p.Name!.ToUpper() }).Add(FieldSet.For<Person>(p => new { Lower = p.Name!.ToLower() })),
         ["add-filtered"] = () => FieldSet.For<Person>("friends.name").Add(FieldSet.For<Person>(p => new[] { p.Friends.Where(f => f.Name == "Moa").Each().Name })),
+        ["shared-nodes"] = () => FieldSet.For<Person>().AddShared("hobby", "bestFriend.hobby", "hobby"),
         ["merge-aggregate"] = () => FieldSet.Merge(FieldSet.For<Person>("friends"), FieldSet.For<Person>(p => new object[] { p.Friends.Count })),
         ["in-select"] = () => Person.Select(FieldSet.For<Person>("name").Add("hobby")).Take(3),
         ["empty"] = () => FieldSet.For<Person>("name").Remove("name"),
