@@ -34,7 +34,8 @@ upsert or delete envelope, `null` included. The error names `.for(id)`, `.where(
 
 `isOutcomeUnknown(err)` (`src/utils/outcomeUnknown.ts`) holds the rule, and follows `cause`. It reads the
 `status`, `url` and `detail` that the errors of `RemoteDataset` have already, so `@_linked/server` needs no change. A store
-of another kind sets `outcomeUnknown` on its error.
+of another kind sets `outcomeUnknown` on its error. A 501 is a refusal also without the server's words: there is no such
+method, so nothing ran.
 
 | Case | `tx.state` |
 |---|---|
