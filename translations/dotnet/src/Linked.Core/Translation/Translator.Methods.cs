@@ -285,6 +285,8 @@ internal sealed partial class Translator
         {
             case nameof(Enumerable.Where) when lambda is not null:
                 return Filter(receiver, lambda, call);
+            case nameof(Enumerable.Any) when lambda is null && receiver is PathTerm { Shape: not null, Segments.Length: > 0 } relation:
+                return OfMembers(relation, new CallTerm("BOUND", new PathTerm(relation.Shape!)), negated: false, call) with { IsBare = relation.Filter is null };
             case nameof(Enumerable.Any) when lambda is null:
                 return new CallTerm(">", Size(receiver, call), new LiteralTerm(0d));
             case nameof(Enumerable.Any):
@@ -330,8 +332,7 @@ internal sealed partial class Translator
             case PathTerm { Shape: { } shape } relation:
                 var predicate = AtMember(lambda, new PathTerm(shape)).ReadCondition(lambda)
                     ?? throw Unsupported(call, "the condition is always true.");
-                // "Every one is active" cannot be told from "none is not active" later on, where core has another form.
-                return OfMembers(relation, every ? Terms.Not(Terms.NoFlag(predicate)) : predicate, negated: every, call);
+                return OfMembers(relation, every ? Terms.Not(predicate) : predicate, negated: every, call);
             case ContextPathTerm:
                 throw Unsupported(call, "of a context, a query reads values and no conditions. Ask in a query of its own: Person.Select().For(QueryContext.Get(\"user\")).");
             case PathTerm literals when !every

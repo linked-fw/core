@@ -15,6 +15,7 @@ internal static class NotExpressible
     {
         ["select.inline-filter/not-a-condition"] = new("Where takes a condition.", "Person.Select(p => p.Friends.Where(f => f.Name))", "CS1662"),
         ["where.quantifiers/not-a-condition"] = new("Any takes a condition.", "Person.Select().Where(p => p.Friends.Any(f => f.Name))", "CS1662"),
+        ["where.logic/node"] = new("Where takes a condition.", "Person.Select().Where(p => p)", "CS1662"),
         ["create/no-data"] = new("Create takes the data.", "Person.Create()", "CS1501"),
         ["create/into"] = new(NoInto, "Person.Create(new Person()).Into(\"urn:graph:a\")", "CS1061"),
         ["create/into-empty"] = new(NoInto, "Person.Create(new Person()).Into(\"\")", "CS1061"),

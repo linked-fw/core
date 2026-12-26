@@ -204,7 +204,7 @@ internal sealed partial class Translator
             throw Unsupported(expression, "a field is a value of the node. For fields of a related node, use p.Friends.Select(f => new { … }).");
         }
 
-        var term = Translate(expression);
+        var term = Terms.AsValue(Translate(expression));
         switch (term)
         {
             case NothingTerm:

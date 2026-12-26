@@ -790,7 +790,6 @@ var nobody = await Person.SelectAll().ForAll(ids);
 ## Good to know
 
 - `!` in `p.Address!.Street` is for the compiler: in a query, reading through a missing node gives nothing, and never throws.
-- Compare a boolean property, `p.Active == true`. Alone, and as the last part of `&&` or `||`, it is refused, as the wire has no form for it there.
 - The size of a set, `p.Knows.Count`, stands wherever a number does, but in a list only when a property or another size is looked for.
 - Two calls of `Where` must both hold. `OrderBy` starts a new sort; `ThenBy` adds to it.
 - Integer division would cut off the fraction in C# but not in a store, so `l.Quantity / 2` is refused: write `l.Quantity / 2m`.

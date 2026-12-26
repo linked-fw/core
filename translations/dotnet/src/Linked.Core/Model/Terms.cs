@@ -105,6 +105,9 @@ internal sealed record QuantifierTerm(PathTerm Path, Term Predicate, bool Negate
         : this(path, predicate, negated, [])
     {
     }
+
+    /// <summary>It asks only whether there is any member.</summary>
+    public bool IsBare { get; init; }
 }
 
 /// <summary>One <c>and</c> or <c>or</c> after a quantifier.</summary>
@@ -173,13 +176,45 @@ internal static class Terms
         });
     }
 
+    /// <summary>A condition that stands alone. A boolean property has no object form, so it becomes an <c>and</c> of one (SPEC section 6).</summary>
+    public static Term Alone(Term condition)
+    {
+        if (condition is not PathTerm path)
+        {
+            return condition;
+        }
+
+        return CheckFlag(path) is { Last.Datatype: null } flag
+            ? throw new QueryException($"The property '{flag.Last!.Label}' states no datatype, so it is no condition on its own. Compare it, or declare it as a bool.")
+            : new CallTerm("and", path);
+    }
+
+    /// <summary>Refuses a property that cannot be true. One without a datatype can, as a part of a condition.</summary>
+    public static PathTerm CheckFlag(PathTerm path) => path switch
+    {
+        { Last: null } => throw new QueryException("A node is no condition: compare it, or one of its properties."),
+        { Last: { } relation } when path.IsNode || relation.HoldsNodes || relation.List =>
+            throw new QueryException($"The property '{relation.Label}' is no condition: it holds nodes or a list. Ask with == null, Any(…) or Contains(…)."),
+        { Last: { Datatype: { } datatype } other } when datatype != Xsd.boolean =>
+            throw new QueryException($"The property '{other.Label}' is no condition: it holds a <{datatype}>. Compare it."),
+        _ => path,
+    };
+
     /// <summary>
-    /// Core takes a boolean property as a condition only under <c>not</c> and as the first part of an <c>and</c> or <c>or</c>, or right after it
-    /// (SPEC section 6). Everywhere else it wants a comparison.
+    /// A condition as a part of a computed value. The question whether a relation has any members has a form there: their number.
+    /// Any other condition on members has none.
     /// </summary>
-    public static Term NoFlag(Term condition) => condition is PathTerm { Last: { } flag }
-        ? throw new QueryException($"The property '{flag.Label}' cannot be a condition on its own here. Compare it: == true.")
-        : condition;
+    public static Term AsValue(Term term)
+    {
+        if (term is not QuantifierTerm { IsBare: true, Path: var path } quantifier)
+        {
+            return term;
+        }
+
+        Term value = new CallTerm(">", new CallTerm("count", path), new LiteralTerm(0d));
+        value = quantifier.Negated ? new CallTerm("not", value) : value;
+        return quantifier.Chain.Aggregate(value, (before, link) => new CallTerm(link.IsAnd ? "and" : "or", before, AsValue(link.Condition)));
+    }
 
     /// <summary>Refuses what core cannot write, or writes as something else, whichever way the call was written in C#.</summary>
     public static void Check(CallTerm call)

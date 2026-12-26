@@ -175,7 +175,7 @@ public class QueryTests
     }
 
     [Fact]
-    public void A_boolean_property_alone_is_a_condition_only_where_core_writes_one()
+    public void A_boolean_property_is_a_condition()
     {
         Expect(p => p.IsRealPerson == true, """{"isRealPerson":true}""");
         Expect(p => p.Name == "Moa" && !p.IsRealPerson!.Value, """{"and":[{"name":"Moa"},["not",{"@path":"isRealPerson"}]]}""");
@@ -183,14 +183,29 @@ public class QueryTests
         Expect(p => p.Friends.Where(f => f.IsRealPerson!.Value && f.Name == "a").Any(f => f.Hobby == "x"),
             """{"friends.some":{"and":[["and",{"@path":"isRealPerson"},["=",{"@path":"name"},"a"]],{"hobby":"x"}]}}""");
         Expect(p => p.IsRealPerson!.Value && p.BestFriend!.IsRealPerson!.Value, """["and",{"@path":"isRealPerson"},{"@path":"bestFriend.isRealPerson"}]""");
-        Refuses(() => Person.Select().Where(p => p.IsRealPerson!.Value), "== true");
-        Refuses(() => Person.Select().Where(p => p.Name == "Moa" && p.IsRealPerson!.Value), "== true");
-        Refuses(() => Person.Select().Where(p => p.IsRealPerson!.Value && p.Friends.Any(f => f.Name == "Moa")), "== true");
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.IsRealPerson!.Value)), "== true");
-        Refuses(() => Person.Select().Where(p => p.Friends.All(f => f.IsRealPerson!.Value)), "== true");
-        Refuses(() => Person.Select(p => p.Friends.Where(f => f.IsRealPerson!.Value)), "== true");
-        Refuses(() => Person.Select(p => new { Both = p.Name == "Moa" && p.IsRealPerson!.Value }), "== true");
-        Refuses(() => Person.Select(p => new { N = p.IsRealPerson!.Value ? 1 : 2 }), "== true");
+        Expect(p => p.IsRealPerson!.Value, """["and",{"@path":"isRealPerson"}]""");
+        Expect(p => p.Name == "Moa" && p.IsRealPerson!.Value, """["and",["=",{"@path":"name"},"Moa"],{"@path":"isRealPerson"}]""");
+        Expect(p => p.IsRealPerson!.Value && p.Friends.Any(f => f.Name == "Moa"), """{"and":[{"friends.some":{"name":"Moa"}},["and",{"@path":"isRealPerson"}]]}""");
+        Expect(p => p.Friends.All(f => !f.IsRealPerson!.Value), """{"friends.every":["not",{"@path":"isRealPerson"}]}""");
+        Expect(p => !p.Friends.Any(f => f.IsRealPerson!.Value), """{"friends.none":["and",{"@path":"isRealPerson"}]}""");
+        ExpectFields(Person.Select(p => p.Friends.Where(f => f.IsRealPerson!.Value)), """[{"friends":{"where":["and",{"@path":"isRealPerson"}],"whereIndex":0}}]""");
+        ExpectFields(Person.Select(p => new { N = p.IsRealPerson!.Value ? 1 : 2 }), """[{"value":["IF",{"@path":"isRealPerson"},1,2],"customKey":"n"}]""");
+        Assert.Contains("""{"where":["and",{"@path":"isRealPerson"}]}""", Person.Select().Minus(p => p.IsRealPerson!.Value).ToJson(), StringComparison.Ordinal);
+        Assert.Contains("""{"propertyPaths":""", Person.Select().MinusHaving(p => p.IsRealPerson).ToJson(), StringComparison.Ordinal);
+        Refuses(() => Person.Select(p => new { N = p.Get<bool>("bestFriend") ? 1 : 2 }), "is no condition");
+        Refuses(() => Person.Select().Where(p => (bool)(object)p), "A node is no condition");
+    }
+
+    [Fact]
+    public void Whether_a_relation_has_members_is_a_condition_and_a_value()
+    {
+        const string Size = """[">",["count",{"@path":"friends"}],0]""";
+        Expect(p => p.Friends.Any() && p.Name == "Moa", """{"and":[{"friends.some":["BOUND",{"@path":""}]},{"name":"Moa"}]}""");
+        Expect(p => p.Friends.Count > 0, Size);
+        ExpectFields(Person.Select(p => new { Has = p.Friends.Any() }), $$"""[{"value":{{Size}},"customKey":"has"}]""");
+        ExpectFields(Person.Select(p => new { Has = !p.Friends.Any() ? "no" : "yes" }), $$"""[{"value":["IF",["not",{{Size}}],"no","yes"],"customKey":"has"}]""");
+        Expect(p => p.NickNames.Any(), """[">",["count",{"@path":"nickNames"}],0]""");
+        Refuses(() => Person.Select(p => new { Has = p.Friends.Where(f => f.Name == "Moa").Any() }), "cannot be a field");
     }
 
     [Fact]
@@ -580,7 +595,7 @@ public class QueryTests
     {
         Func<LinkedQuery>[] mistakes =
         [
-            () => Person.Select().Where(p => p.Name == "Moa" || p.IsRealPerson!.Value),
+            () => Person.Select().Where(p => p.Name == "Moa" || p.Get<bool>("bestFriend")),
             () => Metric.Select().Where(m => m.Views == long.MaxValue),
             () => Metric.Select(m => new { X = m.Rating * double.NaN }),
             () => Person.Select(p => new { X = p.Friends.Any(f => f.Name == "Moa") ? 1 : 2 }),

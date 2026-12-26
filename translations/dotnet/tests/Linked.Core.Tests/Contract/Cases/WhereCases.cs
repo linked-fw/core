@@ -121,6 +121,17 @@ internal static class WhereCases
             .Where(p => p.IsRealPerson!.Value && p.Name == "Semmy" || p.Hobby == "Chess" && p.Name == "Jinx"),
         ["boolean-property-not-and"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && !p.IsRealPerson!.Value),
         ["boolean-property-alone"] = () => Person.Select(p => p.Name).Where(p => p.IsRealPerson!.Value),
+        ["boolean-property-both"] = () => Article.Select(a => a.Title).Where(a => a.Published!.Value && !a.Published!.Value),
+        ["boolean-property-path"] = () => Person.Select(p => p.Name).Where(p => p.BestFriend!.IsRealPerson!.Value),
+        ["boolean-property-outer"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name == "Moa" && p.IsRealPerson!.Value)),
+        ["untyped-property"] = () => Article.Select(a => a.Title).Where(a => a.Title == "Dikes" && a.Get<bool>("legacyId")),
+        ["untyped-property-not"] = () => Article.Select(a => a.Title).Where(a => !a.Get<bool>("legacyId")),
+        ["untyped-property-alone"] = () => Article.Select(a => a.Title).Where(a => a.Get<bool>("legacyId")),
+        ["other-datatype"] = () => Article.Select(a => a.Title).Where(a => a.Get<bool>("publishedOn")),
+        ["other-datatype-last"] = () => Article.Select(a => a.Title).Where(a => a.Published!.Value && a.Get<bool>("publishedOn")),
+        ["other-datatype-not"] = () => Article.Select(a => a.Title).Where(a => !a.Get<bool>("publishedOn")),
+        ["relation"] = () => Person.Select(p => p.Name).Where(p => p.Get<bool>("friends")),
+        ["relation-last"] = () => Person.Select(p => p.Name).Where(p => p.IsRealPerson!.Value && p.Get<bool>("bestFriend")),
         ["boolean-property-last"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" && p.IsRealPerson!.Value),
         ["boolean-property-last-or"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Moa" || p.IsRealPerson!.Value),
         ["several-not"] = () => Person.Select(p => p.Name).Where(p => !(p.Friends.Each().Name == "Moa")),
@@ -160,6 +171,9 @@ internal static class WhereCases
         ["every-of-not"] = () => Person.Select(p => p.Name).Where(p => p.Friends.All(f => !(f.Hobby == "Chess"))),
         ["in-expression"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name!.Length > 3)),
         ["boolean-property"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.IsRealPerson!.Value && f.Name == "Moa")),
+        ["boolean-property-alone"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.IsRealPerson!.Value)),
+        ["boolean-property-every-one"] = () => Person.Select(p => p.Name).Where(p => p.Friends.All(f => f.IsRealPerson!.Value)),
+        ["relation-alone"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Get<bool>("friends"))),
         ["boolean-property-every"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Any(f => !f.IsRealPerson!.Value)),
         ["filtered-some"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Any(f => f.Name == "Moa")),
         ["filtered-none"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Where(f => f.Hobby == "Chess").Any(f => f.Name == "Moa")),
@@ -198,6 +212,15 @@ internal static class WhereCases
             .Where(p => !p.Friends.Any(f => f.Friends.Any(g => g.Name == "Moa") && f.Name == "Jinx")),
     };
 
+    public static readonly Feature WhereQuantifierBareCases = new("where.quantifier-bare")
+    {
+        ["some"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any()),
+        ["none"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Any()),
+        ["filtered-some"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Any()),
+        ["filtered-none"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Where(f => f.Hobby == "Chess").Any()),
+        ["nested"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => !f.Pets.Any())),
+    };
+
     public static readonly Feature WhereQuantifierLogicCases = new("where.quantifier-logic")
     {
         ["condition-first"] = () => Person.Select(p => p.Name).Where(p => p.Name == "Semmy" && p.Friends.Any(f => f.Name == "Jinx")),
@@ -206,6 +229,8 @@ internal static class WhereCases
         ["or-condition"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name == "Jinx") || p.Name == "Semmy"),
         ["and-quantifier"] = () => Person.Select(p => p.Name)
             .Where(p => p.Friends.Any(f => f.Name == "Jinx") && !p.Pets.Any(x => Expr.IsBlank(x))),
+        ["and-boolean-property"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name == "Jinx") && p.IsRealPerson!.Value),
+        ["and-relation"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name == "Jinx") && p.Get<bool>("bestFriend")),
         ["and-same-relation"] = () => Person.Select(p => p.Name)
             .Where(p => p.Friends.Any(f => f.Name == "Jinx") && p.Friends.Any(f => f.Name == "Moa")),
         ["or-quantifier"] = () => Person.Select(p => p.Name)

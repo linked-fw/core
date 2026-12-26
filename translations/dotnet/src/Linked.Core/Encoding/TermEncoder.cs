@@ -80,6 +80,9 @@ internal static class TermEncoder
                     }
                 });
                 break;
+            case QuantifierTerm when Terms.AsValue(term) is CallTerm question:
+                Value(json, question, start);
+                break;
             case QuantifierTerm:
                 throw new QueryException(
                     "A condition on the members of a relation (Any, All, Contains) can be combined with other conditions, but not be part of a computed value.");
@@ -90,7 +93,7 @@ internal static class TermEncoder
 
     /// <summary>Writes a condition: as an object where the wire has one for it, else as a value.</summary>
     public static void Condition(JsonWriter json, Term condition, ShapeMetadata shape) =>
-        Part(json, Terms.NoFlag(condition), shape);
+        Part(json, Terms.Alone(condition), shape);
 
     private static void Part(JsonWriter json, Term term, ShapeMetadata shape)
     {
@@ -196,7 +199,7 @@ internal static class TermEncoder
             json.Object(w => w.Key(link.IsAnd ? "and" : "or").Array(x =>
             {
                 Quantifier(x, before, shape);
-                Part(x, Terms.NoFlag(link.Condition), shape);
+                Part(x, Terms.Alone(link.Condition), shape);
             }));
             return;
         }
@@ -214,28 +217,18 @@ internal static class TermEncoder
         json.Object(w =>
         {
             w.Key(key + (every ? ".every" : quantifier.Negated ? ".none" : ".some"));
-            if (every && predicate is PathTerm)
-            {
-                // "None is not active". On its own a boolean property is an "and" of one.
-                Value(w, new CallTerm("and", predicate), members);
-            }
-            else
-            {
-                Part(w, Terms.NoFlag(predicate), members);
-            }
+            Part(w, Terms.Alone(predicate), members);
         });
     }
 
     private static void CheckOperands(CallTerm call)
     {
-        if (call is { Name: "and" or "or", Arguments: [not PathTerm, var second] })
+        foreach (var part in call.Name is "and" or "or" or "not" ? call.Arguments : call.Name == "IF" ? call.Arguments[..1] : [])
         {
-            // After another bare property it is written, as core does.
-            Terms.NoFlag(second);
-        }
-        else if (call.Name == "IF")
-        {
-            Terms.NoFlag(call.Arguments[0]);
+            if (part is PathTerm path)
+            {
+                Terms.CheckFlag(path);
+            }
         }
     }
 }
