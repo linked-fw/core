@@ -27,6 +27,7 @@ $rows = Book::select(fn($b) => [
 - [What a data server does differently](#what-a-data-server-does-differently)
 - [Stores](#stores): routing, the configuration file, workers, tests
 - [Contexts, field sets, names known at run time](#contexts-field-sets-names-known-at-run-time)
+- [Literals of other datatypes, and extensions](#literals-of-other-datatypes-and-extensions)
 - [Shape catalogs](#shape-catalogs)
 - [Graphs and triples](#graphs-and-triples)
 - [The shapes themselves: list, print, sync](#the-shapes-themselves-list-print-sync)
@@ -247,6 +248,7 @@ either.) The PHP type says much of the rest:
 | `?Author $x` | at most one node, of that shape |
 | `?Node $x` | at most one node, of no shape in particular |
 | `?Genre $x`, a backed enum | one of its values |
+| `?TypedLiteral $x` | at most one literal of the `datatype:` it names ([more](#literals-of-other-datatypes-and-extensions)) |
 | `array $x` | any number; `shape:` or `datatype:` says of what |
 
 A `string` gives the shape no datatype, as in core, so that both store the same shape; for `xsd:string`, write
@@ -354,9 +356,18 @@ $titles->where(fn($b) => $b->chapters->every(fn($c) => $c->pages->gt(5))->and($b
 $titles->where(fn($b) => $b->chapters->none(fn($c) => $c->pages->gt(100)));
 ```
 
-A property of the outer node cannot stand inside a condition on related nodes: the JSON has no way to say it, and a store would
-read `$b->chapters->some(fn($c) => $c->title->equals($b->title))` as chapters whose title is *their own* title. Such a query is
-refused.
+Inside such a condition, the argument of the closure around it still is the outer node:
+
+```php
+$titles->where(fn($b) => $b->chapters->some(fn($c) => $c->title->equals($b->title)));                      // a chapter is called like the book
+Customer::select(fn($c) => [$c->name, $c->wishes->where(fn($w) => $w->author->name->equals($c->name))]);   // wishes they wrote themselves
+```
+
+Without a closure, `some()` and `none()` ask whether there is a node at all:
+
+```php
+$titles->where(fn($b) => $b->chapters->none());
+```
 
 A filter goes right before `some()`, `every()`, `none()`, `equals()` or `size()`, and only the values that pass it count:
 
@@ -365,6 +376,41 @@ $titles->where(fn($b) => $b->chapters->where(fn($c) => $c->pages->gt(20))->some(
 ```
 
 `every()` also holds for a node that has none of them. To ask for one, add `->and($b->chapters->size()->gt(0))`.
+
+### Nodes that no relation leads to
+
+A review has a book, and a book does not know its reviews. `match()` on a shape gives the nodes that meet a condition, in which
+the node around it can be used. What comes back is used like a relation with many values:
+
+```php
+use Bookshop\Shapes\Review;
+
+Book::select(fn($b) => [
+    'title' => $b->title,
+    'reviews' => Review::match(fn($r) => $r->book->equals($b))->select(fn($r) => [$r->stars]),
+]);
+$titles->where(fn($b) => Review::match(fn($r) => $r->book->equals($b)->and($r->stars->gte(4)))->some());
+Book::select(fn($b) => ['title' => $b->title, 'reviews' => Review::match(fn($r) => $r->book->equals($b))->size()]);
+```
+
+`match()` works inside the closure of a query only. Without a condition it gives every node of the shape.
+
+### Paths that end at the same node
+
+`sharedAs()` gives the end of a path a name. A row fits only when all paths of the query with one name have a node or a value in
+common there, and has only what they share:
+
+```php
+Customer::select(fn($c) => [$c->name, $c->wishes->author->name->sharedAs('who'), $c->name->sharedAs('who')]);
+Customer::select(function ($c) {
+    $who = $c->wishes->author->name->sharedAs('who');
+
+    return [$who, $c->name->sharedWith($who)];
+});
+```
+
+The name is no name of a field; for that, use a key. Nothing goes on from a shared end, and a count or an `exists()` of such a
+select is refused. A dataset has to support it, and a `RemoteDataset` does not yet.
 
 ### Missing values in a condition
 
@@ -455,6 +501,7 @@ The result of a method has methods itself, and all of them work in a selection, 
 | any of these | `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `defaultTo`, `min`, `max`, `countDistinct`, `str`, `iri`, `isIri`, `isBlank`, `isLiteral`, `isNumeric`, `lang`, `datatype`, `md5`, `sha256`, `sha512` |
 | a node | `equals`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `str`, `isIri`, `isBlank`, `countDistinct`, `type`, `as`, `select`, `selectAll`, `preloadFor` |
 | many values | `size`, `some`, `every`, `none`, `where` |
+| a path, at its end | `sharedAs`, `sharedWith` |
 
 ### Expr
 
@@ -567,7 +614,7 @@ answer has that day again. Every other date is a moment, written in UTC.
 
 ```php
 Book::update(['price' => 12.5, 'published' => null])->for($book)->exec();             // null clears
-Book::update(fn($b) => ['price' => $b->price->times(0.9)])->for($book)->exec();       // computed from what is there
+Book::update(fn($b) => ['price' => $b->price->times(0.9)])->for($book)->exec();       // computed from what is there; without a price nothing changes
 Book::update(['price' => 5.0])->where(fn($b) => $b->price->lt(5))->exec();
 Book::update(['genre' => Shop::Fiction])->forAll()->exec();                           // every book
 
@@ -658,6 +705,8 @@ number, no list where there has to be one, or another node than the one asked fo
 ## What a data server does differently
 
 - **It chooses the IRI of a new node.** A create with `withId()` is answered with 403, unless the server is set up to take it.
+- **It has to be as new as its clients.** An older one reads a [typed literal](#literals-of-other-datatypes-and-extensions) in a condition as
+  another value. Upgrade the server first.
 - **An update of a node that is not there** changes nothing, and still gives a row with what was sent. Ask `Book::exists($node)`
   when it matters.
 - **An update or delete of many nodes** does not say which they were. `$count` of `deleteWhere()` and `deleteAll()` is 0 when the
@@ -813,6 +862,102 @@ A property of a context can be compared with and selected, once it is known what
 server does not know the contexts of who asks, so `RemoteDataset` refuses such a query: read the value first, with a query of
 its own, and use it.
 
+## Literals of other datatypes, and extensions
+
+A literal of a datatype that PHP has no value for is a `TypedLiteral`: its text and the datatype. The property names it:
+
+```php
+// examples/bookshop/src/Shapes/Review.php
+    /** A literal that PHP has no value for: the shape names its datatype. */
+    #[LiteralProperty(path: Shop::edition, datatype: Shop::EditionCode)]
+    public ?TypedLiteral $edition;
+
+    /** The pages it is about. The class says which datatype that is. */
+    #[LiteralProperty(path: Shop::about)]
+    public ?PageRange $about;
+```
+
+```php
+use Linked\TypedLiteral;
+
+$reviews = Review::select(fn($r) => [$r->stars, $r->edition]);
+$reviews->where(fn($r) => $r->edition->equals(new TypedLiteral('2nd', Shop::EditionCode)));
+Review::create(['book' => $book, 'stars' => 4, 'edition' => new TypedLiteral('2nd', Shop::EditionCode)]);
+```
+
+Such a property takes no plain text and no other datatype. It can be compared and sorted; nothing here knows more about it.
+
+An **extension** does. It gives a datatype a class, and the query language functions that a store has for it. The value is a class
+that reads the text:
+
+```php
+// examples/bookshop/src/PageRange.php
+/** Pages from one to another, `12-40`. */
+final class PageRange extends TypedLiteral implements ParsedLiteral
+{
+    public function __construct(public readonly int $from, public readonly int $to)
+    {
+        parent::__construct("$from-$to", Shop::PageRange);
+    }
+```
+
+The functions are methods of another, with types like all others. `LiteralSet` is the class to extend for the aggregates over
+many values:
+
+```php
+// examples/bookshop/src/PageRangeExpression.php
+/** What a query can ask of a property that is a {@see PageRange}. */
+final class PageRangeExpression extends TypedExpression
+{
+    public function overlaps(PageRange|Operand $other): BooleanExpression
+    {
+        return $this->call(BooleanExpression::class, 'pages.overlaps', $other);
+    }
+```
+
+It is registered before the shapes that use it. A package does so in a file that Composer loads, `autoload.files`:
+
+```php
+// examples/bookshop/bootstrap.php
+// What the shop adds to the query language: a value type, and functions that its store has.
+QueryExtensions::register(new QueryExtension(
+    'pages',
+    functions: ['overlaps' => Shop::pagesOverlap, 'length' => Shop::pagesLength],
+    datatypes: [new ExtensionDatatype(Shop::PageRange, PageRange::class, PageRangeExpression::class)],
+));
+```
+
+Then a query uses it like what is built in, and says that it needs it:
+
+```php
+use Bookshop\PageRange;
+
+echo Review::select(fn($r) => ['stars' => $r->stars, 'pages' => $r->about->length()])
+    ->where(fn($r) => $r->about->overlaps(new PageRange(12, 40)))
+    ->toJson();
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/bookshop/Review",
+  "op": "select",
+  "requires": ["pages"],
+  "fields": [
+    {"stars": {"customKey": "stars"}},
+    {"value": ["pages.length", {"@path": "about"}], "customKey": "pages"}
+  ],
+  "where": ["pages.overlaps", {"@path": "about"}, {"@value": "12-40", "@type": "https://bookshop.example/ont/PageRange"}]
+}
+```
+
+- A query with a function of an extension goes only to a dataset that has the name of the extension in `supports()`. A
+  `RemoteDataset` has none yet, so it refuses the query. A value alone needs nothing, and goes to every store.
+- A create cannot call a function: create the node, then update it.
+- In an answer the property is a `PageRange`. A text that `parse()` throws on is a plain `TypedLiteral`, so that one wrong value in
+  the store does not fail the rest.
+- PHPStan reads the extension from the same file, so `$r->about->overlaps(5)` is an error before the program runs.
+
 ## Shape catalogs
 
 Some shapes are data: those that a project keeps in its store and edits, with another version in each project or branch.
@@ -891,6 +1036,7 @@ Author: name, website, label, type
 Book: title, isbn, price, published, author, genre, chapters, label, type
 Chapter: title, pages, label, type
 Customer: name, email, wishes, label, type
+Review: book, stars, edition, about, label, type
 ```
 
 A shape is known to the program once it is used. To list or sync them, all have to be registered at start-up:

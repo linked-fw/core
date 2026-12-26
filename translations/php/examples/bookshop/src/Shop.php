@@ -23,10 +23,20 @@ enum Shop: string implements Term
     case Chapter = self::NS . 'Chapter';
     case Customer = self::NS . 'Customer';
     case Genre = self::NS . 'Genre';
+    case Review = self::NS . 'Review';
+
+    // Datatypes, and the functions on them
+    case EditionCode = self::NS . 'EditionCode';
+    case PageRange = self::NS . 'PageRange';
+    case pagesLength = self::NS . 'pagesLength';
+    case pagesOverlap = self::NS . 'pagesOverlap';
 
     // Properties
+    case about = self::NS . 'about';
     case author = self::NS . 'author';
+    case book = self::NS . 'book';
     case chapters = self::NS . 'chapters';
+    case edition = self::NS . 'edition';
     case email = self::NS . 'email';
     case genre = self::NS . 'genre';
     case isbn = self::NS . 'isbn';
@@ -35,6 +45,7 @@ enum Shop: string implements Term
     case pages = self::NS . 'pages';
     case price = self::NS . 'price';
     case published = self::NS . 'published';
+    case stars = self::NS . 'stars';
     case title = self::NS . 'title';
     case tracks = self::NS . 'tracks';
     case website = self::NS . 'website';

@@ -21,6 +21,15 @@ shop:Customer a owl:Class ;
 shop:Genre a owl:Class ;
     rdfs:label "genre"@en .
 
+shop:Review a owl:Class ;
+    rdfs:label "review"@en .
+
+shop:EditionCode a rdfs:Datatype ;
+    rdfs:label "edition code"@en .
+
+shop:PageRange a rdfs:Datatype ;
+    rdfs:label "pages from one to another"@en .
+
 shop:Fiction a shop:Genre ;
     rdfs:label "fiction"@en .
 

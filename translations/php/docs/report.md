@@ -1,5 +1,5 @@
 ---
-summary: Core's query DSL, shapes, ontologies, syncs, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.10.8.
+summary: Core's query DSL, shapes, ontologies, syncs, routing, data server client, configuration file and shape catalogs for PHP, with output that is byte-identical to the wire contract 1.11.0.
 packages: [core]
 ---
 
@@ -173,9 +173,9 @@ Book.genre must be one of <https://bookshop.example/ont/Fiction>, <https://books
 
 What it writes is the same as what core writes, byte for byte:
 
-- **Queries:** 1074 of the 1075 queries of the wire contract, version 1.10.8; the last one has no counterpart in PHP. Of the 201 queries that core refuses, 199 are refused here too, and 2 are written in the form that the contract asks for.
-- **Shapes:** all 180 cases about the registry, Turtle, hashes and syncs.
-- **The rest:** all cases about answers, the data server, routing, the configuration file, prefixes, catalogs, Turtle files and the syncs of ontologies and shapes as whole graphs, but for the few that PHP cannot express. In three of them this library does something else than core, which the contract allows; they are listed under "Where cases differ".
+- **Queries:** 1226 of the 1227 queries of the wire contract, version 1.11.0; the last one has no counterpart in PHP. Of the 233 queries that core refuses, 231 are refused here too, and 2 are written in the form that the contract asks for.
+- **Shapes:** all 182 cases about the registry, Turtle, hashes and syncs.
+- **The rest:** all cases about answers, the data server, routing, the configuration file, prefixes, catalogs, Turtle files and the syncs of ontologies and shapes as whole graphs, but for the few that PHP cannot express. In four of them this library does something else than core, which the contract allows; they are listed under "Where cases differ".
 
 Nothing outside the folder changes, except for one new workflow.
 
@@ -185,11 +185,19 @@ Nothing outside the folder changes, except for one new workflow.
 - **Ontologies**: enums of terms, those that core has, `Package::registerOntologies()`, the prefix map, and the sync of their Turtle files to every store that needs them.
 - **Stores**: `LinkedStorage` routes each query by its shape, with transactions over several stores. `RemoteDataset` speaks to a data server, over curl or an HTTP client of yours (PSR-18). `DatasetsConfig` reads the stores from the file that core uses too.
 - **Answers**: rows with the types of the shape. A field that was not selected is an error, not `null`.
+- **Conditions across nodes**: the closure around a condition gives the outer node, `$b->chapters->some(fn($c) => $c->title->equals($b->title))`. `Review::match(…)` asks about nodes that no relation leads to, and `sharedAs()` makes paths end at the same node.
+- **Literals of any datatype**: `TypedLiteral`. A package can give a datatype a class and add functions to the query language, with `QueryExtensions::register()`; `examples/bookshop` does so for ranges of pages.
 - **Shape catalogs**: shapes as data, several with one IRI, and queries on them.
 - **The shapes themselves**: list, print as Turtle, hash, and sync to every store that has nodes of them, as whole graphs, which works through a data server.
 - **Tooling**: a PHPStan extension, so `$b->titel`, a text method on a date or a wrong field of a row is an error before the program runs. `bin/linked-ide-helper` writes a file that lets editors complete the properties.
 - `FEATURES.md` lists each feature and how it reads in PHP; `README.md` is the guide. The code of both the guide and this text is run by the tests.
 - `.github/workflows/translations-php.yml`: tests and PHPStan on PHP 8.2 to 8.5. All actions are pinned to commits.
+
+Three things to know when you use it:
+
+- `forAll([])` is nobody: it sends nothing. Only `forAll()` without a list is every node, and an update or a delete of everyone takes no list at all.
+- A value that an update computes and that has no result leaves the old one in place.
+- Upgrade a server before its clients. One from before this contract refuses most of what is new, but it reads a typed literal in a condition as another value, and then finds nothing, or with `notEquals()` everything.
 
 PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Turtle parser [`pietercolpaert/hardf`](https://packagist.org/packages/pietercolpaert/hardf), and says so when it is not there.
 
@@ -211,16 +219,16 @@ PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Tu
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (2696 tests, 9555 assertions)`, with `1074 cases produce the same JSON, 199 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `180 cases give the same`. No test is skipped.
+- PHPUnit: `OK (2977 tests, 10537 assertions)`, with `1226 cases produce the same JSON, 231 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `182 cases give the same`. No test is skipped.
 
 Against the contract's reference server, which runs core's SPARQL store:
 
-- Of the 127 cases about answers that it can answer, 125 give the values of the contract. The other two differ on purpose: an update of all nodes gives `null`, and a delete without a shape is refused because the server does not list it.
+- Of the 163 cases about answers that it can answer, 158 give the values of the contract. The other five differ on purpose: an update of all nodes gives `null`; a delete without a shape and three queries with `sharedAs()` are refused before they are sent, because a data server does not list those features.
 - `sync.php` of the bookshop, with a server for each store: the first run writes the graphs of ontologies and shapes, the second writes nothing, and a query for books then finds the audio book as well. With the same calls, a changed ontology rewrote only its own graphs, a package that was gone was dropped with `dropOrphans`, and one that goes to the other store now was dropped in the default store. All of it was read back with queries.
 
 The five queries of the example were read by core, which wrote the same JSON again.
 
-Cases that are not in the contract were written in TypeScript and in PHP and compared. All but the last were compared with core as it was before contract 1.10.5:
+Cases that are not in the contract were written in TypeScript and in PHP and compared. The last two were compared with core as it was at contract 1.10.5 and as it is at 1.11.0, all others with an earlier one:
 
 - 307 queries and shapes made for a review, with shapes that no fixture has: 226 give the same, 51 are refused by both, 23 are beyond core and 6 are refused here only. One differs, because core then kept only the last of two `where()`.
 - 128 queries on contexts, casts, filters and the arguments of every kind of method: nothing but equal results, queries beyond core and refusals from the list below.
@@ -230,6 +238,7 @@ Cases that are not in the contract were written in TypeScript and in PHP and com
 - 12,000 generated Turtle files, right and wrong ones, against N3.js, the parser that core uses: the same N-Triples, in the same order, or refused by both, but for names without a base and graphs in braces, which are refused here only.
 - 410,000 generated patterns, half of the later 200,000 with the flag `u`, each against texts, in Node and in PHP: what is stored is always the same, and what matches is the same but for the differences under "Limits".
 - About 100 with core as it was at contract 1.10.5, on counts, casts, filters, contexts, boolean properties and steps in a transaction: equal results, refusals of both, or queries from the lists below.
+- 349 with core at contract 1.11.0, on paths of an outer node, `match`, shared ends, quantifiers without a condition, typed literals and extensions, among them a path as the argument of each function: equal results, refusals of both, or queries from the lists below. What is beyond core was read by core, which wrote the same JSON again.
 
 ### What a data server does not take
 
@@ -264,6 +273,7 @@ The tests name each of these, and check what PHP says instead.
 | Case | Core | Here | Why |
 | --- | --- | --- | --- |
 | `turtle.other/graph` | the triples outside the braces | the file is refused | Triples would be lost without a word; the contract allows it |
+| `routing.transactions/block-outside-unknown` | no warning | the same steps, and a warning that a query ran outside the transaction | PHP sees it, and it is nearly always forgotten |
 | `store.contexts/unset-where`, `store.contexts/unset-grouped` | `null` | an empty list | The type of the answer is a list; the contract allows it |
 
 ### Beyond core
@@ -282,6 +292,10 @@ Core's builder fails on these or has no way to say them. Core's own reader takes
 | `equals()` with a literal on a relation that may hold literals (`IriOrLiteral`), one or many | refuses it |
 | Field sets nested in nested field sets, as arrays; paths as names with dots, `$type` among them; a component of fields that is a function | refuses it |
 | A `Node` as the name of a graph, also in `from()` | refuses it |
+| A boolean property joined with a condition on related nodes after it: `isRealPerson.and(friends.some())` | fails, "Invalid expression input" |
+| A count of an outer node in arithmetic; `type()` of nodes that were filtered, matched or given a shared name | has no such method |
+| A shared name for a path nested in a field set, `['friends' => ['hobby as h']]` | fails, "path.split is not a function" |
+| `isDefined()` in `having()`, on a key or on an aggregate of an extension | has no such method |
 | A graph update for a context; triples of a node by its prefixed name | fails |
 
 ### Refused here only
@@ -300,6 +314,12 @@ Core writes something for each of these, but not what was asked, or something th
 | A row or a context of a shape that has nothing to do with that of the relation it is given to | the node |
 | A second `for()` or `forAll()` on one update, upsert or delete | only the last |
 | A literal of another kind than the property it is compared with, or a count compared with a node | it, and nothing is found |
+| In a sub-select: a path of an outer node that has several values | it, though section 8 of the contract says that it is refused |
+| A shared name on a count, on a path of an outer node, on a set before `min()`, or an empty one in a list of labels | the query without the name |
+| A property as the argument of `Expr.not()` that is no condition | it |
+| A text, or a literal of another datatype, for a property that has a datatype of its own; a typed literal for a property that is a `string` | it, unchecked |
+| A function of an extension in a create | it, without saying that it needs the extension, so any store takes it |
+| `null` as the list of `forAll()` | every node |
 | A Turtle file with a name without a base, `<bird>`; one that is not UTF-8 | the name as it is, which no store takes; other characters |
 | The time of change of a graph record | it, although its own check refuses it when it is sent |
 
@@ -308,6 +328,11 @@ Core writes something for each of these, but not what was asked, or something th
 - **Case `fixtures.counts/count-by-context-subject`**: its JSON has the id of a context that core's fixture file sets. Neither `ts` nor a note says so; the PHP case sets it.
 - **`FieldSet.merge` and `add` lose fields.** All computed fields count as the same path, so `merge([{a: strlen(name)}, {b: strlen(hobby)}])` keeps `a` only. No case shows it.
 - **A node in a computed value** (`Expr.concat(p.bestFriend, 'x')`) is written as `{}`.
+- **An outer path with several values in a sub-select** is written, `p.friends.select(f => ({x: p.friends.name}))` gives `{"@path":"^.friends.name"}`, though section 8 says that it is refused.
+- **A shared name is lost without a word** in `p.friends.select(f => [p.name.as('x')])`, `p.friends.size().as('x')`, `p.nickNames.as('x').min()` and `{path: 'hobby', as: ''}`. A nested one, `{friends: [{path: 'hobby', as: 'h'}]}`, fails with "path.split is not a function".
+- **The order of `requires`**: section 7 puts extensions after the names of core, and core writes `["min","span","sharedNodes"]`. This library does what core does. No case has both.
+- **`minus(p => Article.match())`** writes the id `…/Shape.$match/<shape>`, which the contract does not mention.
+- **A create that calls an extension**, `Booking.create(b => ({during: b.during.widen(1)}))`, is written without `requires`; the contract says that it cannot call one.
 - **`select.preload/field-min`** answers with a bare number under the name of the relation.
 - **A blank node in an answer is a bare text.** Core's SPARQL store answers `["b71835c1…"]` for a relation to one, where a node is `{"id": …}`, so it cannot be told from a literal. A select of `rdfs:subClassOf` on classes with OWL restrictions is refused here for that, as the contract asks.
 - **An update of all nodes** answers with a node without an IRI. Here it is `null`.
@@ -438,6 +463,19 @@ Core writes something for each of these, but not what was asked, or something th
 | 119 | Syncs | The class hierarchy in memory | None | Fill one, as core does | Nothing here would read it |
 | 120 | Data | When wrong data is refused | When the query is sent or written, with the line where it was given | At `create()` | As in core; a transaction can only end by a query that reaches it |
 | 121 | Data server | How to tell that a write may have been carried out | `$outcomeUnknown` on `QueryException`, the base of what a store, a commit and a transaction throw | A type of its own | It goes along when one exception wraps another, and the type can still say what went wrong |
+| 122 | Queries | A path of a node further out | The argument of the closure around it | A method that names the scope | It is how core reads, and nobody has to count |
+| 123 | Queries | A shape in place of a relation | `Article::match(fn($a) => …)`, only inside a closure of a query | A function of its own | It reads as in core; outside of a query it would mean nothing |
+| 124 | Queries | Core's `as('name')` for paths that end at one node | `sharedAs('name')` | `as()` | In PHP `as()` is the cast, and a name of a field is a key; the three would be mixed up |
+| 125 | Queries | Core's `matches(path)` | `sharedWith($path)`; by name, `sharedAs('name')` again | `matches()` | `matches()` is the regular expression of a text |
+| 126 | Queries | A shared name in a list of labels | `'bestFriend.hobby as hobby'` | An array with `path` and `as` | Short, and no label has a space |
+| 127 | Queries | `forAll(null)` on a read | Refused | Every node, as in core | It is nearly always a list that is missing |
+| 128 | Data | `TypedLiteral` as the type of a property | It has to name its datatype, unless the class belongs to an extension | Leave it open | A literal without one could not be written |
+| 129 | Data | What such a property takes | That datatype only, no text | As core, everything | The shape says what it is |
+| 130 | Data | A property `mixed` with a datatype of its own | Takes texts and typed literals; its answers are typed literals | Texts | The datatype is known, and would be lost |
+| 131 | Extensions | How functions get into the query language | Methods of a class below `TypedExpression`, chosen by the datatype of the property | Functions, or magic methods | Typed, and completed by editors |
+| 132 | Extensions | Functions that no registered extension has | Refused when they are called | Written | A misspelt name would reach the store |
+| 133 | Extensions | A value that the class cannot read | A plain `TypedLiteral`, also where PHPStan says otherwise | An exception | One wrong value must not fail a read; as in core |
+| 134 | Extensions | `RecordingDataset` | Supports what is registered | Nothing | Tests of an extension can use it |
 
 ### Limits
 

@@ -1,6 +1,6 @@
 # What this library can express
 
-Every feature of the wire contract, version 1.10.8, and how it reads in PHP. `done` means that every case of
+Every feature of the wire contract, version 1.11.0, and how it reads in PHP. `done` means that every case of
 the feature gives the same text, byte for byte, or is refused where core refuses it.
 
 ## Shapes and queries
@@ -35,6 +35,8 @@ in `and()` and `or()`.
 | select.class-relation | done | `$a->topics->as(Topic::class)->name` | [cases](tests/Corpus/cases/select.class-relation.php), [refused](tests/Corpus/refused/select.class-relation.php) |
 | select.all | done | `Person::selectAll()`, `$p->friends->selectAll()` | [cases](tests/Corpus/cases/select.all.php) |
 | select.inline-filter | done | `$p->friends->where(fn($f) => $f->name->equals('Moa'))->name` | [cases](tests/Corpus/cases/select.inline-filter.php), [refused](tests/Corpus/refused/select.inline-filter.php) |
+| select.match | done | `Article::match(fn($a) => $a->author->equals($p))->select(fn($a) => $a->title)` | [cases](tests/Corpus/cases/select.match.php), [refused](tests/Corpus/refused/select.match.php) |
+| select.shared-nodes | done | `[$p->friends->hobby->sharedAs('h'), $p->hobby->sharedAs('h')]`, `->sharedWith($path)`, `'friends.hobby as h'` in a list of labels | [cases](tests/Corpus/cases/select.shared-nodes.php), [refused](tests/Corpus/refused/select.shared-nodes.php) |
 | select.size | done | `$p->friends->size()` | [cases](tests/Corpus/cases/select.size.php) |
 | select.nested-paging | done | `$p->friends->select(fn($f) => $f->name)->orderBy(fn($f) => $f->name)->limit(3)` | [cases](tests/Corpus/cases/select.nested-paging.php), [refused](tests/Corpus/refused/select.nested-paging.php) |
 | select.cast | done | `$p->pets->as(Dog::class)->guardDogLevel` | [cases](tests/Corpus/cases/select.cast.php) |
@@ -55,8 +57,12 @@ in `and()` and `or()`.
 | where.one-of | done | `$p->hobby->oneOf(['Chess', 'Go'])`, `->notOneOf([…])` | [cases](tests/Corpus/cases/where.one-of.php) |
 | where.logic | done | `$a->and($b)`, `->or(…)`, `->not()`; every `->where(…)` adds a condition | [cases](tests/Corpus/cases/where.logic.php), [refused](tests/Corpus/refused/where.logic.php) |
 | where.quantifiers | done | `$p->friends->some(fn($f) => …)`, `->every(…)`, `->none(…)` | [cases](tests/Corpus/cases/where.quantifiers.php), [refused](tests/Corpus/refused/where.quantifiers.php) |
+| where.quantifier-bare | done | `$p->friends->some()`, `$p->friends->where(…)->none()` | [cases](tests/Corpus/cases/where.quantifier-bare.php), [refused](tests/Corpus/refused/where.quantifier-bare.php) |
+| where.outer | done | the argument of the closure around: `$p->friends->some(fn($f) => $f->hobby->equals($p->hobby))` | [cases](tests/Corpus/cases/where.outer.php), [refused](tests/Corpus/refused/where.outer.php) |
+| where.node-path | done | `$p->bestFriend->equals($p->friends)` | [cases](tests/Corpus/cases/where.node-path.php) |
+| where.match | done | `Article::match(fn($a) => $a->author->equals($p))->some()` | [cases](tests/Corpus/cases/where.match.php), [refused](tests/Corpus/refused/where.match.php) |
 | where.quantifier-nesting | done | `$p->friends->some(fn($f) => $f->friends->none(fn($g) => …))` | [cases](tests/Corpus/cases/where.quantifier-nesting.php) |
-| where.quantifier-logic | done | `$p->friends->some(…)->and($p->name->equals('Moa'))`: the quantifier comes first | [cases](tests/Corpus/cases/where.quantifier-logic.php), [either order](tests/Corpus/either-order.php) |
+| where.quantifier-logic | done | `$p->friends->some(…)->and($p->name->equals('Moa'))`: the quantifier comes first | [cases](tests/Corpus/cases/where.quantifier-logic.php), [refused](tests/Corpus/refused/where.quantifier-logic.php), [either order](tests/Corpus/either-order.php) |
 | where.cast | done | `$p->pets->as(Dog::class)->some(fn($d) => $d->guardDogLevel->gt(2))` | [cases](tests/Corpus/cases/where.cast.php) |
 | where.existence | done | `$p->hobby->isDefined()`, `->isNotDefined()` | [cases](tests/Corpus/cases/where.existence.php) |
 | where.terms | done | `$p->isIri()`, `$p->bestFriend->isBlank()`, `$p->str()->startsWith('https://')` | [cases](tests/Corpus/cases/where.terms.php) |
@@ -77,6 +83,7 @@ in `and()` and `or()`.
 | values.numbers | done | `int` and `float`, written the way JavaScript does | [cases](tests/Corpus/cases/values.numbers.php) |
 | values.strings | done | UTF-8 strings | [cases](tests/Corpus/cases/values.strings.php) |
 | values.dates | done | any `DateTimeInterface`, written in UTC with milliseconds | [cases](tests/Corpus/cases/values.dates.php) |
+| values.typed-literals | done | `new TypedLiteral('A-1', Field::code)`; a property says `public ?TypedLiteral $code` | [cases](tests/Corpus/cases/values.typed-literals.php), [refused](tests/Corpus/refused/values.typed-literals.php) |
 | values.booleans | done | `true`, `false` | [cases](tests/Corpus/cases/values.booleans.php) |
 | create | done | `Person::create(['name' => 'Moa', 'bestFriend' => new Node($iri)])`, `->withId($iri)` | [cases](tests/Corpus/cases/create.php), [refused](tests/Corpus/refused/create.php) |
 | create.nested | done | `['bestFriend' => ['name' => 'Jinx']]`, `['pets' => [Dog::node(['guardDogLevel' => 3])]]` | [cases](tests/Corpus/cases/create.nested.php), [refused](tests/Corpus/refused/create.nested.php) |
@@ -100,6 +107,8 @@ in `and()` and `or()`.
 | fieldset | done | `FieldSet::for(Person::class, ['name', 'friends' => ['name']])` | [cases](tests/Corpus/cases/fieldset.php), [refused](tests/Corpus/refused/fieldset.php) |
 | fieldset.all | done | `FieldSet::all(Person::class, depth: 2)` | [cases](tests/Corpus/cases/fieldset.all.php), [refused](tests/Corpus/refused/fieldset.all.php) |
 | fieldset.compose | done | `$set->add([…])`, `->remove([…])`, `->pick([…])`, `->select(…)`, `FieldSet::merge([$a, $b])` | [cases](tests/Corpus/cases/fieldset.compose.php), [refused](tests/Corpus/refused/fieldset.compose.php) |
+| extensions.calls | done | a method of the extension: `$b->during->overlaps(new Span('1..5'))` | [cases](tests/Corpus/cases/extensions.calls.php), [refused](tests/Corpus/refused/extensions.calls.php) |
+| extensions.register | done | `QueryExtensions::register(new QueryExtension('span', functions: […], aggregates: […], datatypes: […]))` | [refused](tests/Corpus/refused/extensions.register.php) |
 | fixtures.queries | done | the queries of core's tests | [cases](tests/Corpus/cases/fixtures.queries.php) |
 | fixtures.counts | done | the counts of core's tests | [cases](tests/Corpus/cases/fixtures.counts.php) |
 | fixtures.asks | done | the asks of core's tests | [cases](tests/Corpus/cases/fixtures.asks.php) |
@@ -143,6 +152,9 @@ The tests are `tests/Corpus/shapes/<feature>.php`, run by `tests/Corpus/ShapesLa
 | results.labels | done | `$row->name`, `$row->{'other label'}` | [Answers](tests/Contract/ResultsTest.php) |
 | results.nested | done | `$row->author->name`, `$row->chapters[0]->title` | [Answers](tests/Contract/ResultsTest.php) |
 | results.conditions | done | as in core; what a missing value means is in the [README](README.md) | [Answers](tests/Contract/ResultsTest.php) |
+| results.outer | done | as in core | [Answers](tests/Contract/ResultsTest.php) |
+| results.match | done | `$row->others`, or the name of the shape: `$row->Article` | [Answers](tests/Contract/ResultsTest.php) |
+| results.shared-nodes | done | as in core | [Answers](tests/Contract/ResultsTest.php) |
 | results.rows | done | a list of rows; with `for()` and `one()` a row or `null` | [Answers](tests/Contract/ResultsTest.php) |
 | results.grouped | done | rows without an `id` | [Answers](tests/Contract/ResultsTest.php) |
 | results.min-max | done | `$row->low`, `null` without values; of a decimal a `float` | [Answers](tests/Contract/ResultsTest.php) |
