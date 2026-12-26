@@ -490,6 +490,16 @@ describeFuseki('coverage §2 — null / introspection / hash', () => {
       'p3', 'p4', 'p5',
     ]);
   });
+  test('two conditions compare by whether each holds', async () => {
+    const found = async (where: (p: any) => any) =>
+      ((await store.readQuery((Person as any).select().where(where))) as Row[]).map((x) => x.id.replace(ENT, '')).sort();
+    const nick = (name: string) => (p: any) => p.nickNames.equals(name);
+    expect(await found((p) => nick('Sem')(p).equals(nick('Sem1')(p)))).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+    expect(await found((p) => nick('Sem')(p).neq(nick('other')(p)))).toEqual(['p1']);
+    expect(await found((p) => p.hobby.equals('Jogging').neq(p.name.equals('Jinx')))).toEqual(['p2', 'p3']);
+    expect(await found((p) => p.hobby.equals('Jogging').neq(nick('Sem')(p)).not())).toEqual(['p3', 'p4', 'p5']);
+    expect(await found((p) => p.friends.some((f: any) => f.hobby.equals('Jogging').equals(nick('Sem')(f))))).toEqual(['p1', 'p2']);
+  });
   test('Expr.ifThen picks the matching branch per row', async () => {
     const r = (await store.readQuery(
       Person.select((p: any) => ({r: Expr.ifThen(p.name.equals('Semmy'), 'yes', 'no')})),
@@ -1140,14 +1150,14 @@ describeFuseki('coverage — update(expr).where() with a traversal', () => {
     }
   });
 
-  test('a subject whose traversal edge is absent gets no value, and others are untouched', async () => {
-    // p1 ("Semmy") has no bestFriend, so the computed value is unbound.
+  test('a subject whose traversal edge is absent keeps its value, and others are untouched', async () => {
+    // p1 ("Semmy") has no bestFriend, so there is no result and the old value stays.
     await store.updateQuery(
       Person.update((p: any) => ({hobby: p.bestFriend.name.ucase()})).where(
         (p: any) => p.name.equals('Semmy'),
       ) as any,
     );
-    expect(await hobbiesOf(`${ENT}p1`)).toEqual([]);
+    expect(await hobbiesOf(`${ENT}p1`)).toEqual(['Reading']);
     // p2 was never targeted — the where clause scopes the write.
     expect(await hobbiesOf(`${ENT}p2`)).toEqual(['Jogging']);
   });

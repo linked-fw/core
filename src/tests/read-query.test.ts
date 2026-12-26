@@ -192,8 +192,8 @@ describe('the read features', () => {
     return tx.rollback();
   });
 
-  test('DSL-JSON 1.10', () => {
-    expect(WIRE_VERSION).toBe('1.10');
+  test('DSL-JSON 1.11', () => {
+    expect(WIRE_VERSION).toBe('1.11');
     expect(parseTriplesTermsQuery({v: '1.9', kind: 'triples_terms', objects: [O]})).toEqual({
       kind: 'triples_terms',
       objects: [O],

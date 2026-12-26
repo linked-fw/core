@@ -1,0 +1,170 @@
+{
+  "feature": "where.outer",
+  "title": "Paths of the nodes around a member (`^`)",
+  "cases": [
+    {
+      "id": "where.outer/node",
+      "title": "the outer node itself",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.bestFriend.equals(p)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"bestFriend\":{\"@path\":\"^\"}}}}"
+    },
+    {
+      "id": "where.outer/node-is-member",
+      "title": "the member is the outer node",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(p)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@path\":\"^\"}}}}"
+    },
+    {
+      "id": "where.outer/node-on-the-left",
+      "title": "the outer node on the left",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => p.equals(f)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"^\":{\"@path\":\"\"}}}}"
+    },
+    {
+      "id": "where.outer/left",
+      "title": "an outer property on the left",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => p.name.equals(f.name)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"^.name\":{\"@path\":\"name\"}}}}"
+    },
+    {
+      "id": "where.outer/one-of",
+      "title": "members of a list",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.oneOf([p, p.bestFriend])))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"oneOf\":[{\"@path\":\"^\"},{\"@path\":\"^.bestFriend\"}]}}}}"
+    },
+    {
+      "id": "where.outer/not-equals",
+      "title": "with an operator",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.neq(p.name)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":{\"!=\":{\"@path\":\"^.name\"}}}}}"
+    },
+    {
+      "id": "where.outer/operators",
+      "title": "two on one member",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(p.birthDate).and(f.name.neq(p.name))))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"birthDate\":{\"<\":{\"@path\":\"^.birthDate\"}},\"name\":{\"!=\":{\"@path\":\"^.name\"}}}}}"
+    },
+    {
+      "id": "where.outer/quantifier",
+      "title": "a quantifier on a relation of the outer node; inside it that node is still one out",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => p.friends.some((g) => g.name.equals(f.hobby))))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"^.friends.some\":{\"name\":{\"@path\":\"^.hobby\"}}}}}"
+    },
+    {
+      "id": "where.outer/two-out",
+      "title": "two nodes out",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((g) => g.name.equals(p.name).and(g.hobby.equals(f.hobby)))))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.some\":{\"name\":{\"@path\":\"^.^.name\"},\"hobby\":{\"@path\":\"^.hobby\"}}}}}"
+    },
+    {
+      "id": "where.outer/size",
+      "title": "a number of values of the outer node",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.size().gt(p.friends.size())))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\">\",[\"count\",{\"@path\":\"friends\"}],[\"count\",{\"@path\":\"^.friends\"}]]}}"
+    },
+    {
+      "id": "where.outer/size-left",
+      "title": "on the left",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some(() => p.friends.size().gt(1)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\">\",[\"count\",{\"@path\":\"^.friends\"}],1]}}"
+    },
+    {
+      "id": "where.outer/computed",
+      "title": "in a computed value",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.strlen().gt(p.name.strlen())))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],[\"STRLEN\",{\"@path\":\"^.name\"}]]}}"
+    },
+    {
+      "id": "where.outer/cast",
+      "title": "with a cast",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.strlen().gt(p.pets.as(Dog).guardDogLevel)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],{\"@path\":\"^.pets.as(Dog).guardDogLevel\"}]}}"
+    },
+    {
+      "id": "where.outer/boolean",
+      "title": "a boolean property of the outer node beside a condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => p.isRealPerson.and(f.name.equals('Moa'))))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\"and\",{\"@path\":\"^.isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}}"
+    },
+    {
+      "id": "where.outer/every",
+      "title": "in `every`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.equals(p.hobby)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"hobby\":{\"@path\":\"^.hobby\"}}}}"
+    },
+    {
+      "id": "where.outer/filtered",
+      "title": "in the filter and in the quantifier",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals(p.hobby)).some((f) => f.name.neq(p.name)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"hobby\":{\"@path\":\"^.hobby\"},\"name\":{\"!=\":{\"@path\":\"^.name\"}}}}}"
+    },
+    {
+      "id": "where.outer/implicit-some",
+      "title": "a set compared with a node of the same node: the set is a quantifier, so the path is one out",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.equals(p.bestFriend))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@path\":\"^.bestFriend\"}}}}"
+    },
+    {
+      "id": "where.outer/minus",
+      "title": "in `minus`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).minus((p) => p.friends.some((f) => f.name.equals(p.name)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"friends.some\":{\"name\":{\"@path\":\"^.name\"}}}}]}"
+    },
+    {
+      "id": "where.outer/sort-filter",
+      "title": "in the filter of a sort key",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.friends.where((f) => f.hobby.equals(p.hobby)).name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"friends.name\":{\"direction\":\"ASC\",\"where\":{\"hobby\":{\"@path\":\"^.hobby\"}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "where.outer/count",
+      "title": "in a count",
+      "kind": "count",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.name))).count()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"friends.some\":{\"name\":{\"@path\":\"^.name\"}}}}"
+    },
+    {
+      "id": "where.outer/update",
+      "title": "in the filter of an update",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Go'}).where((p) => p.friends.some((f) => f.name.equals(p.name)))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Go\"},\"where\":{\"friends.some\":{\"name\":{\"@path\":\"^.name\"}}}}"
+    },
+    {
+      "id": "where.outer/delete",
+      "title": "in that of a delete",
+      "kind": "delete",
+      "ts": "Person.deleteWhere((p) => p.friends.some((f) => f.name.equals(p.name)))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"friends.some\":{\"name\":{\"@path\":\"^.name\"}}}}"
+    },
+    {
+      "id": "where.outer/other-query",
+      "title": "a path of another query",
+      "ts": "let other: any;\nPerson.select((p) => p.name).where((p) => {\n  other = p;\n  return p.name.equals('Moa');\n}).toJSON();\nreturn Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(other.name)));",
+      "error": {
+        "name": "Error",
+        "message": "A path of another query is used in this one: its callback has already returned. Use the parameters of this query and of the callbacks around it.",
+        "when": "serialize"
+      }
+    }
+  ]
+}

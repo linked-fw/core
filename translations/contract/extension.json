@@ -1,0 +1,33 @@
+{
+  "name": "span",
+  "functions": {
+    "overlaps": {
+      "iri": "https://example.org/field/overlaps"
+    },
+    "measure": {
+      "iri": "https://example.org/field/measure",
+      "trailing": [
+        "https://example.org/field/whole"
+      ]
+    },
+    "widen": {
+      "iri": "https://example.org/field/widen"
+    },
+    "same": {
+      "iri": "https://example.org/field/same"
+    }
+  },
+  "aggregates": {
+    "hull": {
+      "iri": "https://example.org/field/hull"
+    }
+  },
+  "datatypes": [
+    {
+      "datatype": "https://example.org/field/span",
+      "aggregateMethods": [
+        "hull"
+      ]
+    }
+  ]
+}

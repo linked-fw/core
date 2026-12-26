@@ -33,7 +33,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": 0
             }
           ],
@@ -46,7 +46,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": 12
             }
           ],
@@ -85,7 +85,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": null
             }
           ],
@@ -101,7 +101,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": "3"
             }
           ],
@@ -117,7 +117,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": -1
             }
           ],
@@ -133,7 +133,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": 1.5
             }
           ],
@@ -149,7 +149,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": true
             }
           ],
@@ -165,7 +165,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": []
             }
           ],
@@ -181,7 +181,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": [
                 {
                   "count": 3

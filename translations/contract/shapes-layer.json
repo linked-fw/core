@@ -2100,6 +2100,71 @@
       "ts": "@linkedShape\nexport class Reopened extends Sealed {\n  static targetClass = field('Reopened');\n\n  @literalProperty({path: field('stated'), maxLength: 4})\n  get stated(): string[] {\n    return [];\n  }\n}"
     },
     {
+      "name": "Dormant",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Dormant",
+      "targetClass": {
+        "id": "https://example.org/field/Dormant"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Dormant.idle",
+          "label": "idle",
+          "path": {
+            "id": "https://example.org/field/idle"
+          },
+          "minCount": 1,
+          "equalsConstraint": {
+            "id": "https://example.org/field/note"
+          },
+          "maxLength": 9,
+          "hasValueConstraint": "x",
+          "deactivated": true,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          }
+        }
+      ],
+      "labels": [
+        "idle",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Dormant extends Shape {\n  static targetClass = field('Dormant');\n\n  @literalProperty({path: field('idle'), minCount: 1, hasValue: 'x', equals: field('note'), maxLength: 9, deactivated: true})\n  get idle(): string[] {\n    return [];\n  }\n}"
+    },
+    {
+      "name": "Awake",
+      "package": "@example/Field_Notes",
+      "id": "https://linked.cm/shape/field-notes/Awake",
+      "extends": {
+        "id": "https://linked.cm/shape/field-notes/Dormant"
+      },
+      "targetClass": {
+        "id": "https://example.org/field/Awake"
+      },
+      "propertyShapes": [
+        {
+          "id": "https://linked.cm/shape/field-notes/Awake.idle",
+          "label": "idle",
+          "path": {
+            "id": "https://example.org/field/idle"
+          },
+          "maxLength": 9,
+          "deactivated": false,
+          "nodeKind": {
+            "id": "http://www.w3.org/ns/shacl#Literal"
+          },
+          "maxCount": 0
+        }
+      ],
+      "labels": [
+        "idle",
+        "label",
+        "type"
+      ],
+      "ts": "@linkedShape\nexport class Awake extends Dormant {\n  static targetClass = field('Awake');\n\n  @disallowProperty\n  get idle(): string[] {\n    return [];\n  }\n}"
+    },
+    {
       "name": "NativeTypes",
       "package": "@example/Field_Notes",
       "id": "https://linked.cm/shape/field-notes/NativeTypes",

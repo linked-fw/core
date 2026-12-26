@@ -7,21 +7,21 @@
       "title": "on the root shape: no `shape`",
       "kind": "delete",
       "ts": "Shape.delete(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}"
     },
     {
       "id": "delete.shapeless/several",
       "title": "several nodes",
       "kind": "delete",
       "ts": "Shape.delete([entity('p1'), entity('p2')])",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
     },
     {
       "id": "delete.shapeless/builder",
       "title": "on the builder",
       "kind": "delete",
       "ts": "DeleteBuilder.forNodes(['ex:p1'])",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"https://data.example.org/p1\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"https://data.example.org/p1\"]}"
     },
     {
       "id": "delete.shapeless/none",

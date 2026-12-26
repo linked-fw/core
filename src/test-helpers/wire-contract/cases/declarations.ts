@@ -1,4 +1,4 @@
-import {linkedProperty, literalProperty, objectProperty} from '../../../shapes/SHACL';
+import {disallowProperty, linkedProperty, literalProperty, objectProperty} from '../../../shapes/SHACL';
 import {Shape} from '../../../shapes/Shape';
 import {shacl} from '../../../ontologies/shacl';
 import {xsd} from '../../../ontologies/xsd';
@@ -114,6 +114,60 @@ export const declarationFeatures = [
         }
       }
       linkedShape(HigherMax);
+    }),
+    refused('disallow-required', 'disallowing a property the parent requires', () => {
+      class DisallowRequired extends Section {
+        @disallowProperty
+        get heading(): string {
+          return '';
+        }
+      }
+      linkedShape(DisallowRequired);
+    }),
+    refused('disallow-required-above', 'disallowing a property a shape further up requires', () => {
+      class PlainSection extends Section {}
+      linkedShape(PlainSection);
+      class DisallowRequiredAbove extends PlainSection {
+        @disallowProperty
+        get heading(): string {
+          return '';
+        }
+      }
+      linkedShape(DisallowRequiredAbove);
+    }),
+    refused('max-below-min', 'a maximum below the inherited minimum', () => {
+      class MaxBelowMin extends Section {
+        @literalProperty({path: field('heading'), maxCount: 0})
+        get heading(): string {
+          return '';
+        }
+      }
+      linkedShape(MaxBelowMin);
+    }),
+    refused('min-above-max', 'a minimum above the inherited maximum', () => {
+      class MinAboveMax extends Section {
+        @literalProperty({path: field('position'), minCount: 2})
+        get position(): number {
+          return null;
+        }
+      }
+      linkedShape(MinAboveMax);
+    }),
+    refused('require-disallowed', 'requiring a property a shape above disallows', () => {
+      class WithoutPosition extends Section {
+        @disallowProperty
+        get position(): number {
+          return null;
+        }
+      }
+      linkedShape(WithoutPosition);
+      class RequireDisallowed extends WithoutPosition {
+        @literalProperty({path: field('position'), minCount: 1})
+        get position(): number {
+          return null;
+        }
+      }
+      linkedShape(RequireDisallowed);
     }),
     refused('other-datatype', 'another datatype', () => {
       class OtherDatatype extends Section {

@@ -6,7 +6,7 @@ import {PathNode} from '../../../shapes/PathNode';
 import {Shape} from '../../../shapes/Shape';
 import {buildNodeShapeData, syncShape, syncShapes} from '../../../shapes/syncShapes';
 import {Person} from '../../query-fixtures';
-import {Blank, Clash, Crate, Extended, HalfSealed, NativeTypes, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Translated, Unsealed} from '../moreShapes';
+import {Awake, Blank, Clash, Crate, Dormant, Extended, HalfSealed, NativeTypes, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Translated, Unsealed} from '../moreShapes';
 import {Article, Part, Route, Section, Topic} from '../shapes';
 import {allBuiltInShapes, createDataOf, fails, hashes, layerFixtures, feature, type LayerFeature, syncs, upToDate} from '../shapesLayer';
 
@@ -78,6 +78,10 @@ export const syncFeatures: LayerFeature[] = [
       hashes('Reopened', 'declared again after it was disallowed', () => createDataOf(cls(Reopened)), {
         ...only(Unsealed, HalfSealed, Sealed, Reopened),
         ts: 'shapeSyncHash(buildNodeShapeData(Reopened.shape, Reopened.shape.id), Reopened.shape.id)',
+      }),
+      hashes('Awake', 'disallowing a property that is switched off', () => createDataOf(cls(Awake)), {
+        ...only(Dormant, Awake),
+        ts: 'shapeSyncHash(buildNodeShapeData(Awake.shape, Awake.shape.id), Awake.shape.id)',
       }),
       hashes('NativeTypes', 'the datatypes that follow from native types', () => createDataOf(cls(NativeTypes)), {
         ...only(NativeTypes),

@@ -90,13 +90,16 @@ export function valueShapeNarrows(
 }
 
 /**
- * Every way `override` widens `base`, in a fixed order. `fields` limits the comparison (all nine
- * by default). The class (`sh:class`) is not compared here: deciding whether one class is
- * narrower than another needs the class hierarchy, so the shape check compares it.
+ * Every way `override` widens `base`, in a fixed order. `ancestors` are the shapes it inherits from,
+ * most specific first: a `maxCount` below what one of them requires is no narrowing, since no data
+ * conforms to both (`@disallowProperty` states 0), and neither is a `minCount` above what one of them allows. `fields` limits the comparison (all nine by default). The class (`sh:class`)
+ * is not compared here: deciding whether one class is narrower than another needs the class hierarchy,
+ * so the shape check compares it.
  */
 export function overrideWidenings(
   base: PropertyShapeData,
   override: PropertyShapeData,
+  ancestors: NodeShapeData[],
   fields?: ReadonlySet<OverrideField>,
 ): OverrideWidening[] {
   const out: OverrideWidening[] = [];
@@ -121,6 +124,33 @@ export function overrideWidenings(
     out.push({
       field: 'maxCount',
       reason: `maxCount cannot be increased (${base.maxCount} -> ${override.maxCount}).`,
+    });
+  }
+  // The least specific shape that conflicts: those below it may only have inherited the count.
+  const conflicting = (conflicts: (own: PropertyShapeData) => boolean) => ancestors.flatMap((shape) => {
+    const own = getPropertyShapes(shape).find((ps) => ps.label === override.label);
+    return own && !own.deactivated && conflicts(own) ? [{own, parent: shape.label ?? shape.id}] : [];
+  }).pop();
+  const max = override.maxCount;
+  const requiring = wants('maxCount') && typeof max === 'number' && conflicting((own) => (own.minCount ?? 0) > max);
+  if (requiring) {
+    const {own, parent} = requiring;
+    out.push({
+      field: 'maxCount',
+      reason:
+        `maxCount ${max} is below the minCount ${own.minCount} of ${parent}, which requires the property. ` +
+        `${max === 0 ? 'Make it optional' : 'Lower its minCount'} in ${parent}, or do not extend ${parent}.`,
+    });
+  }
+  const min = override.minCount;
+  const bounding = wants('minCount') && typeof min === 'number' && conflicting((own) => (own.maxCount ?? Infinity) < min);
+  if (bounding) {
+    const {own, parent} = bounding;
+    out.push({
+      field: 'minCount',
+      reason:
+        `minCount ${min} is above the maxCount ${own.maxCount} of ${parent}, which ` +
+        `${own.maxCount === 0 ? 'disallows the property. Allow it' : 'allows no more. Raise its maxCount'} in ${parent}, or do not extend ${parent}.`,
     });
   }
   if (wants('nodeKind') && base.nodeKind && override.nodeKind) {
@@ -264,7 +294,7 @@ export function warnDataOnlyOverrides(shape: NodeShapeData, ancestors: NodeShape
   for (const property of getPropertyShapes(shape)) {
     const base = nearestInherited(ancestors, property.label);
     if (base) {
-      for (const widening of overrideWidenings(base, property)) {
+      for (const widening of overrideWidenings(base, property, ancestors)) {
         warnOverrideOnce(shape, property.label, widening);
       }
       continue;

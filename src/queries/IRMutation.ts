@@ -33,6 +33,7 @@ import type {
 } from './IntermediateRepresentation.js';
 import {createTraversalResolver, resolveContextRefs} from './IRLower.js';
 import {attachCatalog} from '../utils/ShapeClass.js';
+import {isLiteralObject} from '../extensions/TypedLiteral.js';
 
 type CreateMutationInput = {
   shape: NodeShapeData;
@@ -150,7 +151,7 @@ const toSingleFieldValue = (
     typeof value === 'string' ||
     typeof value === 'number' ||
     typeof value === 'boolean' ||
-    value instanceof Date
+    isLiteralObject(value)
   ) {
     return value;
   }

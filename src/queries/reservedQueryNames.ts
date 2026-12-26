@@ -59,6 +59,7 @@ export const RESERVED_QUERY_DSL_NAMES: ReadonlySet<string> = new Set([
   'property',
   'proxy',
   'queryShapes',
+  'sharedAs',
   'source',
   'subject',
   'wherePath',

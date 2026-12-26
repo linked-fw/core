@@ -58,7 +58,8 @@ import {
   type MutationValueJSON,
 } from './MutationSerialization.js';
 import {assertValid, type ValidationMode} from '../shapes/validation.js';
-import {decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
+import {decodeTypedLiteral, decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
+import {isTypedLiteralJSON} from '../extensions/TypedLiteral.js';
 import type {PropertyShapeData} from '../shapes/SHACL.js';
 
 function requireShape(shapeId: string): NodeShapeData {
@@ -115,6 +116,7 @@ function decodeValueInner(
   const o = json as Record<string, unknown>;
   if ('@unset' in o) return undefined;
   if ('@date' in o) return new Date(o['@date'] as string) as unknown as PropUpdateValue;
+  if (isTypedLiteralJSON(o)) return decodeTypedLiteral(o);
   // `{@ctx, @path}` is a property of the context, read as a path below.
   if ('@ctx' in o && !('@path' in o)) {
     // Lowering path: a mutation must hit a concrete node, so resolve the

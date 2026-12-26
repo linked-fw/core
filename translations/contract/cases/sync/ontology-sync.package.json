@@ -25,17 +25,17 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
               "answer": []
             },
             {
@@ -56,7 +56,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
               "answer": true
             },
             {
@@ -126,17 +126,17 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
               "answer": []
             },
             {
@@ -157,7 +157,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
               "answer": true
             },
             {
@@ -236,7 +236,7 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/birds/graph/ontology",
@@ -247,7 +247,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             }
           ],
@@ -306,7 +306,7 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/birds/graph/ontology",
@@ -322,12 +322,12 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/birds/graph/ontology",
@@ -357,7 +357,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
               "answer": true
             },
             {
@@ -431,7 +431,7 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/birds/graph/ontology",
@@ -442,12 +442,12 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/birds/graph/ontology",
@@ -473,7 +473,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
               "answer": true
             },
             {
@@ -542,7 +542,7 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/birds/graph/ontology",
@@ -552,12 +552,12 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/birds/graph/ontology",
@@ -583,7 +583,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
               "answer": true
             },
             {
@@ -654,17 +654,17 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
               "answer": []
             },
             {
@@ -685,7 +685,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
               "answer": true
             },
             {
@@ -760,7 +760,7 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/birds/graph/ontology",
@@ -771,7 +771,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             }
           ],
@@ -799,12 +799,12 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             }
           ],
@@ -852,17 +852,17 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
               "answer": []
             },
             {
@@ -883,7 +883,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
               "answer": true
             },
             {
@@ -949,12 +949,12 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             }
           ],
@@ -990,17 +990,17 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
               "answer": []
             },
             {
@@ -1021,7 +1021,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
               "answer": true
             },
             {
@@ -1063,12 +1063,12 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
@@ -1114,17 +1114,17 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
               "answer": []
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"modified\"]}",
               "answer": []
             },
             {
@@ -1145,7 +1145,7 @@
             },
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"subject\":\"https://linked.cm/ont/core/inferenceProbe/{token}/named\",\"graphs\":[\"https://linked.cm/graph/import/linked-inference-probe-{token}-data\"]}",
               "answer": true
             },
             {

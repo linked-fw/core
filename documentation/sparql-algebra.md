@@ -182,7 +182,10 @@ The `VariableRegistry` class maps `(alias, property)` pairs to SPARQL variable n
 (a1, prop:name)   → a1_name
 ```
 
-The naming convention is `{alias}_{localName(property)}`, where `localName()` extracts the last URI segment.
+A name is `{alias}_{label}`, with every character a variable cannot hold replaced by `_`. When another read
+of the query has that name already, a number follows (`a0_name_2`). One query has one set of names (`VariableNames`),
+also across the condition and the computed values of an update. The names of a select's
+computed fields (`a1_expr`) are reserved first, then its other fields are named, and the result mapper derives the same names from the projection.
 
 ### Select conversion (`selectToAlgebra`)
 

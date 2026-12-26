@@ -281,6 +281,8 @@ const propertyShapeCache = new RegistryCache<string, PropertyShapeData>();
  */
 export function findPropertyShapeById(propertyId: string): PropertyShapeData | undefined {
   if (propertyId === NODE_TYPE_PROPERTY_ID) return nodeTypePropertyShape();
+  const matched = matchedShapeOf(propertyId);
+  if (matched !== undefined) return matchPropertyShape(matched);
   const cache = propertyShapeCache.get();
   const cached = cache.get(propertyId);
   if (cached) return cached;
@@ -390,6 +392,57 @@ export function nodeTypePropertyShape(): PropertyShapeData {
   return nodeType;
 }
 
+// ---------------------------------------------------------------------------
+// Every node of a shape, as a step of a query path (`Shop.match(…)`)
+// ---------------------------------------------------------------------------
+
+const MATCH_PROPERTY_PREFIX = childIri(ROOT_SHAPE_IRI, '$match/');
+const MATCH_LABEL = /^match\((.+)\)$/;
+const matchPropertyCache = new RegistryCache<string, PropertyShapeData>();
+
+/** The shape whose nodes a match step reaches, by the step's property id; undefined for any other property. */
+export function matchedShapeOf(propertyId: string): string | undefined {
+  return propertyId.startsWith(MATCH_PROPERTY_PREFIX) ? propertyId.slice(MATCH_PROPERTY_PREFIX.length) : undefined;
+}
+
+/**
+ * The step from any node to every node of a shape, as a property: what makes `Shop.match(…)` a set
+ * like a relation, with its filter, its select and its quantifiers. It follows no link, so its path
+ * is the one triple that says a node is a Shop, its type. Attached to no node shape, as `$type`.
+ */
+export function matchPropertyShape(shapeId: string): PropertyShapeData {
+  const cache = matchPropertyCache.get();
+  const cached = cache.get(shapeId);
+  if (cached) return cached;
+  const shape = getAllNodeShapes().get(shapeId);
+  if (!shape) throw new Error(`match(): the shape <${shapeId}> is not registered.`);
+  const {id: _id, label: _label, valueShape: _valueShape, ...type} = nodeTypePropertyShape();
+  const match = {
+    ...type,
+    id: `${MATCH_PROPERTY_PREFIX}${shapeId}`,
+    label: `match(${shape.label ?? shapeId.slice(shapeId.lastIndexOf('/') + 1)})`,
+    valueShape: {id: shapeId},
+  } as PropertyShapeData;
+  cache.set(shapeId, match);
+  return match;
+}
+
+/** The shape a `match(Shop)` path segment names. Nested or repeated steps need no other form. */
+function matchSegmentShape(label: string): PropertyShapeData | undefined {
+  const name = MATCH_LABEL.exec(label)?.[1];
+  if (name === undefined) return undefined;
+  const shapes = [...getAllNodeShapes().values()].filter(
+    (shape) => (shape.label ?? shape.id.slice(shape.id.lastIndexOf('/') + 1)) === name,
+  );
+  if (shapes.length === 0) throw new Error(`Unknown shape '${name}' in the path segment ${label}.`);
+  if (shapes.length > 1) {
+    throw new Error(
+      `The path segment ${label} is ambiguous: ${shapes.map((shape) => `<${shape.id}>`).join(' and ')} are both named '${name}'.`,
+    );
+  }
+  return matchPropertyShape(shapes[0].id);
+}
+
 /**
  * {@link getPropertyShape} for a query path: `$type` is the node's types on every shape, never a
  * property of the shape. Query-side only (paths, fields, sort keys, where); a mutation never
@@ -399,7 +452,8 @@ export function getQueryPropertyShape(
   nodeShape: NodeShapeData,
   label: string,
 ): PropertyShapeData | undefined {
-  return label === NODE_TYPE_LABEL ? nodeTypePropertyShape() : getPropertyShape(nodeShape, label);
+  if (label === NODE_TYPE_LABEL) return nodeTypePropertyShape();
+  return matchSegmentShape(label) ?? getPropertyShape(nodeShape, label);
 }
 
 /** Two node shapes are equal when they share the same IRI. */

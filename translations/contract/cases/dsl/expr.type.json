@@ -7,70 +7,70 @@
       "title": "`str`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.str()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"STR\",{\"@path\":\"count\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"STR\",{\"@path\":\"count\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.type/str-node",
       "title": "`str` of the subject and of a relation",
       "kind": "select",
       "ts": "Person.select((p) => ({x: p.str(), y: p.bestFriend.str()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STR\",{\"@path\":\"\"}],\"customKey\":\"x\"},{\"value\":[\"STR\",{\"@path\":\"bestFriend\"}],\"customKey\":\"y\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STR\",{\"@path\":\"\"}],\"customKey\":\"x\"},{\"value\":[\"STR\",{\"@path\":\"bestFriend\"}],\"customKey\":\"y\"}]}"
     },
     {
       "id": "expr.type/iri",
       "title": "`iri`",
       "kind": "select",
       "ts": "Person.select((p) => ({x: p.name.iri()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"IRI\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"IRI\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.type/is-iri",
       "title": "`isIri`",
       "kind": "select",
       "ts": "Person.select((p) => ({x: p.name.isIri(), y: p.isIri(), z: p.bestFriend.isIri()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"isIRI\",{\"@path\":\"name\"}],\"customKey\":\"x\"},{\"value\":[\"isIRI\",{\"@path\":\"\"}],\"customKey\":\"y\"},{\"value\":[\"isIRI\",{\"@path\":\"bestFriend\"}],\"customKey\":\"z\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"isIRI\",{\"@path\":\"name\"}],\"customKey\":\"x\"},{\"value\":[\"isIRI\",{\"@path\":\"\"}],\"customKey\":\"y\"},{\"value\":[\"isIRI\",{\"@path\":\"bestFriend\"}],\"customKey\":\"z\"}]}"
     },
     {
       "id": "expr.type/is-blank",
       "title": "`isBlank`",
       "kind": "select",
       "ts": "Person.select((p) => ({x: p.name.isBlank(), y: p.isBlank(), z: p.bestFriend.isBlank()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"isBlank\",{\"@path\":\"name\"}],\"customKey\":\"x\"},{\"value\":[\"isBlank\",{\"@path\":\"\"}],\"customKey\":\"y\"},{\"value\":[\"isBlank\",{\"@path\":\"bestFriend\"}],\"customKey\":\"z\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"isBlank\",{\"@path\":\"name\"}],\"customKey\":\"x\"},{\"value\":[\"isBlank\",{\"@path\":\"\"}],\"customKey\":\"y\"},{\"value\":[\"isBlank\",{\"@path\":\"bestFriend\"}],\"customKey\":\"z\"}]}"
     },
     {
       "id": "expr.type/is-literal",
       "title": "`isLiteral`",
       "kind": "select",
       "ts": "Person.select((p) => ({x: p.name.isLiteral()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"isLiteral\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"isLiteral\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.type/is-numeric",
       "title": "`isNumeric`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.isNumeric()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"isNumeric\",{\"@path\":\"count\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"isNumeric\",{\"@path\":\"count\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.type/lang",
       "title": "`lang`",
       "kind": "select",
       "ts": "Person.select((p) => ({x: p.name.lang()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"LANG\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"LANG\",{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.type/datatype",
       "title": "`datatype`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.datatype()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"DATATYPE\",{\"@path\":\"count\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"DATATYPE\",{\"@path\":\"count\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.type/lang-where",
       "title": "a language in a condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.lang().equals('en'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"=\",[\"LANG\",{\"@path\":\"name\"}],\"en\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"=\",[\"LANG\",{\"@path\":\"name\"}],\"en\"]}"
     }
   ]
 }

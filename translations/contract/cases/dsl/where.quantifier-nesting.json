@@ -7,91 +7,91 @@
       "title": "some, some",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((g) => g.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.some\":{\"name\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.some\":{\"name\":\"Moa\"}}}}"
     },
     {
       "id": "where.quantifier-nesting/some-none",
       "title": "some, none",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.none((g) => g.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.none\":{\"name\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.none\":{\"name\":\"Moa\"}}}}"
     },
     {
       "id": "where.quantifier-nesting/some-every",
       "title": "some, every",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.every((g) => g.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.every\":{\"name\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.every\":{\"name\":\"Moa\"}}}}"
     },
     {
       "id": "where.quantifier-nesting/every-some",
       "title": "every, some",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.some((g) => g.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.none\":{\"name\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.none\":{\"name\":\"Moa\"}}}}"
     },
     {
       "id": "where.quantifier-nesting/every-none",
       "title": "every, none",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.none((g) => g.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.some\":{\"name\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.some\":{\"name\":\"Moa\"}}}}"
     },
     {
       "id": "where.quantifier-nesting/every-every",
       "title": "every, every",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.every((g) => g.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.some\":{\"not\":{\"name\":\"Moa\"}}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.some\":{\"not\":{\"name\":\"Moa\"}}}}}"
     },
     {
       "id": "where.quantifier-nesting/none-some",
       "title": "none, some",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.some((g) => g.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.some\":{\"name\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.some\":{\"name\":\"Moa\"}}}}"
     },
     {
       "id": "where.quantifier-nesting/none-none",
       "title": "none, none",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.none((g) => g.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.none\":{\"name\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.none\":{\"name\":\"Moa\"}}}}"
     },
     {
       "id": "where.quantifier-nesting/none-every",
       "title": "none, every",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.every((g) => g.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.every\":{\"name\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"friends.every\":{\"name\":\"Moa\"}}}}"
     },
     {
       "id": "where.quantifier-nesting/three",
       "title": "three levels",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((g) => g.pets.some((x) => x.isIri()))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.some\":{\"pets.some\":[\"isIRI\",{\"@path\":\"\"}]}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.some\":{\"pets.some\":[\"isIRI\",{\"@path\":\"\"}]}}}}"
     },
     {
       "id": "where.quantifier-nesting/chain-inside",
       "title": "a chain inside a quantifier",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((g) => g.name.equals('Moa')).and(f.name.equals('Jinx'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"friends.some\":{\"name\":\"Moa\"}},{\"name\":\"Jinx\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"friends.some\":{\"name\":\"Moa\"}},{\"name\":\"Jinx\"}]}}}"
     },
     {
       "id": "where.quantifier-nesting/chain-inside-every",
       "title": "a chain inside `every`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.some((g) => g.name.equals('Moa')).or(f.name.equals('Jinx'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"friends.none\":{\"name\":\"Moa\"}},{\"not\":{\"name\":\"Jinx\"}}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"friends.none\":{\"name\":\"Moa\"}},{\"not\":{\"name\":\"Jinx\"}}]}}}"
     },
     {
       "id": "where.quantifier-nesting/chain-inside-none",
       "title": "a chain inside `none`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.some((g) => g.name.equals('Moa')).and(f.name.equals('Jinx'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"friends.some\":{\"name\":\"Moa\"}},{\"name\":\"Jinx\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"friends.some\":{\"name\":\"Moa\"}},{\"name\":\"Jinx\"}]}}}"
     }
   ]
 }

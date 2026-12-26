@@ -161,6 +161,17 @@
       "hash": "10342eeb82bcf8788a7fefbc5a4cea5c023429d407cec69f1198491e886de737"
     },
     {
+      "id": "shape-hash.shapes/Awake",
+      "title": "disallowing a property that is switched off",
+      "ts": "shapeSyncHash(buildNodeShapeData(Awake.shape, Awake.shape.id), Awake.shape.id)",
+      "registered": [
+        "Dormant",
+        "Awake"
+      ],
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"extends\":{\"id\":\"https://linked.cm/shape/field-notes/Dormant\"},\"properties\":[{\"__id\":\"https://linked.cm/shape/field-notes/Awake.idle\",\"deactivated\":b:false,\"label\":\"idle\",\"maxCount\":n:0,\"maxLength\":n:9,\"nodeKind\":{\"id\":\"http://www.w3.org/ns/shacl#Literal\"},\"path\":{\"id\":\"https://example.org/field/idle\"}}],\"targetClass\":{\"id\":\"https://example.org/field/Awake\"}},\"iri\":\"https://linked.cm/shape/field-notes/Awake\"}",
+      "hash": "8f43a5304422b06a8ed2003fe28ac27bf61749a634d84676054f1a8e16cec822"
+    },
+    {
       "id": "shape-hash.shapes/NativeTypes",
       "title": "the datatypes that follow from native types",
       "ts": "shapeSyncHash(buildNodeShapeData(NativeTypes.shape, NativeTypes.shape.id), NativeTypes.shape.id)",

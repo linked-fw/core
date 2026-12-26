@@ -1,0 +1,193 @@
+{
+  "feature": "results.outer",
+  "title": "Conditions with a path of the node around",
+  "cases": [
+    {
+      "id": "results.outer/property",
+      "title": "a friend called like the best friend",
+      "query": "where.quantifiers/outer-path",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/comparison",
+      "title": "a friend with another name",
+      "query": "where.outer/not-equals",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/one-of",
+      "title": "a list with the node and its best friend",
+      "query": "where.outer/one-of",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/every",
+      "title": "`every` holds without members",
+      "query": "where.outer/every",
+      "answer": "[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/filtered",
+      "title": "in a filter and in the quantifier after it",
+      "query": "where.outer/filtered",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/two-out",
+      "title": "two nodes out",
+      "query": "where.quantifier-bare/earlier-outer",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/set",
+      "title": "a set compared with a node of the same node",
+      "query": "where.outer/implicit-some",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/some",
+      "title": "a node with some member",
+      "query": "where.quantifier-bare/some",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/none",
+      "title": "and without one",
+      "query": "where.quantifier-bare/none",
+      "answer": "[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/filtered-none",
+      "title": "no member that passes a filter",
+      "query": "where.quantifier-bare/filtered-none",
+      "answer": "[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.outer/filtered-earlier",
+      "title": "a filter on an earlier relation and the quantifier look at one member",
+      "query": "where.quantifier-bare/earlier-none",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    }
+  ]
+}

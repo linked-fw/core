@@ -5,6 +5,8 @@ import type {QueryFeature} from './queryFeatures.js';
 export type IRDirection = 'ASC' | 'DESC';
 export type IRAlias = string;
 
+import type {TypedLiteral} from '../extensions/TypedLiteral.js';
+
 export type IRValue = string | number | boolean | null;
 
 export type IRQuery =
@@ -47,6 +49,12 @@ export type IRSelectQuery = {
   groupBy?: IRExpression[];
   /** The group filter of a grouped select (`.having(…)`), over keys and aggregates. */
   having?: IRExpression;
+  /**
+   * Paths that end at the same node (fields named alike with `.as('x')`), each group two or more
+   * expressions of the projection or the nodes of its nested selects. A row is an instance and one
+   * node every path of a group reaches; an instance without such a node is left out.
+   */
+  shared?: IRExpression[][];
   /**
    * The features beyond the baseline this query uses (`queries/queryFeatures.ts`). A store that
    * reads the IR and does not support one of them must refuse the query rather than answer it
@@ -121,8 +129,11 @@ export type IRCountQuery = {
 export type IRProjectionItem = {
   alias: IRAlias;
   expression: IRExpression;
-  /** The entity a computed field of a sub-select belongs to; absent on the root. A path's is its own. */
-  entity?: IRAlias;
+  /**
+   * The nested select a computed value belongs to, by the alias of its members: the result carries
+   * the value on each of them. Absent for a value of the root, and for a path, which names its node.
+   */
+  scope?: IRAlias;
 };
 
 export type IROrderByItem = {
@@ -157,7 +168,15 @@ export type IRTraversePattern = {
   property: string;
   pathExpr?: PathExpr;
   filter?: IRExpression;
+  /**
+   * The traversals `filter` reads, from this pattern's node or from one of an enclosing scope
+   * (`d.shops.where((s) => s.location.within(d.region.boundary))`). They belong to the filter: a
+   * node without them is not left out for that, and they bind nothing outside it.
+   */
+  filterPatterns?: IRTraversePattern[];
   maxCount?: number;
+  /** The key the members have in the result, when the select named it (`{buddies: p.friends.select(…)}`). */
+  resultKey?: string;
   /**
    * Inner LIMIT/OFFSET/ORDER BY for a nested select on this traversal's
    * related collection. When set, the root→child traverse is wrapped in a
@@ -236,6 +255,11 @@ export type IRLiteralExpression = {
    * and never equals the `^^xsd:dateTime` term the mutation side writes.
    */
   value: IRValue | Date;
+  /**
+   * The datatype of a literal JavaScript has no value for (a `TypedLiteral`); `value` is then its
+   * lexical form. Absent for every other literal, which is typed from its JavaScript value.
+   */
+  datatype?: string;
 };
 
 export type IRReferenceExpression = {
@@ -323,7 +347,8 @@ export type IRFunctionExpression = {
  */
 export type IRAggregateExpression = {
   kind: 'aggregate_expr';
-  name: 'count' | 'sum' | 'avg' | 'min' | 'max';
+  /** A built-in aggregate, or a query extension's (`geo.aggUnion`). */
+  name: 'count' | 'sum' | 'avg' | 'min' | 'max' | `${string}.${string}`;
   args: IRExpression[];
 };
 
@@ -336,6 +361,8 @@ export type IREntityAggregateExpression = {
   kind: 'entity_aggregate_expr';
   /** The entity it is computed for. */
   entity: IRAlias;
+  /** Nodes around the entity that a filter in `patterns` reads: the value is one for each of them too. */
+  around?: IRAlias[];
   /** Names the value: unique in the query. */
   alias: IRAlias;
   aggregate: IRAggregateExpression;
@@ -531,6 +558,7 @@ export type IRSetModificationValue = {
 export type IRFieldValue =
   | IRValue
   | Date
+  | TypedLiteral
   | NodeReferenceValue
   | IRNodeData
   | IRSetModificationValue
@@ -561,6 +589,7 @@ export type ResultFieldValue =
   | number
   | boolean
   | Date
+  | TypedLiteral
   | null
   | undefined
   | ResultRow
@@ -568,7 +597,8 @@ export type ResultFieldValue =
   | string[]
   | number[]
   | boolean[]
-  | Date[];
+  | Date[]
+  | TypedLiteral[];
 
 /**
  * What a select (`IDataset.readQuery`) should return.

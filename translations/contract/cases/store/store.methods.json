@@ -21,7 +21,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
               },
               "answer": {
                 "status": 200,
@@ -63,7 +63,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}]}"
               },
               "answer": {
                 "status": 200,
@@ -100,7 +100,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -137,7 +137,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -174,7 +174,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 200,
@@ -214,7 +214,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -254,7 +254,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -294,7 +294,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}]}"
               },
               "answer": {
                 "status": 200,
@@ -338,7 +338,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}]}"
               },
               "answer": {
                 "status": 200,
@@ -379,7 +379,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"https://data.example.org/graph/b\",\"https://data.example.org/graph/a\"]}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"https://data.example.org/graph/b\",\"https://data.example.org/graph/a\"]}]}"
               },
               "answer": {
                 "status": 200,
@@ -421,7 +421,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Zoë Größe 日本語 ñ\",\"hobby\":\"🎻🧗🏽\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Zoë Größe 日本語 ñ\",\"hobby\":\"🎻🧗🏽\"}}]}"
               },
               "answer": {
                 "status": 200,

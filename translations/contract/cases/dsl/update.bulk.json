@@ -7,49 +7,69 @@
       "title": "every instance",
       "kind": "update",
       "ts": "Person.update({hobby: 'Chess'}).forAll()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"forAll\",\"data\":{\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"forAll\",\"data\":{\"hobby\":\"Chess\"}}"
+    },
+    {
+      "id": "update.bulk/all-list",
+      "title": "`forAll` takes no list: it would write every instance",
+      "ts": "(Person.update({hobby: 'Chess'}) as any).forAll([entity('p1')])",
+      "error": {
+        "name": "Error",
+        "message": "forAll() takes no argument: it reaches every instance. To update some, use .for(id) for each, or .where((p) => p.equals({id: a}).or(p.equals({id: b}))).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "update.bulk/all-empty-list",
+      "title": "nor an empty one, which is nobody on a read",
+      "ts": "(Person.update({hobby: 'Chess'}) as any).forAll([])",
+      "error": {
+        "name": "Error",
+        "message": "forAll() takes no argument: it reaches every instance. To update some, use .for(id) for each, or .where((p) => p.equals({id: a}).or(p.equals({id: b}))).",
+        "when": "build"
+      }
     },
     {
       "id": "update.bulk/where",
       "title": "those that match",
       "kind": "update",
       "ts": "Person.update({hobby: 'Archived'}).where((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":{\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":{\"hobby\":\"Chess\"}}"
     },
     {
       "id": "update.bulk/where-and",
       "title": "two conditions",
       "kind": "update",
       "ts": "Person.update({hobby: 'Archived'}).where((p) => p.hobby.equals('Chess').and(p.isRealPerson.equals(false)))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":{\"hobby\":\"Chess\",\"isRealPerson\":false}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":{\"hobby\":\"Chess\",\"isRealPerson\":false}}"
     },
     {
       "id": "update.bulk/where-quantifier",
       "title": "a quantifier",
       "kind": "update",
       "ts": "Person.update({hobby: 'Social'}).where((p) => p.friends.some((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Social\"},\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Social\"},\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}"
     },
     {
       "id": "update.bulk/where-computed",
       "title": "a computed condition",
       "kind": "update",
       "ts": "Person.update({hobby: 'Archived'}).where((p) => p.name.strlen().gt(3))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}"
     },
     {
       "id": "update.bulk/one-after-one",
       "title": "the last `for` wins",
       "kind": "update",
       "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).for(entity('p2'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p2\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p2\"}"
     },
     {
       "id": "update.bulk/all-after-one",
       "title": "`forAll` replaces `for`",
       "kind": "update",
       "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).forAll()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"forAll\",\"data\":{\"hobby\":\"Chess\"}}",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"forAll\",\"data\":{\"hobby\":\"Chess\"}}",
       "note": "A library whose steps do not replace each other writes the query that results; see \"Where a case is silent\" in the README."
     },
     {
@@ -87,21 +107,21 @@
       "title": "a filter after `forAll` is that filter",
       "kind": "update",
       "ts": "Person.update({hobby: 'Chess'}).forAll().where((p) => p.name.equals('Moa'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Chess\"},\"where\":{\"name\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Chess\"},\"where\":{\"name\":\"Moa\"}}"
     },
     {
       "id": "update.bulk/where-twice",
       "title": "a second `where` adds its condition",
       "kind": "update",
       "ts": "Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Go'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Chess\"},\"where\":{\"name\":\"Moa\",\"hobby\":\"Go\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Chess\"},\"where\":{\"name\":\"Moa\",\"hobby\":\"Go\"}}"
     },
     {
       "id": "update.bulk/where-node",
       "title": "one node, only when a condition holds",
       "kind": "update",
       "ts": "Person.update({hobby: 'Chess'}).where((p) => p.equals(entity('p1')).and(p.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Chess\"},\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"},\"name\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Chess\"},\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"},\"name\":\"Moa\"}}"
     }
   ]
 }

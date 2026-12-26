@@ -7,105 +7,105 @@
       "title": "one of several strings",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.oneOf(['Chess', 'Go']))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"oneOf\":[\"Chess\",\"Go\"]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"oneOf\":[\"Chess\",\"Go\"]}}}"
     },
     {
       "id": "where.one-of/not-strings",
       "title": "none of several strings",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.notOneOf(['Golf']))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"notOneOf\":[\"Golf\"]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"notOneOf\":[\"Golf\"]}}}"
     },
     {
       "id": "where.one-of/numbers",
       "title": "numbers",
       "kind": "select",
       "ts": "Metric.select((m) => m.count).where((m) => m.count.oneOf([1, 2, 3.5]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\"oneOf\":[1,2,3.5]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\"oneOf\":[1,2,3.5]}}}"
     },
     {
       "id": "where.one-of/dates",
       "title": "dates",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.birthDate.oneOf([new Date('2000-01-01'), new Date('2001-01-01')]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"birthDate\":{\"oneOf\":[{\"@date\":\"2000-01-01T00:00:00.000Z\"},{\"@date\":\"2001-01-01T00:00:00.000Z\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"birthDate\":{\"oneOf\":[{\"@date\":\"2000-01-01T00:00:00.000Z\"},{\"@date\":\"2001-01-01T00:00:00.000Z\"}]}}}"
     },
     {
       "id": "where.one-of/nodes",
       "title": "nodes",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([entity('p1'), entity('p2')]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p1\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p1\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}"
     },
     {
       "id": "where.one-of/not-nodes",
       "title": "none of these nodes",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.notOneOf([entity('p1')]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"notOneOf\":[{\"@id\":\"linked://tmp/entities/p1\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"notOneOf\":[{\"@id\":\"linked://tmp/entities/p1\"}]}}}"
     },
     {
       "id": "where.one-of/subject",
       "title": "the subject is one of",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.oneOf([entity('p1'), entity('p2')]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p1\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p1\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}"
     },
     {
       "id": "where.one-of/subject-not",
       "title": "the subject is none of",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.notOneOf([entity('p1')]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"\":{\"notOneOf\":[{\"@id\":\"linked://tmp/entities/p1\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"\":{\"notOneOf\":[{\"@id\":\"linked://tmp/entities/p1\"}]}}}"
     },
     {
       "id": "where.one-of/computed-members",
       "title": "computed members of the list",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.oneOf([p.hobby.str(), 'Moa']))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"oneOf\":[[\"STR\",{\"@path\":\"hobby\"}],\"Moa\"]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"oneOf\":[[\"STR\",{\"@path\":\"hobby\"}],\"Moa\"]}}}"
     },
     {
       "id": "where.one-of/nodes-and-literals",
       "title": "a property that takes both: nodes and literals mixed",
       "kind": "select",
       "ts": "Notice.select((n) => n.digits).where((n) => (n.about as any).oneOf(['x', field('About')]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"about\":{\"oneOf\":[\"x\",{\"@id\":\"https://example.org/field/About\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"about\":{\"oneOf\":[\"x\",{\"@id\":\"https://example.org/field/About\"}]}}}"
     },
     {
       "id": "where.one-of/node-paths",
       "title": "paths to nodes as members, the subject itself too",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([p.firstPet, p] as any))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@path\":\"firstPet\"},{\"@path\":\"\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@path\":\"firstPet\"},{\"@path\":\"\"}]}}}"
     },
     {
       "id": "where.one-of/empty",
       "title": "an empty list",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.oneOf([]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"oneOf\":[]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"oneOf\":[]}}}"
     },
     {
       "id": "where.one-of/computed",
       "title": "a computed value",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.lcase().oneOf(['moa', 'jinx']))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"in\",[\"LCASE\",{\"@path\":\"name\"}],\"moa\",\"jinx\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"in\",[\"LCASE\",{\"@path\":\"name\"}],\"moa\",\"jinx\"]}"
     },
     {
       "id": "where.one-of/computed-not",
       "title": "a computed value is not one of",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.lcase().notOneOf(['moa']))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"not-in\",[\"LCASE\",{\"@path\":\"name\"}],\"moa\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"not-in\",[\"LCASE\",{\"@path\":\"name\"}],\"moa\"]}"
     },
     {
       "id": "where.one-of/negated",
       "title": "`.not()` of a membership",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.oneOf(['Chess']).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"hobby\":{\"oneOf\":[\"Chess\"]}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"hobby\":{\"oneOf\":[\"Chess\"]}}}}"
     }
   ]
 }

@@ -7,35 +7,35 @@
       "title": "limit",
       "kind": "select",
       "ts": "Person.select((p) => p.name).limit(10)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":10}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":10}"
     },
     {
       "id": "select.paging/offset",
       "title": "offset alone",
       "kind": "select",
       "ts": "Person.select((p) => p.name).offset(20)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"offset\":20}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"offset\":20}"
     },
     {
       "id": "select.paging/both",
       "title": "the key order does not follow the call order",
       "kind": "select",
       "ts": "Person.select((p) => p.name).offset(20).limit(10)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":10,\"offset\":20}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":10,\"offset\":20}"
     },
     {
       "id": "select.paging/zero",
       "title": "zeros are written",
       "kind": "select",
       "ts": "Person.select((p) => p.name).limit(0).offset(0)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":0,\"offset\":0}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":0,\"offset\":0}"
     },
     {
       "id": "select.paging/last-wins",
       "title": "the last call wins",
       "kind": "select",
       "ts": "Person.select((p) => p.name).limit(10).limit(3)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":3}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":3}"
     },
     {
       "id": "select.paging/limit-negative",

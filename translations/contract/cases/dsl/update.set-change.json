@@ -7,49 +7,49 @@
       "title": "add",
       "kind": "update",
       "ts": "Person.update({friends: {add: [entity('p2')]}}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "update.set-change/remove",
       "title": "remove",
       "kind": "update",
       "ts": "Person.update({friends: {remove: [entity('p2')]}}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[\"linked://tmp/entities/p2\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[\"linked://tmp/entities/p2\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "update.set-change/both",
       "title": "both: `@add` comes first",
       "kind": "update",
       "ts": "Person.update({friends: {remove: [entity('p3')], add: [entity('p2')]}}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}],\"@remove\":[\"linked://tmp/entities/p3\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}],\"@remove\":[\"linked://tmp/entities/p3\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "update.set-change/single-add",
       "title": "one value is written as a list",
       "kind": "update",
       "ts": "Person.update({friends: {add: entity('p2')}}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "update.set-change/single-remove",
       "title": "also when removed",
       "kind": "update",
       "ts": "Person.update({friends: {remove: entity('p2')}}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[\"linked://tmp/entities/p2\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[\"linked://tmp/entities/p2\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "update.set-change/add-nested",
       "title": "add a new node",
       "kind": "update",
       "ts": "Person.update({friends: {add: [{name: 'New'}, entity('p2')]}}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"name\":\"New\"},{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"name\":\"New\"},{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "update.set-change/add-subclass",
       "title": "add a node of a sub-shape",
       "kind": "update",
       "ts": "Person.update({pets: {add: [{shape: Dog, guardDogLevel: 1} as any]}}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"pets\":{\"@add\":[{\"__shape\":\"https://linked.cm/shape/core/Dog\",\"guardDogLevel\":1}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"pets\":{\"@add\":[{\"__shape\":\"https://linked.cm/shape/core/Dog\",\"guardDogLevel\":1}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "update.set-change/add-literals",

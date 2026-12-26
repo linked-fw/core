@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://linked.cm/schema/dsl-json-1.10.json",
-  "title": "DSL-JSON 1.10",
+  "$id": "https://linked.cm/schema/dsl-json-1.11.json",
+  "title": "DSL-JSON 1.11",
   "description": "Every envelope core writes for a query. The key order, which a schema cannot state, is in SPEC.md.",
   "anyOf": [
     {
@@ -38,7 +38,7 @@
   "$defs": {
     "version": {
       "description": "The wire version, `version.json#wireVersion`.",
-      "const": "1.10"
+      "const": "1.11"
     },
     "iri": {
       "description": "An IRI, a prefixed name or a blank-node label: written as the caller gave it.",
@@ -125,6 +125,23 @@
           "additionalProperties": false
         },
         {
+          "description": "A literal with its datatype.",
+          "type": "object",
+          "properties": {
+            "@value": {
+              "type": "string"
+            },
+            "@type": {
+              "$ref": "#/$defs/iri"
+            }
+          },
+          "required": [
+            "@value",
+            "@type"
+          ],
+          "additionalProperties": false
+        },
+        {
           "type": "object",
           "properties": {
             "@id": {
@@ -155,7 +172,8 @@
           "type": "object",
           "properties": {
             "@path": {
-              "type": "string"
+              "type": "string",
+              "description": "A path: labels joined by `.`, casts `as(Shape)`, `match(Shape)` as the first segment, and in front a `^.` for each node further out (`^` alone is that node)."
             }
           },
           "required": [
@@ -375,6 +393,20 @@
             "$ref": "#/$defs/value"
           },
           "minItems": 2
+        },
+        {
+          "description": "A function or an aggregate of a query extension, `<extension>.<name>`: the extension says what it takes.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][A-Za-z0-9]*\\.[A-Za-z][A-Za-z0-9]*$"
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 1
         }
       ]
     },
@@ -557,6 +589,11 @@
         },
         "customKey": {
           "type": "string"
+        },
+        "sharedAs": {
+          "description": "The paths of a select that have the same name here end at one node.",
+          "type": "string",
+          "minLength": 1
         },
         "where": {
           "$ref": "#/$defs/condition"
@@ -788,7 +825,7 @@
         }
       },
       "patternProperties": {
-        "^@(id|ctx|path|date|list|unset|add|remove)$": false
+        "^@(id|ctx|path|date|value|list|unset|add|remove)$": false
       },
       "additionalProperties": {
         "$ref": "#/$defs/mutationValue"
@@ -886,11 +923,7 @@
         "requires": {
           "type": "array",
           "items": {
-            "enum": [
-              "groupBy",
-              "min",
-              "max"
-            ]
+            "$ref": "#/$defs/requiredFeature"
           },
           "minItems": 1
         },
@@ -923,7 +956,7 @@
           "items": {
             "$ref": "#/$defs/iri"
           },
-          "minItems": 1
+          "description": "Several nodes. An empty list is nobody; it is written with `nullSubject`."
         },
         "one": {
           "const": true
@@ -1015,9 +1048,15 @@
             "requires": {
               "type": "array",
               "items": {
-                "enum": [
-                  "min",
-                  "max"
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/requiredFeature"
+                  },
+                  {
+                    "not": {
+                      "const": "groupBy"
+                    }
+                  }
                 ]
               }
             }
@@ -1065,23 +1104,27 @@
               {
                 "required": [
                   "nullSubject"
-                ]
+                ],
+                "not": {
+                  "required": [
+                    "subjects"
+                  ]
+                }
               }
             ]
           },
           "properties": {
             "requires": {
               "type": "array",
-              "prefixItems": [
-                {
-                  "const": "groupBy"
-                }
-              ],
               "items": {
-                "enum": [
-                  "min",
-                  "max"
-                ]
+                "$ref": "#/$defs/requiredFeature"
+              },
+              "not": {
+                "items": {
+                  "not": {
+                    "const": "groupBy"
+                  }
+                }
               }
             },
             "fields": {
@@ -1101,6 +1144,9 @@
         "op": {
           "const": "count"
         },
+        "requires": {
+          "$ref": "#/$defs/extensionNames"
+        },
         "shape": {
           "$ref": "#/$defs/iri"
         },
@@ -1119,7 +1165,7 @@
           "items": {
             "$ref": "#/$defs/iri"
           },
-          "minItems": 1
+          "description": "Several nodes. An empty list is nobody; it is written with `nullSubject`."
         },
         "where": {
           "$ref": "#/$defs/condition"
@@ -1157,6 +1203,9 @@
         "op": {
           "const": "ask"
         },
+        "requires": {
+          "$ref": "#/$defs/extensionNames"
+        },
         "shape": {
           "$ref": "#/$defs/iri"
         },
@@ -1175,7 +1224,7 @@
           "items": {
             "$ref": "#/$defs/iri"
           },
-          "minItems": 1
+          "description": "Several nodes. An empty list is nobody; it is written with `nullSubject`."
         },
         "where": {
           "$ref": "#/$defs/condition"
@@ -1267,6 +1316,9 @@
                 "upsert"
               ]
             },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
+            },
             "shape": {
               "$ref": "#/$defs/iri"
             },
@@ -1309,6 +1361,9 @@
             "op": {
               "const": "update"
             },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
+            },
             "shape": {
               "$ref": "#/$defs/iri"
             },
@@ -1339,6 +1394,9 @@
             },
             "op": {
               "const": "update"
+            },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
             },
             "shape": {
               "$ref": "#/$defs/iri"
@@ -1491,6 +1549,9 @@
             },
             "op": {
               "const": "delete"
+            },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
             },
             "shape": {
               "$ref": "#/$defs/iri"
@@ -1832,6 +1893,55 @@
         "fields"
       ],
       "additionalProperties": false
+    },
+    "requiredFeature": {
+      "description": "A feature of core, or the name of a query extension.",
+      "anyOf": [
+        {
+          "enum": [
+            "groupBy",
+            "min",
+            "max",
+            "sharedNodes"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "not": {
+            "enum": [
+              "shapelessDelete",
+              "triplesPattern",
+              "transactions",
+              "ask",
+              "triples",
+              "triplesTerms"
+            ]
+          }
+        }
+      ]
+    },
+    "extensionNames": {
+      "description": "The query extensions a count, an ask or a write calls, sorted; never the features of core. Absent when it calls none.",
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/requiredFeature"
+          },
+          {
+            "not": {
+              "enum": [
+                "groupBy",
+                "min",
+                "max",
+                "sharedNodes"
+              ]
+            }
+          }
+        ]
+      },
+      "minItems": 1
     }
   }
 }

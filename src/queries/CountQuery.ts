@@ -15,6 +15,7 @@
  * This is the sibling of {@link AskQuery}: same idea, `number` instead of
  * `boolean`. `SelectBuilder.count()` is the first question asked this way.
  */
+import type {QueryFeature} from './queryFeatures.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {WherePath} from './SelectQuery.js';
 import type {RawMinusEntry} from './IRDesugar.js';
@@ -86,6 +87,8 @@ export type CountQueryJSON = {
   /** A node id, or a `{@ctx: name}` reference resolved at lowering. */
   subject?: string | ContextRefJSON;
   subjects?: string[];
+  /** The query extensions it calls; absent when it calls none. */
+  requires?: QueryFeature[];
   where?: WherePathJSON;
   minusEntries?: RawMinusEntryJSON[];
   /** `.for(null)` — no subject to count; the answer is `0` without querying. */

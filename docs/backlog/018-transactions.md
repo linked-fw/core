@@ -95,6 +95,8 @@ More advanced SPARQL endpoints also support named transactions, but this is not 
 - Support both "fire-and-forget batch" and "interactive transaction" styles
 - Keep it optional — single mutations should continue to work as before
 
+- Replace a shape in one step in the default-graph shape sync (`writeShape` in `syncShapes.ts`): its delete and create are two requests, so a refused create loses the shape until the next sync. One SPARQL update holding both would do.
+
 ## Open Questions
 
 - [ ] Should the API be callback-based (`LinkedStorage.transaction(async (tx) => {...})`) or batch-based (`LinkedStorage.transaction([mut1, mut2])`), or both?

@@ -492,3 +492,26 @@ describe('LiveQueryStore', () => {
     expect([a, b, c].every((l) => l.state.status === 'success')).toBe(true);
   });
 });
+
+describe('a write that failed', () => {
+  const lost = () => Object.assign(new Error('answered 502'), {url: 'http://s', status: 502});
+  test.each<[string, () => Error, number]>([
+    ['without a clear answer may be applied: fetched again', lost, 2],
+    ['with a refusal changed nothing', () => new Error('refused'), 1],
+  ])('%s, on its own and in a transaction', async (_name, err, selects) => {
+    const write = (tx?: any) => Person.update({name: 'Sem'}).for({id: ids.P1}).exec(tx);
+    for (const run of [() => write(), () => LinkedStorage.transaction(write)]) {
+      dataset.updateQuery = () => Promise.reject(err());
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const h = Person.select((p) => p.name).for({id: ids.P1}).live();
+      const off = h.subscribe(() => undefined);
+      await settle();
+      dataset.selects = 1;
+      await expect(run()).rejects.toThrow();
+      await settle();
+      expect(dataset.selects).toBe(selects);
+      off();
+      warn.mockRestore();
+    }
+  });
+});
