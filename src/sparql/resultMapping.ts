@@ -59,12 +59,14 @@ export type SparqlBinding = Record<
   }
 >;
 
-import {xsd} from '../ontologies/xsd.js';
+import {xsd, ns as xsdNs} from '../ontologies/xsd.js';
 import {listCellVars, sanitizeVarName} from './sparqlUtils.js';
 import {projectedNames, type VariableNames} from './variableNames.js';
 import {projectedEntityAliases} from '../queries/IRProjection.js';
-import {rdf} from '../ontologies/rdf.js';
+import {rdf, ns as rdfNs} from '../ontologies/rdf.js';
 import {propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {isLiteralObject} from '../extensions/TypedLiteral.js';
+import {extensionDatatype, typedLiteralValue} from '../extensions/queryExtensions.js';
 
 // ---------------------------------------------------------------------------
 // XSD constants (derived from ontology module)
@@ -78,6 +80,12 @@ const XSD_FLOAT = xsd.float.id;
 const XSD_DOUBLE = xsd.double.id;
 const XSD_DATE_TIME = xsd.dateTime.id;
 const XSD_DATE = xsd.date.id;
+
+const XSD_NS = xsdNs('').id;
+const RDF_NS = rdfNs('').id;
+
+/** A datatype of XSD or RDF itself (`xsd:time`, `rdf:langString`), read as its text when it has no value above. */
+const isTextDatatype = (datatype: string): boolean => datatype.startsWith(XSD_NS) || datatype.startsWith(RDF_NS);
 
 const NUMERIC_DATATYPES = new Set([
   XSD_INTEGER,
@@ -177,6 +185,9 @@ function coerceValue(
     if (binding.datatype === XSD_DATE_TIME || binding.datatype === XSD_DATE) {
       return new Date(binding.value);
     }
+    if (extensionDatatype(binding.datatype) || !isTextDatatype(binding.datatype)) {
+      return typedLiteralValue(binding.value, binding.datatype);
+    }
   }
 
   // Untyped literal or bnode → string
@@ -212,6 +223,9 @@ type NestingDescriptor = {
   nestedGroups: NestedGroup[];
 };
 
+type TraverseStep = {from: string; property: string; maxCount?: number; resultKey?: string};
+type ChainLink = {alias: string; property: string; maxCount?: number; resultKey?: string};
+
 /**
  * Builds the alias chain from sourceAlias back to rootAlias by walking the traverseMap.
  * Returns the chain from root outward, e.g. [{alias: "a1", property: "friends"}, {alias: "a2", property: "bestFriend"}].
@@ -219,14 +233,14 @@ type NestingDescriptor = {
 function buildAliasChain(
   sourceAlias: string,
   rootAlias: string,
-  traverseMap: Map<string, {from: string; property: string; maxCount?: number}>,
-): Array<{alias: string; property: string; maxCount?: number}> {
-  const chain: Array<{alias: string; property: string; maxCount?: number}> = [];
+  traverseMap: Map<string, TraverseStep>,
+): Array<ChainLink> {
+  const chain: Array<ChainLink> = [];
   let current = sourceAlias;
   while (current !== rootAlias) {
     const info = traverseMap.get(current);
     if (!info) break;
-    chain.unshift({alias: current, property: info.property, maxCount: info.maxCount});
+    chain.unshift({alias: current, property: info.property, maxCount: info.maxCount, resultKey: info.resultKey});
     current = info.from;
   }
   return chain;
@@ -238,7 +252,7 @@ function buildAliasChain(
  */
 function insertIntoTree(
   root: {flatFields: FieldDescriptor[]; nestedGroups: NestedGroup[]},
-  chain: Array<{alias: string; property: string; maxCount?: number}>,
+  chain: Array<ChainLink>,
   field: FieldDescriptor,
 ): void {
   if (chain.length === 0) {
@@ -259,7 +273,7 @@ function insertIntoTree(
   let group = root.nestedGroups.find((g) => g.traverseAlias === target.alias);
   if (!group) {
     group = {
-      key: propertyLabelOf(target.property),
+      key: target.resultKey ?? propertyLabelOf(target.property),
       traverseAlias: target.alias,
       flatFields: [],
       nestedGroups: [],
@@ -280,10 +294,15 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
   const rootAlias = query.root.alias;
 
   // Build a map from alias → traverse pattern (to identify which aliases are traversals)
-  const traverseMap = new Map<string, {from: string; property: string; maxCount?: number}>();
+  const traverseMap = new Map<string, TraverseStep>();
   for (const pattern of query.patterns) {
     if (pattern.kind === 'traverse') {
-      traverseMap.set(pattern.to, {from: pattern.from, property: pattern.property, maxCount: pattern.maxCount});
+      traverseMap.set(pattern.to, {
+        from: pattern.from,
+        property: pattern.property,
+        maxCount: pattern.maxCount,
+        resultKey: pattern.resultKey,
+      });
     }
   }
 
@@ -324,7 +343,10 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
 
     // Determine which entity this field belongs to
     let sourceAlias: string;
-    if (expression.kind === 'property_expr') {
+    if (projItem.scope && expression.kind !== 'aggregate_expr') {
+      // A value of a nested select is its member's, whatever it reads (an outer path, a computed value).
+      sourceAlias = projItem.scope;
+    } else if (expression.kind === 'property_expr') {
       sourceAlias = expression.sourceAlias;
     } else if (expression.kind === 'alias_expr') {
       sourceAlias = expression.alias;
@@ -337,9 +359,9 @@ function buildNestingDescriptor(query: IRSelectQuery): NestingDescriptor {
         arg?.kind === 'property_expr' ? arg.sourceAlias
         : arg?.kind === 'alias_expr' ? traverseMap.get(arg.alias)?.from
         : undefined;
-      sourceAlias = read !== undefined && fieldAliases.has(read) ? read : projItem.entity ?? rootAlias;
+      sourceAlias = read !== undefined && fieldAliases.has(read) ? read : projItem.scope ?? rootAlias;
     } else {
-      sourceAlias = projItem.entity ?? rootAlias;
+      sourceAlias = projItem.scope ?? rootAlias;
     }
 
     const field: FieldDescriptor = {key: resultKey, sparqlVar, expression};
@@ -844,7 +866,7 @@ function fieldValueToResult(value: IRFieldValue): ResultFieldValue {
   if (typeof value === 'string') return value;
   if (typeof value === 'number') return value;
   if (typeof value === 'boolean') return value;
-  if (value instanceof Date) return value;
+  if (isLiteralObject(value)) return value;
 
   // NodeReferenceValue — has an id field
   if (typeof value === 'object' && 'id' in value && !('shape' in value) && !('fields' in value)) {

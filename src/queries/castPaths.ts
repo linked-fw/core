@@ -13,6 +13,7 @@ import type {NodeShapeData, PropertyShapeData} from '../shapes/SHACL.js';
 import {findPropertyShapeById, getQueryPropertyShape, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {parentIriOf} from '../utils/childIri.js';
 import {PropertyPath, walkPropertyPath} from './PropertyPath.js';
+import {OUTER, splitOuterPath} from './queryScopes.js';
 import {getActiveShapeCatalog, getAllNodeShapes, getAllShapeClasses, getNodeShape, getShapeClass} from '../utils/ShapeClass.js';
 
 const CAST_SEGMENT = /^as\((.+)\)$/;
@@ -78,6 +79,50 @@ export function segmentIdsToStringWithCasts(rootShape: NodeShapeData, segmentIds
   const segments = segmentIds.map((id) => findPropertyShapeById(id));
   if (segments.some((s) => !s)) return segmentIds.map(propertyLabelOf).join('.');
   return pathToStringWithCasts(rootShape, segments as PropertyShapeData[]);
+}
+
+// ---------------------------------------------------------------------------
+// Paths of the scopes around a condition or a nested select (`^.boundary`)
+// ---------------------------------------------------------------------------
+
+/** The shapes of the scopes around the one being written or read, outermost first. */
+const enclosing: NodeShapeData[] = [];
+
+/** Write or read the inside of a quantifier, a filter or a nested select that is in a scope of `outerShape`. */
+export function inInnerScope<T>(outerShape: NodeShapeData, work: () => T): T {
+  enclosing.push(outerShape);
+  try {
+    return work();
+  } finally {
+    enclosing.pop();
+  }
+}
+
+/** A path in the scope of `shape` as text: an outer one starts with one `^` per scope it leaves. */
+export function scopedPathToString(shape: NodeShapeData | undefined, segmentIds: readonly string[]): string {
+  const {steps, path} = splitOuterPath(segmentIds);
+  const root = steps === 0 ? shape : enclosing[enclosing.length - steps];
+  const text = root ? segmentIdsToStringWithCasts(root, path) : path.map(propertyLabelOf).join('.');
+  return steps === 0 ? text : [...Array<string>(steps).fill(OUTER), ...(text ? [text] : [])].join('.');
+}
+
+/** Split the `^`s off a path text: their number, the shape they lead to, and the path from there. */
+export function enterScopedPath(shape: NodeShapeData, text: string): {steps: string[]; shape: NodeShapeData; path: string} {
+  const steps: string[] = [];
+  let path = text;
+  while (path === OUTER || path.startsWith(`${OUTER}.`)) {
+    steps.push(OUTER);
+    path = path.slice(OUTER.length + 1);
+  }
+  if (steps.length === 0) return {steps, shape, path};
+  const outerShape = enclosing[enclosing.length - steps.length];
+  if (!outerShape) {
+    throw new Error(
+      `The path '${text}' leaves ${steps.length} scope(s), but only ${enclosing.length} surround(s) it: each '^' ` +
+        'leaves one quantifier, relation filter or nested select.',
+    );
+  }
+  return {steps, shape: outerShape, path};
 }
 
 /** Inverse of {@link pathToStringWithCasts}: resolve a dotted path with `as(X)` casts. */

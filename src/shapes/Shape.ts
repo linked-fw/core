@@ -14,6 +14,7 @@ import type {NodeReferenceValue, UpdatePartial} from '../queries/QueryFactory.js
 import type {NodeId} from '../queries/MutationQuery.js';
 import {QueryBuilder} from '../queries/QueryBuilder.js';
 import {AskBuilder} from '../queries/AskBuilder.js';
+import {matchSet, type QShapeSet, type QueryShape} from '../queries/SelectQuery.js';
 import {CountBuilder} from '../queries/CountBuilder.js';
 import {resolveShape} from '../queries/resolveShape.js';
 import type {PendingQueryContext} from '../queries/QueryContext.js';
@@ -441,6 +442,27 @@ export abstract class Shape {
     this: ShapeConstructor<S>,
   ): DeleteBuilder<S, void> {
     return (DeleteBuilder.from(this) as DeleteBuilder<S>).all();
+  }
+
+  /**
+   * The instances of this shape that a condition matches with the node of the query around it: two
+   * shapes compared without a link between them. Use it inside another query's callback, whose
+   * parameter the condition may read:
+   *
+   *   District.select((d) => ({
+   *     name: d.name,
+   *     shops: Shop.match((s) => s.location.within(d.boundary)).select((s) => ({name: s.name})),
+   *   }))
+   *   Shop.select((s) => s.name).where((s) => District.match((d) => s.location.within(d.boundary)).some())
+   *
+   * It is a set like a relation's: `.select()`, `.size()`, `.some()`, `.every()` and `.none()` work
+   * on it. Name it in the select, as above. Without a condition it is every instance.
+   */
+  static match<S extends Shape>(
+    this: ShapeConstructor<S>,
+    condition?: WhereClause<S>,
+  ): QShapeSet<S, QueryShape<Shape, null, ''>, `match(${string})`> {
+    return matchSet(this, condition);
   }
 
   /** Delete instances matching a condition. Sugar for `.delete().where(fn)`. Returns void. */

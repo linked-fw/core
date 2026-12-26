@@ -3,7 +3,7 @@ date: 2026-12-24
 summary: >
   Fixes 29 findings of the DSL-JSON encoder list (backlog 121): lost filters, targets, counts and
   transaction ids, outer paths read as the member's, envelopes core could not read back, wrong rows
-  for counts, computed fields and missing values, what shape sync stores, and validation depth. Wire stays 1.10; `SHAPE_HASH_VERSION` is 6. Major.
+  for counts, computed fields and missing values, what shape sync stores, and validation depth. The wire has no new form; `SHAPE_HASH_VERSION` is 6. Released as a minor version (see "The merge with 5.2").
 packages: [core]
 ---
 
@@ -36,9 +36,10 @@ condition on several values holds when none fits. A decoded query for nobody is 
 disallowed properties the code declares, and no longer deletes a shape it then fails to write.
 Validation checks nested data at every level.
 
-The wire version stays 1.10: no member was added, and envelopes of older versions read as before.
-`SHAPE_HASH_VERSION` is 6, so the next sync rewrites every stored shape once. Major, because queries
-that ran with a silently wrong meaning now throw or return other results.
+No member is added to the wire (version 1.11, from core 5.1), and envelopes of older versions read as before.
+`SHAPE_HASH_VERSION` is 6, so the next sync rewrites every stored shape once. A minor
+release in which queries that ran with a silently wrong meaning now throw or return other results: the changeset
+marks each of these as breaking, with the migration.
 
 ### Changes
 
@@ -392,6 +393,23 @@ Numbered as in the review. Each has a test that failed before.
 
 There is no new form on the wire. What has none is refused.
 
+## The merge with 5.2
+
+Core 5.1 and 5.2 came out while this branch was open. What is written below about them, and in finding 15, is as it stood before:
+
+- Outer paths (finding 15) are a feature of 5.1, written `^.name` on the wire. They are supported, not refused, and follow this
+  branch's rules for missing values, several values and counts. `src/tests/outer-paths-in-callbacks.test.ts` compares their
+  answers, and the nodes a delete with them reaches, with the same condition in JavaScript. The refusal in the `orderBy` of a
+  sub-select stays.
+- The wire version is 1.11, from 5.1. This branch adds nothing to it.
+- The member a computed field or a count stands on is `scope` on the projection item, as 5.1 named it (here it was `entity`).
+- A filtered count beside a computed field that reads an outer node lists that node in `around` of its `entity_aggregate_expr`.
+- An inline filter reads the values of other nodes in its own block, as 5.1 does, not in an `EXISTS`. A negation over several
+  values in it is still a `NOT EXISTS`.
+- A filter on a relation before a quantifier further on (`p.friends.where(…).friends.some(…)`) is supported since 5.1.
+- Two sub-selects of one relation, each with a name of its own, are two answers since 5.1.
+- The release is minor, at the owner's request; the changeset marks each change of behaviour.
+
 ## Contract cases that change
 
 1866 cases, none missing. Queries, results and catalogs:
@@ -432,7 +450,7 @@ changes its bytes. `count/nobody` now answers 0 on the reference server, so it l
 
 | Decision | Alternatives | Why |
 |---|---|---|
-| Major release | Minor, as fixes | Code that ran now throws, or returns other rows: a second `where`, a target with a filter, an outer path, a deep invalid create |
+| Major release (minor in the end, at the owner's request) | Minor, as fixes | Code that ran now throws, or returns other rows: a second `where`, a target with a filter, an outer path, a deep invalid create |
 | Refuse a target with a filter | Turn it into `where` with `equals` | The result of `.for(id)` is one node, that of `.where()` a bulk write; changing one into the other would hide it |
 | Cast in a context's path | A new `@shape` member (wire 1.11) | The grammar has it, and readers since 1.8 understand it |
 | Filter joined into the quantifier | Refuse | It is the same question, and the wire has that form |

@@ -27,6 +27,9 @@ import type {UpdateLowerSpec} from './mutationLowerSpec.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
 import {targetWithFilterError} from './targetWithFilter.js';
+import {extensionFeaturesOf, type QueryFeature} from './queryFeatures.js';
+import {queryExtensionNames} from '../extensions/queryExtensions.js';
+import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 
 type UpdateMode = 'for' | 'forAll' | 'where';
 
@@ -233,6 +236,21 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
 
   // ---------------------------------------------------------------------------
   // Build & execute
+  // ---------------------------------------------------------------------------
+
+  /** The query extensions this update calls (`geo`): checked against the dataset before it is sent. */
+  requiredFeatures(): QueryFeature[] {
+    if (queryExtensionNames().length === 0) return [];
+    const catalog = this._catalog;
+    if (catalog !== getActiveShapeCatalog()) return withShapeCatalog(catalog, () => this.requiredFeatures());
+    const data = this._data as unknown;
+    return extensionFeaturesOf(
+      processWhereClauses(this._where, this._whereFns, this._shape),
+      typeof data === 'function' ? data(createProxiedPathBuilder(this._shape)) : data,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // ---------------------------------------------------------------------------
 
   /** Discriminator for the free `lower()` function and dataset routing. */

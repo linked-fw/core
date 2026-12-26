@@ -189,6 +189,15 @@ describe('fields of one relation, and computed fields alone', () => {
     for (const query of [both, named]) await expect(query.exec(store)).rejects.toThrow('Duplicate result key "friends"');
   });
 
+  test('two sub-selects of one relation, each with a name of its own, are two answers', async () => {
+    const row = await of(P.select((p: any) => ({
+      all: p.friends.select((f: any) => f.name), moas: p.friends.where(moa).select((f: any) => f.name), n: p.friends.where(moa).size(),
+    })), 'ann');
+    expect(row.all.map((f: any) => f.name).sort()).toEqual(['Jinx', 'Moa', 'Moa']);
+    expect(row.moas.map((f: any) => f.name)).toEqual(['Moa', 'Moa']);
+    expect(row.n).toBe(2);
+  });
+
   test('a row without the value stays', async () => {
     expect((await ids(P.select((p: any) => ({long: p.hobby.strlen()})))).length).toBe(5);
     expect(await of(P.select((p: any) => ({long: p.bestFriend.hobby.strlen()})), 'quinn')).toEqual({id: 'quinn', long: null});

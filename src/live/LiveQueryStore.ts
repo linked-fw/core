@@ -37,6 +37,7 @@ import {
 } from './keys.js';
 import {setLiveQueryStore, peekLiveQueryStore} from './registry.js';
 import {isLinkedError} from '../utils/linkedError.js';
+import {isLiteralObject, isTypedLiteral} from '../extensions/TypedLiteral.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -898,7 +899,7 @@ function isTemplate(v: unknown): v is Template {
 export function collectIds(value: unknown, into: Set<string>): Set<string> {
   if (Array.isArray(value)) {
     for (const v of value) collectIds(v, into);
-  } else if (value && typeof value === 'object' && !(value instanceof Date)) {
+  } else if (value && typeof value === 'object' && !isLiteralObject(value)) {
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       if (k === 'id' && typeof v === 'string') into.add(v);
       else if (v && typeof v === 'object') collectIds(v, into);
@@ -913,6 +914,7 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   if (a instanceof Date || b instanceof Date) {
     return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
   }
+  if (isTypedLiteral(a) || isTypedLiteral(b)) return isTypedLiteral(a) && a.sameTerm(b);
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
     return a.every((v, i) => deepEqual(v, b[i]));

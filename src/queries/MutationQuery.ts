@@ -23,6 +23,7 @@ import {
   type ValidationMode,
 } from '../shapes/validation.js';
 import {topLevelDetails, unresolvedShapeError, unresolvedValueShapeError} from '../utils/unresolvedShape.js';
+import {isLiteralObject} from '../extensions/TypedLiteral.js';
 
 export type NodeId = {id: string} | string;
 
@@ -68,7 +69,7 @@ export class MutationQueryFactory extends QueryFactory {
     {allowTopLevelId = false, validate}: DescribeOptions = {},
   ): NodeDescriptionValue {
     let resolved;
-    if (typeof obj === 'object' && !(obj instanceof Date) && obj !== null) {
+    if (typeof obj === 'object' && !isLiteralObject(obj) && obj !== null) {
       if (!allowTopLevelId && 'id' in obj) {
         throw new Error(
           'You cannot use id in the top level of an update object',
@@ -250,7 +251,7 @@ export class MutationQueryFactory extends QueryFactory {
       typeof value === 'string' ||
       typeof value === 'number' ||
       typeof value === 'boolean' ||
-      value instanceof Date
+      isLiteralObject(value)
     ) {
       return value as LiteralUpdateValue;
     }

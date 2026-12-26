@@ -157,7 +157,7 @@ describe('counts beside a sub-select that holds only counts', () => {
     expect((await ann((p) => ({total: p.friends.size(), of: p.friends.select((f: any) => ({n: f.friends.size()}))}))).total).toBe(2);
     expect((await ann((p) => ({total: p.friends.size(), further: p.friends.friends.size()}))).total).toBe(2);
     const deeper = await ann((p) => ({s: p.friends.select((f: any) => ({n: f.friends.size(), of: f.friends.select((x: any) => ({m: x.nickNames.size()}))}))}));
-    expect(deeper.friends.find((f: any) => f.id === 'cid').n).toBe(2);
+    expect(deeper.s.find((f: any) => f.id === 'cid').n).toBe(2);
   });
 
   test('a sum in a quantifier is not multiplied by a count beside it', async () => {
@@ -357,8 +357,16 @@ describe('every EXISTS begins with a triple it requires', () => {
     ['a filtered sub-select', (p: any) => [p.name, p.friends.where(byFriend).select((f: any) => [f.name])]],
     ['a filtered count', (p: any) => [p.name, p.friends.where(byFriend).size()]],
     ['a filtered count over a missing value', (p: any) => [p.friends.where((f: any) => f.bestFriend.name.equals('Moa').not()).size()]],
-  ] as [string, (p: any) => any][])('%s', (_name, fields) => {
-    const bodies = existsBodies(selectToSparql(lower(P.select(fields)) as any));
+  ] as [string, (p: any) => any][])('%s reads its values beside the member, without one', (_name, fields) => {
+    const sparql = selectToSparql(lower(P.select(fields)) as any);
+    expect(existsBodies(sparql)).toEqual([]);
+    // What the filter can do without is OPTIONAL there.
+    expect(sparql.replace(/\s+/g, ' ')).toMatch(/OPTIONAL \{ \?a\d+ \S+bestFriend> \?a\d+ \. OPTIONAL \{/);
+  });
+
+  test('and a filter with a negation over several values has one that does', () => {
+    const sparql = selectToSparql(lower(P.select((p: any) => p.friends.where((f: any) => f.friends.name.equals('Moa').not()).name)) as any);
+    const bodies = existsBodies(sparql);
     expect(bodies.length).toBeGreaterThan(0);
     for (const body of bodies) expect(body).toMatch(/^\?a\d+ \S+ \S+ \./);
   });
