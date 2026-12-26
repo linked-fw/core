@@ -15,4 +15,17 @@ public final class BooleanSetPath extends ValueSetPath<Boolean, BooleanValue, Bo
     BooleanExpression wrap(Term computed) {
         return new BooleanExpression(computed);
     }
+
+    /**
+     * The same path, whose end has a name: all paths of a select with one name end at the same value. A row is there only
+     * when they have one in common.
+     */
+    public BooleanSetPath sharedAs(String name) {
+        return new BooleanSetPath(route.sharedAs(name));
+    }
+
+    /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
+    public BooleanSetPath sameAs(Selection.Item named) {
+        return new BooleanSetPath(route.sameAs(named));
+    }
 }

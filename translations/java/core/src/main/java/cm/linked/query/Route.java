@@ -5,9 +5,11 @@ import cm.linked.shape.ShapeCatalog;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.ShapeRegistry;
 import cm.linked.shape.Shape_;
+import cm.linked.wire.DebugText;
 import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.SelectModel.Filter;
+import cm.linked.wire.SelectModel.SubSelect;
 import cm.linked.wire.Term;
 import java.util.List;
 import java.util.function.Function;
@@ -23,11 +25,24 @@ public final class Route {
     final Filter filter;
     final Context context;
 
-    private Route(PropertyPath path, ShapeDefinition shape, Filter filter, Context context) {
+    /** The name of the end of the path, or {@code null}. */
+    private final String shared;
+
+    /** How far the path went when it was named. */
+    private final int sharedAt;
+
+    private Route(
+            PropertyPath path, ShapeDefinition shape, Filter filter, Context context, String shared, int sharedAt) {
         this.path = path;
         this.shape = shape;
         this.filter = filter;
         this.context = context;
+        this.shared = shared;
+        this.sharedAt = sharedAt;
+    }
+
+    private Route(PropertyPath path, ShapeDefinition shape, Filter filter, Context context) {
+        this(path, shape, filter, context, null, 0);
     }
 
     /** The start of a path: a node of this shape. */
@@ -54,7 +69,7 @@ public final class Route {
     Route then(PropertyDefinition property) {
         ShapeDefinition reached =
                 property.list() || property.valueShape() == null ? Shape_.SHAPE.definition() : property.valueShape();
-        return new Route(path.then(property), reached, filter, context);
+        return new Route(path.then(property), reached, filter, context, shared, sharedAt);
     }
 
     Route then(String label) {
@@ -63,7 +78,7 @@ public final class Route {
 
     /** The same place, with the nodes there read as another shape. */
     Route as(ShapeDefinition other) {
-        return new Route(path, other, filter, context);
+        return new Route(path, other, filter, context, shared, sharedAt);
     }
 
     /**
@@ -77,7 +92,8 @@ public final class Route {
             throw new IllegalArgumentException(
                     "A path takes one filter. Use some, every or none inside it, or filter in a select on the relation.");
         }
-        return new Route(path, shape, new Filter(condition, path.length() - 1, scope, member, shape), context);
+        return new Route(
+                path, shape, new Filter(condition, path.length() - 1, scope, member, shape), context, shared, sharedAt);
     }
 
     /** The same place, for the literals that meet a condition. */
@@ -130,12 +146,50 @@ public final class Route {
         return context.term(path.last());
     }
 
+    /** The same place, with a name for the node or value there: paths with one name end at the same. */
+    Route sharedAs(String name) {
+        Checks.given(name, "The shared name");
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("The shared name must not be empty.");
+        } else if (path.length() == 0 || context != null) {
+            throw new IllegalArgumentException("sharedAs(\"" + name + "\") names where a path of the select ends. "
+                    + (context != null ? "A context is no part of what is selected." : "The node itself has no path."));
+        }
+        return new Route(path, shape, filter, context, DebugText.fixed(name, "The shared name"), path.length());
+    }
+
+    /** The same place, with the name that another path has. */
+    Route sameAs(Selection.Item other) {
+        Route named = SortKeys.route(Checks.given(other, "The other path"));
+        if (named == null || named.shared == null || named.sharedAt != named.path.length()) {
+            throw new IllegalArgumentException("sameAs takes a path that has a name: "
+                    + "var hobby = p.bestFriend().hobby.sharedAs(\"hobby\"), and then p.hobby.sameAs(hobby).");
+        }
+        return sharedAs(named.shared);
+    }
+
     /** The place as a field of a select. */
     Field field() {
         if (context == null || path.last() == null) {
-            return new Field(selectable(), null, false, null, filter, null);
+            return field(false, null);
         }
-        return new Field(null, term(), false, null, null, null);
+        return Field.computed(term());
+    }
+
+    /**
+     * The place as a field of a select.
+     *
+     * @param count whether the number of values is asked for
+     * @param selection what is read of each node, or {@code null}
+     */
+    Field field(boolean count, SubSelect selection) {
+        PropertyPath selected = selectable();
+        if (shared != null && (count || sharedAt < path.length())) {
+            throw new IllegalArgumentException("'" + path.first(sharedAt).labels() + "' is shared as \"" + shared
+                    + "\", and this field goes on from it. Select the named path itself, with a select for the fields "
+                    + "of its nodes: p.friends().sharedAs(\"mate\").select(f -> f.name).");
+        }
+        return new Field(selected, null, count, null, shared, filter, selection);
     }
 
     /** Refuses a filter where the JSON has no place for one. */

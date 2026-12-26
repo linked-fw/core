@@ -39,6 +39,7 @@ class CorpusTest {
     private static Cases define() {
         Cases cases = new Cases();
         ScopeCases.define(cases);
+        SharedCases.define(cases);
         LiteralCases.define(cases);
         WhereCases.define(cases);
         ExpressionCases.define(cases);

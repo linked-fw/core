@@ -156,9 +156,22 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
         return new Term.Quantifier(path, cast ? read : null, read, member, predicate, none);
     }
 
+    /**
+     * The same path, whose end has a name: all paths of a select with one name end at the same node. A row is there only
+     * when they have one in common.
+     */
+    public final S sharedAs(String name) {
+        return self(route.sharedAs(name));
+    }
+
+    /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
+    public final S sameAs(Selection.Item named) {
+        return self(route.sameAs(named));
+    }
+
     @Override
     final Field toField() {
-        return new Field(route.selectable(), null, false, null, route.filter, null);
+        return route.field(false, null);
     }
 
     /** The model of one member. */

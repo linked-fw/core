@@ -51,7 +51,7 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
         FieldSet fields = Checks.given(component, "The component to preload").toFieldSet();
         SelectModel.SubSelect selection =
                 new SelectModel.SubSelect(fields.shape(), fields.node(), fields.fields(), null, null, List.of(), true);
-        return new Preload(new Field(route.selectable(), null, false, null, route.filter, selection));
+        return new Preload(route.field(false, selection));
     }
 
     /** At most so many nodes for each subject. */
@@ -94,7 +94,7 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
 
     @Override
     Field toField() {
-        return new Field(route.selectable(), null, false, null, route.filter, selection);
+        return route.field(false, selection);
     }
 
     /** A relation with what a component needs of it. */

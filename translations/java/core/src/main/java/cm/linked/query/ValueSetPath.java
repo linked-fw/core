@@ -48,6 +48,6 @@ public abstract class ValueSetPath<V, O extends Operand<?>, E extends LiteralExp
 
     @Override
     final Field toField() {
-        return new Field(route.selectable(), null, false, null, route.filter, null);
+        return route.field(false, null);
     }
 }

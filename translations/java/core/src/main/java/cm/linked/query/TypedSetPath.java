@@ -19,4 +19,17 @@ public final class TypedSetPath<T extends TypedLiteral>
     TypedExpression<T> wrap(Term computed) {
         return new TypedExpression<>(computed);
     }
+
+    /**
+     * The same path, whose end has a name: all paths of a select with one name end at the same value. A row is there only
+     * when they have one in common.
+     */
+    public TypedSetPath<T> sharedAs(String name) {
+        return new TypedSetPath<>(route.sharedAs(name));
+    }
+
+    /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
+    public TypedSetPath<T> sameAs(Selection.Item named) {
+        return new TypedSetPath<>(route.sameAs(named));
+    }
 }

@@ -128,6 +128,19 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item
         return SubSelect.preload(route, component);
     }
 
+    /**
+     * The same path, whose end has a name: all paths of a select with one name end at the same node. A row is there only
+     * when they have one in common.
+     */
+    public final N sharedAs(String name) {
+        return self(route.sharedAs(name));
+    }
+
+    /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
+    public final N sameAs(Selection.Item named) {
+        return self(route.sameAs(named));
+    }
+
     @Override
     final Field toField() {
         return route.field();

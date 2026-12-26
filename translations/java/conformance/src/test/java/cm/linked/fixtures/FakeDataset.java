@@ -5,7 +5,6 @@ import cm.linked.storage.Dataset;
 import cm.linked.storage.QueryFeature;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -17,7 +16,16 @@ public class FakeDataset implements Dataset {
     public final List<String> sent = Collections.synchronizedList(new ArrayList<>());
 
     private final Function<String, String> answers;
-    private Set<QueryFeature> supported = EnumSet.allOf(QueryFeature.class);
+    private Set<QueryFeature> supported = Set.of(
+            QueryFeature.GROUP_BY,
+            QueryFeature.MIN,
+            QueryFeature.MAX,
+            QueryFeature.SHAPELESS_DELETE,
+            QueryFeature.TRIPLES_PATTERN,
+            QueryFeature.ASK,
+            QueryFeature.TRIPLES,
+            QueryFeature.TRIPLES_TERMS,
+            QueryFeature.TRANSACTIONS);
 
     /** Answers by the JSON of the query. */
     public FakeDataset(Function<String, String> answers) {

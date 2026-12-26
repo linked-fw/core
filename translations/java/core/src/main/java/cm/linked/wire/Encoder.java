@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -115,6 +116,7 @@ public final class Encoder {
         Map<String, Object> json = select(query.select());
         List<String> requires = new ArrayList<>(List.of("groupBy"));
         requires.addAll(extremes(query.select(), query.having()));
+        sharedName(query.select()).ifPresent(name -> requires.add(0, "sharedNodes"));
         json.put("op", "select");
         json.put("requires", requires);
         json.put("groupBy", query.keys());
@@ -191,7 +193,8 @@ public final class Encoder {
         ShapeDefinition shape = query.shape();
         Scope scope = scope(query);
         Map<String, Object> json = object("v", Contract.WIRE_VERSION, "shape", shape.id());
-        List<String> requires = extremes(query, null);
+        List<String> requires = new ArrayList<>(extremes(query, null));
+        sharedName(query).ifPresent(name -> requires.add("sharedNodes"));
         if (!requires.isEmpty()) {
             json.put("op", "select");
             json.put("requires", requires);
@@ -347,6 +350,7 @@ public final class Encoder {
             options.put("aggregation", "count");
         }
         putIfSet(options, "customKey", field.name());
+        putIfSet(options, "sharedAs", field.shared());
         if (field.filter() != null) {
             putFilter(options, field.filter(), scope);
         }
@@ -583,6 +587,20 @@ public final class Encoder {
         collectExtremes(query.where(), found);
         collectExtremes(having, found);
         return Stream.of("min", "max").filter(found::contains).toList();
+    }
+
+    /** A name that paths of a select share, wherever it is. */
+    public static Optional<String> sharedName(SelectModel query) {
+        return Stream.concat(Stream.ofNullable(query.fields()).flatMap(List::stream), query.preloads().stream())
+                .flatMap(Encoder::sharedNames)
+                .findFirst();
+    }
+
+    private static Stream<String> sharedNames(Field field) {
+        Stream<String> inner = field.selection() == null
+                ? Stream.empty()
+                : field.selection().fields().stream().flatMap(Encoder::sharedNames);
+        return Stream.concat(Stream.ofNullable(field.shared()), inner);
     }
 
     private static void collectExtremes(List<Field> fields, Set<String> found) {

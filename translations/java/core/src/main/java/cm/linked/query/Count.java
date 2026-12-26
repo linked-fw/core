@@ -14,7 +14,7 @@ public final class Count extends Query<Long> {
     private final SelectModel query;
 
     Count(SelectModel query) {
-        this.query = query;
+        this.query = Checks.unshared(query);
     }
 
     /** Counts in these graphs, by name. */

@@ -13,4 +13,17 @@ public final class AnyPath extends AnyExpression {
     public AnyPath where(Function<AnyExpression, ? extends Condition> condition) {
         return new AnyPath(route.filteredValue(AnyExpression::new, condition));
     }
+
+    /**
+     * The same path, whose end has a name: all paths of a select with one name end at the same value. A row is there only
+     * when they have one in common.
+     */
+    public AnyPath sharedAs(String name) {
+        return new AnyPath(route.sharedAs(name));
+    }
+
+    /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
+    public AnyPath sameAs(Selection.Item named) {
+        return new AnyPath(route.sameAs(named));
+    }
 }

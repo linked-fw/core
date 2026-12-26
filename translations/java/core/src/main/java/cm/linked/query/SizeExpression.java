@@ -128,6 +128,6 @@ public final class SizeExpression extends Selection.Item implements Operand<Numb
 
     @Override
     Field toField() {
-        return new Field(set.selectable(), null, true, null, set.filter, null);
+        return set.field(true, null);
     }
 }

@@ -34,6 +34,19 @@ public final class AnySetPath extends Selection.Item implements Operand<AnyExpre
 
     @Override
     Field toField() {
-        return new Field(route.selectable(), null, false, null, route.filter, null);
+        return route.field(false, null);
+    }
+
+    /**
+     * The same path, whose end has a name: all paths of a select with one name end at the same value. A row is there only
+     * when they have one in common.
+     */
+    public AnySetPath sharedAs(String name) {
+        return new AnySetPath(route.sharedAs(name));
+    }
+
+    /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
+    public AnySetPath sameAs(Selection.Item named) {
+        return new AnySetPath(route.sameAs(named));
     }
 }

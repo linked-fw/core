@@ -19,4 +19,17 @@ public final class DateTimeSetPath<T extends Temporal>
     DateTimeExpression<T> wrap(Term computed) {
         return new DateTimeExpression<>(computed);
     }
+
+    /**
+     * The same path, whose end has a name: all paths of a select with one name end at the same value. A row is there only
+     * when they have one in common.
+     */
+    public DateTimeSetPath<T> sharedAs(String name) {
+        return new DateTimeSetPath<>(route.sharedAs(name));
+    }
+
+    /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
+    public DateTimeSetPath<T> sameAs(Selection.Item named) {
+        return new DateTimeSetPath<>(route.sameAs(named));
+    }
 }

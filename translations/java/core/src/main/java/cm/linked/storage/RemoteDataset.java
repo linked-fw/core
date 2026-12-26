@@ -23,7 +23,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.UnresolvedAddressException;
 import java.time.Duration;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +38,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A dataset on a data server, which runs {@code @_linked/server}.
@@ -59,9 +60,11 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
             Set.of("host", "content-length", "transfer-encoding", "connection", "upgrade", "expect");
 
     private static final String PACKAGE = "@_linked/server";
-    private static final QueryFeature[] ALWAYS = {
-        QueryFeature.ASK, QueryFeature.GROUP_BY, QueryFeature.MIN, QueryFeature.MAX
-    };
+    private static final Set<QueryFeature> ALWAYS =
+            Set.of(QueryFeature.ASK, QueryFeature.GROUP_BY, QueryFeature.MIN, QueryFeature.MAX);
+    private static final Set<QueryFeature> WITH_TRANSACTIONS = Stream.concat(
+                    ALWAYS.stream(), Stream.of(QueryFeature.TRANSACTIONS))
+            .collect(Collectors.toUnmodifiableSet());
     private static final Set<Integer> NOT_THERE = Set.of(404, 501, 502, 503, 504);
     private static final Set<String> GRAPH_REFUSALS = Set.of(
             GraphQueryException.UNSUPPORTED,
@@ -191,8 +194,7 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
     public Set<QueryFeature> supports() {
         boolean transactions =
                 info().get("supports") instanceof List<?> named && named.contains(QueryFeature.TRANSACTIONS.key());
-        return Collections.unmodifiableSet(
-                transactions ? EnumSet.of(QueryFeature.TRANSACTIONS, ALWAYS) : EnumSet.copyOf(List.of(ALWAYS)));
+        return transactions ? WITH_TRANSACTIONS : ALWAYS;
     }
 
     /** Asks the server what it is and supports. After it has answered, this does nothing. */

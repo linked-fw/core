@@ -93,19 +93,37 @@ public record SelectModel(
      * @param value the expression of a computed field, or {@code null}
      * @param count whether the number of values is asked for, not the values
      * @param name the name of the field in the result, or {@code null}
+     * @param shared the name of the node or value the path ends at, or {@code null}; paths with one name end at the same
      * @param filter a condition on the members along the path, or {@code null}
      * @param selection what is read of each node at the end of the path, or {@code null}
      */
-    public record Field(PropertyPath path, Term value, boolean count, String name, Filter filter, SubSelect selection) {
+    public record Field(
+            PropertyPath path,
+            Term value,
+            boolean count,
+            String name,
+            String shared,
+            Filter filter,
+            SubSelect selection) {
+
+        /** A field that is computed. */
+        public static Field computed(Term value) {
+            return new Field(null, value, false, null, null, null, null);
+        }
+
+        /** A path. */
+        public static Field of(PropertyPath path) {
+            return new Field(path, null, false, null, null, null, null);
+        }
 
         /** The same field under a name. */
         public Field named(String newName) {
-            return new Field(path, value, count, newName, filter, selection);
+            return new Field(path, value, count, newName, shared, filter, selection);
         }
 
         /** The same field with another selection inside it. */
         public Field with(SubSelect newSelection) {
-            return new Field(path, value, count, name, filter, newSelection);
+            return new Field(path, value, count, name, shared, filter, newSelection);
         }
     }
 

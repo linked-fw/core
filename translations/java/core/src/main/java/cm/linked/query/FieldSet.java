@@ -180,8 +180,8 @@ public final class FieldSet extends Selection implements Fragment {
         PropertyPath start = path(shape, relation);
         List<Field> moved = new ArrayList<>();
         for (Field field : other.fields) {
-            if (field.path() == null || field.filter() != null) {
-                throw new IllegalArgumentException("addUnder takes paths. Read a computed field or a filtered path of "
+            if (field.path() == null || field.filter() != null || field.shared() != null) {
+                throw new IllegalArgumentException("addUnder takes paths. Read a computed, filtered or shared field of "
                         + "the relation in a callback: p." + relation + "().select(…).");
             }
             PropertyPath path = start;
@@ -269,14 +269,8 @@ public final class FieldSet extends Selection implements Fragment {
             ShapeDefinition related = field.path().last().valueShape();
             if (depth > 1 && related != null && seen.add(related.id())) {
                 List<Field> nested = all(related, depth - 1, seen);
-                fields.add(new Field(
-                        field.path(),
-                        null,
-                        false,
-                        null,
-                        null,
-                        new SelectModel.SubSelect(
-                                related, PropertyPath.start(), nested, null, null, List.of(), false)));
+                fields.add(field.with(new SelectModel.SubSelect(
+                        related, PropertyPath.start(), nested, null, null, List.of(), false)));
             } else {
                 fields.add(field);
             }
@@ -296,7 +290,7 @@ public final class FieldSet extends Selection implements Fragment {
     }
 
     private static Field plain(PropertyPath path) {
-        return new Field(path, null, false, null, null, null);
+        return Field.of(path);
     }
 
     private static PropertyPath path(ShapeDefinition shape, String dotted) {

@@ -296,10 +296,8 @@ class RoutingTest {
         private Store(String name, JsonNode store, Deque<JsonNode> expected) {
             this.name = name;
             this.expected = expected;
-            this.supported = Stream.of(QueryFeature.values())
-                    .filter(feature -> StreamSupport.stream(
-                                    store.get("supports").spliterator(), false)
-                            .anyMatch(key -> key.textValue().equals(feature.key())))
+            this.supported = StreamSupport.stream(store.get("supports").spliterator(), false)
+                    .map(key -> new QueryFeature(key.textValue()))
                     .collect(Collectors.toSet());
             this.withGraphs = !store.path("without").toString().contains("graphQuery");
         }

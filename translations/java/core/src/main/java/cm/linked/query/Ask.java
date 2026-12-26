@@ -20,7 +20,7 @@ public final class Ask extends Query<Boolean> {
     private final SelectModel query;
 
     Ask(SelectModel query) {
-        this.query = query;
+        this.query = Checks.unshared(query);
     }
 
     /** Asks whether a node exists, whatever its shape. With {@code null} it asks for nobody, and the answer is no. */

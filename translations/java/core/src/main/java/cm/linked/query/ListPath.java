@@ -13,6 +13,6 @@ public final class ListPath extends Selection.Item {
 
     @Override
     Field toField() {
-        return new Field(route.selectable(), null, false, null, route.filter, null);
+        return route.field(false, null);
     }
 }

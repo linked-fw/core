@@ -21,6 +21,8 @@ final class ModelNames {
             "rdfType",
             "selectAll",
             "size",
+            "some",
+            "none",
             "toString",
             "hashCode",
             "getClass",

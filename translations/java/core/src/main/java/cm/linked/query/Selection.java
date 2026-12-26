@@ -50,6 +50,11 @@ public abstract class Selection implements Exclusion {
         /** What a select on a relation reads of a node around it: one value, which is a computed field there. */
         private static Field ofNodeAround(Field field) {
             PropertyDefinition last = field.path().last();
+            if (field.shared() != null) {
+                throw new IllegalArgumentException("'" + field.path().labels() + "' of the node around this select "
+                        + "cannot be shared as \"" + field.shared() + "\" here. Name it there, next to this select: "
+                        + "the names hold through the whole query.");
+            }
             boolean plain = !field.count() && field.filter() == null && field.selection() == null;
             if (last == null || !last.isSingle() || Columns.isRelation(last) || !plain) {
                 throw new IllegalArgumentException(
@@ -57,7 +62,7 @@ public abstract class Selection implements Exclusion {
                                 + " around this select cannot be a field of it. Select it there, next to this select; here, "
                                 + "properties with one literal and computed values can be used.");
             }
-            return new Field(null, new Term.Path(field.path()), false, null, null, null);
+            return Field.computed(new Term.Path(field.path()));
         }
     }
 

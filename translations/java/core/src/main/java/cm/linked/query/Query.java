@@ -11,7 +11,7 @@ import cm.linked.wire.DebugText;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.Internals;
 import java.lang.System.Logger.Level;
-import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -230,8 +230,7 @@ public abstract class Query<R> {
     abstract R read(Object answer);
 
     final void checkSupported(Dataset dataset) {
-        Set<QueryFeature> missing = EnumSet.noneOf(QueryFeature.class);
-        missing.addAll(requires());
+        Set<QueryFeature> missing = new LinkedHashSet<>(requires());
         missing.removeAll(Checks.given(dataset, "The dataset").supports());
         if (!missing.isEmpty()) {
             String names =

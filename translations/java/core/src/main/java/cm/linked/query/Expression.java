@@ -100,7 +100,7 @@ public abstract class Expression extends Selection.Item {
         if (route != null) {
             return route.field();
         }
-        return new Field(null, term(), false, null, null, null);
+        return Field.computed(term());
     }
 
     final Term call(String name, Term... arguments) {

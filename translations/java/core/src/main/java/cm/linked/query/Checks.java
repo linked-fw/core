@@ -3,6 +3,8 @@ package cm.linked.query;
 import cm.linked.Iri;
 import cm.linked.Ref;
 import cm.linked.wire.DebugText;
+import cm.linked.wire.Encoder;
+import cm.linked.wire.SelectModel;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -31,6 +33,16 @@ final class Checks {
             BigDecimal.class);
 
     private Checks() {}
+
+    /** Refuses a select with shared names, where only its nodes count and the names would be lost. */
+    static SelectModel unshared(SelectModel query) {
+        Encoder.sharedName(query).ifPresent(name -> {
+            throw new IllegalArgumentException(
+                    "The paths of this select that are shared as \"" + name + "\" have no form "
+                            + "in a count or an ask. Compare them in where, such as p.hobby.eq(p.bestFriend().hobby).");
+        });
+        return query;
+    }
 
     static <T> T given(T value, String what) {
         if (value == null) {

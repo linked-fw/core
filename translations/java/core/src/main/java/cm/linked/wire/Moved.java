@@ -26,6 +26,7 @@ public record Moved(PropertyPath from, PropertyPath to) {
                 term(field.value()),
                 field.count(),
                 field.name(),
+                field.shared(),
                 filter(field.filter()),
                 inner == null ? null : inner.with(fields(inner.fields())));
     }
