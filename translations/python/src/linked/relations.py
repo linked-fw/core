@@ -48,6 +48,10 @@ if TYPE_CHECKING:
 MemberCondition: TypeAlias = "Callable[[Any], Predicate]"
 
 
+def _exists(member: Any) -> Condition:
+    return Condition(m.Call("BOUND", (operand(member),)))
+
+
 class Relation(Symbolic):
     """The node that is read, or the nodes a relation leads to."""
 
@@ -125,14 +129,14 @@ class Relation(Symbolic):
             raise QueryError(f"as_() takes a shape class, got {shape!r}")
         return Relation(replace(self._path, cast=iri), self._filter)
 
-    def some(self, condition: MemberCondition | None = None) -> Quantifier:
+    def some(self, condition: MemberCondition = _exists) -> Quantifier:
         """Whether at least one member meets the condition; without one, whether there is any."""
-        found = self._quantified("some", condition or _exists, negated=False)
+        found = self._quantified("some", condition, negated=False)
         return Quantifier(filtered(found, self._filter))
 
-    def none(self, condition: MemberCondition | None = None) -> Quantifier:
+    def none(self, condition: MemberCondition = _exists) -> Quantifier:
         """Whether no member meets the condition; without one, whether there is none."""
-        found = self._quantified("none", condition or _exists, negated=True)
+        found = self._quantified("none", condition, negated=True)
         return Quantifier(filtered(found, self._filter))
 
     def every(self, condition: MemberCondition) -> Quantifier:
@@ -190,10 +194,6 @@ class Relation(Symbolic):
         from .select import preloaded
 
         return preloaded(self, component)
-
-
-def _exists(member: Any) -> Condition:
-    return Condition(m.Call("BOUND", (operand(member),)))
 
 
 #: The names shape classes and relations use themselves; properties need others.

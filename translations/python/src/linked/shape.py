@@ -78,6 +78,11 @@ class _Options:
     shared_target_class: bool = False
 
 
+def _any(_: object) -> NoReturn:
+    """Stands for no condition, on what only the members of a relation have."""
+    raise NotImplementedError
+
+
 @dataclass_transform(kw_only_default=True)
 class ShapeMeta(type):
     """The class of shape classes: queries start here, as `Person.select(...)`.
@@ -305,7 +310,7 @@ class ShapeMeta(type):
 
     def some(  # type: ignore[misc]
         cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
-        condition: Callable[[type[ShapeT]], Predicate] | None = None,
+        condition: Callable[[type[ShapeT]], Predicate] = _any,
     ) -> Quantifier:
         """Whether at least one member meets the condition; without one, whether there is any."""
         raise _for_nodes(cls, "some")
@@ -319,7 +324,7 @@ class ShapeMeta(type):
 
     def none(  # type: ignore[misc]
         cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
-        condition: Callable[[type[ShapeT]], Predicate] | None = None,
+        condition: Callable[[type[ShapeT]], Predicate] = _any,
     ) -> Quantifier:
         """Whether no member meets the condition; without one, whether there is none."""
         raise _for_nodes(cls, "none")

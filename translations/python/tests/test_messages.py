@@ -76,13 +76,14 @@ QUERIES: dict[str, tuple[Callable[[], Any], str]] = {
         r"\.is_not_defined\(\) or \.default_to\(\)",
     ),
     "a text in a logic": (lambda: MOA & "x", "combine conditions"),
-    "a boolean property alone": (
-        lambda: P.select().where(lambda p: p.is_real_person),
-        r"\.equals\(True\)",
+    "a text alone": (lambda: P.select().where(lambda p: p.name), "states no datatype"),
+    "a date alone": (
+        lambda: P.select().where(lambda p: p.birth_date),
+        "dateTime> and is no condition",
     ),
     "a condition for the function": (lambda: P.select().where(MOA), "written as a function"),
     "a condition that is none": (lambda: P.select().where(lambda p: True), "a condition is needed"),
-    "a text for if_then": (lambda: Expr.if_then(p.name, 1, 2), "condition"),
+    "a text for if_then": (lambda: Expr.if_then(p.birth_date, 1, 2), "no condition"),
     "an unknown attribute": (lambda: p.nam, "did you mean name"),
     "an unknown attribute of the class": (lambda: P.nam, "did you mean name"),
     "a wire label": (lambda: p.birthDate, "did you mean birth_date"),

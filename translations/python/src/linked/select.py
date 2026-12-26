@@ -68,6 +68,10 @@ FieldsOf: TypeAlias = "Fields[ShapeT] | NamedFields[ShapeT] | FieldSet | Labels"
 Direction: TypeAlias = Literal["ASC", "DESC"]
 
 
+#: What `for_all()` has without a list. A list that is `None` by mistake is not everybody.
+_EVERYBODY: Any = object()
+
+
 class Component(Protocol):
     """Anything that says what it needs of a node, such as a view or a serializer."""
 
@@ -177,13 +181,13 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
         target = subject(node)
         return self._as(SelectOne, subject=target, subjects=None, one=True, no_subject=False)
 
-    def for_all(self, nodes: Iterable[Target] | None = None) -> Select[ShapeT_co, RowT]:
+    def for_all(self, nodes: Iterable[Target] = _EVERYBODY) -> Select[ShapeT_co, RowT]:
         """Only these nodes; an empty list is nobody. Without a list every node of the shape
         again."""
         self._refuse_nested("for_all")
         if isinstance(nodes, (str, Node)) or described(nodes):
             raise QueryError("for_all() takes a list of nodes; for one node use for_()")
-        subjects = None if nodes is None else tuple(map(subject, listed(nodes)))
+        subjects = None if nodes is _EVERYBODY else tuple(map(subject, listed(nodes)))
         nobody = subjects == ()
         return self._as(Select, subject=None, subjects=subjects, one=False, no_subject=nobody)
 

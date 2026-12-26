@@ -702,42 +702,55 @@ class BoolExpr(_TruthExpr):
 def _in_parentheses(value: Any) -> Any:
     """`name.equals("a") & hobby == "b"` reads as `(name.equals("a") & hobby) == "b"`. A property
     that says of itself that it holds true or false can be meant, any other is a mistake."""
-    is_property = isinstance(value, ExpressionNode) and isinstance(value._expression, m.PathValue)
-    if is_property and not isinstance(value, BoolExpr):
+    read = getattr(value, "_expression", None) if _is_expression(value) else None
+    is_other = isinstance(read, m.PathValue) and not isinstance(value, BoolExpr)
+    if is_other or not isinstance(value, Symbolic):
         raise QueryError(PARENTHESES)
     return value
 
 
 def part_of(value: object) -> m.Expression:
     """What is combined with `.and_()`, `.or_()` and `.not_()`."""
-    if not isinstance(value, ExpressionNode) or isinstance(value, NodeExpr):
-        raise QueryError(f"got {brief(value)}: {PARENTHESES}")
-    _refuse_other_values(value, alone=False)
-    return operand(value)
+    return _truth_of(value, alone=False)
 
 
-def _refuse_other_values(value: ExpressionNode, *, alone: bool) -> None:
-    """Refuses a property as a condition, unless it holds true or false. One that states no
+def _truth_of(value: object, *, alone: bool) -> m.Expression:
+    """What holds or not: a condition, or a property that holds true or false. One that states no
     datatype may, so it can be a part of a condition; `alone` it is more likely a mistake."""
-    match value._expression:
-        case m.PathValue(path):
-            prop, name = path.last, path.in_python()
-        case m.ContextRef(context, path) if path is not None:
-            prop, name = path.last, f"get_query_context({context!r}, ...).{path}"
-        case _:
-            if isinstance(value, (Condition, BoolExpr, TermExpr)):
-                return
-            raise QueryError(f"{value!r} is a value and no condition; compare it")
-    if prop is not None and (prop.datatype or not _leads_to_nodes(prop)):
-        if prop.datatype == xsd.boolean or (prop.datatype is None and not alone):
-            return
-        what = "states no datatype" if prop.datatype is None else f"holds <{prop.datatype}>"
-    else:
-        what = "leads to nodes"
+    from .relations import Relation
+
+    what = None
+    if isinstance(value, (Relation, LiteralSet, ListExpr, ExpressionNode)):
+        read = m.PathValue(value._path) if isinstance(value, Relation) else value._expression
+        if isinstance(read, (m.PathValue, m.ContextRef)):
+            what = _why_no_truth(read.path, alone)
+        elif not isinstance(value, (Condition, TermExpr)):
+            what = "is a value"
+        if what is None:
+            return operand(value)
+    if what:
+        raise QueryError(
+            f"{value!r} {what} and is no condition; compare it, such as with .equals(...) or "
+            ".is_defined(), or use a property that holds true or false"
+        )
+    if callable(value) and not isinstance(value, type):
+        raise QueryError("the function gives a function; it gives a condition on its parameter")
     raise QueryError(
-        f"{name} {what}, so it is no condition; compare it, such as with .equals(...) or "
-        ".is_defined(), or use a property that holds true or false"
+        f"a condition is needed here, such as p.name.equals('Moa'); got {brief(value)}"
     )
+
+
+def _why_no_truth(path: m.Path | None, alone: bool) -> str | None:
+    prop = path.last if path else None
+    if path is None or prop is None:
+        return "is a node"
+    if prop.datatype is None and _leads_to_nodes(prop):
+        return "leads to nodes"
+    if not path.is_single:
+        return "has several values"
+    if prop.datatype is None:
+        return "states no datatype" if alone else None
+    return None if prop.datatype == xsd.boolean else f"holds <{prop.datatype}>"
 
 
 def _leads_to_nodes(prop: PropertyInfo) -> bool:
@@ -964,16 +977,7 @@ def _operands(values: Iterable[object]) -> tuple[m.Expression, ...]:
 
 def condition_model(value: object) -> m.Condition:
     """A condition as `where()` and the like take it."""
-    if isinstance(value, Quantifier):
-        return value._quantifier
-    if isinstance(value, ExpressionNode) and not isinstance(value, NodeExpr):
-        _refuse_other_values(value, alone=True)
-        return operand(value)
-    if callable(value) and not isinstance(value, type):
-        raise QueryError("the function gives a function; it gives a condition on its parameter")
-    raise QueryError(
-        f"a condition is needed here, such as p.name.equals('Moa'); got {brief(value)}"
-    )
+    return value._quantifier if isinstance(value, Quantifier) else _truth_of(value, alone=True)
 
 
 def _is_size(value: object) -> bool:

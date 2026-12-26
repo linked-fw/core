@@ -93,7 +93,7 @@ def test_a_boolean_property_is_a_condition() -> None:
 def test_what_holds_no_truth_is_no_condition() -> None:
     words: Any = article.word_count
     refused(
-        "is no condition; compare it",
+        "and is no condition; compare it",
         lambda: Person.select().where(lambda p: p.name),  # type: ignore[arg-type, return-value]
         lambda: Person.select().where(lambda p: p.birth_date),  # type: ignore[arg-type, return-value]
         lambda: Article.select().where(lambda _: words),
@@ -102,7 +102,7 @@ def test_what_holds_no_truth_is_no_condition() -> None:
         lambda: p.is_real_person.and_(p.birth_date),  # type: ignore[call-overload]
         lambda: p.friends.some(lambda f: f.name.equals("a")).or_(p.best_friend),  # type: ignore[arg-type]
     )
-    refused("and no condition", lambda: Person.select().where(lambda p: p.name.ucase()))  # type: ignore[arg-type, return-value]
+    refused("is a value and is no", lambda: Person.select().where(lambda p: p.name.ucase()))  # type: ignore[arg-type, return-value]
 
 
 def test_missing_parentheses() -> None:
@@ -505,7 +505,7 @@ def test_a_property_that_would_be_ignored() -> None:
 
 def test_a_sync_does_not_leave_out_what_it_cannot_read() -> None:
     class Partly(Shape):
-        code: One[Missing] = object_property(path=ex.code)  # noqa: F821
+        code: One[Missing] = object_property(path=ex.code)  # type: ignore[name-defined]  # noqa: F821
 
     try:
         for orphans in ("none", "owned_namespaces", "all"):
