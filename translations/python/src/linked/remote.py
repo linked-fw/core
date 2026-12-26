@@ -85,7 +85,11 @@ class RemoteDatasetError(DatasetError):
         self.code = code
         self.detail = detail
         self.outcome_unknown = outcome_unknown
-        super().__init__(message + "; it may have been carried out" * outcome_unknown)
+        super().__init__(message)
+
+    def __str__(self) -> str:
+        # A transaction that rolls all of it back says that the outcome is known.
+        return super().__str__() + "; it may have been carried out" * self.outcome_unknown
 
 
 class RemoteDatasetUnreachableError(RemoteDatasetError):
@@ -362,10 +366,8 @@ class RemoteDataset(Dataset):
         elif method == "ping" and (status in _NOT_THERE or not is_json):
             kind = RemoteDatasetUnreachableError
         # Of these a gateway gave up waiting, and what is not said in the server's own way may come
-        # from something before it.
-        is_unknown = status in _GATEWAY or (status >= 500 and words is None)
-        if method == "graphQuery" and status == 501 and code is None:
-            is_unknown = False  # the server has no such method
+        # from something before it. With a 501 there is no such method, so nothing ran.
+        is_unknown = status in _GATEWAY or (status >= 500 and status != 501 and words is None)
         raise kind(
             message,
             self.url,

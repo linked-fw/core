@@ -21,8 +21,8 @@ if TYPE_CHECKING:
     from .query import Query
 
 #: `"rolled_back"`: nothing of it was kept. `"failed"`: only a part was, that of the stores that had
-#: committed or have no transactions. `"unknown"`: the commit got no answer, and may have been
-#: carried out.
+#: committed or have no transactions. `"unknown"`: the commit, or a write in a store without
+#: transactions, got no clear answer, and may have been carried out.
 TransactionState: TypeAlias = Literal["open", "committed", "rolled_back", "failed", "unknown"]
 
 #: The datasets without transactions that a warning told of, by `id()`.
@@ -47,6 +47,9 @@ class Transaction:
         self._stores: ByIdentity[Dataset, str | None] = ByIdentity()
         #: Datasets without transactions that have written: that stays.
         self._kept: ByIdentity[Dataset, None] = ByIdentity()
+        #: Datasets without transactions that gave no clear answer to a write, and may have kept it.
+        self._unclear: ByIdentity[Dataset, None] = ByIdentity()
+        self._commit_is_unknown = False
         #: The queries that were begun with `exec_async()` and did not end, by number.
         self._awaiting: set[int] = set()
         self._numbers = count()
@@ -64,6 +67,11 @@ class Transaction:
         """What ended it, when a query or the commit failed."""
         return self._failure
 
+    @property
+    def outcome_unknown(self) -> bool:
+        """Whether a store may have kept something of it without saying so. Only a read tells."""
+        return self._commit_is_unknown or bool(self._unclear)
+
     def commit(self) -> None:
         """Makes the changes permanent, in one store after the other."""
         with self._lock:
@@ -72,7 +80,7 @@ class Transaction:
             self._check_open("commit")
             opened = self._opened()
             # What is known while it is on its way, also to a task that no longer waits for it.
-            self._state = "unknown"
+            self._state, self._commit_is_unknown = "unknown", True
             done: list[str] = []
             for position, (dataset, transaction) in enumerate(opened):
                 try:
@@ -81,7 +89,7 @@ class Transaction:
                     self._not_committed(opened[position:], done, error)
                     raise
                 done.append(name_of(dataset))
-            self._state = "committed"
+            self._state, self._commit_is_unknown = "committed", False
 
     def _awaited(self) -> AbstractContextManager[None]:
         """Goes around a query that a task waits for. Without that query there is no commit."""
@@ -117,10 +125,10 @@ class Transaction:
     ) -> None:
         """Ends it after a commit that failed. Raises an error that says more, when there is."""
         name = name_of(left[0][0])
-        is_unknown = _may_be_done(error)
+        is_unknown = self._commit_is_unknown = _may_be_done(error)
         self._failure = error
         self._state = "failed" if done or self._kept else "unknown" if is_unknown else "rolled_back"
-        self._undone = self._state == "rolled_back"
+        self._undone = not done
         problems = self._undo(left[1:] if is_unknown else left)
         if is_unknown:
             # It may still be open there. If not, the store refuses this, which says nothing new.
@@ -150,7 +158,7 @@ class Transaction:
                 return
             if self._state != "open":
                 self._check_open("roll back")
-            self._state = "failed" if self._kept else "rolled_back"
+            self._state = "failed" if self._kept else "unknown" if self._unclear else "rolled_back"
             self._undone = True
             _tell(self._undo(self._opened()), cause)
 
@@ -195,8 +203,12 @@ class Transaction:
             except UnresolvedContextError:
                 raise  # nothing was sent, so it goes on, as in core
             except BaseException as error:
-                if sent and dataset is not None and _may_be_done(error):
-                    self._kept[dataset] = None
+                if _may_be_done(error):
+                    # In a store with transactions all of it is rolled back, and a read keeps
+                    # nothing: then nothing is unknown, whatever the store says of its answer.
+                    if sent and dataset is not None:
+                        self._unclear[dataset] = None
+                    _state_outcome(error, is_unknown=sent)
                 self._stop(error)
                 raise
             finally:
@@ -236,6 +248,10 @@ class Transaction:
         problems = [
             f"{name_of(dataset)} has no transactions, so what this one wrote there stays"
             for dataset in self._kept
+        ] + [
+            f"{name_of(dataset)} has no transactions and gave no clear answer to a write, which "
+            "may have been carried out"
+            for dataset in self._unclear
         ]
         interrupted = None
         for dataset, transaction in stores:
@@ -262,27 +278,26 @@ class Transaction:
                 if self._failure is not None
                 else ""
             )
-            ended = TransactionEndedError(
+            raise TransactionEndedError(
                 f"cannot {what} this transaction: it is {self._state.replace('_', ' ')}{reason}"
-            )
-            ended.outcome_unknown = what == "commit" and self._is_unknown
-            raise ended from self._failure
-
-    @property
-    def _is_unknown(self) -> bool:
-        """Whether something of it that may have been carried out is not undone."""
-        return self._state in ("failed", "unknown") and (
-            self._failure is not None and _may_be_done(self._failure)
-        )
+            ) from self._failure
 
 
 def _may_be_done(error: BaseException) -> bool:
     """Whether a store may have done what it was asked, although this went wrong."""
+    stated: bool | None = getattr(error, "__dict__", {}).get("outcome_unknown")
+    if stated is not None:
+        return stated
     return (
         not isinstance(error, Exception)
         or isinstance(error, (AnswerError, TimeoutError, ConnectionError))
-        or getattr(error, "outcome_unknown", False)
+        or bool(getattr(error, "outcome_unknown", False))
     )
+
+
+def _state_outcome(error: BaseException, *, is_unknown: bool) -> None:
+    with suppress(AttributeError):  # an error of a store that takes no attributes stays as it is
+        error.outcome_unknown = is_unknown  # type: ignore[attr-defined]
 
 
 def _tell(problems: list[str], cause: BaseException | None) -> None:
@@ -349,20 +364,24 @@ class TransactionScope:
         if error is not None:
             if transaction.state == "open":
                 transaction._roll_back(error)
+            if transaction.outcome_unknown:
+                _state_outcome(error, is_unknown=True)
         elif transaction.state == "open" and transaction._cancelled is None:
             transaction.commit()
         elif transaction.state == "open":
             transaction._stop(transaction._cancelled or DatasetError("a query was cancelled"))
             self._end(None)
         elif transaction.failed_with is not None:
-            kept = "only a part" if transaction.state == "failed" else "nothing"
+            kept = {"failed": "only a part", "unknown": "perhaps a part"}.get(
+                transaction.state, "nothing"
+            )
             failure = transaction.failed_with
             ended = TransactionEndedError(
                 f"a query of this transaction failed ({str(failure) or type(failure).__name__}), "
                 f"so {kept} of it was kept, and the block "
                 "went on as if all was"
             )
-            ended.outcome_unknown = transaction._is_unknown
+            ended.outcome_unknown = transaction.outcome_unknown
             raise ended from failure
 
     async def __aenter__(self) -> Transaction:

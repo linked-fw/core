@@ -170,7 +170,8 @@ OWN = '{"error": "busy"}'
     ("status", "body", "is_unknown"),
     [
         *((status, body, True) for status in (408, 502, 504, 524) for body in ("<html>", OWN)),
-        *((status, "<html>", True) for status in (500, 501, 503, 520, 599)),
+        *((status, "<html>", True) for status in (500, 503, 520, 599)),
+        *((501, body, False) for body in ("", "<html>", "null")),
         *((503, body, True) for body in ("", "null", "[]", '"busy"', '{"error": 5}', '{"e": ""}')),
         *((status, OWN, False) for status in (500, 501, 503)),
         *((status, "<html>", False) for status in (400, 404, 413, 429)),
@@ -210,6 +211,81 @@ def test_a_failure_the_server_did_not_tell_itself(status: int, body: str, is_unk
         with pytest.raises(DatasetError) as block, LinkedStorage.transaction() as tx:
             write.exec(tx)
         assert block.value.outcome_unknown is is_unknown
+
+
+def test_a_write_that_is_lost_inside_a_transaction_is_rolled_back() -> None:
+    def answer(request: Request) -> Any:
+        method = request.line.split()[1].rpartition("/")[2]
+        good = {"ping": '{"supports": ["transactions"]}', "beginTransaction": '"t-1"'}
+        if method == "rollback":
+            return json_answer(200, "null")
+        return json_answer(200, good[method]) if method in good else json_answer(504, "<html>")
+
+    with data_server(answer) as server, routing():
+        LinkedStorage.set_default_dataset(RemoteDataset(server.url))
+        transaction = LinkedStorage.begin()
+        with pytest.raises(RemoteDatasetError) as raised:
+            Person.create(name="Moa").exec(transaction)
+        assert transaction.state == "rolled_back"
+        assert not raised.value.outcome_unknown
+        assert not transaction.outcome_unknown
+        assert "may have been" not in str(raised.value)
+
+
+class Losing(Stub):
+    """Has no transactions, keeps the first writes, and says nothing to the ones after them."""
+
+    supports = ()
+
+    def __init__(self, keeps: int, error: Exception) -> None:
+        self.keeps = keeps
+        self.error = error
+
+    def answer(self, wire: str) -> Any:
+        self.keeps -= 1
+        if self.keeps < 0:
+            raise self.error
+        return {"id": "ex:moa", "name": "Moa"}
+
+
+@pytest.mark.parametrize("error", [TimeoutError("late"), ConnectionResetError("gone")])
+@pytest.mark.parametrize(("keeps", "state"), [(0, "unknown"), (1, "failed")])
+def test_a_write_that_may_have_been_kept(keeps: int, state: str, error: Exception) -> None:
+    write = Person.create(name="Moa")
+
+    def lose(tx: Transaction) -> None:
+        for _ in range(keeps):
+            write.exec(tx)
+        with pytest.raises(type(error)):
+            write.exec(tx)
+        assert tx.state == state
+        assert tx.outcome_unknown
+
+    def with_its_own_error() -> None:
+        with LinkedStorage.transaction() as tx:
+            lose(tx)
+            raise LookupError("of the program")
+
+    def without() -> None:
+        with LinkedStorage.transaction() as tx:
+            lose(tx)
+
+    with routing(), warnings.catch_warnings(record=True) as warned:
+        warnings.simplefilter("always")
+        LinkedStorage.set_default_dataset(Losing(keeps, error))
+        with pytest.raises(LookupError) as raised:
+            with_its_own_error()
+        assert raised.value.outcome_unknown  # type: ignore[attr-defined]
+        assert any("gave no clear answer to a write" in str(each.message) for each in warned)
+        LinkedStorage.set_default_dataset(Losing(keeps, error))
+        with pytest.raises(TransactionEndedError) as ended:
+            without()
+        assert ended.value.outcome_unknown
+        LinkedStorage.set_default_dataset(Losing(keeps, error))
+        transaction = LinkedStorage.begin()
+        lose(transaction)
+        transaction.rollback()  # there is nothing to do any more
+        assert transaction.state == state
 
 
 class Keeping(Stub):

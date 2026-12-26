@@ -689,7 +689,7 @@ not followed, as the token is for that server only. Failures are a `RemoteDatase
 `RemoteDatasetUnauthorizedError`. When its `outcome_unknown` is true a write was sent and the
 server gave no answer of its own: nothing, an empty one, a 408, 502, 504 or 524 of a gateway, or
 another 5xx with a page in place of the server's JSON. The write may have been carried out, and only
-a read tells. The token is in no message, nor is a header of
+a read tells. A 501 is always a refusal: nothing ran. The token is in no message, nor is a header of
 eight characters or more. `timeout` is for the server, and `max_answer_size` limits what is read.
 
 `headers=` is a function that gives more headers for each request, such as the token of the signed-in
@@ -774,7 +774,10 @@ knows whether it was carried out: that is a `DatasetError` with `outcome_unknown
 `"unknown"`. Each store has a transaction of its own, begun by its first query: with several stores a
 warning says that they are not one whole. A store without transactions runs the queries at once, with
 a warning. What it wrote stays, so after an error the state is `"failed"`: only a part was kept.
-`"rolled_back"` says that nothing was.
+`"rolled_back"` says that nothing was. When such a store gives no clear answer to a write, the state is
+`"unknown"`, or `"failed"` when it had kept another one; then `tx.outcome_unknown` is true, and so it is
+on the error that leaves the block, also on one of your own. A write that gets lost in a store with
+transactions is rolled back, and nothing is unknown.
 
 When the task is cancelled during the commit the state is `"unknown"` until the server has answered.
 
