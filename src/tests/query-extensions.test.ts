@@ -232,6 +232,23 @@ describe('query extensions: the wire', () => {
     expect(updateWhereToSparql(lower(fromJSON(wire(update)) as any) as any)).toBe(updateWhereToSparql(lower(update) as any));
   });
 
+  test('a count, an ask and a write name the extension they call, and nothing when they call none', () => {
+    const calls = (b: any) => b.span.overlaps(span);
+    const read = (op: string, where: unknown) => wire(fromJSON({v: '1.11', op, shape: Booking.shape.id, where} as any));
+    const called = wire(Booking.select((b) => b.name).where(calls)).where;
+    const written = [
+      read('count', called), read('ask', called), wire(Booking.update({name: 'x'}).where(calls)), wire((Booking as any).delete().where(calls)),
+      wire(Booking.update((b) => ({span: b.span.widen(1)})).for({id: `${NS}1`})),
+    ];
+    for (const json of written) {
+      expect(json.requires).toEqual(['demo']);
+      expect(wire(fromJSON(json))).toEqual(json);
+      expect(() => fromJSON({...json, requires: ['other']})).toThrow(/did not import/);
+    }
+    const plain = [read('count', {name: 'x'}), read('ask', {name: 'x'}), wire(Booking.update({name: 'x'}).forAll()), wire(Booking.delete({id: `${NS}1`}))];
+    for (const json of plain) expect(json).not.toHaveProperty('requires');
+  });
+
   test('a name no extension has is refused, as is a malformed literal', () => {
     const json = (where: unknown) => ({v: '1.11', op: 'select', shape: Booking.shape.id, fields: ['name'], where});
     expect(() => fromJSON(json(['other.f', {'@path': 'span'}]) as any)).toThrow(/not loaded: import/);

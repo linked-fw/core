@@ -124,6 +124,15 @@ export function extensionFeaturesOf(...parts: unknown[]): QueryFeature[] {
   return featuresOfExpressions(parts as IRExpression[]).filter((f) => !KNOWN.has(f));
 }
 
+/**
+ * The `requires` of a count, an ask or a write: the extensions it calls, or no member at all. What
+ * else it needs a reader sees from its `op`.
+ */
+export function extensionRequires(features: readonly QueryFeature[]): {requires?: QueryFeature[]} {
+  const requires = features.filter((f) => !KNOWN.has(f));
+  return requires.length > 0 ? {requires} : {};
+}
+
 /** The parts of a read's raw input that hold expressions (`toRawInput()` of a select, count or ask). */
 type ReadParts = {
   entries?: readonly {

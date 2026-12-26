@@ -22,7 +22,7 @@ import {encodeContextRef, isContextRefJSON, targetRef} from './ContextRef.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
 import {targetWithFilterError} from './targetWithFilter.js';
-import {extensionFeaturesOf} from './queryFeatures.js';
+import {extensionFeaturesOf, extensionRequires, parseRequires} from './queryFeatures.js';
 import {queryExtensionNames} from '../extensions/queryExtensions.js';
 
 type DeleteMode = 'ids' | 'all' | 'where' | 'shapeless';
@@ -143,6 +143,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   static fromJSON(json: DeleteMutationJSON, options?: InboundMutationOptions): DeleteBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'DeleteBuilder');
+    parseRequires((json as {requires?: unknown}).requires);
     assertMutationOp(json, 'delete');
     assertMutationTarget(json);
     if (json.mode === 'shapeless') {
@@ -340,6 +341,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
       return {
         v: WIRE_VERSION,
         op: 'delete',
+        ...extensionRequires(this.requiredFeatures()),
         shape,
         mode: 'where',
         where: serializeWherePath(this.wherePath(shapeClass), shapeClass.shape),

@@ -24,7 +24,7 @@ import {PendingQueryContext} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON, resolvedId} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, extensionRequires, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
 import {getQueryDispatch, resolveRead} from './queryDispatch.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {
@@ -152,7 +152,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
     }
     const {shapeClass, subject, subjects, where, minusEntries, nullSubject} =
       this._spec;
-    const json: AskQueryJSON = {v: WIRE_VERSION, op: 'ask'};
+    const json: AskQueryJSON = {v: WIRE_VERSION, op: 'ask', ...extensionRequires(this.requiredFeatures())};
 
     if (shapeClass) {
       json.shape = shapeClass.shape?.id || '';
@@ -189,6 +189,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
   static fromJSON(json: AskQueryJSON): AskBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'AskBuilder');
+    parseRequires(json.requires);
     const shapeClass = json.shape
       ? (resolveShape(json.shape as any) as ShapeConstructor<any>)
       : undefined;

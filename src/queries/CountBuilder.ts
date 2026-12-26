@@ -28,7 +28,7 @@ import {PendingQueryContext} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON, resolvedId} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, extensionRequires, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
 import {getQueryDispatch, resolveRead} from './queryDispatch.js';
 import {
   serializeWherePath,
@@ -153,6 +153,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     const json: CountQueryJSON = {
       v: WIRE_VERSION,
       op: 'count',
+      ...extensionRequires(this.requiredFeatures()),
       shape: shapeId,
     };
 
@@ -186,6 +187,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
   static fromJSON(json: CountQueryJSON): CountBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'CountBuilder');
+    parseRequires(json.requires);
     if (!json.shape) {
       throw new Error(
         'A count envelope must name a `shape`. A shapeless count would count every ' +

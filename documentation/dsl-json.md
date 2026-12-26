@@ -70,7 +70,8 @@ Two families, distinguished structurally:
   those features and reads envelopes through `fromJSON` has no `"select"` op and refuses the
   envelope instead of answering without them (one that calls `SelectBuilder.fromJSON` directly
   bypasses the `op` and would not notice); a current reader refuses a `requires` entry it does
-  not know.
+  not know. A count, an ask, an update, an upsert and a delete carry `requires` only for the query extensions
+  they call (`"requires": ["geo"]`).
 
 `limit`/`offset` page over the root subjects, not over result rows: a page is `limit`
 subjects after the first `offset`, each with all its values. On a grouped select they count

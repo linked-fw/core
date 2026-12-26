@@ -36,6 +36,6 @@ export function assertCondition(ir: IRExpression): void {
   }
   throw new Error(
     `Not a condition: ${what}. A condition is a comparison (\`.equals(…)\`, \`.isDefined()\`), a quantifier ` +
-      '(`.some(…)`, `.exists()`) or a property with the datatype `xsd:boolean`.',
+      '(`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.',
   );
 }
