@@ -146,9 +146,23 @@ public sealed record PropertyMetadata
         NodeKind = NodeKind.Iri,
     };
 
+    /// <summary>A relation nobody declares, from any node to all nodes of a shape: <c>match(Article)</c> (SPEC section 3).</summary>
+    internal static PropertyMetadata Match(ShapeMetadata shape) => new()
+    {
+        Id = "https://linked.cm/shape/core/Shape.$match/" + shape.Id,
+        Label = $"match({shape.Name})",
+        Path = Types.Path,
+        NodeKind = NodeKind.Iri,
+        ValueShapeType = shape.Type,
+        IsMatch = true,
+    };
+
     internal PropertyMetadata()
     {
     }
+
+    /// <summary>Whether it stands for the nodes of a shape, and for no property.</summary>
+    internal bool IsMatch { get; init; }
 
     /// <summary>The IRI of the property shape: the shape that declares it, a dot and the label.</summary>
     public string Id { get; internal init; } = "";

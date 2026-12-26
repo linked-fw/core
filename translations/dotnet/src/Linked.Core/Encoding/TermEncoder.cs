@@ -33,7 +33,7 @@ internal static class TermEncoder
                 text.Append('.');
             }
 
-            if (current.Find(segment.Label)?.Id != segment.Id)
+            if (!segment.IsMatch && current.Find(segment.Label)?.Id != segment.Id)
             {
                 var declaring = segment.DeclaringShape;
                 text.Append("as(").Append(declaring, declaring.LastIndexOf('/') + 1, declaring.Length - declaring.LastIndexOf('/') - 1).Append(").");

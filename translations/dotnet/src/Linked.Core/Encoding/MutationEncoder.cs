@@ -126,6 +126,8 @@ internal static class MutationEncoder
                 throw new QueryException($"A value of '{property.Label}' cannot itself be a list or null.");
             case var _ when Terms.Contains(value, t => t is PathTerm { Filter: not null }):
                 throw new QueryException($"The value of '{property.Label}' cannot read a filtered set.");
+            case var _ when Terms.Contains(value, t => t is PathTerm { Segments: [{ IsMatch: true }, ..] }):
+                throw new QueryException($"The value of '{property.Label}' is computed from the node itself: Match belongs in a select or a condition.");
             default:
                 TermEncoder.Value(json, DateTerm.Of(value, property), new Frame(root));
                 break;

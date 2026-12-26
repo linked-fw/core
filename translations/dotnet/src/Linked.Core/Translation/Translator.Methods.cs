@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq.Expressions;
+using System.Reflection;
 using System.Text.RegularExpressions;
 
 namespace Linked;
@@ -10,6 +11,10 @@ internal sealed partial class Translator
 {
     private const string ComparedWithZero = "compare the result with 0, on the right: a.CompareTo(b) > 0.";
 
+    /// <summary>Whether it is <c>Article.Match(…)</c> or <c>Linked&lt;Article&gt;.Match(…)</c>.</summary>
+    public static bool IsMatch(MethodInfo method) => method is { Name: "Match", DeclaringType: { } type }
+        && (type == typeof(ShapeQueries) || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Linked<>)));
+
     private Term Method(MethodCallExpression call)
     {
         var declaring = call.Method.DeclaringType!;
@@ -17,6 +22,13 @@ internal sealed partial class Translator
         if (declaring == typeof(Expr))
         {
             return Function(call);
+        }
+
+        if (IsMatch(call.Method))
+        {
+            var shape = Shapes.Get((declaring.IsGenericType ? declaring.GetGenericArguments() : call.Method.GetGenericArguments())[0]);
+            var all = new PathTerm(shape) { Scope = _here }.Append(PropertyMetadata.Match(shape));
+            return call.Arguments.Count == 0 ? all : Filter(all, Lambda(call.Arguments[0]), call);
         }
 
         if (declaring == typeof(NodeExtensions))

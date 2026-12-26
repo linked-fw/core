@@ -565,4 +565,20 @@ internal static class SelectCases
         ["no-graphs"] = () => Shape.Exists(Entity("p1")).From(),
         ["context-where"] = () => Person.Select().Where(p => p.BestFriend == QueryContext.Get("user")).Exists(),
     };
+
+    public static readonly Feature SelectMatchCases = new("select.match")
+    {
+        ["subselect"] = () => Person.Select(p => new { Articles = Article.Match(a => a.Author == p).Select(a => new[] { a.Title }) }),
+        ["unnamed"] = () => Person.Select(p => new object?[] { p.Name, Article.Match(a => a.Author == p).Select(a => new[] { a.Title }) }),
+        ["property"] = () => Person.Select(p => Article.Match(a => a.Author == p).Each().Title),
+        ["nodes"] = () => Person.Select(p => new { Articles = Article.Match(a => a.Author == p) }),
+        ["all"] = () => Person.Select(_ => new { Articles = Article.Match().Select(a => new[] { a.Title }) }),
+        ["size"] = () => Person.Select(p => new { N = Article.Match(a => a.Author == p).Count }),
+        ["size-all"] = () => Person.Select(_ => new { N = Article.Match().Count }),
+        ["paging"] = () => Person.Select(p => new { Articles = Article.Match(a => a.Author == p).OrderBy(a => a.Title).Select(a => new[] { a.Title }).Take(2) }),
+        ["nested"] = () => Person.Select(p => p.Friends
+            .Select(f => new { Articles = Article.Match(a => a.Author == f && a.Title == p.Name).Select(a => new[] { a.Title }) })),
+        ["sort"] = () => Person.Select(p => p.Name).OrderBy(p => Article.Match(a => a.Author == p).Each().Title),
+        ["outside"] = () => throw Assert.Throws<QueryException>(() => Article.Match(a => a.Title == "Dikes")),
+    };
 }

@@ -29,6 +29,12 @@ public static class Linked<T>
     /// <inheritdoc cref="ShapeQueries.SelectAll{T}()"/>
     public static SelectQuery<T, T> SelectAll() => Select().SelectAll();
 
+    /// <inheritdoc cref="ShapeQueries.Match{T}(Func{T, bool})"/>
+    public static IReadOnlyList<T> Match(Func<T, bool> condition) => throw MatchAlone();
+
+    /// <inheritdoc cref="ShapeQueries.Match{T}()"/>
+    public static IReadOnlyList<T> Match() => throw MatchAlone();
+
     /// <inheritdoc cref="ShapeQueries.Count{T}()"/>
     public static CountQuery Count() => Select().Count();
 
@@ -71,6 +77,9 @@ public static class Linked<T>
 
     /// <inheritdoc cref="ShapeQueries.DeleteWhere{T}(Expression{Func{T, bool}})"/>
     public static DeleteManyQuery<T> DeleteWhere(Expression<Func<T, bool>> condition) => DeleteAll().Where(condition);
+
+    private static QueryException MatchAlone() => new(
+        $"{typeof(T).Name}.Match(…) is a set inside a lambda of another query. On its own, use {typeof(T).Name}.Select().Where(…).");
 
     private static TValue NotNull<TValue>(TValue value)
         where TValue : class

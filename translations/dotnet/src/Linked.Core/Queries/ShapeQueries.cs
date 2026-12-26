@@ -34,6 +34,15 @@ public static class ShapeQueries
         /// <summary>Selects every property of the shape: a row is an instance of the class.</summary>
         public static SelectQuery<T, T> SelectAll() => Linked<T>.SelectAll();
 
+        /// <summary>
+        /// Inside a lambda of another query: all nodes of this shape that meet a condition, without a relation to them. It is a set like a
+        /// relation: <c>Person.Select(p =&gt; new { p.Name, Articles = Article.Match(a =&gt; a.Author == p).Select(a =&gt; a.Title) })</c>.
+        /// </summary>
+        public static IReadOnlyList<T> Match(Func<T, bool> condition) => Linked<T>.Match(condition);
+
+        /// <summary>Inside a lambda of another query: all nodes of this shape.</summary>
+        public static IReadOnlyList<T> Match() => Linked<T>.Match();
+
         /// <summary>Counts the instances.</summary>
         public static CountQuery Count() => Linked<T>.Count();
 

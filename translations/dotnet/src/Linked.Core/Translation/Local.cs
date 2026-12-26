@@ -143,7 +143,8 @@ internal static partial class Local
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {
             // These have no meaning outside a query. Node.Ref and the like run here.
-            Found |= node.Method.DeclaringType == typeof(Expr) || node.Method.DeclaringType == typeof(NodeExtensions);
+            Found |= node.Method.DeclaringType == typeof(Expr) || node.Method.DeclaringType == typeof(NodeExtensions)
+                || Translator.IsMatch(node.Method);
             return base.VisitMethodCall(node);
         }
 

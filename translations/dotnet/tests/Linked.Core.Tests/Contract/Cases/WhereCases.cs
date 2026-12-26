@@ -375,4 +375,20 @@ internal static class WhereCases
         ["type-property"] = () => Person.Select(p => p.Name).Where(p => p.GetAll<Shape>("type").Contains(Node.Ref(Field("Topic")))),
         ["count-property"] = () => Metric.Select(m => m.Count).Where(m => m.Count > 1 && m.Score > 1),
     };
+
+    public static readonly Feature WhereMatchCases = new("where.match")
+    {
+        ["some"] = () => Person.Select(p => p.Name).Where(p => Article.Match(a => a.Author == p).Any()),
+        ["some-condition"] = () => Person.Select(p => p.Name).Where(p => Article.Match(a => a.Author == p).Any(a => a.Title == "Dikes")),
+        ["none"] = () => Person.Select(p => p.Name).Where(p => !Article.Match(a => a.Author == p).Any()),
+        ["every"] = () => Person.Select(p => p.Name).Where(p => Article.Match(a => a.Author == p).All(a => a.Title == "Dikes")),
+        ["every-node"] = () => Person.Select(p => p.Name).Where(p => Article.Match().Any(a => a.Title == p.Name)),
+        ["size"] = () => Person.Select(p => p.Name).Where(_ => Article.Match().Count > 1),
+        ["filtered-size"] = () => Person.Select(p => p.Name).Where(p => Article.Match(a => a.Author == p).Count > 1),
+        ["then-relation"] = () => Person.Select(p => p.Name).Where(p => Article.Match(a => a.Author == p).Each().Author!.Friends.Any(f => f.Name == "Moa")),
+        ["cast-relation"] = () => Person.Select(p => p.Name).Where(p => Article.Match(a => a.Author == p).Each().Topics.OfType<Topic>().Any(t => t.Name == "Birds")),
+        ["nested"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => Article.Match(a => a.Author == f && a.Title == p.Name).Any())),
+        ["minus"] = () => Person.Select(p => p.Name).Minus(p => Article.Match(a => a.Author == p).Any()),
+        ["delete"] = () => Person.DeleteWhere(p => !Article.Match(a => a.Author == p).Any()),
+    };
 }

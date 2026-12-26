@@ -563,6 +563,27 @@ public class QueryTests
     }
 
     [Fact]
+    public void Match_is_a_relation_nobody_declares()
+    {
+        Assert.EndsWith(
+            """{"friends.some":{"":{"@path":"^.match(Article).author"}}}}""",
+            Person.Select().Where(p => p.Friends.Contains(Article.Match().Each().Author!)).ToJson(), StringComparison.Ordinal);
+        ExpectFields(Person.Select(p => Pet.Match().OfType<Dog>().Each().GuardDogLevel), """["match(Pet).as(Dog).guardDogLevel"]""");
+        ExpectFields(
+            Person.Select(p => p.Friends.Select(f => Linked<Article>.Match(a => a.Author == p).Each().Title)),
+            """[{"friends":[{"match(Article).title":{"where":{"author":{"@path":"^.^"}},"whereIndex":0}}]}]""");
+        ExpectFields(Person.Select(p => new { N = Shape.Match().Count }), """[{"match(Shape)":{"aggregation":"count","customKey":"n"}}]""");
+        Assert.EndsWith(
+            """[{"propertyPaths":[["https://linked.cm/shape/core/Shape.$match/https://linked.cm/shape/field-notes/Article","https://linked.cm/shape/field-notes/Article.title"]]}]}""",
+            Person.Select().MinusHaving(p => Article.Match().Each().Title).ToJson(), StringComparison.Ordinal);
+
+        Refuses(() => Person.Update(p => new Person { Name = Article.Match().Each().Title }).For("urn:p"), "belongs in a select or a condition");
+        Refuses(() => Person.Update(p => new Person { Friends = Person.Match().Add(Node.Ref<Person>("urn:p")) }).For("urn:p"), "Match()");
+        Refuses(() => Person.Select().GroupBy(p => Article.Match(a => a.Author == p).Each().Title).Select(g => new { g.Key, N = g.Count() }), "filter");
+        Refuses(() => Person.Select().Where(p => p.Name == Article.Match(a => a.Author == p).Each().Title), "filtered set");
+    }
+
+    [Fact]
     public void Two_fields_with_one_name_are_refused()
     {
         Refuses(() => Person.Select(p => new { p.Name, name = p.Hobby }), "p.Name and p.Hobby", "'name'");

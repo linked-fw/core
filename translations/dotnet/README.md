@@ -350,6 +350,15 @@ var younger = Person.Select(p => p.Knows.Where(f => f.BirthDate > p.BirthDate).S
 
 As a field of a sub-select, a node around gives single values and what is computed from them; its relations and sets are selected next to the sub-select.
 
+#### Nodes no relation reaches
+
+`Match` is every node of a shape that meets a condition, as a set inside the lambda of another query. It does what a filtered relation does: `Select`, `Any`, `All`, `Count`, sorting.
+
+```csharp
+var bought = Person.Select(p => new { p.Name, Invoices = Invoice.Match(i => i.Customer == p).Select(i => i.Number) });
+var withoutInvoice = Person.Select().Where(p => !Invoice.Match(i => i.Customer == p).Any());
+```
+
 #### Outer where chaining
 
 A second `Where` adds a condition.
