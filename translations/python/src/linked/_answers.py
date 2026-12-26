@@ -84,25 +84,25 @@ class _Row:
         if field.count:
             row.keys[name] = _whole_number
         elif field.select is not None:
-            inner = row._relation(prop, field.path.member_shape)
+            inner = row._relation(prop, field.path.member_shape, name)
             for selected in field.select.fields:
                 inner.add(selected)
         else:
-            if field.filter is not None and prop.is_relation:
-                name = prop.label
             if name in row.nested:
                 return
             row.keys[name] = _property(prop, field.path.cast)
             if name == prop.label:
                 row.properties.add(name)
 
-    def _relation(self, prop: PropertyInfo, shape: str) -> _Row:
+    def _relation(self, prop: PropertyInfo, shape: str, name: str | None = None) -> _Row:
         """The rows of a relation, which several fields can read of."""
-        found = self.nested.get(prop.label)
+        name = name or prop.label
+        found = self.nested.get(name)
         if found is None:
-            found = self.nested[prop.label] = _Row(shape)
-            self.keys[prop.label] = _as_many(prop, found.read)
-            self.properties.add(prop.label)
+            found = self.nested[name] = _Row(shape)
+            self.keys[name] = _as_many(prop, found.read)
+            if name == prop.label:
+                self.properties.add(name)
         elif registry.is_sub_shape(shape, found.shape):
             found.shape = shape
         return found

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from . import _model as m
 from . import registry
-from ._encode import fieldset_json
+from ._encode import At, field_json, fieldset_json
 from ._fields import fields_of, one_of_each_name
+from ._json import dumps
 from ._values import listed
 from .errors import QueryError, refuses_deep
 
@@ -55,37 +57,25 @@ class FieldSet:
 
     @classmethod
     def merge(cls, sets: Iterable[FieldSet]) -> FieldSet:
-        """The fields of all these sets, each path once."""
+        """The fields of all these sets, each once. A relation that several of them read the
+        members of is read with the fields of all."""
         sets = listed(sets)
         if not sets:
             raise QueryError("FieldSet.merge() needs at least one field set")
-        fields: list[m.Field] = []
-        kept: dict[tuple[str, bool], m.Field] = {}
         first = sets[0]
         for other in sets:
             if other.shape is not first.shape:
                 raise QueryError(
                     f"cannot merge the fields of {first.shape.__name__} and {other.shape.__name__}"
                 )
-            for field in other._fields:
-                key = (_path(field), isinstance(field, m.PathField) and field.count)
-                if key in kept:
-                    _refuse_other(first.shape, kept[key], field)
-                else:
-                    kept[key] = field
-                    fields.append(field)
-        return cls._make(first.shape, fields)
+        return first._with(field for each in sets for field in each._fields)
 
     def add(self, fields: FieldsOf[Any], /) -> FieldSet:
         """This set and the fields it does not have yet."""
-        combined = list(self._fields)
-        kept = {_path(field): field for field in reversed(self._fields)}
-        for field in fields_of(self.shape.__iri__, fields):
-            if _path(field) in kept:
-                _refuse_other(self.shape, kept[_path(field)], field)
-            else:
-                combined.append(field)
-        return self._make(self.shape, combined)
+        return self._with((*self._fields, *fields_of(self.shape.__iri__, fields)))
+
+    def _with(self, fields: Iterable[m.Field]) -> FieldSet:
+        return self._make(self.shape, _combined(fields, At(self.shape.__iri__)))
 
     def set(self, fields: FieldsOf[Any], /) -> FieldSet:
         """Other fields of the same shape."""
@@ -123,20 +113,43 @@ def _last_label(field: m.Field) -> str | None:
     return None if last is None else last.label
 
 
-def _refuse_other(shape: type[Shape], kept: m.Field, dropped: m.Field) -> None:
-    """A path is in a set once, and computed fields share one place. Core drops the second field
-    without a word; that is only right when it is the same."""
-    iri = shape.__iri__
-    if fieldset_json(iri, (kept,)) != fieldset_json(iri, (dropped,)):
-        what = f"{dropped.path}" if isinstance(dropped, m.PathField) else "a computed field"
+def _combined(fields: Iterable[m.Field], at: At) -> Iterable[m.Field]:
+    """The fields without repeats: all of a field but what it reads of its members tells it from
+    another one."""
+    kept: dict[str, m.Field] = {}
+    for field in fields:
+        if isinstance(field, m.ComputedField):
+            kept.setdefault(dumps(field_json(field, at)), field)
+            continue
+        itself = field_json(replace(field, select=None), at)
+        key = dumps([itself, field.path.member_shape, field.preloaded])
+        other = kept.get(key)
+        assert not isinstance(other, m.ComputedField)
+        kept[key] = field if other is None else _both(other, field, at)
+    return kept.values()
+
+
+def _both(first: m.PathField, second: m.PathField, at: At) -> m.PathField:
+    """One relation of two sets, with the nested fields of both."""
+    one, two = first.select, second.select
+    if _page(one) != _page(two):
         raise QueryError(
-            f"the set has {what} already, with another name, filter, count, expression or nested "
-            "select; name all of them in one FieldSet.for_(...)"
+            f"one set has {first.path} with a limit, an offset or an order that the other does not "
+            "have; give one of the two a name"
         )
+    if one is None or two is None:
+        return first if two is None else second
+    shape = first.path.member_shape
+    others = (m.moved(field, shape, two.scope, one.scope) for field in two.fields)
+    fields = _combined((*one.fields, *others), at.inside(one.scope, shape))
+    return replace(first, select=replace(one, fields=one_of_each_name(fields)))
 
 
-def _path(field: m.Field) -> str:
-    return str(field.path) if isinstance(field, m.PathField) else ""
+def _page(select: m.SubSelect | None) -> object:
+    if select is None:
+        return None, None, []
+    order = [(str(key.key), key.descending) for key in select.order]
+    return select.limit, select.offset, order
 
 
 def _all(shape: str, node: m.Scope | None, depth: int, written: set[str]) -> tuple[m.Field, ...]:

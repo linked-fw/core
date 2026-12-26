@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from functools import partial
@@ -198,24 +199,55 @@ def test_field_sets_are_immutable() -> None:
 
 
 def test_a_field_set_never_loses_a_field_silently() -> None:
-    names = FieldSet.for_(Person, lambda p: [p.name, p.name.ucase()])
+    def of(fields: Callable[[type[Person]], Any]) -> FieldSet:
+        return FieldSet.for_(Person, fields)
+
+    names = of(lambda p: [p.name, p.name.ucase()])
     assert names.add(lambda p: [p.name, p.name.ucase()]).to_json() == names.to_json()
-    clashing: tuple[Any, ...] = (
-        lambda p: p.name.strlen(),
-        FieldSet.for_(Person, lambda p: {"title": p.name}),
-    )
-    for add in clashing:
-        with pytest.raises(QueryError, match="already, with another"):
-            names.add(add)
-    with pytest.raises(QueryError, match="friends already"):
-        FieldSet.merge(
-            [
-                FieldSet.for_(Person, lambda p: p.friends),
-                FieldSet.for_(Person, lambda p: p.friends.select(lambda f: f.name)),
+    more = wire(names.add(lambda p: [p.name.strlen(), p.friends.size()]))
+    assert len(more["fields"]) == 4
+
+    # What is nested meets at every depth, each path at its own node.
+    first = of(lambda p: p.friends.select(lambda f: [f.name, f.friends.select(lambda d: d.name)]))
+    second = of(
+        lambda p: p.friends.select(
+            lambda f: [
+                f.name.ucase(),
+                f.friends.select(lambda d: [d.name, d.name + f.name + p.name]),
             ]
         )
+    )
+    both = second.add(first)
+    computed = {
+        "value": [
+            "CONCAT",
+            ["CONCAT", {"@path": "name"}, {"@path": "^.name"}],
+            {"@path": "^.^.name"},
+        ]
+    }
+    assert wire(first.add(second))["fields"] == [
+        {
+            "friends": [
+                "name",
+                {"friends": ["name", computed]},
+                {"value": ["UCASE", {"@path": "name"}]},
+            ]
+        }
+    ]
+    assert wire(both)["fields"][0]["friends"][1:] == [{"friends": ["name", computed]}, "name"]
+    assert Person.select(first.add(second)).to_json()
+
+    # A path of a node around is not the one of the member with the same label.
+    own = of(lambda p: p.friends.select(lambda f: f.name.ucase()))
+    around = of(lambda p: p.friends.select(lambda f: p.name.ucase()))
+    assert len(wire(own.add(around))["fields"][0]["friends"]) == 2
+
+    some = of(lambda p: p.friends.select(lambda f: f.name).limit(2))
+    for other in (first, of(lambda p: p.friends)):
+        with pytest.raises(QueryError, match="with a limit, an offset or an order"):
+            FieldSet.merge([some, other])
     with pytest.raises(QueryError, match="plain paths only"):
-        FieldSet.for_(Person, [{"bestFriend": FieldSet.for_(Person, lambda p: p.friends.size())}])
+        FieldSet.for_(Person, [{"bestFriend": of(lambda p: p.friends.size())}])
 
 
 def test_ids_are_written_as_given() -> None:

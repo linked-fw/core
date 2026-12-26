@@ -67,6 +67,11 @@ cases(
 )
 refused("fieldset.all", {"depth-zero": lambda: FieldSet.all(Person, depth=0)})
 
+
+def moa_among(friends: Any) -> Any:
+    return friends.where(lambda f: f.name.equals("Moa"))
+
+
 cases(
     "fieldset.compose",
     {
@@ -98,6 +103,39 @@ cases(
                 FieldSet.for_(Person, lambda p: p.friends),
                 FieldSet.for_(Person, lambda p: p.friends.size()),
             ]
+        ),
+        "merge-computed": lambda: FieldSet.merge(
+            [
+                FieldSet.for_(Person, lambda p: {"upper": p.name.ucase()}),
+                FieldSet.for_(Person, lambda p: {"lower": p.name.lcase()}),
+            ]
+        ),
+        "merge-computed-same": lambda: FieldSet.merge(
+            [FieldSet.for_(Person, lambda p: {"upper": p.name.ucase()}) for _ in range(2)]
+        ),
+        "merge-filtered": lambda: FieldSet.merge(
+            [
+                FieldSet.for_(Person, lambda p: moa_among(p.friends).name),
+                FieldSet.for_(Person, lambda p: p.friends.name),
+            ]
+        ),
+        "merge-named": lambda: FieldSet.merge(
+            [
+                FieldSet.for_(Person, lambda p: {"title": p.name}),
+                FieldSet.for_(Person, lambda p: p.name),
+            ]
+        ),
+        "merge-nested": lambda: FieldSet.merge(
+            [
+                FieldSet.for_(Person, lambda p: p.friends.select(lambda f: f.name)),
+                FieldSet.for_(Person, lambda p: p.friends.select(lambda f: [f.name, f.hobby])),
+            ]
+        ),
+        "add-computed": lambda: FieldSet.for_(Person, lambda p: {"upper": p.name.ucase()}).add(
+            lambda p: {"lower": p.name.lcase()}
+        ),
+        "add-filtered": lambda: FieldSet.for_(Person, lambda p: p.friends.name).add(
+            lambda p: moa_among(p.friends).name
         ),
         "in-select": lambda: Person.select(
             FieldSet.for_(Person, lambda p: p.name).add(lambda p: p.hobby)

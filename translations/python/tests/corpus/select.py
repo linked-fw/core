@@ -293,6 +293,22 @@ cases(
         "subclass": lambda: Employee.select(
             lambda p: p.best_friend.select(lambda m: {"name": m.name, "dept": m.department})
         ),
+        "twice": lambda: Person.select(
+            lambda p: {
+                "names": p.friends.select(lambda f: [f.name]),
+                "hobbies": p.friends.select(lambda f: [f.hobby]),
+            }
+        ),
+        "twice-filtered": lambda: Person.select(
+            lambda p: {
+                "players": p.friends.where(lambda f: f.hobby.equals("Chess")).select(
+                    lambda f: [f.name]
+                ),
+                "others": p.friends.where(lambda f: f.hobby.equals("Jogging")).select(
+                    lambda f: [f.name]
+                ),
+            }
+        ),
     },
 )
 refused(
@@ -673,6 +689,12 @@ cases(
     "select.cast",
     {
         "set": lambda: Person.select(lambda p: p.pets.as_(Dog).guard_dog_level),
+        "same-shape": lambda: Person.select(lambda p: p.name).where(
+            lambda p: p.best_friend.as_(Person).name.equals("Moa")
+        ),
+        "behind-set": lambda: Article.select(lambda a: a.title).where(
+            lambda a: a.related.topics.as_(Topic).some(lambda t: t.name.equals("Birds"))
+        ),
         "single": lambda: Person.select(lambda p: p.first_pet.as_(Dog).guard_dog_level),
         "inherited-property": lambda: Person.select(lambda p: p.pets.as_(Dog).best_friend),
         "alone": lambda: Person.select(lambda p: p.pets.as_(Dog)),

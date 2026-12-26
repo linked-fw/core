@@ -27,25 +27,25 @@ _Object = dict[str, Json]
 
 
 @dataclass(frozen=True, slots=True)
-class _At:
+class At:
     """Where a path is written: the node that is read there, its shape, and the nodes around it."""
 
     shape: str
     scope: m.Scope | None = None
-    outer: _At | None = None
+    outer: At | None = None
 
-    def inside(self, scope: m.Scope, shape: str) -> _At:
-        return _At(shape, scope, self)
+    def inside(self, scope: m.Scope, shape: str) -> At:
+        return At(shape, scope, self)
 
 
-def _path(path: m.Path, at: _At) -> str:
+def _path(path: m.Path, at: At) -> str:
     """The labels of a path, after a `^` for each node it goes out."""
     if path.scope is m.NODES:
         if at.outer is not None:
             raise QueryError("Expr.count() counts the nodes of the query, not those of a relation")
         return ""
     out = []
-    node: _At | None = at
+    node: At | None = at
     while node is not None and node.scope is not path.scope:
         out.append("^")
         node = node.outer
@@ -78,7 +78,7 @@ def _natural_shape(prop: PropertyInfo) -> str | None:
 # --- values (4) -----------------------------------------------------------------------------
 
 
-def _value(expression: m.Expression, at: _At) -> Json:
+def _value(expression: m.Expression, at: At) -> Json:
     match expression:
         case m.Constant(value):
             return {"@date": date_text(value)} if isinstance(value, datetime) else value
@@ -109,7 +109,7 @@ _COMPARISONS = frozenset({"=", "!=", ">", ">=", "<", "<="})
 _COMBINATORS = frozenset({"and", "or", "not"})
 
 
-def _condition(condition: m.Condition, at: _At) -> Json:
+def _condition(condition: m.Condition, at: At) -> Json:
     match condition:
         case m.Quantifier():
             return _quantifier(condition, at)
@@ -145,7 +145,7 @@ def _all_of(left: Json, right: Json) -> Json:
     return {"and": [left, right]}
 
 
-def _quantifier(quantifier: m.Quantifier, at: _At) -> Json:
+def _quantifier(quantifier: m.Quantifier, at: At) -> Json:
     path, predicate = quantifier.path, quantifier.predicate
     last = path.last
     assert last is not None
@@ -166,14 +166,14 @@ def _quantifier(quantifier: m.Quantifier, at: _At) -> Json:
 # --- fields (8) and sorting (9) -------------------------------------------------------------
 
 
-def _filter(filter_: m.Filter, path: m.Path, at: _At, shape: str | None = None) -> _Object:
+def _filter(filter_: m.Filter, path: m.Path, at: At, shape: str | None = None) -> _Object:
     """`shape` is for relations that do not say what shape their members have."""
     shape = path.steps[filter_.segment].prop.value_shape or shape or at.shape
     condition = _condition(filter_.condition, at.inside(filter_.scope, shape))
     return {"where": condition, "whereIndex": filter_.segment}
 
 
-def _field(field: m.Field, at: _At) -> Json:
+def field_json(field: m.Field, at: At) -> Json:
     if isinstance(field, m.ComputedField):
         entry: _Object = {"value": _value(field.value, at)}
         if field.name is not None:
@@ -199,7 +199,7 @@ def _field(field: m.Field, at: _At) -> Json:
     return {key: options["fields"] if options.keys() == {"fields"} else options}
 
 
-def _sub_select(select: m.SubSelect, at: _At) -> _Object:
+def _sub_select(select: m.SubSelect, at: At) -> _Object:
     options: _Object = {}
     if select.limit is not None:
         options["limit"] = select.limit
@@ -210,11 +210,11 @@ def _sub_select(select: m.SubSelect, at: _At) -> _Object:
             {str(key.key): "DESC" if key.descending else "ASC"} for key in select.order
         ]
     if select.fields:
-        options["fields"] = [_field(field, at) for field in select.fields]
+        options["fields"] = [field_json(field, at) for field in select.fields]
     return options
 
 
-def _sort_key(key: m.SortKey, at: _At) -> Json:
+def _sort_key(key: m.SortKey, at: At) -> Json:
     direction = "DESC" if key.descending else "ASC"
     if not isinstance(key.key, m.Path):
         return {"value": _value(key.key, at), "direction": direction}
@@ -240,7 +240,7 @@ def _transaction(transaction: str | None) -> _Object:
 def _select(query: m.SelectQuery) -> _Object:
     """Sections 7 and 11."""
     assert query.shape is not None
-    at = _At(query.shape)
+    at = At(query.shape)
     fields = (*(query.fields or ()), *query.preloads)
     used = extremes(query)
     grouping = query.grouping
@@ -250,7 +250,7 @@ def _select(query: m.SelectQuery) -> _Object:
     if used:
         result |= requires
     if query.fields is not None or fields:
-        result["fields"] = [_field(field, at) for field in fields]
+        result["fields"] = [field_json(field, at) for field in fields]
     if query.limit is not None:
         result["limit"] = query.limit
     if query.offset is not None:
@@ -309,7 +309,7 @@ def _restrictions(query: m.SelectQuery, graphs: tuple[str, ...]) -> _Object:
     assert query.shape is not None or not query.exclusions
     result: _Object = {}
     if query.exclusions:
-        result["minusEntries"] = [_exclusion(e, _At(query.shape or "")) for e in query.exclusions]
+        result["minusEntries"] = [_exclusion(e, At(query.shape or "")) for e in query.exclusions]
     if query.no_subject:
         result["nullSubject"] = True
     if graphs:
@@ -317,7 +317,7 @@ def _restrictions(query: m.SelectQuery, graphs: tuple[str, ...]) -> _Object:
     return result
 
 
-def _exclusion(exclusion: m.Exclusion, at: _At) -> Json:
+def _exclusion(exclusion: m.Exclusion, at: At) -> Json:
     """Section 10."""
     what = exclusion.what
     if isinstance(what, str):
@@ -350,7 +350,7 @@ def _tally(query: m.TallyQuery) -> _Object:
     result |= _target(select, one=False)
     if select.where is not None:
         assert select.shape is not None
-        result["where"] = _condition(select.where, _At(select.shape))
+        result["where"] = _condition(select.where, At(select.shape))
     result |= _restrictions(select, query.graphs or select.graphs)
     return result | _transaction(query.transaction)
 
@@ -358,7 +358,7 @@ def _tally(query: m.TallyQuery) -> _Object:
 # --- mutations (13) -------------------------------------------------------------------------
 
 
-def _data(value: m.Value, at: _At) -> Json:
+def _data(value: m.Value, at: At) -> Json:
     match value:
         case m.Unset():
             return {"@unset": True}
@@ -387,7 +387,7 @@ def _create(query: m.CreateQuery) -> _Object:
         "v": VERSION,
         "op": "create",
         "shape": query.shape,
-        "data": _data(query.data, _At(query.shape)),
+        "data": _data(query.data, At(query.shape)),
     } | _transaction(query.transaction)
 
 
@@ -402,7 +402,7 @@ def _update(query: m.UpdateQuery) -> _Object:
     if isinstance(target, m.Everything):
         mode = "forAll"
     elif isinstance(target, m.Where):
-        mode, where = "where", {"where": _condition(target.condition, _At(query.shape))}
+        mode, where = "where", {"where": _condition(target.condition, At(query.shape))}
     else:
         mode, where = "for", {"targetId": _id(target)}
     return {
@@ -410,7 +410,7 @@ def _update(query: m.UpdateQuery) -> _Object:
         "op": "upsert" if query.upsert else "update",
         "shape": query.shape,
         "mode": mode,
-        "data": _data(query.data, _At(query.shape)),
+        "data": _data(query.data, At(query.shape)),
         **where,
         **_transaction(query.transaction),
     }
@@ -425,7 +425,7 @@ def _delete(query: m.DeleteQuery) -> _Object:
         result["mode"] = "all"
     elif isinstance(target, m.Where):
         assert query.shape is not None
-        result |= {"mode": "where", "where": _condition(target.condition, _At(query.shape))}
+        result |= {"mode": "where", "where": _condition(target.condition, At(query.shape))}
     else:
         result["mode"] = "shapeless" if query.shape is None else "ids"
         result["ids"] = [_id(node) for node in target]
@@ -490,7 +490,7 @@ def _present(keys: Mapping[str, Json]) -> _Object:
 
 
 def fieldset_json(shape: str, fields: tuple[m.Field, ...]) -> str:
-    return dumps({"shape": shape, "fields": [_field(field, _At(shape)) for field in fields]})
+    return dumps({"shape": shape, "fields": [field_json(field, At(shape)) for field in fields]})
 
 
 # --- every query ----------------------------------------------------------------------------

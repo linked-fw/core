@@ -169,6 +169,19 @@ cases(
     {
         "now": lambda: person(lambda p: {"name": p.name, "at": Expr.now()}),
         "now-where": lambda: people(lambda p: p.birth_date.lt(Expr.now())),
+        "concat-properties": lambda: person(lambda p: {"x": Expr.concat(p.name, " ", p.hobby)}),
+        "first-defined-size": lambda: person(
+            lambda p: {"x": Expr.first_defined(p.friends.size(), 0)}
+        ),
+        "if-then-property": lambda: person(
+            lambda p: {"x": Expr.if_then(p.is_real_person, p.name, p.hobby)}
+        ),
+        "not-property": lambda: people(lambda p: Expr.not_(p.is_real_person)),
+        "computed-argument": lambda: person(lambda p: {"x": p.name.ucase().concat(p.hobby)}),
+        "computed-argument-size": lambda: people(lambda p: p.name.strlen() > p.friends.size()),
+        "relation-argument": lambda: person(
+            lambda p: {"x": Expr.first_defined(p.best_friend, p.first_pet)}
+        ),
         "concat": lambda: person(
             lambda p: {"x": Expr.concat(p.name.str(), " & ", p.best_friend.name.ucase())}
         ),
