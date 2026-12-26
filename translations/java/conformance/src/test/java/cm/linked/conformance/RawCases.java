@@ -69,6 +69,7 @@ final class RawCases {
 
     private static void counts(Cases cases) {
         cases.query("shape", () -> Person_.count())
+                .query("nobody-list", () -> Person_.select().forIds(List.of()).count())
                 .query(
                         "where",
                         () -> Person_.select().where(p -> p.name.eq("Semmy")).count())
@@ -119,6 +120,7 @@ final class RawCases {
 
     private static void asks(Cases cases) {
         cases.query("by-id", () -> Person_.exists(entity("p1")))
+                .query("nobody-list", () -> Person_.select().forIds(List.of()).exists())
                 .query("by-string", () -> Person_.exists("ex:p1"))
                 .query(
                         "where",

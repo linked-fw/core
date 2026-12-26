@@ -150,12 +150,18 @@ abstract class SelectQuery<Q extends SelectQuery<Q, T, N, R>, T, N extends NodeP
         return with(query.withTransactionId(id));
     }
 
-    /** A read of nobody is not sent, as the answer is known. */
+    @Override
+    public final boolean readsNobody() {
+        return query.target().nullSubject();
+    }
+
+    @Override
+    final Object nobody() {
+        return query.target().one() ? null : List.of();
+    }
+
     @Override
     final Object send(Dataset dataset) {
-        if (query.target().nullSubject()) {
-            return query.target().one() ? null : List.of();
-        }
         return dataset.readQuery(this);
     }
 

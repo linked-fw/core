@@ -122,6 +122,16 @@ public final class GroupedSelect<T> extends Query<List<T>> {
     }
 
     @Override
+    public boolean readsNobody() {
+        return query.select().target().nullSubject();
+    }
+
+    @Override
+    Object nobody() {
+        return List.of();
+    }
+
+    @Override
     Object send(Dataset dataset) {
         return dataset.readQuery(this);
     }

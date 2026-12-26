@@ -22,6 +22,7 @@ import cm.linked.query.Row;
 import cm.linked.query.Select;
 import cm.linked.query.Selection;
 import java.time.Instant;
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -73,6 +74,7 @@ final class GroupCases {
 
     private static void groups(Cases cases) {
         cases.query("count", () -> hobbies().groupBy("hobby"))
+                .query("nobody", () -> hobbies().forIds(List.of()).groupBy("hobby"))
                 .query("two-keys", () -> Person_.select(p -> fields(
                                 p.hobby.as("hobby"),
                                 p.isRealPerson.as("real"),

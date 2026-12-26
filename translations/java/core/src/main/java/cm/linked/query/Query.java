@@ -88,6 +88,9 @@ public abstract class Query<R> {
      * @throws AnswerException when the answer does not fit the query
      */
     public R exec() {
+        if (readsNobody()) {
+            return answerForNobody();
+        }
         warnOutsideTransaction();
         return exec(LinkedStorage.getDatasetForShapeClass(shape()));
     }
@@ -109,6 +112,9 @@ public abstract class Query<R> {
      * @throws UnsupportedOperationException when the dataset does not know something the query needs
      */
     public R exec(Dataset dataset) {
+        if (readsNobody()) {
+            return answerForNobody();
+        }
         checkReadable();
         checkSupported(dataset);
         ContextValues contexts = ContextValues.of(this);
@@ -153,11 +159,17 @@ public abstract class Query<R> {
 
     /** What {@link #exec()} does, without waiting for the answer. */
     CompletableFuture<R> startAnywhere() {
+        if (readsNobody()) {
+            return CompletableFuture.completedFuture(answerForNobody());
+        }
         return start(LinkedStorage.getDatasetForShapeClass(shape()));
     }
 
     /** What {@link #exec(Dataset)} does, without waiting for the answer. */
     final CompletableFuture<R> start(Dataset dataset) {
+        if (readsNobody()) {
+            return CompletableFuture.completedFuture(answerForNobody());
+        }
         Dataset later = Checks.given(dataset, "The dataset").withoutWaiting();
         if (later == null || !canStart(dataset)) {
             return onAnotherThread(() -> exec(dataset));
@@ -188,6 +200,24 @@ public abstract class Query<R> {
     /** The same query with a transaction, for one that can run in it. */
     Query<R> withTransactionId(String id) {
         throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Whether it reads nobody, as after {@code forId(null)} and {@code forIds(List.of())}. The answer is known then, and
+     * the query is sent to no dataset.
+     */
+    public boolean readsNobody() {
+        return false;
+    }
+
+    /** What a dataset would answer when the query {@link #readsNobody}. */
+    Object nobody() {
+        throw new UnsupportedOperationException();
+    }
+
+    private R answerForNobody() {
+        checkReadable();
+        return read(nobody());
     }
 
     /** Hands the query to the method of the dataset for this kind. */

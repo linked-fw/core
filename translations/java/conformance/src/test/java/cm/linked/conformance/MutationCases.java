@@ -218,7 +218,18 @@ final class MutationCases {
     }
 
     private static void bulk(Cases cases) {
+        String everyone = "a write to every node takes no list, which it could only ignore";
         cases.query("all", () -> chess().forAll())
+                .doesNotCompile(
+                        "all-list",
+                        everyone,
+                        "Person_.update(p -> p.hobby(\"Chess\")).forAll(List.of(ref(\"urn:p1\")))",
+                        "cannot be applied to given types")
+                .doesNotCompile(
+                        "all-empty-list",
+                        everyone,
+                        "Person_.update(p -> p.hobby(\"Chess\")).forAll(List.of())",
+                        "cannot be applied to given types")
                 .query("where", () -> archived().where(p -> p.hobby.eq("Chess")))
                 .query("where-and", () -> archived()
                         .where(p -> p.hobby.eq("Chess").and(p.isRealPerson.eq(false))))
@@ -349,7 +360,18 @@ final class MutationCases {
     }
 
     private static void deletes(Cases cases) {
-        cases.query("prefixed-reference", () -> Person_.delete(Ref.of("ex:p1")))
+        String everyone = "a delete of every node takes no list, which it could only ignore";
+        cases.doesNotCompile(
+                        "all-list",
+                        everyone,
+                        "Person_.deleteAll(List.of(ref(\"urn:p1\")))",
+                        "cannot be applied to given types")
+                .doesNotCompile(
+                        "all-builder-list",
+                        everyone,
+                        "Person_.SHAPE.deleteAll(List.of())",
+                        "cannot be applied to given types")
+                .query("prefixed-reference", () -> Person_.delete(Ref.of("ex:p1")))
                 .query("one", () -> Person_.delete(entity("p1")))
                 .query("several", () -> Person_.delete(entity("p1"), entity("p2")))
                 .query("strings", () -> Person_.delete("ex:p1", "https://data.example.org/p2"))

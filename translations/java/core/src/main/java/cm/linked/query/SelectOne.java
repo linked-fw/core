@@ -43,7 +43,7 @@ public final class SelectOne<T, N extends NodePath<N>> extends SelectQuery<Selec
         return many().forIds(ids);
     }
 
-    /** Reads these nodes instead. An empty collection chooses none in particular, so every node is read. */
+    /** Reads these nodes instead. An empty collection is nobody. */
     public Select<T, N> forIds(Collection<? extends NodeReference> ids) {
         return many().forIds(ids);
     }

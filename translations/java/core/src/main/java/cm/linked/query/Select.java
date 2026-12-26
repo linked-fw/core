@@ -50,7 +50,7 @@ public final class Select<T, N extends NodePath<N>> extends SelectQuery<Select<T
         return forIds(Checks.each("The ids", ids));
     }
 
-    /** Reads these nodes. An empty collection chooses none in particular, so every node is read. */
+    /** Reads these nodes. An empty collection is nobody: nothing is sent, and the answer is an empty list. */
     public Select<T, N> forIds(Collection<? extends NodeReference> ids) {
         List<String> subjects = new ArrayList<>();
         for (NodeReference id : Checks.<NodeReference>ordered(ids)) {
@@ -61,13 +61,12 @@ public final class Select<T, N extends NodePath<N>> extends SelectQuery<Select<T
             }
             subjects.add(subject.value());
         }
-        return with(
-                query.withTarget(new Target(null, subjects.isEmpty() ? null : List.copyOf(subjects), false, false)));
+        return with(query.withTarget(new Target(null, List.copyOf(subjects), false, subjects.isEmpty())));
     }
 
     /** Reads every node of the shape again, after {@code forId} or {@code forIds}. */
     public Select<T, N> forAll() {
-        return forIds(List.of());
+        return with(query.withTarget(Target.ALL));
     }
 
     /** Groups the rows by fields of the select, which all need a name. */

@@ -49,7 +49,17 @@ public final class Count extends Query<Long> {
 
     @Override
     Object send(Dataset dataset) {
-        return query.target().nullSubject() ? 0L : dataset.readQuery(this);
+        return dataset.readQuery(this);
+    }
+
+    @Override
+    public boolean readsNobody() {
+        return query.target().nullSubject();
+    }
+
+    @Override
+    Object nobody() {
+        return 0L;
     }
 
     @Override

@@ -57,10 +57,8 @@ public final class Ask extends Query<Boolean> {
     /** Asks the dataset for the shape; without a shape, asks each dataset in turn until one says yes. */
     @Override
     public Boolean exec() {
-        if (shape() != null) {
+        if (shape() != null || readsNobody()) {
             return super.exec();
-        } else if (isOfNobody()) {
-            return false;
         }
         List<Dataset> all = FanOut.datasets(false, "An ask without a shape", "asks them in turn until one says yes");
         // A dataset that fails is no dataset without the node, so the failure is passed on.
@@ -70,14 +68,14 @@ public final class Ask extends Query<Boolean> {
     /** Asks one dataset. One that does not know the question is asked for the first node instead. */
     @Override
     public Boolean exec(Dataset dataset) {
-        if (Checks.given(dataset, "The dataset").supports().contains(QueryFeature.ASK)) {
+        if (readsNobody() || Checks.given(dataset, "The dataset").supports().contains(QueryFeature.ASK)) {
             return super.exec(dataset);
-        } else if (shape() == null && !isOfNobody()) {
+        } else if (shape() == null) {
             throw new UnsupportedOperationException("This ask has no shape, and the dataset it was sent to ("
                     + dataset.getClass().getSimpleName() + ") does not name ask in supports(). Ask through a shape.");
         }
         checkSupported(dataset);
-        return isOfNobody() ? false : anyRow(ShapeCatalog.withShapeCatalog(null, () -> dataset.readQuery(firstNode())));
+        return anyRow(ShapeCatalog.withShapeCatalog(null, () -> dataset.readQuery(firstNode())));
     }
 
     /**
@@ -86,10 +84,8 @@ public final class Ask extends Query<Boolean> {
      */
     @Override
     CompletableFuture<Boolean> startAnywhere() {
-        if (shape() != null) {
+        if (shape() != null || readsNobody()) {
             return super.startAnywhere();
-        } else if (isOfNobody()) {
-            return CompletableFuture.completedFuture(false);
         }
         List<CompletableFuture<Boolean>> asked = new ArrayList<>();
         for (Dataset dataset :
@@ -108,9 +104,14 @@ public final class Ask extends Query<Boolean> {
         return dataset.supports().contains(QueryFeature.ASK);
     }
 
-    /** Whether the answer is known without a dataset. */
-    private boolean isOfNobody() {
+    @Override
+    public boolean readsNobody() {
         return query.target().nullSubject();
+    }
+
+    @Override
+    Object nobody() {
+        return false;
     }
 
     /** The select of the first node that the ask is about. */
@@ -138,7 +139,7 @@ public final class Ask extends Query<Boolean> {
 
     @Override
     Object send(Dataset dataset) {
-        return isOfNobody() ? false : dataset.readQuery(this);
+        return dataset.readQuery(this);
     }
 
     @Override

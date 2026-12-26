@@ -100,6 +100,9 @@ public final class Transaction implements AutoCloseable {
                 throw new IllegalStateException("This query already runs in transaction \"" + query.transactionId()
                         + "\" of a dataset, so it cannot run in this one too.");
             }
+            if (query.readsNobody()) {
+                return query.exec();
+            }
             try {
                 Dataset dataset = LinkedStorage.datasetInTransaction(query);
                 String id = open(dataset);
