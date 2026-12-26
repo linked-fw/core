@@ -76,6 +76,21 @@ export function toIRExpression(input: ExpressionInput): IRExpression {
   throw new Error(`Invalid expression input: ${input}`);
 }
 
+/** An argument as an expression of its own, with the paths it reads. */
+export function toExpression(input: ExpressionInput): ExpressionNode {
+  return expressionOf(input) ?? new ExpressionNode(toIRExpression(input));
+}
+
+/**
+ * The property references of all arguments, for an expression built from them: without these a path
+ * among them (`p.name`) stays tied to no node.
+ */
+export function mergedRefs(inputs: readonly ExpressionInput[]): PropertyRefMap {
+  const merged = new Map<string, readonly string[]>();
+  for (const input of inputs) for (const [k, v] of expressionOf(input)?._refs ?? []) merged.set(k, v);
+  return merged;
+}
+
 function binary(
   op: IRBinaryOperator,
   left: IRExpression,
@@ -101,12 +116,7 @@ export class ExpressionNode {
 
   /** Create a derived node that merges refs from this and other inputs. */
   private _derive(ir: IRExpression, ...others: ExpressionInput[]): ExpressionNode {
-    const merged = new Map(this._refs);
-    for (const other of others) {
-      const expression = expressionOf(other);
-      if (expression) for (const [k, v] of expression._refs) merged.set(k, v);
-    }
-    return new ExpressionNode(ir, merged);
+    return new ExpressionNode(ir, new Map([...this._refs, ...mergedRefs(others)]));
   }
 
   /** Create a derived node with no additional inputs. */
@@ -453,8 +463,7 @@ export function extensionCall<E extends ExpressionNode>(
   ...args: ExpressionInput[]
 ): E {
   assertExtensionCall(name);
-  const refs = new Map<string, readonly string[]>();
-  for (const arg of args) for (const [k, v] of expressionOf(arg)?._refs ?? []) refs.set(k, v);
+  const refs = mergedRefs(args);
   const irArgs = args.map(toIRExpression);
   return new Expression(
     extensionAggregate(name)
@@ -686,9 +695,7 @@ export class ExistsCondition {
   }
 
   private chained(op: 'and' | 'or', other: ExpressionInput | ExistsCondition): ExistsCondition {
-    const condition = isLinkedInstance(other, ExistsCondition) || isLinkedInstance(other, ExpressionNode)
-      ? other
-      : new ExpressionNode(toIRExpression(other));
+    const condition = isLinkedInstance(other, ExistsCondition) ? other : toExpression(other);
     return new ExistsCondition(this.pathSegmentIds, this.predicate, this.negated, [...this._chain, {op, condition}], this.memberShapeId);
   }
 
