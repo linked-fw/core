@@ -1,27 +1,5 @@
-import {AggregateExpression, ExpressionNode, toIRExpression, tracedAliasExpression} from './ExpressionNode.js';
-import type {ExpressionInput, PropertyRefMap} from './ExpressionNode.js';
-import {isLinkedInstance} from '../utils/linkedError.js';
-
-function wrap(input: ExpressionInput): ExpressionNode {
-  return isLinkedInstance(input, ExpressionNode)
-    ? input
-    : new ExpressionNode(toIRExpression(input));
-}
-
-/**
- * Merge the unresolved property-ref maps of all ExpressionNode inputs, so
- * proxy-traced references (e.g. `p.name`) inside a directly-constructed
- * function expression still resolve to real aliases during lowering.
- */
-function mergedRefs(inputs: readonly ExpressionInput[]): PropertyRefMap {
-  const merged = new Map<string, readonly string[]>();
-  for (const input of inputs) {
-    if (isLinkedInstance(input, ExpressionNode)) {
-      for (const [k, v] of input._refs) merged.set(k, v);
-    }
-  }
-  return merged;
-}
+import {AggregateExpression, ExpressionNode, mergedRefs, toExpression, toIRExpression, tracedAliasExpression} from './ExpressionNode.js';
+import type {ExpressionInput} from './ExpressionNode.js';
 
 /**
  * `Expr` — static builders for expressions that have **no natural fluent host**.
@@ -106,6 +84,6 @@ export const Expr = {
 
   /** Prefix logical negation — `Expr.not(p.name.equals('Alice'))`. */
   not(a: ExpressionInput): ExpressionNode {
-    return wrap(a).not();
+    return toExpression(a).not();
   },
 } as const;
