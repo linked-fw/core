@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from accepted import EX, Dog, Person, Pet
+from accepted import EX, Dog, Person, Pet, Road
 
-from linked import One, Shape, change, literal_property
+from linked import One, Shape, TypedLiteral, change, literal_property
 from linked.mutations import Upsert
 
 node = EX("moa")
@@ -35,6 +35,17 @@ Person.select().where(lambda p: True)  # E: arg-type
 Person.select().where(lambda p: p.friends.some(lambda f: f.age))  # E: arg-type
 Person.select(lambda p: p.keywords.ucase())  # E: attr-defined
 Person.select().having("n", lambda n: n.gt(1))  # E: attr-defined
+
+# The nodes around a member, and values of a datatype of its own
+Person.select().where(lambda p: p.friends.some(lambda f: f.name.equals(p.nme)))  # E: attr-defined
+Person.select().where(lambda p: p.friends.some(lambda f: p.friends))  # E: arg-type
+Person.select().where(lambda p: p.friends.every())  # E: call-arg
+Person.select(lambda p: Dog.match(lambda d: d.nme.equals("Rex")))  # E: attr-defined
+Person.select().where(lambda p: Dog.match(lambda d: d.level))  # E: arg-type
+Road.create(length="3 km")  # E: arg-type
+Road.create(length=TypedLiteral("3 km", EX("length")))  # E: arg-type
+Road.select(lambda r: r.length.yards())  # E: attr-defined
+Road.select(lambda r: r.parts.metres())  # E: attr-defined
 
 # Queries of the contract that cannot be written (`not_expressible` in the corpus)
 Person.create("Moa")  # E: call-arg

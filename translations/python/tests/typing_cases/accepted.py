@@ -15,9 +15,12 @@ from linked import (
     Node,
     One,
     Ordered,
+    QueryExtension,
     RemoteDataset,
     Shape,
     Transaction,
+    TypedLiteral,
+    ValueType,
     change,
     create_name_space,
     literal_property,
@@ -28,11 +31,14 @@ from linked.expressions import (
     BoolExpr,
     Condition,
     DateExpr,
+    LiteralExpr,
+    LiteralSet,
     NodeExpr,
     NumExpr,
     Predicate,
     Quantifier,
     StrExpr,
+    TermExpr,
 )
 from linked.grouping import GroupedSelect
 from linked.mutations import Create, Update
@@ -101,6 +107,67 @@ Person.select().where(
 )
 Person.select().where(lambda p: p.pets.as_(Dog).every(lambda dog: dog.level.gt(1)))
 FieldSet.for_(Person, lambda p: [p.name, p.friends.age])
+
+# The function of a member uses the nodes around it, and a quantifier needs no function.
+Person.select().where(lambda p: p.friends.some(lambda f: f.name.equals(p.best_friend.name)))
+Person.select().where(lambda p: p.friends.some(lambda f: f.best_friend.equals(p)))
+Person.select().where(lambda p: p.friends.where(lambda f: f.age.gt(p.age)).none())
+Person.select().where(lambda p: p.friends.some(lambda f: f.member))
+Person.select(lambda p: p.friends.select(lambda f: {"friend": f.name, "of": p.name}))
+
+# The nodes of a shape that no relation reaches.
+Person.select(
+    lambda p: {
+        "dogs": assert_type(Dog.match(lambda d: d.owner.equals(p)), type[Dog]).select(
+            lambda d: d.level
+        ),
+        "all": Dog.match().size(),
+    }
+)
+Person.select().where(lambda p: Dog.match(lambda d: d.owner.equals(p)).some())
+Person.select(lambda p: [p.friends.shared_as("f"), p.best_friend.shared_as("f").name])
+Person.select(lambda p: [p.name.shared_as("n"), p.friends.name.shared_with(p.name.shared_as("n"))])
+
+
+# Values of a datatype of its own.
+class LengthExpr(LiteralExpr):
+    def metres(self) -> NumExpr:
+        return NumExpr(units.call("metres", self))
+
+
+class LengthSet(LiteralSet[LengthExpr]):
+    def total(self) -> LengthExpr:
+        return LengthExpr(units.call("total", self))
+
+
+class Length(ValueType[LengthExpr, LengthSet], datatype=EX("length")):
+    pass
+
+
+units = QueryExtension(
+    "units", functions={"metres": EX("metres")}, aggregates={"total": EX("total")}, values=[Length]
+)
+
+
+class Road(Shape, target_class=EX("Road")):
+    length: One[Length] = literal_property(path=EX("roadLength"))
+    parts: Many[Length] = literal_property(path=EX("part"))
+    code: One[TypedLiteral] = literal_property(path=EX("code"), datatype=EX("roadCode"))
+
+
+def of_a_road(r: type[Road]) -> None:
+    assert_type(r.length, LengthExpr)
+    assert_type(r.parts, LengthSet)
+    assert_type(r.length.metres(), NumExpr)
+    assert_type(r.parts.total().metres(), NumExpr)
+    assert_type(r.code, TermExpr)
+
+
+Road.create(length=Length("3 km"), parts=[Length("1 km")], code=TypedLiteral("A-1", EX("roadCode")))
+Road.select(lambda r: r.length).where(lambda r: r.length.equals(Length("3 km")))
+assert_type(Road().length, Length | None)
+assert_type(Road().parts, Sequence[Length])
+Road.upsert(lambda r: {"code": r.code}).for_(EX("road"))
 
 # A query knows what it gives: the shape, or a row with the chosen names.
 people = Person.select(lambda p: [p.name, p.friends.name])

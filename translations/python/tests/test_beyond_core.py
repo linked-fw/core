@@ -1,4 +1,5 @@
-"""Queries that core's builder cannot write, or crashes on, but its reader takes.
+"""Queries that core's builder could not write when they were added, but its reader takes. Since
+1.11 it writes some of them, with these bytes.
 
 Core read each of these with `fromJSON` and wrote the same JSON again, so a store that runs core
 answers them.

@@ -23,6 +23,15 @@ def friends_of_semmy() -> list[Person]:
     return people
 
 
+def who_know_a_compatriot() -> None:
+    people = (
+        Person.select(lambda p: p.name)
+        .where(lambda p: p.knows.some(lambda k: k.nationality.equals(p.nationality)))
+        .exec()
+    )
+    print("know somebody of their own country:", [person.name for person in people])
+
+
 def bill(customer: Person) -> Invoice:
     invoice = Invoice.create(
         number="INV-0042",
@@ -56,6 +65,7 @@ async def total_of(invoice: Invoice) -> Decimal:
 def main() -> None:
     connect()
     customer, *_ = friends_of_semmy()
+    who_know_a_compatriot()
     refuse(customer)
     invoice = bill(customer)
     print("total", asyncio.run(total_of(invoice)))

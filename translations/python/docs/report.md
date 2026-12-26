@@ -116,6 +116,8 @@ Python 3.11 to 3.14, no dependencies; only writing ontologies to a store needs `
 
 - **Queries are functions of the node**: `where(lambda p: p.name.equals("Semmy"))`, with core's names in `snake_case`. The operators `==`, `<`, `&`, `|` and `~` work too.
 - **Ontologies**: `linked.ontologies` has the terms core has, `create_name_space()` makes those of an app, and a package registers its ontologies with their data. Prefixes are the program's own.
+- **Functions inside functions**: the inner one uses the parameter of the outer one, `p.knows.some(lambda k: k.hobby.equals(p.hobby))`. `Invoice.match(...)` reads nodes that no relation reaches, and `shared_as("name")` says that paths end at the same node.
+- **Values of other datatypes**: `TypedLiteral`, or a class of the program's own. A `QueryExtension` gives it methods in queries, which type checkers know: `field.area.overlaps(Area("0,0 4,3"))`.
 - **Running**: `query.exec()`, or `await query`. `LinkedStorage` sends a query to the dataset of its shape, and has transactions.
 - **`RemoteDataset`**: the store of a data server, on the standard library.
 - **Typed results**: a `Person`, a `date`, a `Decimal`. An answer that does not fit is an error that names the field.
@@ -150,20 +152,20 @@ def write_ontologies() -> None:
 
 | Run | Tests |
 | --- | --- |
-| Contract 1.10.8 | 2848 passed |
+| Contract 1.11.0 | 3166 passed |
 
-| Cases of contract 1.10.8 | Count |
+| Cases of contract 1.11.0 | Count |
 | --- | --- |
-| Queries: JSON, byte for byte | 1075 of 1075 |
-| Queries: refused with an error | 185 |
-| Queries: refused because they cannot be written | 14 |
+| Queries: JSON, byte for byte | 1227 of 1227 |
+| Queries: refused with an error | 213 |
+| Queries: refused because they cannot be written | 18 |
 | Queries: `where.quantifier-logic/condition-first`, `condition-first-or`, written with the quantifier first | 2 |
-| Shapes: registry, Turtle, hashes, syncing | 180 of 180 |
-| Ontologies, results, stores, routing, config | 449 of 449 |
+| Shapes: registry, Turtle, hashes, syncing | 182 of 182 |
+| Ontologies, results, stores, routing, config | 502 of 502 |
 | Sync of shapes as graphs | 31 of 31 |
 | Sync of ontologies | 49 of 49 |
 | Turtle files | 33 of 33; `turtle.other/graph` is refused, which the contract allows |
-| Shape catalogs | 23 of 33; the other 10 read a query from its JSON |
+| Shape catalogs | 23 of 45; the other 22 read a query from its JSON |
 
 `RemoteDataset` and the example run against local HTTP servers that check every request. The results and the syncs of shapes and of ontologies also ran against the reference server of the contract.
 
@@ -184,10 +186,15 @@ def write_ontologies() -> None:
 | The operators beside the methods | Python users expect them. The methods are the documented form, as `==` between texts is not checked by type checkers. |
 | Two targets on one write are refused | Core keeps the last and drops the other, which would write to other nodes. |
 | A `datetime` for an `xsd:date` that is on another day in UTC is refused | It would be stored as the day before or after. A `date` is always written as that day. |
-| A commit without an answer of the server gives the state `"unknown"` | It may have been carried out, so it is not called rolled back. That is also so for a gateway that gives up (408, 502, 504, 524), another 5xx without the JSON of the server, an empty answer, and one that is not `null`. |
-| `outcome_unknown` is on every `DatasetError`, also on the error of the commit and of the block; only a write or a commit sets it | A program can tell by code that it must read before it writes again. |
+| `outcome_unknown` is on every `DatasetError`, and on the error that leaves a block, also one of the program; `tx.outcome_unknown` says it too | A program can tell by code that it must read before it writes again. |
+| A sub-select with another page than one of the same relation is an error in `FieldSet.merge()` and `.add()` | One of the pages would be lost. |
+| `shared_as("name")` and `shared_with(path)`, not `as` and `matches` | `as` is a word of Python, `as_()` is the cast, and `matches()` is the regular expression. |
+| A type of values is a class, `Area("0,0 4,3")`, that names its two classes for queries: `ValueType[AreaExpr, AreaSet]` | Type checkers then know `field.area.overlaps(...)` from the annotation `One[Area]`, without a plugin. Core adds methods to its own classes. |
+| `equals` of an extension also counts for `==`, but not for several values: `b.breaks.equals(...)` is the plain comparison | The second is what core writes. |
+| A text that an extension refuses is read as a `TypedLiteral` | One bad value in a store would fail every read. |
+| The name of a path of a node around, in a sub-select, is refused | Core drops the name without a word. |
+| A node of a query that has ended, or of another one, is refused | The path would be read from another node. |
 | What is wrong with the data of a write is told when it runs or becomes JSON, not by `create()`. Conditions and names are still checked at once | Core does the same. So the transaction hears of it and ends, also when the program catches the error. |
-| On a store without transactions a rollback gives the state `"failed"`, core `rolledBack` | What was written stays. The contract asks this of a library. |
 | An update of many nodes gives `None` | Core gives a node with an empty id. |
 | After `change()` the attribute of the relation is an error, and `person["knows"]` is what was added and removed | The attribute is typed as a sequence of what the relation holds, which is not known. |
 | A node that was read as another shape is refused in a relation | `Person.create(knows=[dog])` is a mistake. A node read as something more general is taken, and so is `Node(iri)`. |
@@ -202,7 +209,6 @@ def write_ontologies() -> None:
 | The `timeout` is not for the `headers` function | Python cannot stop a function, and in a thread of its own it would lose the thread-locals that say who is signed in. |
 | An answer has at most `max_answer_size` bytes, 256 MB by default | A server could fill the memory. |
 | `headers` that gives something else than headers is an error; one that raises gives a warning, as in core | The first is a mistake in the program, and nothing is sent. |
-| A function reads its own parameter only | The wire has no way to compare a member with the outer node. Core writes another query than the one meant. |
 | `exec()` and `await`, no promise | One library for both kinds of program. `await` runs the query in a thread, with the context variables of the code that made the call. |
 | `set_default_dataset()` sends nothing | `LinkedStorage.init()` asks the servers, when the program chooses. A transaction prepares its own store. |
 | Queries of one transaction run one after another | Threads can share one. |
@@ -233,21 +239,24 @@ def write_ontologies() -> None:
 - **What is easily mistaken fails loudly**: a query, relation or condition used as a truth value, a loop over one, an f-string with an expression, a base class that is no shape, an annotation without a property.
 - **A name in an annotation means the shape of its own module**, also when that is declared later. Two candidates in other modules are an error that asks for an import.
 - **A count with a filter** is refused in a condition, a computed value and an order, where core loses the filter. Selected by itself it keeps it.
-- **A boolean property alone as a condition**, or as the last part of one, is refused with the form to write: core has a case for the other places only.
+- **A boolean property that states no datatype** is a condition only as a part of another one, as in core.
+- **A node knows its function.** Every function gets a node with a mark of its own; the encoder compares the marks and writes a `^` for each function between, so nobody counts.
 - **Two shapes cannot share an IRI**, and two attributes no label. A module may be reloaded.
 - **Nesting has a limit** of about 900 conditions joined one by one; the error proposes `.one_of()`.
 
 ### Not expressible
 
-`create` no-data, into, into-empty; `create.nested` unshaped; `update` no-data, into; `update.set-change` other-key; `upsert` for-all, where; `delete` no-mode, all-after-where, into; `delete.shapeless` all, into. All are refusals. The reasons are beside them in `tests/corpus/mutations.py`, and `tests/typing_cases/refused.py` shows that a type checker refuses the ones that are a wrong call.
+`create` no-data, into, into-empty; `create.nested` unshaped; `update` no-data, into; `update.bulk` all-list, all-empty-list; `update.set-change` other-key; `upsert` for-all, where; `delete` no-mode, all-after-where, into, all-list, all-builder-list; `delete.shapeless` all, into. All are refusals. The reasons are beside them in `tests/corpus/mutations.py`, and `tests/typing_cases/refused.py` shows that a type checker refuses the ones that are a wrong call.
 
 ### Checks against core
+
+For 1.11, 21 queries with paths of outer nodes and filters that no case has were written in both: the same JSON, or refused by both.
 
 102 queries beyond the corpus are in `tests/test_combinations.py`, with what core writes for them; four changed with core's fixes and were made again. The comparison with core for 16,600 pairs of random shapes and 1,600 random syncs is of the first round, and was not repeated.
 
 Against the reference server of the contract, on core's SPARQL store:
 
-- Of the 127 results cases that are marked for it 126 fit. `results.writes/delete-shapeless` is refused before it is sent, as a data server does not list `shapelessDelete`.
+- Of the 163 results cases that are marked for it 159 fit. `results.writes/delete-shapeless` and the three of `results.shared-nodes` are refused before they are sent, as a data server lists neither `shapelessDelete` nor `sharedNodes`.
 - `sync_shape_graphs()` wrote the packages of core and of the example and the graph of the app, and a second sync skipped all three. `sync_shape_graphs_routed()` found nothing to do after it.
 - `sync_shape()` was refused, as it must be (`keepIncoming`).
 
@@ -257,18 +266,28 @@ With `--store memory` the server has no queries of whole graphs, so a sync of sh
 
 ### Beyond core
 
-Core's builder refuses these or crashes on them. Its `fromJSON` reads the JSON of each and writes the same bytes again; 20 examples are in `tests/test_beyond_core.py`.
+Core's builder refuses these. Its `fromJSON` reads the JSON of each and writes the same bytes again; the examples are in `tests/test_beyond_core.py`, beside twelve that core 1.11 writes too, with the same bytes.
 
-- Arithmetic and other number methods on `.size()`, and `.size()` in another computed value.
-- A property or relation as an argument of `Expr.concat`, `Expr.first_defined` and `Expr.if_then`, and in `equals()` of a relation to one node.
-- A comparison compared with a boolean property; `.is_defined()` on an aggregate in `having()`.
-- A cast after a relation with several values: `p.friends.first_pet.as_(Dog)`.
+- Arithmetic and other methods of numbers on `.size()`.
+- `.is_defined()` on an aggregate in `having()`.
 - A filter on a literal property with several values: `p.nick_names.where(...)`.
 - `.size()` as the new value of a property in an update.
 
+### What breaks with contract 1.11
+
+- The server has to be upgraded before the programs that use it.
+- `.for_all([])` of a read is nobody, and sends nothing. It was everyone.
+- A named sub-select or filtered relation answers under its name, not under the label of the relation.
+- A subclass can no longer forbid a required property, require a forbidden one, or have a `max_count` below the `min_count` of a shape above it.
+- A computed value without a result keeps the old value in an update. It cleared it.
+- The state of a transaction is `"unknown"` too after a write without a clear answer in a store without transactions. A 501 is a refusal.
+
 ### Open points
+
+- In core, `equals` on several values of an extension is the plain comparison, on one value the function of the extension. This library does the same.
+- A data server does not list `sharedNodes`, and no extension, so those queries cannot run there yet.
 
 - `load_stores()` warns when a dataset in the file has `ontologyGraph` or `shapeGraph`.
 - After a sync through a data server, shapes that an older sync left in the default graph stay, and `sync_shape_graphs()` ends with an error that names the first. They have to be removed on the server. Core has the same.
-- The ten cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
+- The 22 cases `catalogs.decode/*` need a reader of query JSON, which this library does not have.
 - `src/linked/data/core.ttl` is a copy of core's file. Nothing tells when core's changes. Two programs with different copies that share a store each write the graph of `@_linked/core` again.

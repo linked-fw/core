@@ -193,7 +193,8 @@ class Colleague(Person, package="acme.office", target_class=staff("Colleague")):
 ```
 
 A property that is declared again keeps its counts, type and path, but not its `pattern`, lengths,
-ranges and `in_`: repeat those.
+ranges and `in_`: repeat those. What no node could meet is an error: to forbid what a shape above
+requires, to require what one forbids, or a `max_count` below the `min_count` of one.
 
 `__linked_package__` in a module, or in the `__init__.py` of its package, says the package that the
 IRIs of the shapes have. Without it that is the top-level Python package. A script started by its
@@ -330,11 +331,68 @@ Member.select().where(lambda p: p.knows.every(lambda k: k.name.one_of(["Moa", "J
 Member.select().where(lambda p: p.knows.none(lambda k: k.hobby.is_defined()))
 ```
 
-A function uses its own parameter only: no query can compare a member with the outer node, so `p`
-inside `lambda k: ...` is an error.
+Without a function, `some()` is that there is one, and `none()` that there is none, also after a filter:
 
-A property that is a `bool` can be a part of a condition as it is: `p.active & (p.name == "Moa")`. Alone,
-or as the last part, it needs `p.active.equals(True)`.
+```python
+Member.select().where(lambda p: p.pets.none())
+Member.select().where(lambda p: p.knows.where(lambda k: k.hobby.equals("Chess")).some())
+Member.select().where(lambda p: p.knows.where(lambda k: k.age.gt(60)).pets.some())
+```
+
+A property that is a `bool` is a condition as it is: `p.active`, or `p.active & (p.name == "Moa")`. A
+member without a value is not active.
+
+### The nodes around
+
+A function can use the parameters of the functions it is in. So a member is compared with the node it
+belongs to:
+
+```python
+Member.select().where(lambda p: p.knows.some(lambda k: k.hobby.equals(p.hobby)))
+Member.select().where(lambda p: p.knows.some(lambda k: k.best_friend.equals(p)))
+Member.select(lambda p: p.knows.where(lambda k: k.age.gt(p.age)).name)
+Member.select(lambda p: p.knows.select(lambda k: {"friend": k.name, "of": p.name}))
+```
+
+As a field only a single value of a node around can be read, such as `p.name`. A node that was kept from
+another query, or from a function that has ended, is an error.
+
+### Nodes that no relation reaches
+
+`match()` is all nodes of a shape that a condition holds for. It is used in the function of another query,
+and then does what a relation does:
+
+```python
+Member.select(
+    lambda p: {
+        "name": p.name,
+        "trainers": Trainer.match(lambda t: t.hobby.equals(p.hobby)).select(lambda t: t.name),
+        "of_age": Trainer.match(lambda t: t.age.equals(p.age)).size(),
+    }
+)
+Member.select().where(lambda p: Trainer.match(lambda t: t.knows.equals(p)).none())
+Member.select(lambda p: [p.name, Trainer.match()])  # without a function every trainer
+```
+
+### Paths that end at the same node
+
+Paths with one name must end at a common node or value. `shared_as()` gives the name; `shared_with()`
+takes that of another path:
+
+```python
+Member.select(lambda p: [p.name, p.knows.hobby.shared_as("hobby"), p.hobby.shared_as("hobby")])
+
+
+def common_pets(p: type[Member]) -> list[object]:
+    pet = p.pets.shared_as("pet")
+    return [pet.select(lambda t: t.name), p.best_friend.pets.shared_with(pet)]
+
+
+Member.select(common_pets)
+```
+
+It goes only to a store that lists `"sharedNodes"` in `supports`, which that of a data server does not
+do yet. Such a query cannot be counted.
 
 ### Missing values in a condition
 
@@ -524,6 +582,9 @@ Member.select(card.add(lambda p: p.age))
 Member.select(lambda p: [p.hobby, p.best_friend.preload_for(card)])
 ```
 
+`FieldSet.merge([card, other])` has every field of both once. Two that select from one relation become one
+selection with the fields of both; when their pages differ, that is an error.
+
 ### Create
 
 Values are checked against the shape when the query runs, before anything is sent. A
@@ -549,6 +610,9 @@ Member.upsert(name="Semmy").for_(semmy)
 ```
 
 An update is told once which nodes to write to: `for_()`, `for_all()` or `where()`.
+
+A computed value that has no result, such as `p.age.plus(1)` of a member without an age, keeps the value
+that was there.
 
 A `date` stays that day whatever the time zone of the computer. A `datetime` needs a time zone. Give several
 values as a list: a `set` has no fixed order and is refused.
@@ -611,6 +675,76 @@ query.to_json()
 }
 ```
 
+## Values of other datatypes
+
+`TypedLiteral(text, datatype)` is a literal of any datatype. A property that is annotated with it states
+the datatype, and is read as one:
+
+```python
+from linked import TypedLiteral
+
+cards = create_name_space("https://club.example.org/ont/cards/")
+
+
+class Card(Shape, package="club", target_class=cards("Card")):
+    code: One[TypedLiteral] = literal_property(path=cards("code"), datatype=cards("Code"))
+
+
+Card.create(code=TypedLiteral("A-1", cards("Code")))
+Card.select(lambda c: c.code).where(lambda c: c.code.equals(TypedLiteral("A-1", cards("Code"))))
+```
+
+**An extension** gives a datatype a class of its own, and queries the functions of a store. The class of
+the values names two others: what a property is in a query with one value, and with several.
+
+```python
+from linked import QueryExtension, ValueType
+from linked.expressions import Condition, LiteralExpr, LiteralSet, NumExpr
+
+geo = create_name_space("https://club.example.org/ont/geo/")
+
+
+class AreaExpr(LiteralExpr):
+    def size_in_km2(self) -> NumExpr:
+        return NumExpr(geometry.call("size", self))
+
+    def overlaps(self, other: "Area | AreaExpr") -> Condition:
+        return Condition(geometry.call("overlaps", self, other))
+
+
+class AreaSet(LiteralSet[AreaExpr]):
+    def union(self) -> AreaExpr:
+        return AreaExpr(geometry.call("union", self))
+
+
+class Area(ValueType[AreaExpr, AreaSet], datatype=geo("Area")):
+    """`Area("0,0 4,3")`"""
+
+
+geometry = QueryExtension(
+    "geometry",
+    functions={"size": geo("size"), "overlaps": geo("overlaps")},
+    aggregates={"union": geo("union")},
+    values=[Area],
+)
+
+
+class Field(Shape, package="club", target_class=club("Field")):
+    name: One[str] = literal_property(path=club("name"), required=True)
+    area: One[Area] = literal_property(path=club("area"), required=True)
+    parts: Many[Area] = literal_property(path=club("part"), max_count=20)
+
+
+Field.select(lambda f: {"name": f.name, "km2": f.area.size_in_km2()}).where(
+    lambda f: f.area.overlaps(Area("0,0 4,3")).and_(f.parts.union().size_in_km2().gt(5))
+)
+Field.create(name="North", area=Area("0,0 4,3"))
+```
+
+`Field(...).area` is an `Area`, and a type checker knows `f.area.overlaps`. A query that calls a function
+goes only to a store with `"geometry"` in its `supports`; the value alone goes to every store. A class can
+refuse a text with `check(cls, text)`; one that a store has all the same is read as a `TypedLiteral`.
+
 ## Running a query
 
 `query.exec()` runs it and gives its result. `await query` does the same without holding up the event
@@ -645,7 +779,8 @@ a query of it was not awaited at the end of the block.
 A result has the types of the shape: a `Decimal`, a `date`, a `Person` with what was read of it. One
 value that is not there is `None`, several are `[]`. Reading a property that was not asked for is an
 error, not `None`. Computed fields without a name are under their name in the answer: `person["knows"]`
-for `p.knows.size()`. An answer that does not fit is an `AnswerError` that names the field.
+for `p.knows.size()`. Named fields are under the name you gave, so one relation can be read twice:
+`{"old": p.knows.where(...), "young": p.knows.where(...)}`. An answer that does not fit is an `AnswerError` that names the field.
 
 A query that is made and never run does nothing. Used as if it was its result, it raises an error that
 says so; one that is only written down is found by mypy with

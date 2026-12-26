@@ -14,6 +14,7 @@ from demo import answer
 
 OUTPUT = """\
 Moa 1990-04-01 ['Semmy']
+know somebody of their own country: ['Moa']
 refused: Invoice.number must match /^INV-\\d{4}$/, got '42'
 refused: InvoiceLine.price must be above 0, got 0
 made INV-0042 for Moa
@@ -65,7 +66,7 @@ def test_the_example() -> None:
             BILLING_TOKEN="t0ken",
         )
     assert output == OUTPUT
-    assert shapes_sent(people) == ["Person"]
+    assert shapes_sent(people) == ["Person"] * 2
     assert shapes_sent(billing) == ["Invoice"] * 5
     assert tokens(people) == {None}
     assert tokens(billing) == {"Bearer t0ken"}

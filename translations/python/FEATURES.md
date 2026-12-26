@@ -34,6 +34,8 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `select.class-relation` | done | `lambda a: a.topics.as_(Topic).name` | `corpus/select.py` |
 | `select.all` | done | `Person.select_all()`, `p.friends.select_all()` | `corpus/select.py` |
 | `select.inline-filter` | done | `p.friends.where(lambda f: f.name.equals("Moa")).hobby` | `corpus/select.py` |
+| `select.match` | done | `Article.match(lambda a: a.author.equals(p)).select(lambda a: a.title)` | `corpus/around.py` |
+| `select.shared-nodes` | done | `p.friends.hobby.shared_as("hobby")`, `.shared_with(other)` | `corpus/values.py` |
 | `select.size` | done | `Person.select(lambda p: p.friends.size())` | `corpus/select.py` |
 | `select.nested-paging` | done | `p.friends.select(lambda f: f.name).order_by(lambda f: f.name).limit(3)` | `corpus/select.py` |
 | `select.cast` | done | `p.pets.as_(Dog).guard_dog_level` | `corpus/select.py` |
@@ -54,6 +56,10 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `where.one-of` | done | `.one_of([...])`, `.not_one_of([...])` | `corpus/where.py` |
 | `where.logic` | done | `.and_()`, `.or_()`, `.not_()`; `&`, `\|`, `~` | `corpus/where.py` |
 | `where.quantifiers` | done | `p.friends.some(lambda f: f.name.equals("Moa"))`, `.every(...)`, `.none(...)` | `corpus/where.py` |
+| `where.quantifier-bare` | done | `p.friends.some()`, `.none()`; `p.friends.where(...).friends.some(...)` | `corpus/around.py` |
+| `where.outer` | done | `p.friends.some(lambda f: f.name.equals(p.name))` | `corpus/around.py` |
+| `where.node-path` | done | `p.best_friend.equals(p.first_pet)`, `p.best_friend.equals(p)` | `corpus/around.py` |
+| `where.match` | done | `Article.match(lambda a: a.author.equals(p)).some()` | `corpus/around.py` |
 | `where.quantifier-nesting` | done | `p.friends.some(lambda f: f.friends.none(lambda g: g.name.equals("Moa")))` | `corpus/where.py` |
 | `where.quantifier-logic` | done | `p.name.equals("Moa").and_(p.friends.some(...))`, in either order | `corpus/where.py` |
 | `where.cast` | done | `p.pets.as_(Dog).some(lambda d: d.guard_dog_level.gt(2))` | `corpus/where.py` |
@@ -76,6 +82,7 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `values.numbers` | done | `int`, `float`, `Decimal` | `corpus/mutations.py` |
 | `values.strings` | done | `str` | `corpus/mutations.py` |
 | `values.dates` | done | aware `datetime`, `date`; `xsd.time` as text | `corpus/mutations.py` |
+| `values.typed-literals` | done | `TypedLiteral("A-1", field.code)`; `One[TypedLiteral]` | `corpus/values.py` |
 | `values.booleans` | done | `bool`; `p.is_real_person.equals(True)` | `corpus/mutations.py` |
 | `create` | done | `Person.create(name="Moa", id=...)`, `.with_id(...)` | `corpus/mutations.py` |
 | `create.nested` | done | `Person.create(friends=[Person(name="Jinx"), node])` | `corpus/mutations.py` |
@@ -99,6 +106,8 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `fieldset` | done | `FieldSet.for_(Person, lambda p: [p.name, p.friends.name])` | `corpus/fields.py` |
 | `fieldset.all` | done | `FieldSet.all(Person, depth=2)` | `corpus/fields.py` |
 | `fieldset.compose` | done | `.add()`, `.remove()`, `.pick()`, `.set()`, `FieldSet.merge([...])` | `corpus/fields.py` |
+| `extensions.calls` | done | `b.during.overlaps(Span("1..5"))`, `b.breaks.hull()`; the classes are the package's own | `corpus/values.py` |
+| `extensions.register` | done | `QueryExtension("span", functions={...}, aggregates={...}, values=[Span])` | `corpus/values.py` |
 | `fixtures.queries` | done | core's test queries | `corpus/core_fixtures.py` |
 | `fixtures.counts` | done | core's test counts | `corpus/other.py` |
 | `fixtures.asks` | done | core's test asks | `corpus/other.py` |
@@ -142,6 +151,9 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | `results.labels` | done | `Row`, a dict, for named fields; `person["knows"]` for a computed field without a name | `test_results.py` |
 | `results.nested` | done | `person.knows[0].name` | `test_results.py` |
 | `results.conditions` | done | the store decides; the README says what a missing value does | `test_results.py` |
+| `results.outer` | done | the store decides | `test_results.py` |
+| `results.match` | done | `list[Article]` under the name of the field, or `person["match(Article)"]` | `test_results.py` |
+| `results.shared-nodes` | done | as without the names | `test_results.py` |
 | `results.rows` | done | `list[Person]`; `Person \| None` for `.for_(node)` and `.one()` | `test_results.py` |
 | `results.grouped` | done | `[{"hobby": "Go", "n": 2}]` | `test_results.py` |
 | `results.min-max` | done | the type of the property: a `date`, a `Decimal` | `test_results.py` |
@@ -170,12 +182,12 @@ that cannot even be written here are listed, with the reason, as `not_expressibl
 | --- | --- | --- | --- |
 | `routing.shapes` | done | `LinkedStorage.set_default_dataset()`, `.set_dataset_for_shapes(store, [Person])` | `test_routing.py` |
 | `routing.shapeless` | done | the default dataset | `test_routing.py` |
-| `routing.features` | done | `supports` of a `Dataset` | `test_routing.py` |
+| `routing.features` | done | `supports` of a `Dataset`, also for extensions and `sharedNodes` | `test_routing.py` |
 | `routing.ask` | done | `Person.exists(node)` | `test_routing.py` |
 | `routing.count` | done | `Person.select().count()` | `test_routing.py` |
 | `routing.triples` | done | `TriplesBuilder.for_node(node).exec()` | `test_routing.py` |
 | `routing.graphs` | done | `DraftGraph.create(...).exec()` | `test_routing.py` |
-| `routing.transactions` | done | `with LinkedStorage.transaction() as tx:`, `LinkedStorage.begin()`; a rollback where nothing can be undone gives `"failed"`; a query that is not valid ends the transaction | `test_routing.py` |
+| `routing.transactions` | done | `with LinkedStorage.transaction() as tx:`, `LinkedStorage.begin()`; a rollback where nothing can be undone gives `"failed"`, or `"unknown"` after a write without a clear answer; a query that is not valid ends the transaction | `test_routing.py` |
 
 ## Stores from a file
 
