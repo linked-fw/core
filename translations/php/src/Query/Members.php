@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Exception\QueryException;
+use Linked\Extension\QueryExtensions;
+use Linked\Meta\LiteralType;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
 use Linked\Meta\ShapeReader;
@@ -28,10 +30,12 @@ final class Members
     public static function proxy(PropertyShape $property, Path $path): Selectable
     {
         $path = $path->to($property);
+        $extension = $property->list === null && !$property->isRelation() ? QueryExtensions::datatype($property->datatype) : null;
 
         return match (true) {
             $property->list !== null => new ListValue($path),
             $property->isRelation() => $path->isMany() ? new Many($path, $property->valueNodeShape()) : new One($path, $property->valueNodeShape()),
+            $extension !== null => $path->isMany() ? new $extension->set($path, LiteralType::Typed) : new $extension->expression($path),
             $path->isMany() => new LiteralSet($path, $property->literalType),
             default => LiteralExpression::typed($property->literalType, $path),
         };

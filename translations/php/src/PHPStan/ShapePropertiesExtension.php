@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\PHPStan;
 
+use Linked\Extension\QueryExtensions;
 use Linked\Meta\LiteralType;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
@@ -23,9 +24,11 @@ use Linked\Query\Many;
 use Linked\Query\NumberExpression;
 use Linked\Query\One;
 use Linked\Query\StringExpression;
+use Linked\Query\TypedExpression;
 use Linked\Result\Row;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\TypedLiteral;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\PropertiesClassReflectionExtension;
 use PHPStan\Reflection\PropertyReflection;
@@ -115,11 +118,14 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
 
             return new GenericObjectType($class, [new ObjectType($property->valueShape ?? Shape::class)]);
         }
-        $expression = new ObjectType(self::expression($property->literalType));
+        $extension = $isContext ? null : QueryExtensions::datatype($property->datatype);
+        $expression = new ObjectType($extension->expression ?? self::expression($property->literalType));
 
         return match (true) {
             !$isMany => $expression,
             $isContext => new ObjectType(ContextLiterals::class),
+            $extension !== null && $extension->set !== LiteralSet::class => new ObjectType($extension->set),
+            $extension !== null => new GenericObjectType(LiteralSet::class, [new ObjectType($extension->value), new ObjectType(TypedExpression::class)]),
             default => new GenericObjectType(LiteralSet::class, [self::value($property->literalType), $expression]),
         };
     }
@@ -153,7 +159,7 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
             Xsd::integer, Xsd::long => new IntegerType(),
             Xsd::decimal, Xsd::float, Xsd::double => new FloatType(),
             Xsd::date, Xsd::dateTime => new ObjectType(\DateTimeImmutable::class),
-            default => self::value($property->literalType),
+            default => $property->literalType === LiteralType::Typed ? new ObjectType(QueryExtensions::datatype($property->datatype)->value ?? TypedLiteral::class) : self::value($property->literalType),
         };
     }
 
@@ -165,6 +171,7 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
             LiteralType::Number => NumberExpression::class,
             LiteralType::Boolean => BooleanExpression::class,
             LiteralType::Date => DateExpression::class,
+            LiteralType::Typed => TypedExpression::class,
             LiteralType::Any => AnyExpression::class,
         };
     }
@@ -176,6 +183,7 @@ final class ShapePropertiesExtension implements PropertiesClassReflectionExtensi
             LiteralType::Number => new UnionType([new IntegerType(), new FloatType()]),
             LiteralType::Boolean => new BooleanType(),
             LiteralType::Date => new ObjectType(\DateTimeInterface::class),
+            LiteralType::Typed => new ObjectType(TypedLiteral::class),
             LiteralType::Any => new MixedType(),
         };
     }

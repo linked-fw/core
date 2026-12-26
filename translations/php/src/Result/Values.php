@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Linked\Result;
 
 use Linked\Exception\ResultException;
+use Linked\Extension\QueryExtensions;
 use Linked\Node;
 use Linked\Prefix;
 use Linked\Text\Printable;
+use Linked\TypedLiteral;
 
 /**
  * Reads single values of an answer, and trusts none of them.
@@ -25,6 +27,18 @@ final class Values
         $id = \is_array($value) ? $value['id'] ?? null : null;
 
         return \is_string($id) && $id !== '' ? new Node($id) : throw self::misfit($value, 'a node with an IRI', $field);
+    }
+
+    /** `{"@value": "…", "@type": "…"}`, or `{"lexical": "…", "datatype": "…"}`, which is what a data server writes; null of another value. */
+    public static function typed(mixed $value): ?TypedLiteral
+    {
+        if (!\is_array($value) || \count($value) !== 2) {
+            return null;
+        }
+        $text = $value['@value'] ?? $value['lexical'] ?? null;
+        $datatype = $value['@type'] ?? $value['datatype'] ?? null;
+
+        return \is_string($text) && \is_string($datatype) && $datatype !== '' ? QueryExtensions::value($text, $datatype) : null;
     }
 
     /** `{"__dt": "2020-01-02T03:04:05.000Z"}`, as a server writes it, or the text alone. Without a zone it is in UTC. */

@@ -11,6 +11,8 @@ use Linked\Model\Value;
 /** @extends LiteralExpression<\DateTimeInterface> */
 final class DateExpression extends LiteralExpression
 {
+    /** @use KeepsType<\DateTimeInterface> */
+    use KeepsType;
     /** @use ComparesOrder<\DateTimeInterface> */
     use ComparesOrder;
     use DateMethods;

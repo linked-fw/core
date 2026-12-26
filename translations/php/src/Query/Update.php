@@ -11,6 +11,7 @@ use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Condition as ModelCondition;
 use Linked\Model\Conditions;
+use Linked\Model\Extensions;
 use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Node;
@@ -123,10 +124,10 @@ class Update extends Query
         return $dataset->updateQuery($this);
     }
 
-    /** @return list<QueryFeature> */
+    /** @return list<QueryFeature|string> */
     protected function needs(): array
     {
-        return QueryFeature::ofAggregates(Conditions::aggregates($this->where));
+        return [...QueryFeature::ofAggregates(Conditions::aggregates($this->where)), ...Extensions::calledIn($this->data, $this->where)];
     }
 
     /** @internal */

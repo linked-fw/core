@@ -14,6 +14,8 @@ use Linked\NodeReference;
  */
 final class AnyExpression extends LiteralExpression
 {
+    /** @use KeepsType<scalar|\DateTimeInterface|NodeReference> */
+    use KeepsType;
     /** @use ComparesOrder<scalar|\DateTimeInterface|\BackedEnum> */
     use ComparesOrder;
     use BooleanMethods;

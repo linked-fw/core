@@ -327,7 +327,7 @@ final class Select extends Query
         }
     }
 
-    /** @return list<QueryFeature> */
+    /** @return list<QueryFeature|string> */
     protected function needs(): array
     {
         return SelectEncoder::features($this->query);

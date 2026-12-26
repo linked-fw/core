@@ -15,18 +15,19 @@ use Linked\Model\Scope;
 use Linked\Model\Value;
 use Linked\NodeReference;
 use Linked\Ontology\Xsd;
+use Linked\TypedLiteral;
 
 /**
  * One literal in a query: a property, or something computed.
  *
- * @template TValue of string|int|float|bool|\DateTimeInterface|NodeReference
+ * @template TValue of string|int|float|bool|\DateTimeInterface|TypedLiteral|NodeReference
  */
 abstract class LiteralExpression implements Operand, Selectable
 {
     use ExplainsMistakes;
     use SharesNodes;
 
-    /** @use ComparesTerms<TValue|\BackedEnum|Operand> */
+    /** @use ComparesTerms<TValue|TypedLiteral|\BackedEnum|Operand> */
     use ComparesTerms;
 
     /**
@@ -42,7 +43,7 @@ abstract class LiteralExpression implements Operand, Selectable
     /**
      * @internal
      *
-     * @return StringExpression|NumberExpression|BooleanExpression|DateExpression|AnyExpression
+     * @return StringExpression|NumberExpression|BooleanExpression|DateExpression|TypedExpression|AnyExpression
      */
     public static function typed(LiteralType $type, Value $value, bool $isComputed = false): self
     {
@@ -51,24 +52,15 @@ abstract class LiteralExpression implements Operand, Selectable
             LiteralType::Number => new NumberExpression($value, $isComputed),
             LiteralType::Boolean => new BooleanExpression($value, $isComputed),
             LiteralType::Date => new DateExpression($value, $isComputed),
+            LiteralType::Typed => new TypedExpression($value, $isComputed),
             LiteralType::Any => new AnyExpression($value, $isComputed),
         };
     }
 
-    /** @param TValue|\BackedEnum|Operand $value */
-    public function notEquals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
+    /** @param TValue|TypedLiteral|\BackedEnum|Operand $value */
+    public function notEquals(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
         return new BooleanExpression($this->operation('!=', 'notEquals', $value));
-    }
-
-    /**
-     * This value, or the given one where there is none.
-     *
-     * @param TValue|\BackedEnum|Operand $value
-     */
-    public function defaultTo(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): static
-    {
-        return $this->replacedBy($this->operation('COALESCE', 'defaultTo', $value));
     }
 
     /** The language tag. */
@@ -114,37 +106,22 @@ abstract class LiteralExpression implements Operand, Selectable
         return new StringExpression($this->operation('SHA512', 'sha512'));
     }
 
-    /** The least value, over all results. */
-    public function min(): static
-    {
-        return $this->replacedBy($this->operation('min', 'min'));
-    }
-
-    /** The greatest value, over all results. */
-    public function max(): static
-    {
-        return $this->replacedBy($this->operation('max', 'max'));
-    }
-
-    /**
-     * The value only where it meets a condition; for what is selected or sorted by.
-     *
-     * @param \Closure(static): Condition $condition
-     */
-    public function where(\Closure $condition): static
+    /** @param \Closure(Value): mixed $member what the closure is given */
+    protected function filtered(\Closure $condition, \Closure $member): static
     {
         $method = $this->method('where');
-        if (!$this->value instanceof Path || $this->value->segments === []) {
+        $path = $this->value;
+        if (!$path instanceof Path || $path->segments === []) {
             throw new QueryException(\sprintf('%s: only a property can be filtered.', $method));
         }
-        if ($this->value->filter !== null) {
+        if ($path->filter !== null) {
             throw new QueryException(\sprintf('%s: a path can be filtered once.', $method));
         }
 
         $scope = new Scope();
-        $met = Callbacks::condition($condition, $this->replacedBy(new Path(scope: $scope)), $method);
+        $met = Callbacks::condition($condition, $member(new Path(scope: $scope)), $method);
 
-        return $this->replacedBy($this->value->filtered($this->value->last()?->datatype === Xsd::date->value ? Days::filter($met) : $met, $scope));
+        return $this->replacedBy($path->filtered($path->last()?->datatype === Xsd::date->value ? Days::filter($met) : $met, $scope));
     }
 
     /** @internal */
@@ -206,7 +183,7 @@ abstract class LiteralExpression implements Operand, Selectable
     }
 
     /** Another value of the same type. */
-    private function replacedBy(Value $value): static
+    protected function replacedBy(Value $value): static
     {
         $next = clone $this;
         $next->value = $value;

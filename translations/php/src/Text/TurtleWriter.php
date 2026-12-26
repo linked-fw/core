@@ -13,6 +13,7 @@ use Linked\Model\Literal;
 use Linked\Model\NodeData;
 use Linked\Model\NodeId;
 use Linked\Node;
+use Linked\TypedLiteral;
 
 /**
  * Writes nodes as Turtle in one fixed form: subjects, predicates and objects sorted, one statement on a line.
@@ -191,10 +192,13 @@ final class TurtleWriter
         return $rest === null ? null : [$this->object($first[0][1], $first[0][0]), ...$rest];
     }
 
-    private function literal(string|int|float|bool|\DateTimeInterface $value, ?string $datatype): string
+    private function literal(string|int|float|bool|\DateTimeInterface|TypedLiteral $value, ?string $datatype): string
     {
         if (\is_string($value)) {
             return '"' . strtr(self::utf8($value, 'A string'), self::ESCAPES) . '"';
+        }
+        if ($value instanceof TypedLiteral) {
+            return \sprintf('"%s"^^%s', strtr(self::utf8($value->value, 'A literal'), self::ESCAPES), $this->iri($value->datatype));
         }
         [$text, $type] = match (true) {
             \is_bool($value) => [$value ? 'true' : 'false', self::XSD . 'boolean'],

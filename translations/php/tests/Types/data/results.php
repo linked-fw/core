@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Linked\Tests\Fixtures\Declared;
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\FieldNotes\Booking;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
 
@@ -41,4 +42,9 @@ foreach (Declared::selectAll()->exec() as $row) {
     assertType('int|null', $row->integer);
     assertType('float|null', $row->double);
     assertType('Linked\Tests\Fixtures\Colour|null', $row->colour);
+}
+foreach (Booking::selectAll()->exec() as $booking) {
+    assertType('Linked\TypedLiteral|null', $booking->code);
+    assertType('Linked\Tests\Fixtures\FieldNotes\Span|null', $booking->during);
+    assertType('list<Linked\Tests\Fixtures\FieldNotes\Span>', $booking->breaks);
 }

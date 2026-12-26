@@ -9,6 +9,7 @@ use Linked\Model\Operation;
 use Linked\Model\Path;
 use Linked\Model\Value;
 use Linked\NodeReference;
+use Linked\TypedLiteral;
 
 /** Values that do not start from a property. */
 final class Expr
@@ -25,13 +26,13 @@ final class Expr
         return new NumberExpression(new Operation('count', [new Path()]));
     }
 
-    public static function concat(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand ...$parts): StringExpression
+    public static function concat(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|NodeReference|Operand ...$parts): StringExpression
     {
         return new StringExpression(self::ofSeveral('CONCAT', 'Expr::concat()', array_values($parts)));
     }
 
     /** The first of the values that is there. */
-    public static function firstDefined(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand ...$values): AnyExpression
+    public static function firstDefined(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|NodeReference|Operand ...$values): AnyExpression
     {
         return new AnyExpression(self::ofSeveral('COALESCE', 'Expr::firstDefined()', array_values($values)));
     }
@@ -39,8 +40,8 @@ final class Expr
     /** One value where a condition holds, another where it does not. */
     public static function ifThen(
         BooleanExpression|QuantifierCondition $condition,
-        string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand $then,
-        string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand $else,
+        string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|NodeReference|Operand $then,
+        string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|NodeReference|Operand $else,
     ): AnyExpression {
         Values::refuseNoCondition($condition, 'Expr::ifThen()', isPart: true);
 

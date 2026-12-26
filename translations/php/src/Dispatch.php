@@ -24,11 +24,11 @@ final class Dispatch
     public static function check(Dataset $dataset, Query $query): void
     {
         $supported = $dataset->supports();
-        $missing = array_filter($query->features(), static fn(QueryFeature $feature) => !\in_array($feature, $supported, true));
+        $missing = array_filter($query->features(), static fn(QueryFeature|string $feature) => !\in_array($feature, $supported, true));
         if ($missing !== []) {
             throw new QueryException(\sprintf(
                 'This query needs %s, which %s does not say it supports. It was not sent: an answer without that would look real. Use a dataset that has it, or name it in supports() once this one does.',
-                implode(' and ', array_map(static fn(QueryFeature $feature) => "'$feature->value'", $missing)),
+                implode(' and ', array_map(static fn(string $name) => "'$name'", QueryFeature::names(array_values($missing)))),
                 self::nameOf($dataset),
             ));
         }

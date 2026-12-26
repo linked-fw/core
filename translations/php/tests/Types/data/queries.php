@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Linked\Query\Expr;
 use Linked\Query\QueryContext;
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\FieldNotes\Booking;
 use Linked\Tests\Fixtures\People\Dog;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
@@ -57,6 +58,17 @@ Article::select(function ($a) {
     assertType('Linked\Query\Many<Linked\Shape>', $a->topics);
 
     return $a->title;
+});
+
+// A literal with a datatype of its own, and one that an extension has a class for.
+Booking::select(function ($b) {
+    assertType('Linked\Query\TypedExpression', $b->code);
+    assertType('Linked\Query\TypedExpression', $b->code->min());
+    assertType('Linked\Tests\Fixtures\FieldNotes\SpanExpression', $b->during);
+    assertType('Linked\Query\NumberExpression', $b->during->measure());
+    assertType('Linked\Tests\Fixtures\FieldNotes\SpanSet', $b->breaks);
+
+    return $b->name;
 });
 
 Metric::select(function ($m) {

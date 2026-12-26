@@ -76,7 +76,7 @@ final class AskQuery extends Query
         return \is_bool($answer) ? $answer : throw new ResultException(\sprintf('A question is answered with true or false. The dataset answered %s.', get_debug_type($answer)));
     }
 
-    /** @return list<QueryFeature> */
+    /** @return list<QueryFeature|string> */
     protected function needs(): array
     {
         return SelectEncoder::features($this->query);

@@ -6,8 +6,10 @@ namespace Linked\Query;
 
 use Linked\Dataset;
 use Linked\Encoding\MutationEncoder;
+use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
+use Linked\Model\Extensions;
 use Linked\Model\NodeData;
 use Linked\Node;
 use Linked\NodeReference;
@@ -93,7 +95,14 @@ class Create extends Query
     /** @internal */
     protected function encode(): JsonObject
     {
-        return MutationEncoder::create($this->requireData(), $this->scope);
+        $data = $this->requireData();
+        $extensions = Extensions::calledIn($data);
+        if ($extensions !== []) {
+            // A create has no place to say so, and a store without the extension would not know.
+            throw new QueryException(\sprintf('A create cannot call the functions of a query extension, and this one calls "%s". Create the node, then update it.', implode('" and "', $extensions)));
+        }
+
+        return MutationEncoder::create($data, $this->scope);
     }
 
     /** @internal */

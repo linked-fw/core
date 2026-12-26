@@ -118,7 +118,7 @@ final class RoutingTest extends TestCase
             self::assertNull($error, $what . "\n" . $error);
             // A list of rows is never null, also of a context without a value.
             $expected = isset($step['sent'][0]['unset']) ? [] : $step['value'] ?? null;
-            if (!\array_key_exists('value', $step) && $step['do'] === 'send' && str_starts_with($step['query'] ?? '', 'delete/')) {
+            if (!\array_key_exists('value', $step) && $step['do'] === 'send' && preg_match('~^delete/|/delete$~', $step['query'] ?? '') === 1) {
                 // Core gives nothing for a delete that names no nodes; here it is what the dataset said.
                 self::assertSame(['deleted' => [], 'count' => 0], $value, $what);
             } else {

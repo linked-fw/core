@@ -9,6 +9,8 @@ use Linked\Meta\LiteralType;
 /** @extends LiteralExpression<int|float> */
 final class NumberExpression extends LiteralExpression
 {
+    /** @use KeepsType<int|float> */
+    use KeepsType;
     /** @use ComparesOrder<int|float|\BackedEnum> */
     use ComparesOrder;
     use NumberMethods;

@@ -8,6 +8,7 @@ use Linked\Exception\ResultException;
 use Linked\Json\JsonWriter;
 use Linked\NodeReference;
 use Linked\Shape;
+use Linked\TypedLiteral;
 
 /**
  * One node of an answer, with the fields that were selected: `$row->name`, `$row->bestFriend->name`.
@@ -94,6 +95,7 @@ final readonly class Row implements NodeReference, \JsonSerializable
             $value = match (true) {
                 $value instanceof \DateTimeInterface => JsonWriter::date($value),
                 $value instanceof NodeReference => ['id' => $value->iri()],
+                $value instanceof TypedLiteral => $value->jsonSerialize(),
                 default => $value,
             };
         });

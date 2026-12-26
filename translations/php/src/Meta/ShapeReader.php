@@ -182,7 +182,12 @@ final class ShapeReader
         }
         $type = $inherited === null ? TypeFacts::of($property, $given, $where) : TypeFacts::repeated($property);
         $list = $given->list ? $given->kind : null;
+        $isArray = $property->getType() instanceof \ReflectionNamedType && $property->getType()->getName() === 'array';
         $datatype = self::iriOf($given->datatype) ?? ($given->shape === null && $given->class === null ? $type->datatype : null);
+        $literalType = LiteralType::ofDatatype($datatype);
+        if ($type->literalType === LiteralType::Typed && ($literalType !== null || $type->datatype !== null && $type->datatype !== $datatype)) {
+            throw new ShapeException(\sprintf('%s has the type %s, and its datatype <%s> has another one.', $where, $property->getType(), $datatype));
+        }
         // What the attribute alone says holds where no parent says it better.
         $isLiteral = $datatype !== null || $type->literalType !== null || $inherited === null && $given->kind === ValueKind::Literals;
         $valueShape = $given->shape ?? ($isLiteral ? null : $type->shape);
@@ -240,7 +245,7 @@ final class ShapeReader
             $given->displayHidden,
             $given->deactivated ?? $inherited?->deactivated,
             $given->sortBy === null ? null : PropertyPath::from($given->sortBy),
-            LiteralType::ofDatatype($datatype) ?? $type->literalType ?? $inherited->literalType ?? LiteralType::Any,
+            $literalType ?? $type->literalType ?? $inherited->literalType ?? ($isArray && LiteralType::isOfItsOwn($datatype) ? LiteralType::Typed : LiteralType::Any),
             $type->enum,
         );
         Overrides::check($shape, $parent, $where);

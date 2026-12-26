@@ -18,6 +18,7 @@ use Linked\Model\Value;
 use Linked\Node;
 use Linked\Ontology\Xsd;
 use Linked\Text\JavaScriptPattern;
+use Linked\TypedLiteral;
 
 /**
  * Checks the data of a mutation against its shape.
@@ -135,8 +136,12 @@ final class Validator
         };
     }
 
-    private static function literalProblem(PropertyShape $property, string|int|float|bool|\DateTimeInterface $value): ?string
+    private static function literalProblem(PropertyShape $property, string|int|float|bool|\DateTimeInterface|TypedLiteral $value): ?string
     {
+        if ($value instanceof TypedLiteral && $property->datatype !== null && $property->datatype !== $value->datatype) {
+            return \sprintf('has values of the datatype <%s>, and was given one of <%s>.', $property->datatype, $value->datatype);
+        }
+
         return self::datatypeProblem($property->datatype, $value) ?? match (true) {
             // The PHP type says so, also where the shape gives no datatype, or one of its own.
             !$property->literalType->has($value) => \sprintf('takes %s, not %s.', $property->literalType->describe(), self::show($value)),
@@ -146,7 +151,7 @@ final class Validator
         };
     }
 
-    private static function datatypeProblem(?string $datatype, string|int|float|bool|\DateTimeInterface $value): ?string
+    private static function datatypeProblem(?string $datatype, string|int|float|bool|\DateTimeInterface|TypedLiteral $value): ?string
     {
         $isNumber = \is_int($value) || \is_float($value) && is_finite($value);
         $expected = match (Xsd::tryFrom($datatype ?? '')) {
@@ -221,9 +226,10 @@ final class Validator
         };
     }
 
-    private static function show(string|int|float|bool|\DateTimeInterface $value): string
+    private static function show(string|int|float|bool|\DateTimeInterface|TypedLiteral $value): string
     {
         return match (true) {
+            $value instanceof TypedLiteral => \sprintf('"%s" of <%s>', $value->value, $value->datatype),
             \is_string($value) => '"' . $value . '"',
             $value instanceof \DateTimeInterface => 'a date',
             \is_float($value) && is_finite($value) => JsonWriter::write($value),

@@ -15,7 +15,7 @@ use Linked\QueryFeature;
 /** A dataset that is asked what the contract says it is asked. */
 class RoutedStore implements Dataset, \Stringable
 {
-    /** @param list<QueryFeature> $supports */
+    /** @param list<QueryFeature|string> $supports */
     final public function __construct(
         public readonly string $name,
         private readonly array $supports,
@@ -35,13 +35,13 @@ class RoutedStore implements Dataset, \Stringable
         };
 
         if ($dataRoot !== null) {
-            $store = new RoutedStoreWithRoot($name, array_map(QueryFeature::from(...), $supports), $exchanges);
+            $store = new RoutedStoreWithRoot($name, array_map(static fn(string $feature) => QueryFeature::tryFrom($feature) ?? $feature, $supports), $exchanges);
             $store->root = $dataRoot;
 
             return $store;
         }
 
-        return new $class($name, array_map(QueryFeature::from(...), $supports), $exchanges);
+        return new $class($name, array_map(static fn(string $feature) => QueryFeature::tryFrom($feature) ?? $feature, $supports), $exchanges);
     }
 
     public function supports(): array

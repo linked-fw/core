@@ -7,11 +7,12 @@ namespace Linked\Query;
 use Linked\Exception\QueryException;
 use Linked\Model\Operation;
 use Linked\NodeReference;
+use Linked\TypedLiteral;
 
 /** @internal */
 trait StringMethods
 {
-    public function concat(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand ...$others): StringExpression
+    public function concat(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|NodeReference|Operand ...$others): StringExpression
     {
         return new StringExpression($this->operation('CONCAT', 'concat', ...$others));
     }

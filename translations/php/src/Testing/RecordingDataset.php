@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Testing;
 
+use Linked\Extension\QueryExtensions;
 use Linked\GraphDataset;
 use Linked\Json\JsonReader;
 use Linked\Query\Create;
@@ -36,7 +37,7 @@ final class RecordingDataset implements GraphDataset, TransactionDataset
 
     public function supports(): array
     {
-        return QueryFeature::cases();
+        return [...QueryFeature::cases(), ...array_keys(QueryExtensions::all())];
     }
 
     public function readQuery(Query $query): mixed

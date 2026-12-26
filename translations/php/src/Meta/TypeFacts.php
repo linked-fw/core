@@ -6,10 +6,12 @@ namespace Linked\Meta;
 
 use Linked\Attribute\PropertyOptions;
 use Linked\Exception\ShapeException;
+use Linked\Extension\QueryExtensions;
 use Linked\Node;
 use Linked\Ontology\Term;
 use Linked\Ontology\Xsd;
 use Linked\Shape;
+use Linked\TypedLiteral;
 
 /**
  * What the PHP type of a property says about its values.
@@ -46,7 +48,10 @@ final readonly class TypeFacts
             default => $type->getName(),
         }) : null;
         if ($facts === null && $type instanceof \ReflectionNamedType) {
-            throw new ShapeException(\sprintf('%s has the type %s, which says nothing of a value in RDF. Use a scalar, DateTimeInterface, a backed enum, a shape class, Node, `array` or `mixed`.', $where, $type));
+            throw new ShapeException(\sprintf('%s has the type %s, which says nothing of a value in RDF. Use a scalar, DateTimeInterface, TypedLiteral, a backed enum, a shape class, Node, `array` or `mixed`.', $where, $type));
+        }
+        if ($facts?->literalType === LiteralType::Typed && $facts->datatype === null && $given->datatype === null) {
+            throw new ShapeException(\sprintf('%s has the type %s, so it has to name its datatype: `datatype: \'https://…\'`.', $where, $type));
         }
         $isNode = $facts !== null && $facts->literalType === null;
         if ($isNode && $given->kind === ValueKind::Literals || $facts?->literalType !== null && $given->kind === ValueKind::Nodes) {
@@ -88,6 +93,9 @@ final readonly class TypeFacts
     {
         if (is_a($name, \DateTimeInterface::class, true)) {
             return self::literal(Xsd::dateTime, LiteralType::Date);
+        }
+        if (is_a($name, TypedLiteral::class, true)) {
+            return new self(datatype: QueryExtensions::datatypeOf($name)?->datatype, literalType: LiteralType::Typed);
         }
         if ($name === Shape::class || $name === Node::class) {
             return new self(nodeKind: NodeKind::Iri);

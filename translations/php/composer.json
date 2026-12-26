@@ -38,7 +38,7 @@
             "Bookshop\\": "examples/bookshop/src/",
             "Linked\\Tests\\": "tests/"
         },
-        "files": ["tests/Corpus/functions.php"]
+        "files": ["tests/Corpus/functions.php", "tests/Fixtures/extension.php"]
     },
     "scripts": {
         "test": "phpunit",

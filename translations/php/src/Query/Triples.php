@@ -202,7 +202,7 @@ final class Triples extends Query
         return \count($found) === ($this->isAboutTerms() ? \count($this->listed()) : $this->limit);
     }
 
-    /** @return list<QueryFeature> */
+    /** @return list<QueryFeature|string> */
     protected function needs(): array
     {
         return [

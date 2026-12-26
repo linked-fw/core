@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Linked\Model;
 
+use Linked\Extension\QueryExtensions;
+
 /** Operations on conditions as data. */
 final class Conditions
 {
@@ -54,13 +56,11 @@ final class Conditions
     }
 
     /**
-     * The aggregates of the given names that a condition uses, quantifiers included.
-     *
-     * @param list<string> $names
+     * The aggregates that a condition uses, those of extensions and in quantifiers included.
      *
      * @return array<string, true>
      */
-    public static function aggregates(?Condition $condition, array $names = ['min', 'max', 'count']): array
+    public static function aggregates(?Condition $condition): array
     {
         // With a loop, not a callback for each level: conditions can be nested thousands deep.
         $found = [];
@@ -68,10 +68,10 @@ final class Conditions
         while ($open !== []) {
             $next = array_pop($open);
             if ($next instanceof Operation) {
-                $found += \in_array($next->name, $names, true) ? [$next->name => true] : [];
+                $found += self::isAggregate($next) ? [$next->name => true] : [];
                 array_push($open, ...$next->arguments);
             } elseif ($next instanceof Count) {
-                $found += \in_array('count', $names, true) ? ['count' => true] : [];
+                $found += ['count' => true];
             } elseif ($next instanceof Quantifier) {
                 $open[] = $next->condition;
             } elseif ($next instanceof Chain) {
@@ -80,5 +80,10 @@ final class Conditions
         }
 
         return $found;
+    }
+
+    public static function isAggregate(Operation $operation): bool
+    {
+        return \in_array($operation->name, ['min', 'max', 'count'], true) || QueryExtensions::hasAggregate($operation->name);
     }
 }

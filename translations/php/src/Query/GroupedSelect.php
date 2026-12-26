@@ -29,8 +29,6 @@ final class GroupedSelect extends Query
 {
     use ReadsNodes;
 
-    private const AGGREGATES = ['count', 'min', 'max'];
-
     /**
      * @internal
      *
@@ -120,7 +118,7 @@ final class GroupedSelect extends Query
         }
     }
 
-    /** @return list<QueryFeature> */
+    /** @return list<QueryFeature|string> */
     protected function needs(): array
     {
         return SelectEncoder::features($this->query);
@@ -207,7 +205,7 @@ final class GroupedSelect extends Query
         if ($value instanceof Path) {
             return true;
         }
-        if (!$value instanceof Operation || \in_array($value->name, self::AGGREGATES, true)) {
+        if (!$value instanceof Operation || Conditions::isAggregate($value)) {
             return false;
         }
         foreach ($value->arguments as $argument) {

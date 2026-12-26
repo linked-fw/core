@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Exception\QueryException;
+use Linked\Extension\QueryExtensions;
 use Linked\Meta\LiteralType;
 use Linked\Meta\PropertyShape;
 use Linked\Model\Count;
@@ -15,20 +16,22 @@ use Linked\Model\PathField;
 use Linked\Model\Value;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\TypedLiteral;
 
 /**
- * The literals of a property with many values, or of many nodes.
+ * The literals of a property with many values, or of many nodes. An extension has a class below this one for the aggregates
+ * of its datatype; see {@see call()}.
  *
- * @template TValue of string|int|float|bool|\DateTimeInterface|Node
+ * @template TValue of string|int|float|bool|\DateTimeInterface|TypedLiteral|Node
  * @template TMember of LiteralExpression<TValue>
  */
-final class LiteralSet implements Operand, Selectable
+class LiteralSet implements Operand, Selectable
 {
     use ExplainsMistakes;
     use SharesNodes;
 
     /** @internal */
-    public function __construct(
+    final public function __construct(
         private Path $path,
         private readonly LiteralType $type,
     ) {}
@@ -36,9 +39,9 @@ final class LiteralSet implements Operand, Selectable
     /**
      * Whether one of them is the given value.
      *
-     * @param TValue|\BackedEnum|Operand $value
+     * @param TValue|TypedLiteral|\BackedEnum|Operand $value
      */
-    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
+    public function equals(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
         $method = $this->method('equals');
         Values::refuseOtherKind($this->type, $value, $method);
@@ -79,6 +82,27 @@ final class LiteralSet implements Operand, Selectable
     public function __get(string $name): never
     {
         throw new QueryException(\sprintf('%s have no property "%s": they are literals.', ucfirst($this->describe()), $name));
+    }
+
+    /**
+     * An aggregate of a query extension over these values.
+     *
+     * @template T of LiteralExpression
+     *
+     * @param class-string<T> $result       what it gives
+     * @param string          $aggregate    its name with that of the extension, like `geo.union`
+     * @param mixed           ...$arguments values, and other expressions
+     *
+     * @return T
+     */
+    final protected function call(string $result, string $aggregate, mixed ...$arguments): LiteralExpression
+    {
+        $method = $this->method(substr((string) strrchr('.' . $aggregate, '.'), 1));
+        if (QueryExtensions::has($aggregate) && !QueryExtensions::hasAggregate($aggregate)) {
+            throw new QueryException(\sprintf('%s would give a value for each of many. Only an aggregate can be called on them all.', $method));
+        }
+
+        return new $result(TypedExpression::called($aggregate, $method, $this->path, $arguments));
     }
 
     /** @return TMember */

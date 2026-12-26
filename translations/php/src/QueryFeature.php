@@ -36,4 +36,18 @@ enum QueryFeature: string
     {
         return array_values(array_filter([self::Min, self::Max], static fn(self $feature) => isset($aggregates[$feature->value])));
     }
+
+    /**
+     * As the wire and messages have them.
+     *
+     * @internal
+     *
+     * @param list<self|string> $features
+     *
+     * @return list<string>
+     */
+    public static function names(array $features): array
+    {
+        return array_map(static fn(self|string $feature) => $feature instanceof self ? $feature->value : $feature, $features);
+    }
 }

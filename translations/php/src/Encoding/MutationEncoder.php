@@ -9,6 +9,7 @@ use Linked\Meta\NodeShape;
 use Linked\Model\Cleared;
 use Linked\Model\Condition;
 use Linked\Model\ContextId;
+use Linked\Model\Extensions;
 use Linked\Model\ListValue;
 use Linked\Model\NodeData;
 use Linked\Model\NodeId;
@@ -33,17 +34,17 @@ final class MutationEncoder
     /** @param 'update'|'upsert' $operation */
     public static function updateOne(string $operation, NodeData $data, NodeId|ContextId $target, Scope $scope): JsonObject
     {
-        return self::envelope($operation, $data->shape, ['mode' => 'for', 'data' => self::data($data, $scope), 'targetId' => SelectEncoder::subject($target)]);
+        return self::envelope($operation, $data->shape, ['mode' => 'for', 'data' => self::data($data, $scope), 'targetId' => SelectEncoder::subject($target)], Extensions::calledIn($data));
     }
 
     public static function updateWhere(NodeData $data, Condition $where, Scope $scope): JsonObject
     {
-        return self::envelope('update', $data->shape, ['mode' => 'where', 'data' => self::data($data, $scope), 'where' => ExpressionEncoder::condition($where, Scopes::of($data->shape, [$scope]))]);
+        return self::envelope('update', $data->shape, ['mode' => 'where', 'data' => self::data($data, $scope), 'where' => ExpressionEncoder::condition($where, Scopes::of($data->shape, [$scope]))], Extensions::calledIn($data, $where));
     }
 
     public static function updateAll(NodeData $data, Scope $scope): JsonObject
     {
-        return self::envelope('update', $data->shape, ['mode' => 'forAll', 'data' => self::data($data, $scope)]);
+        return self::envelope('update', $data->shape, ['mode' => 'forAll', 'data' => self::data($data, $scope)], Extensions::calledIn($data));
     }
 
     /** @param list<NodeId|ContextId> $ids */
@@ -59,7 +60,7 @@ final class MutationEncoder
 
     public static function deleteWhere(NodeShape $shape, Condition $where, Scope $scope): JsonObject
     {
-        return self::envelope('delete', $shape, ['mode' => 'where', 'where' => ExpressionEncoder::condition($where, Scopes::of($shape, [$scope]))]);
+        return self::envelope('delete', $shape, ['mode' => 'where', 'where' => ExpressionEncoder::condition($where, Scopes::of($shape, [$scope]))], Extensions::calledIn($where));
     }
 
     public static function deleteAll(NodeShape $shape): JsonObject
@@ -67,10 +68,19 @@ final class MutationEncoder
         return self::envelope('delete', $shape, ['mode' => 'all']);
     }
 
-    /** @param array<string, mixed> $rest */
-    private static function envelope(string $operation, ?NodeShape $shape, array $rest): JsonObject
+    /**
+     * @param array<string, mixed> $rest
+     * @param list<string>         $extensions those it calls
+     */
+    private static function envelope(string $operation, ?NodeShape $shape, array $rest, array $extensions = []): JsonObject
     {
-        return JsonObject::ofPresent(['v' => Wire::VERSION, 'op' => $operation, 'shape' => $shape?->id, ...$rest]);
+        return JsonObject::ofPresent([
+            'v' => Wire::VERSION,
+            'op' => $operation,
+            'requires' => $extensions === [] ? null : $extensions,
+            'shape' => $shape?->id,
+            ...$rest,
+        ]);
     }
 
     private static function data(NodeData $data, Scope $scope): JsonObject

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Tool;
 
+use Linked\Extension\QueryExtensions;
 use Linked\Meta\LiteralType;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
@@ -21,6 +22,7 @@ use Linked\Query\NodePath;
 use Linked\Query\One;
 use Linked\Shape;
 use Linked\Shapes;
+use Linked\TypedLiteral;
 
 /**
  * Writes a file that is never run, only read by an editor: it lists the properties of all shapes on the
@@ -61,6 +63,7 @@ final class IdeHelper
             $property->enum !== null => '\\' . $property->enum,
             $isNode => 'Row<\\' . ($property->list === null ? $property->valueNodeShape()->class : Shape::class) . '>',
             $property->list === ValueKind::Anything, $property->isRelation() && $property->list === null => 'mixed',
+            $property->literalType === LiteralType::Typed => '\\' . (QueryExtensions::datatype($property->datatype)->value ?? TypedLiteral::class),
             default => match (Xsd::tryFrom($property->datatype ?? '')) {
                 Xsd::integer, Xsd::long => 'int',
                 Xsd::decimal, Xsd::float, Xsd::double => 'float',
@@ -111,7 +114,8 @@ final class IdeHelper
     {
         return match (true) {
             $value instanceof NodePath, $value instanceof ContextNode, $value instanceof ContextNodes => self::shortName($value::class) . '<\\' . $value->toShape()?->class . '>',
-            $value instanceof LiteralSet => self::shortName($value::class) . '<mixed, ' . self::shortName($value->min()::class) . '>',
+            $value::class === LiteralSet::class => self::shortName($value::class) . '<mixed, ' . self::shortName($value->min()::class) . '>',
+            \dirname(str_replace('\\', '/', $value::class)) !== 'Linked/Query' => '\\' . $value::class,
             default => self::shortName($value::class),
         };
     }

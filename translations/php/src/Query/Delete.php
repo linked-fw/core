@@ -12,6 +12,7 @@ use Linked\Meta\NodeShape;
 use Linked\Model\Condition as ModelCondition;
 use Linked\Model\Conditions;
 use Linked\Model\ContextId;
+use Linked\Model\Extensions;
 use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Model\Scope;
@@ -153,10 +154,10 @@ class Delete extends Query
         return $dataset->deleteQuery($this);
     }
 
-    /** @return list<QueryFeature> */
+    /** @return list<QueryFeature|string> */
     protected function needs(): array
     {
-        return [...$this->shape->isRoot() ? [QueryFeature::ShapelessDelete] : [], ...QueryFeature::ofAggregates(Conditions::aggregates($this->where))];
+        return [...$this->shape->isRoot() ? [QueryFeature::ShapelessDelete] : [], ...QueryFeature::ofAggregates(Conditions::aggregates($this->where)), ...Extensions::calledIn($this->where)];
     }
 
     /** @internal */

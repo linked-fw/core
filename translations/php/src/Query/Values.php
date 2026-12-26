@@ -16,6 +16,7 @@ use Linked\Model\Value;
 use Linked\Node;
 use Linked\NodeReference;
 use Linked\Ontology\Xsd;
+use Linked\TypedLiteral;
 
 /**
  * Turns what a developer writes into values of the query model.
@@ -31,7 +32,7 @@ final class Values
             $value instanceof NodeReference => new NodeId($value->iri()),
             $value instanceof \BackedEnum => new Literal($value->value),
             \is_float($value) && !is_finite($value) => throw new QueryException(\sprintf('%s: %s is no number that can be written.', $method, var_export($value, true))),
-            \is_scalar($value), $value instanceof \DateTimeInterface => new Literal($value),
+            \is_scalar($value), $value instanceof \DateTimeInterface, $value instanceof TypedLiteral => new Literal($value),
             $value === null => throw new QueryException(\sprintf('%s does not take null. To ask whether there is a value, use isDefined() or isNotDefined().', $method)),
             $value instanceof QuantifierCondition => throw new QueryException(\sprintf(
                 '%s does not take a condition on related nodes (some, every, none). Such a one can only be joined to others, with and() and or(), or turned around with not().',
@@ -48,7 +49,7 @@ final class Values
      */
     public static function node(mixed $value, string $method, ?PropertyShape $property): Value
     {
-        if ($property?->mayLeadToLiterals() !== true && (\is_scalar($value) || $value instanceof \DateTimeInterface)) {
+        if ($property?->mayLeadToLiterals() !== true && (\is_scalar($value) || $value instanceof \DateTimeInterface || $value instanceof TypedLiteral)) {
             throw new QueryException(\sprintf(
                 '%s compares nodes, and %s is none. Write new Node(\'https://…\'), or Node::of(\'ex:name\') for a prefixed name.',
                 $method,
@@ -59,7 +60,10 @@ final class Values
         return self::of($value, $method);
     }
 
-    /** Refuses what no value of this kind can equal, or be ordered with: a store finds nothing then, and says nothing. */
+    /**
+     * Refuses what no value of this kind can equal, or be ordered with: a store finds nothing then, and says nothing. A
+     * literal with a datatype of its own may be of the kind: `"5"^^xsd:unsignedByte` is a number.
+     */
     public static function refuseOtherKind(LiteralType $type, mixed $value, string $method): void
     {
         $value = $value instanceof \BackedEnum && !$value instanceof NodeReference ? $value->value : $value;

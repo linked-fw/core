@@ -52,7 +52,7 @@ final class CountQuery extends Query
         return $dataset->readQuery($this);
     }
 
-    /** @return list<QueryFeature> */
+    /** @return list<QueryFeature|string> */
     protected function needs(): array
     {
         return SelectEncoder::features($this->query);

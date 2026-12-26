@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Result;
 
+use Linked\Extension\QueryExtensions;
 use Linked\Meta\LiteralType;
 use Linked\Meta\PropertyShape;
 use Linked\Meta\ValueKind;
@@ -124,6 +125,9 @@ final class Property
 
     private static function typed(PropertyShape $property, mixed $value, string $field): mixed
     {
+        if (\is_string($value) && $property->datatype !== null && ($property->literalType === LiteralType::Typed || $property->literalType === LiteralType::Any && LiteralType::isOfItsOwn($property->datatype))) {
+            return QueryExtensions::value($value, $property->datatype);
+        }
         $read = self::literal($property->literalType, $value, $field);
         if ($read instanceof \DateTimeImmutable) {
             return Days::utc($read, $property->datatype);
@@ -146,7 +150,8 @@ final class Property
             LiteralType::Number => \is_int($value) || \is_float($value) && is_finite($value) ? $value : throw Values::misfit($value, 'a number', $field),
             LiteralType::Boolean => \is_bool($value) ? $value : throw Values::misfit($value, 'true or false', $field),
             LiteralType::Date => Values::date($value, $field),
-            LiteralType::Any => match (true) {
+            LiteralType::Typed => Values::typed($value) ?? throw Values::misfit($value, 'a literal with its datatype', $field),
+            LiteralType::Any => Values::typed($value) ?? match (true) {
                 \is_scalar($value) && $value !== \INF && $value !== -\INF => $value,
                 \is_array($value) && isset($value['id']) => Values::node($value, $field),
                 default => Values::date($value, $field),

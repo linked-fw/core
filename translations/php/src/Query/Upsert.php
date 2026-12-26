@@ -9,8 +9,10 @@ use Linked\Encoding\MutationEncoder;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
+use Linked\Model\Extensions;
 use Linked\Model\NodeId;
 use Linked\NodeReference;
+use Linked\QueryFeature;
 use Linked\Result\Row;
 use Linked\Result\RowReader;
 use Linked\Shape;
@@ -74,6 +76,12 @@ final class Upsert extends Query
     public function sendTo(Dataset $dataset): mixed
     {
         return $dataset->updateQuery($this);
+    }
+
+    /** @return list<QueryFeature|string> */
+    protected function needs(): array
+    {
+        return Extensions::calledIn($this->data);
     }
 
     /** @internal */

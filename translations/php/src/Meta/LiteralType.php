@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Linked\Meta;
 
+use Linked\Ontology\Rdf;
 use Linked\Ontology\Xsd;
+use Linked\TypedLiteral;
 
 /** The kinds of literals that queries have methods for. */
 enum LiteralType: string
@@ -13,12 +15,15 @@ enum LiteralType: string
     case Number = 'number';
     case Boolean = 'boolean';
     case Date = 'date';
+    /** Of a datatype that PHP has no value for. */
+    case Typed = 'typed literal';
     case Any = 'literal';
 
     /** Whether a value is of this kind. */
-    public function has(string|int|float|bool|\DateTimeInterface $value): bool
+    public function has(string|int|float|bool|\DateTimeInterface|TypedLiteral $value): bool
     {
         return match ($this) {
+            self::Typed => $value instanceof TypedLiteral,
             self::String => \is_string($value),
             self::Number => \is_int($value) || \is_float($value),
             self::Boolean => \is_bool($value),
@@ -34,6 +39,7 @@ enum LiteralType: string
             self::Number => 'a number',
             self::Boolean => 'true or false',
             self::Date => 'a DateTimeInterface',
+            self::Typed => 'a TypedLiteral',
             self::Any => 'a literal',
         };
     }
@@ -48,5 +54,11 @@ enum LiteralType: string
             Xsd::date, Xsd::dateTime => self::Date,
             default => null,
         };
+    }
+
+    /** Whether PHP has no value for a datatype: it is neither of XSD nor of RDF. */
+    public static function isOfItsOwn(?string $datatype): bool
+    {
+        return $datatype !== null && !str_starts_with($datatype, Xsd::NS) && !str_starts_with($datatype, Rdf::NS);
     }
 }

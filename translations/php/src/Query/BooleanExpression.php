@@ -13,6 +13,8 @@ use Linked\Meta\LiteralType;
  */
 final class BooleanExpression extends LiteralExpression implements Condition
 {
+    /** @use KeepsType<bool> */
+    use KeepsType;
     use BooleanMethods;
 
     /** @internal */

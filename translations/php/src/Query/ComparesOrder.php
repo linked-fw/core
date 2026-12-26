@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Model\Operation;
+use Linked\TypedLiteral;
 
 /**
  * What values with an order have.
@@ -15,26 +16,26 @@ use Linked\Model\Operation;
  */
 trait ComparesOrder
 {
-    /** @param TValue|Operand $value */
-    public function gt(string|int|float|bool|\DateTimeInterface|\BackedEnum|Operand|null $value): BooleanExpression
+    /** @param TValue|TypedLiteral|Operand $value */
+    public function gt(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|Operand|null $value): BooleanExpression
     {
         return new BooleanExpression($this->operation('>', 'gt', $value));
     }
 
-    /** @param TValue|Operand $value */
-    public function gte(string|int|float|bool|\DateTimeInterface|\BackedEnum|Operand|null $value): BooleanExpression
+    /** @param TValue|TypedLiteral|Operand $value */
+    public function gte(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|Operand|null $value): BooleanExpression
     {
         return new BooleanExpression($this->operation('>=', 'gte', $value));
     }
 
-    /** @param TValue|Operand $value */
-    public function lt(string|int|float|bool|\DateTimeInterface|\BackedEnum|Operand|null $value): BooleanExpression
+    /** @param TValue|TypedLiteral|Operand $value */
+    public function lt(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|Operand|null $value): BooleanExpression
     {
         return new BooleanExpression($this->operation('<', 'lt', $value));
     }
 
-    /** @param TValue|Operand $value */
-    public function lte(string|int|float|bool|\DateTimeInterface|\BackedEnum|Operand|null $value): BooleanExpression
+    /** @param TValue|TypedLiteral|Operand $value */
+    public function lte(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|Operand|null $value): BooleanExpression
     {
         return new BooleanExpression($this->operation('<=', 'lte', $value));
     }

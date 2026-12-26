@@ -18,6 +18,7 @@ use Linked\Model\Path;
 use Linked\Model\Quantifier;
 use Linked\Model\Value;
 use Linked\Shape;
+use Linked\TypedLiteral;
 
 /**
  * Paths, values and conditions as JSON.
@@ -81,9 +82,13 @@ final class ExpressionEncoder
         return $result;
     }
 
-    public static function literal(string|int|float|bool|\DateTimeInterface $value): string|int|float|bool|JsonObject
+    public static function literal(string|int|float|bool|\DateTimeInterface|TypedLiteral $value): string|int|float|bool|JsonObject
     {
-        return $value instanceof \DateTimeInterface ? new JsonObject(['@date' => JsonWriter::date($value)]) : $value;
+        return match (true) {
+            $value instanceof \DateTimeInterface => new JsonObject(['@date' => JsonWriter::date($value)]),
+            $value instanceof TypedLiteral => new JsonObject(['@value' => $value->value, '@type' => $value->datatype]),
+            default => $value,
+        };
     }
 
     public static function condition(Condition $condition, Scopes $at): mixed

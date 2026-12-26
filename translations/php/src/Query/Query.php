@@ -96,7 +96,7 @@ abstract class Query implements \IteratorAggregate, \JsonSerializable
      *
      * @internal
      *
-     * @return list<QueryFeature>
+     * @return list<QueryFeature|string>
      */
     final public function features(): array
     {
@@ -126,7 +126,7 @@ abstract class Query implements \IteratorAggregate, \JsonSerializable
         }
     }
 
-    /** @return list<QueryFeature> */
+    /** @return list<QueryFeature|string> */
     protected function needs(): array
     {
         return [];

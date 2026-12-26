@@ -18,7 +18,7 @@ use Linked\Query\Upsert;
  */
 interface Dataset
 {
-    /** @return list<QueryFeature> what it can answer besides selects, counts and changes */
+    /** @return list<QueryFeature|string> what it can answer besides selects, counts and changes; the functions of a query extension by its name */
     public function supports(): array;
 
     /** A select, a count, a question or a read of triples. */

@@ -10,6 +10,7 @@ use Linked\Meta\NodeShape;
 use Linked\Model\Condition;
 use Linked\Model\Conditions;
 use Linked\Model\ContextId;
+use Linked\Model\Extensions;
 use Linked\Model\NodeId;
 use Linked\Model\Path;
 use Linked\Model\SelectQuery;
@@ -30,7 +31,7 @@ final class SelectEncoder
         $fields = [...($query->fields ?? []), ...$query->preloads];
         // The aggregates of `having` are left out; `features()` has them.
         $needs = self::needs($query, [...SelectionEncoder::aggregates($fields), ...Conditions::aggregates($query->where)]);
-        $operation = ['op' => 'select', 'requires' => array_column($needs, 'value')];
+        $operation = ['op' => 'select', 'requires' => QueryFeature::names($needs)];
         $isFirst = $needs !== [] && $needs !== [QueryFeature::GroupBy];
         $where = self::target($query);
         $at = self::start($query);
@@ -60,7 +61,7 @@ final class SelectEncoder
         ]);
     }
 
-    /** @return list<QueryFeature> what a dataset needs to support to answer it */
+    /** @return list<QueryFeature|string> what a dataset needs to support to answer it */
     public static function features(SelectQuery $query): array
     {
         return self::needs($query, [
@@ -83,14 +84,24 @@ final class SelectEncoder
      *
      * @param array<string, true> $aggregates
      *
-     * @return list<QueryFeature>
+     * @return list<QueryFeature|string>
      */
     private static function needs(SelectQuery $query, array $aggregates): array
     {
         $aggregates = QueryFeature::ofAggregates($aggregates);
-        $shared = SelectionEncoder::shareNodes([...($query->fields ?? []), ...$query->preloads]) ? [QueryFeature::SharedNodes] : [];
+        $fields = [...($query->fields ?? []), ...$query->preloads];
+        $extensions = Extensions::calledIn(...$fields, ...self::parts($query));
+        $shared = SelectionEncoder::shareNodes($fields) ? [QueryFeature::SharedNodes] : [];
 
-        return $query->groupBy === null ? [...$aggregates, ...$shared] : [...$shared, QueryFeature::GroupBy, ...$aggregates];
+        return $query->groupBy === null ? [...$aggregates, ...$extensions, ...$shared] : [...$shared, QueryFeature::GroupBy, ...$aggregates, ...$extensions];
+    }
+
+    /** @return list<Condition|Value|null> what is not selected, but may call an extension */
+    private static function parts(SelectQuery $query): array
+    {
+        $minus = array_map(static fn(mixed $entry) => $entry instanceof Condition ? [$entry] : (\is_array($entry) ? $entry : []), $query->minus);
+
+        return [$query->where, ...$query->orderBy ?? [], ...array_merge(...$minus)];
     }
 
     public static function count(SelectQuery $query): JsonObject
@@ -107,9 +118,11 @@ final class SelectEncoder
     private static function summary(string $operation, SelectQuery $query, ?string $shape): JsonObject
     {
         // Neither says which aggregates its `where` uses.
+        $extensions = Extensions::calledIn(...self::parts($query));
         return JsonObject::ofPresent([
             'v' => Wire::VERSION,
             'op' => $operation,
+            'requires' => $extensions === [] ? null : $extensions,
             'shape' => $shape,
             ...self::target($query),
         ]);

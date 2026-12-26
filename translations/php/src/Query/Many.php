@@ -16,6 +16,7 @@ use Linked\Model\Scope;
 use Linked\Node;
 use Linked\NodeReference;
 use Linked\Shape;
+use Linked\TypedLiteral;
 
 /**
  * The nodes that a relation with many values leads to.
@@ -73,7 +74,7 @@ final class Many extends NodePath
      *
      * @param NodeReference|ContextNode<covariant Shape>|NodePath<covariant Shape> $node
      */
-    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $node): QuantifierCondition
+    public function equals(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|NodeReference|Operand|null $node): QuantifierCondition
     {
         $method = $this->method('equals');
 

@@ -9,6 +9,7 @@ use Linked\Model\Count;
 use Linked\Model\Operation;
 use Linked\Model\Value;
 use Linked\NodeReference;
+use Linked\TypedLiteral;
 
 /** The literals of a property of a context that has many. */
 final class ContextLiterals implements Operand
@@ -19,7 +20,7 @@ final class ContextLiterals implements Operand
     public function __construct(private readonly ContextId $context) {}
 
     /** Whether one of them is the given value. */
-    public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
+    public function equals(string|int|float|bool|\DateTimeInterface|TypedLiteral|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
         return new BooleanExpression(new Operation('=', Days::together([$this->context, Values::of($value, 'equals() on ' . $this->describe())])));
     }
