@@ -7,294 +7,294 @@
       "title": "select name",
       "kind": "select",
       "ts": "Person.select((p) => p.name)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
     },
     {
       "id": "fixtures.queries/select-friends",
       "title": "select friends",
       "kind": "select",
       "ts": "Person.select((p) => p.friends)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends\"]}"
     },
     {
       "id": "fixtures.queries/select-birth-date",
       "title": "select birth date",
       "kind": "select",
       "ts": "Person.select((p) => p.birthDate)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"birthDate\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"birthDate\"]}"
     },
     {
       "id": "fixtures.queries/select-is-real-person",
       "title": "select is real person",
       "kind": "select",
       "ts": "Person.select((p) => p.isRealPerson)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"isRealPerson\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"isRealPerson\"]}"
     },
     {
       "id": "fixtures.queries/select-by-id",
       "title": "select by id",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
     },
     {
       "id": "fixtures.queries/select-by-id-reference",
       "title": "select by id reference",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
     },
     {
       "id": "fixtures.queries/select-non-existing",
       "title": "select non existing",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for({id: 'https://does.not/exist'})",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://does.not/exist\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://does.not/exist\",\"one\":true}"
     },
     {
       "id": "fixtures.queries/select-undefined-only",
       "title": "select undefined only",
       "kind": "select",
       "ts": "Person.select((p) => [p.hobby, p.bestFriend]).for(entity('p3'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\",\"bestFriend\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\",\"bestFriend\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}"
     },
     {
       "id": "fixtures.queries/select-friends-name",
       "title": "select friends name",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.name)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.name\"]}"
     },
     {
       "id": "fixtures.queries/select-nested-friends-name",
       "title": "select nested friends name",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.friends.name)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.friends.name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.friends.name\"]}"
     },
     {
       "id": "fixtures.queries/select-multiple-paths",
       "title": "select multiple paths",
       "kind": "select",
       "ts": "Person.select((p) => [p.name, p.friends, p.bestFriend.name])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends\",\"bestFriend.name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends\",\"bestFriend.name\"]}"
     },
     {
       "id": "fixtures.queries/select-best-friend-name",
       "title": "select best friend name",
       "kind": "select",
       "ts": "Person.select((p) => p.bestFriend.name)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.name\"]}"
     },
     {
       "id": "fixtures.queries/select-best-friend-only",
       "title": "select best friend only",
       "kind": "select",
       "ts": "Person.select((p) => p.bestFriend)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend\"]}"
     },
     {
       "id": "fixtures.queries/select-deep-nested",
       "title": "select deep nested",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.bestFriend.bestFriend.name)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.bestFriend.bestFriend.name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.bestFriend.bestFriend.name\"]}"
     },
     {
       "id": "fixtures.queries/where-friends-name-equals",
       "title": "where friends name equals",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.where((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
     },
     {
       "id": "fixtures.queries/where-friends-name-equals-chained",
       "title": "where friends name equals chained",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).name)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
     },
     {
       "id": "fixtures.queries/where-best-friend-equals",
       "title": "where best friend equals",
       "kind": "select",
       "ts": "Person.select().where((p) => p.bestFriend.equals(entity('p3')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}"
     },
     {
       "id": "fixtures.queries/where-hobby-equals",
       "title": "where hobby equals",
       "kind": "select",
       "ts": "Person.select((p) => p.hobby.where((h) => h.equals('Jogging')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"where\":{\"\":\"Jogging\"},\"whereIndex\":0}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"where\":{\"\":\"Jogging\"},\"whereIndex\":0}}]}"
     },
     {
       "id": "fixtures.queries/where-and",
       "title": "where and",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.where((f) => f.name.equals('Moa').and(f.hobby.equals('Jogging'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"name\":\"Moa\",\"hobby\":\"Jogging\"},\"whereIndex\":0}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"name\":\"Moa\",\"hobby\":\"Jogging\"},\"whereIndex\":0}}]}"
     },
     {
       "id": "fixtures.queries/where-or",
       "title": "where or",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.where((f) => f.name.equals('Jinx').or(f.hobby.equals('Jogging'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Jogging\"}]},\"whereIndex\":0}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Jogging\"}]},\"whereIndex\":0}}]}"
     },
     {
       "id": "fixtures.queries/select-all-properties",
       "title": "select all properties",
       "kind": "select",
       "ts": "Person.selectAll()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}"
     },
     {
       "id": "fixtures.queries/select-all",
       "title": "select all",
       "kind": "select",
       "ts": "Person.select()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\"}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\"}"
     },
     {
       "id": "fixtures.queries/select-where-name-semmy",
       "title": "select where name semmy",
       "kind": "select",
       "ts": "Person.select().where((p) => p.name.equals('Semmy'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
     },
     {
       "id": "fixtures.queries/where-and-or-and",
       "title": "where and or and",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.where((f) =>\n    f.name.equals('Jinx').or(f.hobby.equals('Jogging')).and(f.name.equals('Moa')),\n  ),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"and\":[{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Jogging\"}]},{\"name\":\"Moa\"}]},\"whereIndex\":0}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"and\":[{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Jogging\"}]},{\"name\":\"Moa\"}]},\"whereIndex\":0}}]}"
     },
     {
       "id": "fixtures.queries/where-and-or-and-nested",
       "title": "where and or and nested",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.where((f) =>\n    f.name.equals('Jinx').or(f.hobby.equals('Jogging').and(f.name.equals('Moa'))),\n  ),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Jogging\",\"name\":\"Moa\"}]},\"whereIndex\":0}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Jogging\",\"name\":\"Moa\"}]},\"whereIndex\":0}}]}"
     },
     {
       "id": "fixtures.queries/where-some-implicit",
       "title": "where some implicit",
       "kind": "select",
       "ts": "Person.select().where((p) => p.friends.name.equals('Moa'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"friends.name\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"friends.name\":\"Moa\"}}"
     },
     {
       "id": "fixtures.queries/where-some-explicit",
       "title": "where some explicit",
       "kind": "select",
       "ts": "Person.select().where((p) => p.friends.some((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}"
     },
     {
       "id": "fixtures.queries/where-every",
       "title": "where every",
       "kind": "select",
       "ts": "Person.select().where((p) =>\n  p.friends.every((f) => f.name.equals('Moa').or(f.name.equals('Jinx'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"friends.every\":{\"or\":[{\"name\":\"Moa\"},{\"name\":\"Jinx\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"friends.every\":{\"or\":[{\"name\":\"Moa\"},{\"name\":\"Jinx\"}]}}}"
     },
     {
       "id": "fixtures.queries/where-none",
       "title": "where none",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.none((f) => f.hobby.equals('Chess')),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\"}}}"
     },
     {
       "id": "fixtures.queries/where-some-not",
       "title": "where some not",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.some((f) => f.hobby.equals('Chess')).not(),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\"}}}"
     },
     {
       "id": "fixtures.queries/where-equals-not",
       "title": "where equals not",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.name.equals('Alice').not(),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Alice\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Alice\"}}}"
     },
     {
       "id": "fixtures.queries/where-none-and-equals",
       "title": "where none and equals",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.none((f) => f.hobby.equals('Chess')).and(p.name.equals('Bob')),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.none\":{\"hobby\":\"Chess\"}},{\"name\":\"Bob\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.none\":{\"hobby\":\"Chess\"}},{\"name\":\"Bob\"}]}}"
     },
     {
       "id": "fixtures.queries/where-neq",
       "title": "where neq",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where(((p: any) => p.name.neq('Alice')) as any)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"!=\":\"Alice\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"!=\":\"Alice\"}}}"
     },
     {
       "id": "fixtures.queries/where-hobby-one-of",
       "title": "where hobby one of",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.oneOf(['Chess', 'Go']))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"oneOf\":[\"Chess\",\"Go\"]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"oneOf\":[\"Chess\",\"Go\"]}}}"
     },
     {
       "id": "fixtures.queries/where-hobby-not-one-of",
       "title": "where hobby not one of",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.notOneOf(['Golf']))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"notOneOf\":[\"Golf\"]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":{\"notOneOf\":[\"Golf\"]}}}"
     },
     {
       "id": "fixtures.queries/where-best-friend-one-of",
       "title": "where best friend one of",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.bestFriend.oneOf([entity('p1'), entity('p2')]),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p1\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p1\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}"
     },
     {
       "id": "fixtures.queries/where-expr-default-to",
       "title": "where expr default to",
       "kind": "select",
       "ts": "Person.select().where(((p: any) => p.hobby.defaultTo('none').equals('none')) as any)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":[\"=\",[\"COALESCE\",{\"@path\":\"hobby\"},\"none\"],\"none\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":[\"=\",[\"COALESCE\",{\"@path\":\"hobby\"},\"none\"],\"none\"]}"
     },
     {
       "id": "fixtures.queries/where-expr-if-then",
       "title": "where expr if then",
       "kind": "select",
       "ts": "Person.select().where(((p: any) =>\n  Expr.ifThen(p.name.equals('Quinn'), 'quinn', p.hobby.str()).equals('quinn')) as any)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":[\"=\",[\"IF\",[\"=\",{\"@path\":\"name\"},\"Quinn\"],\"quinn\",[\"STR\",{\"@path\":\"hobby\"}]],\"quinn\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":[\"=\",[\"IF\",[\"=\",{\"@path\":\"name\"},\"Quinn\"],\"quinn\",[\"STR\",{\"@path\":\"hobby\"}]],\"quinn\"]}"
     },
     {
       "id": "fixtures.queries/where-expr-not",
       "title": "where expr not",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  Expr.not(p.name.equals('Alice').and((p as any).hobby.equals('Chess'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Alice\",\"hobby\":\"Chess\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Alice\",\"hobby\":\"Chess\"}}}"
     },
     {
       "id": "fixtures.queries/where-sequences",
       "title": "where sequences",
       "kind": "select",
       "ts": "Person.select().where((p) =>\n  p.friends\n    .some((f) => f.name.equals('Jinx'))\n    .and(p.name.equals('Semmy')),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
     },
     {
       "id": "fixtures.queries/outer-where",
       "title": "outer where",
       "kind": "select",
       "ts": "Person.select((p) => p.friends).where((p) => p.name.equals('Semmy'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends\"],\"where\":{\"name\":\"Semmy\"}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends\"],\"where\":{\"name\":\"Semmy\"}}"
     },
     {
       "id": "fixtures.queries/where-with-context",
       "title": "where with context",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.bestFriend.equals(getQueryContext('user')),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}}}",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}}}",
       "note": "Runs after `setQueryContext('user', entity('p3'), Person)`."
     },
     {
@@ -302,7 +302,7 @@
       "title": "where with context path",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => {\n  const userName = getQueryContext<Person>('user').name;\n  return p.friends.some((f) => f.name.equals(userName));\n})",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"name\"}}}}",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"name\"}}}}",
       "note": "Runs after `setQueryContext('user', entity('p3'), Person)`."
     },
     {
@@ -310,651 +310,651 @@
       "title": "count friends",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.size())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\"}}]}"
     },
     {
       "id": "fixtures.queries/count-nested-friends",
       "title": "count nested friends",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.friends.size())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.friends\":{\"aggregation\":\"count\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.friends\":{\"aggregation\":\"count\"}}]}"
     },
     {
       "id": "fixtures.queries/count-label",
       "title": "count label",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((f) => ({numFriends: f.friends.size()})),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"numFriends\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"numFriends\"}}]}]}"
     },
     {
       "id": "fixtures.queries/nested-object-property",
       "title": "nested object property",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.bestFriend)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.bestFriend\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.bestFriend\"]}"
     },
     {
       "id": "fixtures.queries/nested-object-property-single",
       "title": "nested object property single",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.bestFriend)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.bestFriend\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.bestFriend\"]}"
     },
     {
       "id": "fixtures.queries/sub-select-single-prop",
       "title": "sub select single prop",
       "kind": "select",
       "ts": "Person.select((p) => p.bestFriend.select((f) => ({name: f.name})))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}"
     },
     {
       "id": "fixtures.queries/sub-select-plural-custom",
       "title": "sub select plural custom",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((f) => ({name: f.name, hobby: f.hobby})),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
     },
     {
       "id": "fixtures.queries/double-nested-sub-select",
       "title": "double nested sub select",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((p2) =>\n    p2.bestFriend.select((p3) => ({name: p3.name})),\n  ),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}]}"
     },
     {
       "id": "fixtures.queries/sub-select-all-properties",
       "title": "sub select all properties",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.selectAll())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
     },
     {
       "id": "fixtures.queries/sub-select-all-properties-single",
       "title": "sub select all properties single",
       "kind": "select",
       "ts": "Person.select((p) => p.bestFriend.selectAll())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
     },
     {
       "id": "fixtures.queries/sub-select-all-primitives",
       "title": "sub select all primitives",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.bestFriend.select((f) => [f.name, f.birthDate, f.isRealPerson]),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"birthDate\",\"isRealPerson\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"birthDate\",\"isRealPerson\"]}]}"
     },
     {
       "id": "fixtures.queries/custom-result-equals-boolean",
       "title": "custom result equals boolean",
       "kind": "select",
       "ts": "Person.select((p) => ({isBestFriend: p.bestFriend.equals(entity('p3'))}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"=\",{\"@path\":\"bestFriend\"},{\"@id\":\"linked://tmp/entities/p3\"}],\"customKey\":\"isBestFriend\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"=\",{\"@path\":\"bestFriend\"},{\"@id\":\"linked://tmp/entities/p3\"}],\"customKey\":\"isBestFriend\"}]}"
     },
     {
       "id": "fixtures.queries/custom-result-num-friends",
       "title": "custom result num friends",
       "kind": "select",
       "ts": "Person.select((p) => ({numFriends: p.friends.size()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"numFriends\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"numFriends\"}}]}"
     },
     {
       "id": "fixtures.queries/count-equals",
       "title": "count equals",
       "kind": "select",
       "ts": "Person.select().where((p) => p.friends.size().equals(2))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":[\"=\",[\"count\",{\"@path\":\"friends\"}],2]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":[\"=\",[\"count\",{\"@path\":\"friends\"}],2]}"
     },
     {
       "id": "fixtures.queries/sub-select-array",
       "title": "sub select array",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => [f.name, f.hobby]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\"]}]}"
     },
     {
       "id": "fixtures.queries/select-shape-set-as",
       "title": "select shape set as",
       "kind": "select",
       "ts": "Person.select((p) => p.pets.as(Dog).guardDogLevel)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"pets.as(Dog).guardDogLevel\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"pets.as(Dog).guardDogLevel\"]}"
     },
     {
       "id": "fixtures.queries/select-non-existing-multiple",
       "title": "select non existing multiple",
       "kind": "select",
       "ts": "Person.select((p) => [p.bestFriend, p.friends])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend\",\"friends\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend\",\"friends\"]}"
     },
     {
       "id": "fixtures.queries/select-shape-as",
       "title": "select shape as",
       "kind": "select",
       "ts": "Person.select((p) => p.firstPet.as(Dog).guardDogLevel)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"firstPet.as(Dog).guardDogLevel\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"firstPet.as(Dog).guardDogLevel\"]}"
     },
     {
       "id": "fixtures.queries/select-one",
       "title": "select one",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.equals(entity('p1'))).one()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
     },
     {
       "id": "fixtures.queries/nested-queries2",
       "title": "nested queries2",
       "kind": "select",
       "ts": "Person.select((p) => [\n  p.friends.select((p2) => [\n    p2.firstPet,\n    p2.bestFriend.select((p3) => ({name: p3.name})),\n  ]),\n])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"firstPet\",{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"firstPet\",{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}]}"
     },
     {
       "id": "fixtures.queries/plural-filtered-nested-sub-select",
       "title": "plural filtered nested sub select",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.pluralTestProp\n    .where((pp) => pp.name.equals('Moa'))\n    .select((pp) => [\n      pp.name,\n      pp.friends.select((f) => [f.name, f.hobby]),\n    ]),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pluralTestProp\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0,\"fields\":[\"name\",{\"friends\":[\"name\",\"hobby\"]}]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pluralTestProp\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0,\"fields\":[\"name\",{\"friends\":[\"name\",\"hobby\"]}]}}]}"
     },
     {
       "id": "fixtures.queries/nested-filtered-sub-selects",
       "title": "nested filtered sub selects",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.pluralTestProp\n    .where((pp) => pp.name.equals('Moa'))\n    .select((pp) => [\n      pp.name,\n      pp.friends\n        .where((f) => f.name.equals('Jinx'))\n        .select((f) => [f.name, f.hobby]),\n    ]),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pluralTestProp\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0,\"fields\":[\"name\",{\"friends\":{\"where\":{\"name\":\"Jinx\"},\"whereIndex\":0,\"fields\":[\"name\",\"hobby\"]}}]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pluralTestProp\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0,\"fields\":[\"name\",{\"friends\":{\"where\":{\"name\":\"Jinx\"},\"whereIndex\":0,\"fields\":[\"name\",\"hobby\"]}}]}}]}"
     },
     {
       "id": "fixtures.queries/select-duplicate-paths",
       "title": "select duplicate paths",
       "kind": "select",
       "ts": "Person.select((p) => [\n  p.bestFriend.name,\n  p.bestFriend.hobby,\n  p.bestFriend.isRealPerson,\n])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.name\",\"bestFriend.hobby\",\"bestFriend.isRealPerson\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.name\",\"bestFriend.hobby\",\"bestFriend.isRealPerson\"]}"
     },
     {
       "id": "fixtures.queries/outer-where-limit",
       "title": "outer where limit",
       "kind": "select",
       "ts": "Person.select((p) => p.name)\n  .where((p) => p.name.equals('Semmy').or(p.name.equals('Moa')))\n  .limit(1)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"where\":{\"or\":[{\"name\":\"Semmy\"},{\"name\":\"Moa\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"where\":{\"or\":[{\"name\":\"Semmy\"},{\"name\":\"Moa\"}]}}"
     },
     {
       "id": "fixtures.queries/outer-where-different-props-or",
       "title": "outer where different props or",
       "kind": "select",
       "ts": "Person.select((p) => [p.name, p.hobby])\n  .where((p) => p.name.equals('Jinx').or(p.hobby.equals('Jogging')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\"],\"where\":{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Jogging\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\"],\"where\":{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Jogging\"}]}}"
     },
     {
       "id": "fixtures.queries/sort-by-asc",
       "title": "sort by asc",
       "kind": "select",
       "ts": "Person.select((p) => p.name).orderBy((p) => p.name)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"name\":\"ASC\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"name\":\"ASC\"}]}"
     },
     {
       "id": "fixtures.queries/sort-by-desc",
       "title": "sort by desc",
       "kind": "select",
       "ts": "Person.select((p) => p.name).orderBy((p) => p.name, 'DESC')",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"name\":\"DESC\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"name\":\"DESC\"}]}"
     },
     {
       "id": "fixtures.queries/update-simple",
       "title": "update simple",
       "kind": "update",
       "ts": "const updateSimple = {hobby: 'Chess'};\nPerson.update(updateSimple).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/create-simple",
       "title": "create simple",
       "kind": "create",
       "ts": "Person.create({name: 'Test Create', hobby: 'Chess'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}"
     },
     {
       "id": "fixtures.queries/create-with-friends",
       "title": "create with friends",
       "kind": "create",
       "ts": "Person.create({\n  name: 'Test Create',\n  friends: [entity('p2'), {name: 'New Friend'}],\n})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"friends\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"name\":\"New Friend\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"friends\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"name\":\"New Friend\"}]}}}"
     },
     {
       "id": "fixtures.queries/create-with-fixed-id",
       "title": "create with fixed id",
       "kind": "create",
       "ts": "Person.create({\n  __id: `${tmpEntityBase}fixed-id`,\n  name: 'Fixed',\n  bestFriend: entity('fixed-id-2'),\n} as any)",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"linked://tmp/entities/fixed-id\",\"name\":\"Fixed\",\"bestFriend\":{\"@id\":\"linked://tmp/entities/fixed-id-2\"}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"linked://tmp/entities/fixed-id\",\"name\":\"Fixed\",\"bestFriend\":{\"@id\":\"linked://tmp/entities/fixed-id-2\"}}}"
     },
     {
       "id": "fixtures.queries/delete-single",
       "title": "delete single",
       "kind": "delete",
       "ts": "Person.delete(entity('to-delete'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/to-delete\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/to-delete\"]}"
     },
     {
       "id": "fixtures.queries/delete-single-ref",
       "title": "delete single ref",
       "kind": "delete",
       "ts": "Person.delete(entity('to-delete'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/to-delete\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/to-delete\"]}"
     },
     {
       "id": "fixtures.queries/delete-multiple",
       "title": "delete multiple",
       "kind": "delete",
       "ts": "Person.delete([entity('to-delete-1'), entity('to-delete-2')])",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/to-delete-1\",\"linked://tmp/entities/to-delete-2\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/to-delete-1\",\"linked://tmp/entities/to-delete-2\"]}"
     },
     {
       "id": "fixtures.queries/delete-multiple-full",
       "title": "delete multiple full",
       "kind": "delete",
       "ts": "Person.delete([entity('to-delete-1'), entity('to-delete-2')])",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/to-delete-1\",\"linked://tmp/entities/to-delete-2\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/to-delete-1\",\"linked://tmp/entities/to-delete-2\"]}"
     },
     {
       "id": "fixtures.queries/update-overwrite-set",
       "title": "update overwrite set",
       "kind": "update",
       "ts": "const updateOverwriteSet = {friends: [entity('p2')]};\nPerson.update(updateOverwriteSet).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-unset-single-undefined",
       "title": "update unset single undefined",
       "kind": "update",
       "ts": "const updateUnsetSingleUndefined = {hobby: undefined};\nPerson.update(updateUnsetSingleUndefined).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-unset-single-null",
       "title": "update unset single null",
       "kind": "update",
       "ts": "const updateUnsetSingleNull = {hobby: null};\nPerson.update(updateUnsetSingleNull).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-overwrite-nested",
       "title": "update overwrite nested",
       "kind": "update",
       "ts": "const updateOverwriteNested = {\n  bestFriend: {name: 'Bestie'},\n};\nPerson.update(updateOverwriteNested).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"name\":\"Bestie\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"name\":\"Bestie\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-pass-id-references",
       "title": "update pass id references",
       "kind": "update",
       "ts": "const updatePassIdReferences = {\n  bestFriend: entity('p2'),\n};\nPerson.update(updatePassIdReferences).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p2\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p2\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-add-remove-multi",
       "title": "update add remove multi",
       "kind": "update",
       "ts": "const updateAddRemoveMulti = {\n  friends: {add: [entity('p2')], remove: [entity('p3')]},\n};\nPerson.update(updateAddRemoveMulti).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}],\"@remove\":[\"linked://tmp/entities/p3\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}],\"@remove\":[\"linked://tmp/entities/p3\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-remove-multi",
       "title": "update remove multi",
       "kind": "update",
       "ts": "const updateRemoveMulti = {\n  friends: {remove: [entity('p2')]},\n};\nPerson.update(updateRemoveMulti).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[\"linked://tmp/entities/p2\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[\"linked://tmp/entities/p2\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-add-remove-same",
       "title": "update add remove same",
       "kind": "update",
       "ts": "const updateAddRemoveSame = {\n  friends: {add: [entity('p2')], remove: [entity('p3')]},\n};\nPerson.update(updateAddRemoveSame).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}],\"@remove\":[\"linked://tmp/entities/p3\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}],\"@remove\":[\"linked://tmp/entities/p3\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-unset-multi-undefined",
       "title": "update unset multi undefined",
       "kind": "update",
       "ts": "const updateUnsetMultiUndefined = {friends: undefined};\nPerson.update(updateUnsetMultiUndefined).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-nested-with-predefined-id",
       "title": "update nested with predefined id",
       "kind": "update",
       "ts": "const updateNestedWithPredefinedId = {\n  bestFriend: {id: `${tmpEntityBase}p3-best-friend`, name: 'Bestie'},\n};\nPerson.update(updateNestedWithPredefinedId).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"__id\":\"linked://tmp/entities/p3-best-friend\",\"name\":\"Bestie\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"__id\":\"linked://tmp/entities/p3-best-friend\",\"name\":\"Bestie\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-birth-date",
       "title": "update birth date",
       "kind": "update",
       "ts": "const updateBirthDate = {\n  birthDate: new Date('2020-01-01'),\n};\nPerson.update(updateBirthDate).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"birthDate\":{\"@date\":\"2020-01-01T00:00:00.000Z\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"birthDate\":{\"@date\":\"2020-01-01T00:00:00.000Z\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/preload-best-friend",
       "title": "preload best friend",
       "kind": "select",
       "ts": "const componentLike = {query: Person.select((p) => ({name: p.name}))};\nPerson.select((p) => p.bestFriend.preloadFor(componentLike))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}"
     },
     {
       "id": "fixtures.queries/preload-best-friend-with-field-set",
       "title": "preload best friend with field set",
       "kind": "select",
       "ts": "const componentFieldSet = FieldSet.for(Person.shape, ['name']);\nconst componentLikeWithFieldSet = {query: componentFieldSet, fields: componentFieldSet};\nPerson.select((p) => p.bestFriend.preloadFor(componentLikeWithFieldSet))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\"]}]}"
     },
     {
       "id": "fixtures.queries/query-builder-preload",
       "title": "query builder preload",
       "kind": "select",
       "ts": "const componentLike = {query: Person.select((p) => ({name: p.name}))};\nQueryBuilder.from(Person).select((p) => [p.name]).preload('bestFriend', componentLike)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}}]}]}"
     },
     {
       "id": "fixtures.queries/select-all-employee-properties",
       "title": "select all employee properties",
       "kind": "select",
       "ts": "Employee.selectAll()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[\"name\",\"bestFriend\",\"department\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[\"name\",\"bestFriend\",\"department\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}"
     },
     {
       "id": "fixtures.queries/triple-nested-sub-select",
       "title": "triple nested sub select",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((f) =>\n    f.bestFriend.select((bf) =>\n      bf.friends.select((ff) => ({name: ff.name, hobby: ff.hobby})),\n    ),\n  ),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"bestFriend\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"bestFriend\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}]}]}"
     },
     {
       "id": "fixtures.queries/double-nested-singular-plural",
       "title": "double nested singular plural",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.bestFriend.select((bf) =>\n    bf.friends.select((f) => ({name: f.name, hobby: f.hobby})),\n  ),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}]}"
     },
     {
       "id": "fixtures.queries/double-nested-plural-singular",
       "title": "double nested plural singular",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((f) =>\n    f.bestFriend.select((bf) => ({name: bf.name, isReal: bf.isRealPerson})),\n  ),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}},{\"isRealPerson\":{\"customKey\":\"isReal\"}}]}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}},{\"isRealPerson\":{\"customKey\":\"isReal\"}}]}]}]}"
     },
     {
       "id": "fixtures.queries/sub-select-array-of-paths",
       "title": "sub select array of paths",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((f) => [f.name, f.hobby, f.birthDate]),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\",\"birthDate\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\",\"birthDate\"]}]}"
     },
     {
       "id": "fixtures.queries/sub-select-singular-array-paths",
       "title": "sub select singular array paths",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.bestFriend.select((bf) => [bf.name, bf.hobby, bf.isRealPerson]),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\",\"isRealPerson\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\",\"isRealPerson\"]}]}"
     },
     {
       "id": "fixtures.queries/sub-select-with-count",
       "title": "sub select with count",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((f) => ({\n    name: f.name,\n    numFriends: f.friends.size(),\n  })),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"numFriends\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"numFriends\"}}]}]}"
     },
     {
       "id": "fixtures.queries/mixed-path-and-sub-select",
       "title": "mixed path and sub select",
       "kind": "select",
       "ts": "Person.select((p) => [\n  p.name,\n  p.friends.select((f) => ({name: f.name, hobby: f.hobby})),\n])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
     },
     {
       "id": "fixtures.queries/multiple-sub-selects-in-array",
       "title": "multiple sub selects in array",
       "kind": "select",
       "ts": "Person.select((p) => [\n  p.friends.select((f) => ({name: f.name})),\n  p.bestFriend.select((bf) => ({hobby: bf.hobby})),\n])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}}]},{\"bestFriend\":[{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}}]},{\"bestFriend\":[{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
     },
     {
       "id": "fixtures.queries/sub-select-with-one",
       "title": "sub select with one",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((f) => ({name: f.name, hobby: f.hobby})),\n)\n  .where((p) => p.equals(entity('p1')))\n  .one()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
     },
     {
       "id": "fixtures.queries/sub-select-all-plural",
       "title": "sub select all plural",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.selectAll())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
     },
     {
       "id": "fixtures.queries/sub-select-all-singular",
       "title": "sub select all singular",
       "kind": "select",
       "ts": "Person.select((p) => p.bestFriend.selectAll())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
     },
     {
       "id": "fixtures.queries/employee-sub-select",
       "title": "employee sub select",
       "kind": "select",
       "ts": "Employee.select((e) =>\n  e.bestFriend.select((bf) => ({name: bf.name, dept: bf.department})),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}},{\"department\":{\"customKey\":\"dept\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}},{\"department\":{\"customKey\":\"dept\"}}]}]}"
     },
     {
       "id": "fixtures.queries/minus-shape",
       "title": "minus shape",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus(Employee)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"}]}"
     },
     {
       "id": "fixtures.queries/minus-root-is-blank",
       "title": "minus root is blank",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.isBlank())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":[\"isBlank\",{\"@path\":\"\"}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":[\"isBlank\",{\"@path\":\"\"}]}]}"
     },
     {
       "id": "fixtures.queries/where-root-is-iri",
       "title": "where root is iri",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isIri())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isIRI\",{\"@path\":\"\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isIRI\",{\"@path\":\"\"}]}"
     },
     {
       "id": "fixtures.queries/minus-condition",
       "title": "minus condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"hobby\":\"Chess\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"hobby\":\"Chess\"}}]}"
     },
     {
       "id": "fixtures.queries/minus-chained",
       "title": "minus chained",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus(Employee).minus((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"where\":{\"hobby\":\"Chess\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"where\":{\"hobby\":\"Chess\"}}]}"
     },
     {
       "id": "fixtures.queries/minus-multi-property",
       "title": "minus multi property",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => [p.hobby, p.nickNames])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.nickNames\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.nickNames\"]]}]}"
     },
     {
       "id": "fixtures.queries/minus-nested-path",
       "title": "minus nested path",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => [p.bestFriend.name])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
     },
     {
       "id": "fixtures.queries/minus-mixed",
       "title": "minus mixed",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => [p.hobby, p.bestFriend.name])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
     },
     {
       "id": "fixtures.queries/minus-single-property",
       "title": "minus single property",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.hobby)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"]]}]}"
     },
     {
       "id": "fixtures.queries/delete-all",
       "title": "delete all",
       "kind": "delete",
       "ts": "Person.deleteAll()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}"
     },
     {
       "id": "fixtures.queries/delete-where",
       "title": "delete where",
       "kind": "delete",
       "ts": "Person.deleteWhere((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"hobby\":\"Chess\"}}"
     },
     {
       "id": "fixtures.queries/delete-all-builder",
       "title": "delete all builder",
       "kind": "delete",
       "ts": "DeleteBuilder.from(Person).all()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}"
     },
     {
       "id": "fixtures.queries/delete-where-builder",
       "title": "delete where builder",
       "kind": "delete",
       "ts": "DeleteBuilder.from(Person).where((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"hobby\":\"Chess\"}}"
     },
     {
       "id": "fixtures.queries/update-for-all",
       "title": "update for all",
       "kind": "update",
       "ts": "Person.update({hobby: 'Chess'}).forAll()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"forAll\",\"data\":{\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"forAll\",\"data\":{\"hobby\":\"Chess\"}}"
     },
     {
       "id": "fixtures.queries/update-where",
       "title": "update where",
       "kind": "update",
       "ts": "Person.update({hobby: 'Archived'}).where((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":{\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":{\"hobby\":\"Chess\"}}"
     },
     {
       "id": "fixtures.queries/expr-strlen",
       "title": "expr strlen",
       "kind": "select",
       "ts": "Person.select((p) => (p.name as any).strlen())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRLEN\",{\"@path\":\"name\"}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRLEN\",{\"@path\":\"name\"}]}]}"
     },
     {
       "id": "fixtures.queries/expr-custom-key",
       "title": "expr custom key",
       "kind": "select",
       "ts": "Person.select((p) => ({nameLen: (p.name as any).strlen()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"nameLen\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"nameLen\"}]}"
     },
     {
       "id": "fixtures.queries/expr-nested-path",
       "title": "expr nested path",
       "kind": "select",
       "ts": "Person.select((p) => (p.bestFriend.name as any).ucase())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}]}]}"
     },
     {
       "id": "fixtures.queries/expr-multiple",
       "title": "expr multiple",
       "kind": "select",
       "ts": "Person.select((p) => [\n  p.name,\n  (p.name as any).strlen(),\n])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"value\":[\"STRLEN\",{\"@path\":\"name\"}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"value\":[\"STRLEN\",{\"@path\":\"name\"}]}]}"
     },
     {
       "id": "fixtures.queries/update-expr-callback",
       "title": "update expr callback",
       "kind": "update",
       "ts": "Dog.update((p) => ({guardDogLevel: p.guardDogLevel.plus(1)})).for(entity('d1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Dog\",\"mode\":\"for\",\"data\":{\"guardDogLevel\":[\"+\",{\"@path\":\"guardDogLevel\"},1]},\"targetId\":\"linked://tmp/entities/d1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Dog\",\"mode\":\"for\",\"data\":{\"guardDogLevel\":[\"+\",{\"@path\":\"guardDogLevel\"},1]},\"targetId\":\"linked://tmp/entities/d1\"}"
     },
     {
       "id": "fixtures.queries/update-expr-now",
       "title": "update expr now",
       "kind": "update",
       "ts": "return Person.update({birthDate: Expr.now()}).for(entity('p1'));",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"birthDate\":[\"NOW\"]},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"birthDate\":[\"NOW\"]},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-expr-traversal",
       "title": "update expr traversal",
       "kind": "update",
       "ts": "Person.update((p) => ({hobby: p.bestFriend.name.ucase()})).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/update-expr-shared-traversal",
       "title": "update expr shared traversal",
       "kind": "update",
       "ts": "Person.update((p) => ({\n  name: p.bestFriend.name.ucase(),\n  hobby: p.bestFriend.hobby.lcase(),\n})).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}],\"hobby\":[\"LCASE\",{\"@path\":\"bestFriend.hobby\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}],\"hobby\":[\"LCASE\",{\"@path\":\"bestFriend.hobby\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "fixtures.queries/where-expr-strlen",
       "title": "where expr strlen",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where(((p: any) => p.name.strlen().gt(5)) as any)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],5]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],5]}"
     },
     {
       "id": "fixtures.queries/where-expr-arithmetic",
       "title": "where expr arithmetic",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where(((p: any) => p.name.strlen().plus(10).lt(100)) as any)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\"<\",[\"+\",[\"STRLEN\",{\"@path\":\"name\"}],10],100]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\"<\",[\"+\",[\"STRLEN\",{\"@path\":\"name\"}],10],100]}"
     },
     {
       "id": "fixtures.queries/where-expr-and-chain",
       "title": "where expr and chain",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where(((p: any) =>\n  p.name.strlen().gt(5).and(p.name.strlen().lt(20))\n) as any)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":{\"and\":[[\">\",[\"STRLEN\",{\"@path\":\"name\"}],5],[\"<\",[\"STRLEN\",{\"@path\":\"name\"}],20]]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":{\"and\":[[\">\",[\"STRLEN\",{\"@path\":\"name\"}],5],[\"<\",[\"STRLEN\",{\"@path\":\"name\"}],20]]}}"
     },
     {
       "id": "fixtures.queries/where-expr-mixed",
       "title": "where expr mixed",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where((p) =>\n  p.name.equals('Bob').and((p.name as any).strlen().gt(3)),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":{\"and\":[{\"name\":\"Bob\"},[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":{\"and\":[{\"name\":\"Bob\"},[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]]}}"
     },
     {
       "id": "fixtures.queries/where-expr-update-builder",
       "title": "where expr update builder",
       "kind": "update",
       "ts": "Person.update({hobby: 'Archived'}).where(((p: any) => p.name.strlen().gt(3)) as any)",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"data\":{\"hobby\":\"Archived\"},\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}"
     },
     {
       "id": "fixtures.queries/where-expr-delete-builder",
       "title": "where expr delete builder",
       "kind": "delete",
       "ts": "DeleteBuilder.from(Person).where(((p: any) => p.name.strlen().gt(3)) as any)",
-      "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}"
     },
     {
       "id": "fixtures.queries/where-expr-nested-path",
       "title": "where expr nested path",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where(((p: any) =>\n  p.bestFriend.name.strlen().gt(3)\n) as any)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"bestFriend.name\"}],3]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"bestFriend.name\"}],3]}"
     },
     {
       "id": "fixtures.queries/where-expr-with-projection",
       "title": "where expr with projection",
       "kind": "select",
       "ts": "Person.select((p) => ({\n  name: p.name,\n  nameLen: (p.name as any).strlen(),\n})).where(((p: any) => p.name.strlen().gt(2)) as any)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"nameLen\"}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],2]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"nameLen\"}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],2]}"
     }
   ]
 }

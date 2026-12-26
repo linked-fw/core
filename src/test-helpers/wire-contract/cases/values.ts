@@ -1,5 +1,6 @@
-import {feature, untyped, wire} from '../define';
-import {Article, entity, Metric, Person} from './common';
+import {TypedLiteral} from '../../../extensions/TypedLiteral';
+import {feature, refused, untyped, wire} from '../define';
+import {Article, Booking, CODE, entity, Metric, Person, Topic} from './common';
 
 export const valueFeatures = [
   feature('values.numbers', 'How numbers are written', [
@@ -41,6 +42,22 @@ export const valueFeatures = [
     untyped(wire('date-only-with-time', 'also when it holds a time of day: nothing is cut off', () => Metric.create({joinedOn: new Date('2024-12-31T14:30:00Z')}),
       'A property of JavaScript, whose `Date` is an instant. The store keeps the day in UTC, so a local midnight (`new Date(2024, 11, 31)`) east of Greenwich is stored as the day before.')),
     wire('time', 'an xsd:time value is a string', () => Article.update({embargo: '14:30:00.250Z'}).for(entity('a1'))),
+  ]),
+  feature('values.typed-literals', 'Literals of any other datatype', [
+    wire('equals', 'compared', () => Topic.select((t) => t.name).where((t) => t.name.equals(new TypedLiteral('A-1', CODE) as any))),
+    wire('not-equals', 'with an operator', () => Topic.select((t) => t.name).where((t) => t.name.neq(new TypedLiteral('A-1', CODE) as any))),
+    wire('one-of', 'in a list', () => Topic.select((t) => t.name).where((t) => t.name.oneOf([new TypedLiteral('A-1', CODE), 'x'] as any))),
+    wire('argument', 'as an argument', () => Topic.select((t) => ({x: t.name.defaultTo(new TypedLiteral('A-1', CODE) as any)}))),
+    wire('empty', 'without text', () => Booking.select((b) => b.name).where((b) => b.code.equals(new TypedLiteral('', CODE)))),
+    wire('create', 'written', () => Booking.create({name: 'Hall', code: new TypedLiteral('A-1', CODE)} as any)),
+    wire('create-with-id', 'with an id', () => Booking.create({id: entity('b2').id, code: new TypedLiteral('A-1', CODE)} as any)),
+    wire('fields', 'read', () => Booking.select((b) => [b.name, b.code])),
+    wire('update', 'in an update', () => Booking.update({code: new TypedLiteral('A-1', CODE)} as any).for(entity('b1'))),
+    wire('list', 'in a list property', () => Article.update({keywords: [new TypedLiteral('A-1', CODE), 'b']} as any).for(entity('a1'))),
+    refused('no-datatype', 'a literal without a datatype', () => Booking.select((b) => b.name).where((b) => b.code.equals(new TypedLiteral('A-1', '')))),
+    refused('other-datatype', 'a value of another datatype than the property states', () =>
+      Article.update({title: new TypedLiteral('A-1', CODE)} as any).for(entity('a1')),
+    ),
   ]),
   feature('values.booleans', 'Booleans', [
     wire('true', 'true', () => Person.create({isRealPerson: true})),

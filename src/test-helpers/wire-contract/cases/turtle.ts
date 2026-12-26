@@ -1,7 +1,7 @@
 /** Shapes as Turtle, byte for byte. */
 import {packageShapesTurtle, shapesToTurtle, singleOwnerShapesTurtle} from '../../../shapes/shapesToTurtle';
 import {fromWire} from '../../../shapes/nodeShapeWire';
-import {Blank, Crate, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Trail, Translated, Unsealed} from '../moreShapes';
+import {Awake, Blank, Crate, Dormant, Extended, HalfSealed, Patterns, Reopened, Resealed, Restated, Sealed, Sparse, SubTopic, Trail, Translated, Unsealed} from '../moreShapes';
 import {ACME_PACKAGE, Article, CONTRACT_PREFIXES, FIELD, FIELD_PACKAGE, Part, Route, Section, Topic} from '../shapes';
 import {fails, layerFixtures, turtle, feature, type LayerFeature} from '../shapesLayer';
 
@@ -47,6 +47,10 @@ export const turtleFeatures: LayerFeature[] = [
       turtle('Reopened', 'declared again after it was disallowed', () => shapesToTurtle([Reopened], {prefixes}), {
         registered: classes(Unsealed, HalfSealed, Sealed, Reopened),
         ts: "shapesToTurtle([Reopened], {prefixes: {field: 'https://example.org/field/'}})",
+      }),
+      turtle('Awake', 'disallowing a property that is switched off', () => shapesToTurtle([Awake], {prefixes}), {
+        registered: classes(Dormant, Awake),
+        ts: "shapesToTurtle([Awake], {prefixes: {field: 'https://example.org/field/'}})",
       }),
     ]),
   feature('turtle.options', 'Several shapes, prefixes, and what is refused', [

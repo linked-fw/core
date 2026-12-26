@@ -2,6 +2,7 @@ import {SelectBuilder} from '../../../queries/QueryBuilder';
 import {FieldSet} from '../../../queries/FieldSet';
 import {graphs} from '../../../ontologies/graphs';
 import {inTransaction} from '../../../queries/transactionQuery';
+import {Expr} from '../../../expressions/Expr';
 import {feature, refused, sent, wire} from '../define';
 import {Article, Dog, Employee, entity, field, Metric, Notice, Part, PathNode, Person, PersonCard, PressReleaseShape, Route, Topic} from './common';
 
@@ -95,8 +96,26 @@ export const selectFeatures = [
     wire('subclass', 'on a shape that narrows the relation', () =>
       Employee.select((e) => e.bestFriend.select((b) => ({name: b.name, dept: b.department}))),
     ),
-    refused('outer-path', 'a path of the outer node as a field', () => Person.select((p) => p.friends.select((f) => [f.name, p.name]))),
-    refused('outer-computed', 'or in a computed field', () => Person.select((p) => p.friends.select((f) => ({both: f.name.concat(p.name as any)})))),
+    wire('outer-path', 'a property of the outer node as a field: a computed item', () => Person.select((p) => p.friends.select((f) => [f.name, p.name]))),
+    wire('outer-computed', 'or in a computed field', () => Person.select((p) => p.friends.select((f) => ({both: f.name.concat(p.name as any)})))),
+    wire('outer-named', 'under a name', () => Person.select((p) => p.friends.select((f) => ({name: f.name, of: p.name})))),
+    wire('outer-through', 'through a relation to one node', () => Person.select((p) => p.friends.select(() => ({mate: p.bestFriend.name})))),
+    wire('outer-two', 'two sub-selects out', () =>
+      Person.select((p) => p.friends.select((f) => f.friends.select((g) => ({a: p.name, b: f.name, c: g.name})))),
+    ),
+    refused('outer-relation', 'a relation of the outer node: select it there', () => Person.select((p) => p.friends.select((f) => [f.name, p.bestFriend]))),
+    refused('outer-set', 'or several values', () => Person.select((p) => p.friends.select((f) => [f.name, p.nickNames]))),
+    refused('outer-node', 'or the node itself', () => Person.select((p) => p.friends.select((f) => ({name: f.name, of: p})))),
+    refused('outer-size', 'or a number of values', () => Person.select((p) => p.friends.select((f) => ({name: f.name, n: p.friends.size()})))),
+    wire('twice', 'one relation twice, under two names: two answers', () =>
+      Person.select((p) => ({names: p.friends.select((f) => [f.name]), hobbies: p.friends.select((f) => [f.hobby])})),
+    ),
+    wire('twice-filtered', 'each with a filter', () =>
+      Person.select((p) => ({
+        players: p.friends.where((f) => f.hobby.equals('Chess')).select((f) => [f.name]),
+        others: p.friends.where((f) => f.hobby.equals('Jogging')).select((f) => [f.name]),
+      })),
+    ),
   ]),
 
   feature('select.class-relation', 'Relations that name a class instead of a shape', [
@@ -193,8 +212,70 @@ export const selectFeatures = [
     wire('boolean-property', 'a boolean property among the conditions', () =>
       Person.select((p) => p.friends.where((f) => f.isRealPerson.and(f.name.equals('Moa'))).name),
     ),
-    refused('outer-path', 'a path of the outer node in the filter', () => Person.select((p) => p.friends.where((f) => f.name.equals(p.name)).name)),
+    wire('outer-path', 'a path of the outer node in the filter', () => Person.select((p) => p.friends.where((f) => f.name.equals(p.name)).name)),
+    wire('outer-subselect', 'before a sub-select', () =>
+      Person.select((p) => p.friends.where((f) => f.hobby.equals(p.hobby)).select((f) => [f.name])),
+    ),
+    wire('outer-nested', 'in a sub-select: one node out and two', () =>
+      Person.select((p) => p.friends.select((f) => [f.friends.where((g) => g.name.equals(p.name).or(g.name.equals(f.name))).name])),
+    ),
+    wire('outer-count', 'the number of values that fit', () => Person.select((p) => ({n: p.friends.where((f) => f.hobby.equals(p.hobby)).size()}))),
     refused('computed', 'a filter in a computed value', () => Person.select((p) => ({len: p.hobby.where((h) => h.equals('Go')).strlen()}))),
+  ]),
+
+  feature('select.match', 'The nodes of a shape that no relation reaches (`match`)', [
+    wire('subselect', 'their fields', () => Person.select((p) => ({articles: Article.match((a) => a.author.equals(p)).select((a) => [a.title])}))),
+    wire('unnamed', 'without a name', () => Person.select((p) => [p.name, Article.match((a) => a.author.equals(p)).select((a) => [a.title])])),
+    wire('property', 'one property', () => Person.select((p) => Article.match((a) => a.author.equals(p)).title)),
+    wire('nodes', 'the nodes themselves', () => Person.select((p) => ({articles: Article.match((a) => a.author.equals(p)) as any}))),
+    wire('all', 'without a condition: every node', () => Person.select(() => ({articles: Article.match().select((a) => [a.title])}))),
+    wire('size', 'their number', () => Person.select((p) => ({n: Article.match((a) => a.author.equals(p)).size()}))),
+    wire('size-all', 'the number of all', () => Person.select(() => ({n: Article.match().size()}))),
+    wire('paging', 'sorted and paged', () =>
+      Person.select((p) => ({articles: Article.match((a) => a.author.equals(p)).select((a) => [a.title]).orderBy((a: any) => a.title).limit(2)})),
+    ),
+    wire('nested', 'in a sub-select', () =>
+      Person.select((p) =>
+        p.friends.select((f) => ({articles: Article.match((a) => a.author.equals(f).and(a.title.equals(p.name))).select((a) => [a.title])})),
+      ),
+    ),
+    wire('sort', 'as a sort key', () => Person.select((p) => p.name).orderBy((p) => Article.match((a) => a.author.equals(p)).title as any)),
+    refused('outside', 'outside the callback of a query', () => Article.match((a) => a.title.equals('Dikes'))),
+  ]),
+
+  feature('select.shared-nodes', 'Paths that must end at the same node (`as`, `matches`)', [
+    wire('texts', 'two properties with one value', () => Person.select((p) => [p.name, p.bestFriend.hobby.as('hobby'), p.hobby.as('hobby')])),
+    wire('matches', '`matches` names a path after another', () =>
+      Person.select((p) => {
+        const hobby = p.bestFriend.hobby.as('hobby');
+        return [p.name, hobby, p.hobby.matches(hobby)];
+      }),
+    ),
+    wire('through-set', 'one of them of several nodes', () => Person.select((p) => [p.name, p.friends.hobby.as('hobby'), p.hobby.as('hobby')])),
+    wire('labels', 'in a list of labels', () =>
+      Person.select(['name', {path: 'bestFriend.hobby', as: 'hobby'}, {path: 'hobby', as: 'hobby'}] as any),
+    ),
+    wire('named', 'with names in the answer', () => Person.select((p) => ({theirs: p.bestFriend.hobby.as('hobby'), own: p.hobby.as('hobby')}))),
+    wire('relations', 'relations', () => Person.select((p) => [p.friends.as('mate'), p.bestFriend.as('mate')])),
+    wire('subselect', 'with fields of the node', () => Person.select((p) => [p.friends.as('mate').select((f) => [f.name]), p.bestFriend.as('mate')])),
+    wire('filtered', 'with a filter', () => Person.select((p) => [p.friends.where((f) => f.name.equals('Moa')).as('mate'), p.bestFriend.as('mate')])),
+    wire('nested', 'across a sub-select', () => Person.select((p) => [p.hobby.as('hobby'), p.friends.select((f) => [f.hobby.as('hobby')])])),
+    wire('set', 'a set of texts', () => Person.select((p) => [p.nickNames.as('nick'), p.friends.name.as('nick')])),
+    wire('set-matches', '`matches` by the name; on one text that is the regular expression', () => Person.select((p) => [p.name.as('nick'), p.nickNames.matches('nick')])),
+    wire('one', 'a name only one path has is written too', () => Person.select((p) => [p.name, p.hobby.as('hobby')])),
+    wire('with-min', '`requires` has the names in a fixed order', () =>
+      Person.select((p) => ({a: p.hobby.as('hobby'), b: p.bestFriend.hobby.as('hobby'), first: p.friends.name.min()})),
+    ),
+    wire('grouped', 'beside a group', () =>
+      Person.select((p) => ({hobby: p.hobby.as('hobby'), mates: p.bestFriend.hobby.as('hobby'), n: Expr.count()})).groupBy('hobby', 'mates'),
+    ),
+    wire('in-condition', 'in a condition the name is not written', () => Person.select((p) => p.name).where((p) => p.hobby.as('hobby').equals('Go'))),
+    refused('onwards', 'a path that goes on from the named end', () => Person.select((p) => [(p.friends.as('mate') as any).name, p.bestFriend.as('mate')])),
+    refused('subject', 'the subject has no path to name', () => Person.select((p) => [(p as any).as('me'), p.name])),
+    refused('empty-name', 'an empty name', () => Person.select((p) => [p.hobby.as('')])),
+    refused('matches-unnamed', '`matches` with a path that has no name', () => Person.select((p) => [p.hobby, p.hobby.matches(p.bestFriend.hobby as any)])),
+    refused('count', 'a count cannot hold them', () => Person.select((p) => [p.hobby.as('hobby'), p.bestFriend.hobby.as('hobby')]).count()),
+    refused('exists', 'nor can an ask', () => Person.select((p) => [p.hobby.as('hobby'), p.bestFriend.hobby.as('hobby')]).exists()),
   ]),
 
   feature('select.size', 'Counting the values of a property', [
@@ -255,6 +336,8 @@ export const selectFeatures = [
     wire('set', 'on a multi-valued relation: `as(…)` is a segment of the path', () => Person.select((p) => p.pets.as(Dog).guardDogLevel)),
     wire('single', 'on a single-valued relation', () => Person.select((p) => p.firstPet.as(Dog).guardDogLevel)),
     wire('inherited-property', 'a property the declared shape has too needs no cast segment', () => Person.select((p) => p.pets.as(Dog).bestFriend)),
+    wire('same-shape', 'a cast to the shape the relation has', () => Person.select((p) => p.name).where((p) => p.bestFriend.as(Person).name.equals('Moa'))),
+    wire('behind-set', 'on a relation of a relation, both with several values', () => Article.select((a) => a.title).where((a) => a.related.topics.as(Topic).some((t: any) => t.name.equals('Birds')))),
     wire('alone', 'a cast without a property is only the relation', () => Person.select((p) => p.pets.as(Dog))),
     wire('nested', 'in the middle of a path', () => Person.select((p) => p.bestFriend.firstPet.as(Dog).guardDogLevel)),
     wire('to-employee', 'the segment names the shape that declares the property', () => Person.select((p) => p.friends.as(Employee).department)),
@@ -328,7 +411,7 @@ export const selectFeatures = [
     wire('null', '`.for(null)` answers nothing, and says so', () => Person.select((p) => p.name).for(null)),
     wire('several', '`.forAll(ids)`', () => Person.select((p) => p.name).forAll([entity('p1'), entity('p2')])),
     wire('several-strings', 'strings and references mixed', () => Person.select((p) => p.name).forAll(['ex:p1', entity('p2')])),
-    wire('several-none', 'an empty list writes nothing', () => Person.select((p) => p.name).forAll([])),
+    wire('several-none', 'an empty list is nobody', () => Person.select((p) => p.name).forAll([])),
     wire('all-after-one', '`.forAll()` undoes `.for()`', () => Person.select((p) => p.name).for(entity('p1')).forAll()),
     wire('one-after-several', '`.for()` replaces `.forAll()`', () => Person.select((p) => p.name).forAll([entity('p1')]).for(entity('p2'))),
     wire('after-null', '`.for(id)` takes back `.for(null)`', () => Person.select((p) => p.name).for(null).for(entity('p1'))),
@@ -340,7 +423,11 @@ export const selectFeatures = [
     wire('several-after-one', '`.forAll(ids)` replaces `.for()`', () => Person.select((p) => p.name).for(entity('p1')).forAll([entity('p2')])),
     wire('several-after-several', 'and an earlier `.forAll(ids)`', () => Person.select((p) => p.name).forAll([entity('p1')]).forAll([entity('p2')])),
     wire('all-after-several', '`.forAll()` undoes it', () => Person.select((p) => p.name).forAll([entity('p1')]).forAll()),
-    wire('none-after-one', 'so does an empty list, for `.for()` too', () => Person.select((p) => p.name).for(entity('p1')).forAll([])),
+    wire('none-after-one', 'an empty list replaces `.for()`', () => Person.select((p) => p.name).for(entity('p1')).forAll([])),
+    wire('one-after-none', 'and `.for()` an empty list', () => Person.select((p) => p.name).forAll([]).for(entity('p1'))),
+    wire('all-after-none', 'as does `.forAll()`', () => Person.select((p) => p.name).forAll([]).forAll()),
+    wire('null-after-none', 'and `.for(null)`', () => Person.select((p) => p.name).forAll([]).for(null)),
+    wire('none-first', '`.one()` of an empty list', () => Person.select((p) => p.name).forAll([]).one()),
     wire('several-repeated', 'repeated ids are kept', () => Person.select((p) => p.name).forAll([entity('p1'), entity('p1')])),
     wire('several-after-first', '`.forAll` after `.one()` keeps the limit', () => Person.select((p) => p.name).one().forAll([entity('p1'), entity('p2')])),
     wire('several-first', '`.one()` after `.forAll`', () => Person.select((p) => p.name).forAll([entity('p1'), entity('p2')]).one()),

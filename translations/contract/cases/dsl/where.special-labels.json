@@ -7,21 +7,21 @@
       "title": "a filter on the inherited `label` property",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => (p as any).label.equals('Moa'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"label\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"label\":\"Moa\"}}"
     },
     {
       "id": "where.special-labels/type-property",
       "title": "a filter on the inherited `type` property",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => (p as any).type.equals(field('Topic')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"type.some\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"type.some\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
     },
     {
       "id": "where.special-labels/count-property",
       "title": "a property named `count`",
       "kind": "select",
       "ts": "Metric.select((m) => m.count).where((m) => m.count.gt(1).and(m.score.gt(1)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\">\":1},\"score\":{\">\":1}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\">\":1},\"score\":{\">\":1}}}"
     }
   ]
 }

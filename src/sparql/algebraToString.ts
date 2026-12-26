@@ -22,6 +22,7 @@ import {
   sanitizeVarName,
   assertSafeIri,
 } from './sparqlUtils.js';
+import {assertExtensionCall, extensionAggregate, extensionFunction, type ExtensionFunction} from '../extensions/queryExtensions.js';
 
 // ---------------------------------------------------------------------------
 // URI collector — gathers all IRIs encountered during serialization so that
@@ -132,6 +133,26 @@ function wrapBinaryOperand(
   return needs ? `(${s})` : s;
 }
 
+/**
+ * The IRI an extension's function is called by, and its trailing IRI arguments, written out; or
+ * undefined for a built-in. Only the registry gives an IRI: a dotted name it does not know throws.
+ */
+function extensionIri(
+  call: ExtensionFunction | undefined,
+  name: string,
+  collector: UriCollector | undefined,
+): {iri: string; trailing: string[]} | undefined {
+  if (!call) {
+    if (typeof name === 'string') assertExtensionCall(name);
+    return undefined;
+  }
+  const write = (iri: string) => {
+    if (collector) collectUri(collector, iri);
+    return formatUri(iri);
+  };
+  return {iri: write(call.iri), trailing: (call.trailing ?? []).map(write)};
+}
+
 export function serializeExpression(
   expr: SparqlExpression,
   collector?: UriCollector,
@@ -172,6 +193,11 @@ export function serializeExpression(
       return `!(${serializeExpression(expr.inner, collector)})`;
 
     case 'function_expr': {
+      const extension = extensionIri(extensionFunction(expr.name), expr.name, collector);
+      if (extension) {
+        const args = expr.args.map((a) => serializeExpression(a, collector));
+        return `${extension.iri}(${[...args, ...extension.trailing].join(', ')})`;
+      }
       assertSafeCallName(expr.name);
       const args = expr.args
         .map((a) => serializeExpression(a, collector))
@@ -180,11 +206,13 @@ export function serializeExpression(
     }
 
     case 'aggregate_expr': {
-      assertSafeCallName(expr.name);
+      const extension = extensionIri(extensionAggregate(expr.name), expr.name, collector);
+      if (!extension) assertSafeCallName(expr.name);
       const args = expr.args
         .map((a) => serializeExpression(a, collector))
         .join(', ');
       const distinctPrefix = expr.distinct ? 'DISTINCT ' : '';
+      if (extension) return `${extension.iri}(${distinctPrefix}${args})`;
       // Uppercased here rather than in the IR: this one line covers COUNT/SUM/AVG/
       // MIN/MAX and any aggregate added later, while the IR keeps carrying a plain
       // lowercase name (`'count'`) that other consumers can match on without

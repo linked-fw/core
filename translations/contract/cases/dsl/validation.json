@@ -47,7 +47,7 @@
       "title": "a nested node of an update may lack a required property",
       "kind": "update",
       "ts": "Article.update({sections: [{position: 1}]}).for(entity('a1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"sections\":{\"@list\":[{\"position\":1}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"sections\":{\"@list\":[{\"position\":1}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
     },
     {
       "id": "validation/too-many",
@@ -304,49 +304,49 @@
       "title": "values at their inclusive bounds",
       "kind": "update",
       "ts": "Article.update({rating: 5, wordCount: 1}).for(entity('a1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"rating\":5,\"wordCount\":1},\"targetId\":\"linked://tmp/entities/a1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"rating\":5,\"wordCount\":1},\"targetId\":\"linked://tmp/entities/a1\"}"
     },
     {
       "id": "validation/pattern-flags",
       "title": "the flags of a pattern count",
       "kind": "update",
       "ts": "Entry.update({code: 'nl-12'}).for(entity('e1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Entry\",\"mode\":\"for\",\"data\":{\"code\":\"nl-12\"},\"targetId\":\"linked://tmp/entities/e1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Entry\",\"mode\":\"for\",\"data\":{\"code\":\"nl-12\"},\"targetId\":\"linked://tmp/entities/e1\"}"
     },
     {
       "id": "validation/deactivated",
       "title": "a deactivated property is not checked",
       "kind": "update",
       "ts": "Article.update({remarks: [entity('p1')] as any}).for(entity('a1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"remarks\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p1\"}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"remarks\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p1\"}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
     },
     {
       "id": "validation/undefined-required",
       "title": "undefined for a required property is accepted: only null is a violation",
       "kind": "update",
       "ts": "Section.update({heading: undefined}).for(entity('s1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Section\",\"mode\":\"for\",\"data\":{\"heading\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/s1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Section\",\"mode\":\"for\",\"data\":{\"heading\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/s1\"}"
     },
     {
       "id": "validation/undefined-required-create",
       "title": "also in a create",
       "kind": "create",
       "ts": "Section.create({heading: undefined, position: 1})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Section\",\"data\":{\"heading\":{\"@unset\":true},\"position\":1}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Section\",\"data\":{\"heading\":{\"@unset\":true},\"position\":1}}"
     },
     {
       "id": "validation/mixed-kind",
       "title": "a property that takes nodes and literals",
       "kind": "update",
       "ts": "Article.update({sources: ['x', entity('p1')]}).for(entity('a1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"sources\":{\"@list\":[\"x\",{\"@id\":\"linked://tmp/entities/p1\"}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"sources\":{\"@list\":[\"x\",{\"@id\":\"linked://tmp/entities/p1\"}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
     },
     {
       "id": "validation/equals-not-checked",
       "title": "comparisons between properties are not checked here",
       "kind": "update",
       "ts": "Article.update({publishedOn: new Date('2024-01-02'), updatedAt: new Date('2024-01-01')}).for(entity('a1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"publishedOn\":{\"@date\":\"2024-01-02T00:00:00.000Z\"},\"updatedAt\":{\"@date\":\"2024-01-01T00:00:00.000Z\"}},\"targetId\":\"linked://tmp/entities/a1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"publishedOn\":{\"@date\":\"2024-01-02T00:00:00.000Z\"},\"updatedAt\":{\"@date\":\"2024-01-01T00:00:00.000Z\"}},\"targetId\":\"linked://tmp/entities/a1\"}"
     }
   ]
 }

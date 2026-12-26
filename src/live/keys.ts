@@ -9,6 +9,7 @@ import type {AskBuilder} from '../queries/AskBuilder.js';
 import {isContextRefJSON, resolveContextId, CONTEXT_REF_KEY} from '../queries/ContextRef.js';
 import {catalogOf, shapeCatalogKey} from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
+import {isLiteralObject} from '../extensions/TypedLiteral.js';
 
 /** A builder that can go live: a select, a count, or an ask. */
 export type LiveBuilder = SelectBuilder<any, any, any> | CountBuilder | AskBuilder;
@@ -80,7 +81,7 @@ export function splitQuery(query: LiveBuilder): SplitQuery {
     const j = json as QueryBuilderJSON;
     const subject = liftContext(j.subject);
     if (subject) params.subject = subject;
-    if (j.subjects && j.subjects.length) params.subjects = [...j.subjects];
+    if (j.subjects) params.subjects = [...j.subjects];
     // `.for(id)` / `.for(ctx)` imply `one`; it is only a param for a subject-less `.one()`.
     if (j.one && !subject && !params.contextName) params.one = true;
     if (j.limit !== undefined) params.limit = j.limit;
@@ -152,7 +153,7 @@ export function stableStringify(value: unknown): string {
 
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
-  if (value && typeof value === 'object' && !(value instanceof Date)) {
+  if (value && typeof value === 'object' && !isLiteralObject(value)) {
     const out: Record<string, unknown> = {};
     for (const k of Object.keys(value as object).sort()) {
       const v = (value as Record<string, unknown>)[k];

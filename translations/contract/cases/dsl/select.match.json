@@ -1,0 +1,86 @@
+{
+  "feature": "select.match",
+  "title": "The nodes of a shape that no relation reaches (`match`)",
+  "cases": [
+    {
+      "id": "select.match/subselect",
+      "title": "their fields",
+      "kind": "select",
+      "ts": "Person.select((p) => ({articles: Article.match((a) => a.author.equals(p)).select((a) => [a.title])}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"match(Article)\":{\"customKey\":\"articles\",\"where\":{\"author\":{\"@path\":\"^\"}},\"whereIndex\":0,\"fields\":[\"title\"]}}]}"
+    },
+    {
+      "id": "select.match/unnamed",
+      "title": "without a name",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name, Article.match((a) => a.author.equals(p)).select((a) => [a.title])])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"match(Article)\":{\"where\":{\"author\":{\"@path\":\"^\"}},\"whereIndex\":0,\"fields\":[\"title\"]}}]}"
+    },
+    {
+      "id": "select.match/property",
+      "title": "one property",
+      "kind": "select",
+      "ts": "Person.select((p) => Article.match((a) => a.author.equals(p)).title)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"match(Article).title\":{\"where\":{\"author\":{\"@path\":\"^\"}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.match/nodes",
+      "title": "the nodes themselves",
+      "kind": "select",
+      "ts": "Person.select((p) => ({articles: Article.match((a) => a.author.equals(p)) as any}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"match(Article)\":{\"customKey\":\"articles\",\"where\":{\"author\":{\"@path\":\"^\"}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.match/all",
+      "title": "without a condition: every node",
+      "kind": "select",
+      "ts": "Person.select(() => ({articles: Article.match().select((a) => [a.title])}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"match(Article)\":{\"customKey\":\"articles\",\"fields\":[\"title\"]}}]}"
+    },
+    {
+      "id": "select.match/size",
+      "title": "their number",
+      "kind": "select",
+      "ts": "Person.select((p) => ({n: Article.match((a) => a.author.equals(p)).size()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"match(Article)\":{\"aggregation\":\"count\",\"customKey\":\"n\",\"where\":{\"author\":{\"@path\":\"^\"}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.match/size-all",
+      "title": "the number of all",
+      "kind": "select",
+      "ts": "Person.select(() => ({n: Article.match().size()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"match(Article)\":{\"aggregation\":\"count\",\"customKey\":\"n\"}}]}"
+    },
+    {
+      "id": "select.match/paging",
+      "title": "sorted and paged",
+      "kind": "select",
+      "ts": "Person.select((p) => ({articles: Article.match((a) => a.author.equals(p)).select((a) => [a.title]).orderBy((a: any) => a.title).limit(2)}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"match(Article)\":{\"customKey\":\"articles\",\"where\":{\"author\":{\"@path\":\"^\"}},\"whereIndex\":0,\"limit\":2,\"orderBy\":[{\"title\":\"ASC\"}],\"fields\":[\"title\"]}}]}"
+    },
+    {
+      "id": "select.match/nested",
+      "title": "in a sub-select",
+      "kind": "select",
+      "ts": "Person.select((p) =>\n  p.friends.select((f) => ({articles: Article.match((a) => a.author.equals(f).and(a.title.equals(p.name))).select((a) => [a.title])})),\n)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"match(Article)\":{\"customKey\":\"articles\",\"where\":{\"author\":{\"@path\":\"^\"},\"title\":{\"@path\":\"^.^.name\"}},\"whereIndex\":0,\"fields\":[\"title\"]}}]}]}"
+    },
+    {
+      "id": "select.match/sort",
+      "title": "as a sort key",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => Article.match((a) => a.author.equals(p)).title as any)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"match(Article).title\":{\"direction\":\"ASC\",\"where\":{\"author\":{\"@path\":\"^\"}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.match/outside",
+      "title": "outside the callback of a query",
+      "ts": "Article.match((a) => a.title.equals('Dikes'))",
+      "error": {
+        "name": "Error",
+        "message": "Article.match() is a set inside another query's callback, as in `District.select((d) => ({shops: Shop.match((s) => s.location.within(d.boundary)).select((s) => s.name)}))`. On its own, use `.select()` and `.where()`.",
+        "when": "build"
+      }
+    }
+  ]
+}

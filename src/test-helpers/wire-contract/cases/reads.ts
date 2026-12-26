@@ -26,6 +26,7 @@ export const readFeatures = [
     wire('context-where', 'a context in the condition', () => Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).toCount()),
     wire('nobody', 'of `.for(null)`', () => Person.select().for(null).toCount()),
     wire('nobody-where', 'of `.for(null)` with a condition', () => Person.select().where((p) => p.name.equals('Semmy')).for(null).toCount()),
+    wire('nobody-list', 'of an empty list', () => Person.select().forAll([]).toCount()),
     wire('one', '`.one()` is dropped too', () => Person.select().one().toCount()),
     sent('graphs', 'from named graphs', () => Person.select().from('urn:graph:a').count()),
     wire('graphs-on-count', '`from` on the count itself', () => Person.select().toCount().from(['urn:graph:a', graphs.default])),
@@ -42,6 +43,7 @@ export const readFeatures = [
     sent('by-id', '`Person.exists(id)`', () => Person.exists(entity('p1'))),
     wire('nobody', 'whether nobody exists: what `.for(null).exists()` would send', () => AskBuilder.of({shapeClass: Person, nullSubject: true})),
     wire('nobody-shapeless', 'the same without a shape', () => AskBuilder.forNode(null)),
+    wire('nobody-list', 'whether any of an empty list exists', () => AskBuilder.of({shapeClass: Person, subjects: []})),
     sent('by-string', 'the id as a string', () => Person.exists('ex:p1')),
     sent('context-where', 'a context in the condition', () => Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).exists()),
     sent('where', 'whether anything matches', () => Person.select().where((p) => p.name.equals('Semmy')).exists()),
@@ -164,6 +166,7 @@ export const readFeatures = [
     wire('subjects', 'over some instances', () =>
       Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).forAll([entity('p1'), entity('p2')]).groupBy('hobby'),
     ),
+    wire('nobody', 'over an empty list', () => Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).forAll([]).groupBy('hobby')),
     wire('everything', 'the key order of a full grouped select', () =>
       Person.select((p) => ({hobby: p.hobby, n: Expr.count()}))
         .where((p) => p.name.isDefined())

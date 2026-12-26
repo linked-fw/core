@@ -7,118 +7,187 @@
       "title": "one field",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => f.name))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\"]}]}"
     },
     {
       "id": "select.subselect/list",
       "title": "a list of fields",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => [f.name, f.hobby]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\"]}]}"
     },
     {
       "id": "select.subselect/single-valued",
       "title": "on a single-valued relation",
       "kind": "select",
       "ts": "Person.select((p) => p.bestFriend.select((f) => [f.name, f.hobby]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\"]}]}"
     },
     {
       "id": "select.subselect/object",
       "title": "named fields",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, pastime: f.hobby})))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"pastime\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"pastime\"}}]}]}"
     },
     {
       "id": "select.subselect/named",
       "title": "under a name of its own",
       "kind": "select",
       "ts": "Person.select((p) => ({circle: p.friends.select((f) => ({name: f.name}))}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"customKey\":\"circle\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"customKey\":\"circle\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}]}}]}"
     },
     {
       "id": "select.subselect/nested",
       "title": "three levels deep",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((f) => f.bestFriend.select((b) => b.friends.select((x) => ({name: x.name, hobby: x.hobby})))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"bestFriend\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"bestFriend\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}]}]}"
     },
     {
       "id": "select.subselect/siblings",
       "title": "several sub-selects beside plain paths",
       "kind": "select",
       "ts": "Person.select((p) => [p.name, p.friends.select((f) => ({name: f.name})), p.bestFriend.select((f) => [f.hobby])])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"friends\":[{\"name\":{\"customKey\":\"name\"}}]},{\"bestFriend\":[\"hobby\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"friends\":[{\"name\":{\"customKey\":\"name\"}}]},{\"bestFriend\":[\"hobby\"]}]}"
     },
     {
       "id": "select.subselect/nested-path-inside",
       "title": "a nested path inside a sub-select",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => [f.bestFriend.name, f.pets]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"bestFriend.name\",\"pets\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"bestFriend.name\",\"pets\"]}]}"
     },
     {
       "id": "select.subselect/after-path",
       "title": "on the last relation of a path",
       "kind": "select",
       "ts": "Person.select((p) => p.bestFriend.friends.select((f) => [f.name]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend.friends\":[\"name\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend.friends\":[\"name\"]}]}"
     },
     {
       "id": "select.subselect/empty",
       "title": "without fields it is the bare path",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select(() => [] as never[]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends\"]}"
     },
     {
       "id": "select.subselect/absent-items",
       "title": "null and undefined items are left out",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => [f.name, null, undefined, f.hobby]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\"]}]}"
     },
     {
       "id": "select.subselect/member-itself",
       "title": "the member itself inside a sub-select",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => ({friend: f, name: f.name})))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"\":{\"customKey\":\"friend\"}},{\"name\":{\"customKey\":\"name\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"\":{\"customKey\":\"friend\"}},{\"name\":{\"customKey\":\"name\"}}]}]}"
     },
     {
       "id": "select.subselect/across-packages",
       "title": "a value shape named by package and name",
       "kind": "select",
       "ts": "Article.select((a) => a.author.select((p) => [p.name, p.bestFriend.name]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"author\":[\"name\",\"bestFriend.name\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"author\":[\"name\",\"bestFriend.name\"]}]}"
     },
     {
       "id": "select.subselect/subclass",
       "title": "on a shape that narrows the relation",
       "kind": "select",
       "ts": "Employee.select((e) => e.bestFriend.select((b) => ({name: b.name, dept: b.department})))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}},{\"department\":{\"customKey\":\"dept\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[{\"bestFriend\":[{\"name\":{\"customKey\":\"name\"}},{\"department\":{\"customKey\":\"dept\"}}]}]}"
     },
     {
       "id": "select.subselect/outer-path",
-      "title": "a path of the outer node as a field",
+      "title": "a property of the outer node as a field: a computed item",
+      "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => [f.name, p.name]))",
-      "error": {
-        "name": "Error",
-        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
-        "when": "serialize"
-      }
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",{\"value\":{\"@path\":\"^.name\"}}]}]}"
     },
     {
       "id": "select.subselect/outer-computed",
       "title": "or in a computed field",
+      "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => ({both: f.name.concat(p.name as any)})))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"value\":[\"CONCAT\",{\"@path\":\"name\"},{\"@path\":\"^.name\"}],\"customKey\":\"both\"}]}]}"
+    },
+    {
+      "id": "select.subselect/outer-named",
+      "title": "under a name",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, of: p.name})))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"value\":{\"@path\":\"^.name\"},\"customKey\":\"of\"}]}]}"
+    },
+    {
+      "id": "select.subselect/outer-through",
+      "title": "through a relation to one node",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.select(() => ({mate: p.bestFriend.name})))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"value\":{\"@path\":\"^.bestFriend.name\"},\"customKey\":\"mate\"}]}]}"
+    },
+    {
+      "id": "select.subselect/outer-two",
+      "title": "two sub-selects out",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.select((f) => f.friends.select((g) => ({a: p.name, b: f.name, c: g.name}))))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"friends\":[{\"value\":{\"@path\":\"^.^.name\"},\"customKey\":\"a\"},{\"value\":{\"@path\":\"^.name\"},\"customKey\":\"b\"},{\"name\":{\"customKey\":\"c\"}}]}]}]}"
+    },
+    {
+      "id": "select.subselect/outer-relation",
+      "title": "a relation of the outer node: select it there",
+      "ts": "Person.select((p) => p.friends.select((f) => [f.name, p.bestFriend]))",
       "error": {
         "name": "Error",
-        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
+        "message": "A nested select cannot take 'bestFriend' of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.",
         "when": "serialize"
       }
+    },
+    {
+      "id": "select.subselect/outer-set",
+      "title": "or several values",
+      "ts": "Person.select((p) => p.friends.select((f) => [f.name, p.nickNames]))",
+      "error": {
+        "name": "Error",
+        "message": "A nested select cannot take 'nickNames' of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.subselect/outer-node",
+      "title": "or the node itself",
+      "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, of: p})))",
+      "error": {
+        "name": "Error",
+        "message": "A nested select cannot take a relation of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.subselect/outer-size",
+      "title": "or a number of values",
+      "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, n: p.friends.size()})))",
+      "error": {
+        "name": "Error",
+        "message": "A nested select cannot take a relation of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.subselect/twice",
+      "title": "one relation twice, under two names: two answers",
+      "kind": "select",
+      "ts": "Person.select((p) => ({names: p.friends.select((f) => [f.name]), hobbies: p.friends.select((f) => [f.hobby])}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"customKey\":\"names\",\"fields\":[\"name\"]}},{\"friends\":{\"customKey\":\"hobbies\",\"fields\":[\"hobby\"]}}]}"
+    },
+    {
+      "id": "select.subselect/twice-filtered",
+      "title": "each with a filter",
+      "kind": "select",
+      "ts": "Person.select((p) => ({\n  players: p.friends.where((f) => f.hobby.equals('Chess')).select((f) => [f.name]),\n  others: p.friends.where((f) => f.hobby.equals('Jogging')).select((f) => [f.name]),\n}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"customKey\":\"players\",\"where\":{\"hobby\":\"Chess\"},\"whereIndex\":0,\"fields\":[\"name\"]}},{\"friends\":{\"customKey\":\"others\",\"where\":{\"hobby\":\"Jogging\"},\"whereIndex\":0,\"fields\":[\"name\"]}}]}"
     }
   ]
 }

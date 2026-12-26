@@ -1,0 +1,76 @@
+{
+  "feature": "extensions.register",
+  "title": "What an extension may be called",
+  "cases": [
+    {
+      "id": "extensions.register/name",
+      "title": "a name that does not start with a lower-case letter",
+      "ts": "registerQueryExtension({name: 'Span2'})",
+      "error": {
+        "name": "Error",
+        "message": "Query extension name \"Span2\": letters and digits, a lower-case letter first.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/name-dash",
+      "title": "or has another character",
+      "ts": "registerQueryExtension({name: 'time-span'})",
+      "error": {
+        "name": "Error",
+        "message": "Query extension name \"time-span\": letters and digits, a lower-case letter first.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/name-of-core",
+      "title": "the name of a feature of core",
+      "ts": "registerQueryExtension({name: 'min'})",
+      "error": {
+        "name": "Error",
+        "message": "Query extension name 'min' is a query feature of @_linked/core.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/member",
+      "title": "a function whose name has a dot",
+      "ts": "registerQueryExtension({name: 'other', functions: {'a.b': {iri: 'https://example.org/field/x'}}})",
+      "error": {
+        "name": "Error",
+        "message": "Query extension 'other': \"a.b\" is not a function name.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/member-twice",
+      "title": "a function and an aggregate of one name",
+      "ts": "registerQueryExtension({name: 'other', functions: {x: {iri: 'https://example.org/field/x'}}, aggregates: {x: {iri: 'https://example.org/field/y'}}})",
+      "error": {
+        "name": "Error",
+        "message": "Query extension 'other': 'x' is both a function and an aggregate.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/relative-iri",
+      "title": "an IRI that is not absolute",
+      "ts": "registerQueryExtension({name: 'other', functions: {x: {iri: 'x'}}})",
+      "error": {
+        "name": "Error",
+        "message": "Query extension 'other.x': \"x\" is not an absolute IRI.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/datatype-taken",
+      "title": "a datatype another extension has",
+      "ts": "registerQueryExtension({name: 'other', datatypes: [{datatype: 'https://example.org/field/span', parse: (text) => new Span(text), expression: undefined}]})",
+      "error": {
+        "name": "Error",
+        "message": "Query extension 'other': the datatype https://example.org/field/span belongs to the extension 'span'.",
+        "when": "build"
+      }
+    }
+  ]
+}

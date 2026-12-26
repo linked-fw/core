@@ -7,84 +7,84 @@
       "title": "a whole number has no decimal point",
       "kind": "create",
       "ts": "Metric.create({count: 1, score: 1.0})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"count\":1,\"score\":1}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"count\":1,\"score\":1}}"
     },
     {
       "id": "values.numbers/negative",
       "title": "negative",
       "kind": "create",
       "ts": "Metric.create({count: -17, score: -0.25})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"count\":-17,\"score\":-0.25}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"count\":-17,\"score\":-0.25}}"
     },
     {
       "id": "values.numbers/decimal",
       "title": "the shortest digits that give the same double",
       "kind": "create",
       "ts": "Metric.create({score: 0.1, rating: 3.141592653589793})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"score\":0.1,\"rating\":3.141592653589793}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"score\":0.1,\"rating\":3.141592653589793}}"
     },
     {
       "id": "values.numbers/sum",
       "title": "no rounding for display",
       "kind": "create",
       "ts": "Metric.create({score: 0.1 + 0.2})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"score\":0.30000000000000004}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"score\":0.30000000000000004}}"
     },
     {
       "id": "values.numbers/large",
       "title": "below 1e21 in full",
       "kind": "create",
       "ts": "Metric.create({rating: 100000000000000000000, score: 123456789012345680000})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":100000000000000000000,\"score\":123456789012345680000}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":100000000000000000000,\"score\":123456789012345680000}}"
     },
     {
       "id": "values.numbers/exponent",
       "title": "from 1e21 with an exponent",
       "kind": "create",
       "ts": "Metric.create({rating: 1e21, score: 1.5e300})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":1e+21,\"score\":1.5e+300}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":1e+21,\"score\":1.5e+300}}"
     },
     {
       "id": "values.numbers/small",
       "title": "from 1e-6 in full",
       "kind": "create",
       "ts": "Metric.create({rating: 0.000001, score: 0.00000123})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":0.000001,\"score\":0.00000123}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":0.000001,\"score\":0.00000123}}"
     },
     {
       "id": "values.numbers/small-exponent",
       "title": "below 1e-6 with an exponent",
       "kind": "create",
       "ts": "Metric.create({rating: 1e-7, score: 1.5e-10})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":1e-7,\"score\":1.5e-10}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":1e-7,\"score\":1.5e-10}}"
     },
     {
       "id": "values.numbers/negative-zero",
       "title": "minus zero is `0`",
       "kind": "create",
       "ts": "Metric.create({score: -0})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"score\":0}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"score\":0}}"
     },
     {
       "id": "values.numbers/max-safe",
       "title": "the largest safe integer",
       "kind": "create",
       "ts": "Metric.create({views: 9007199254740991})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"views\":9007199254740991}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"views\":9007199254740991}}"
     },
     {
       "id": "values.numbers/where",
       "title": "the same in a condition",
       "kind": "select",
       "ts": "Metric.select((m) => m.count).where((m) => m.rating.gt(1e21).and(m.score.lt(1e-7)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"rating\":{\">\":1e+21},\"score\":{\"<\":1e-7}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"rating\":{\">\":1e+21},\"score\":{\"<\":1e-7}}}"
     },
     {
       "id": "values.numbers/double-extremes",
       "title": "the largest and the smallest double",
       "kind": "create",
       "ts": "Metric.create({rating: 1.7976931348623157e308, score: 5e-324})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":1.7976931348623157e+308,\"score\":5e-324}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"rating\":1.7976931348623157e+308,\"score\":5e-324}}"
     }
   ]
 }

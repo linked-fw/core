@@ -229,7 +229,7 @@ WHERE {
     expect(await sparqlOf((s) => computedFoundAtWriteTime(s))).toBe(`PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 DELETE {
   GRAPH ?g_w {
-    <${D}bob> <https://example.org/props/hobby> ?old_hobby .
+    <${D}bob> <https://example.org/props/hobby> ?drop_hobby .
   }
 }
 INSERT {
@@ -249,10 +249,11 @@ WHERE {
         }
       }
     }
-    OPTIONAL {
-      <${D}bob> <https://example.org/props/hobby> ?old_hobby .
-    }
     BIND(UCASE(?__trav_0___name) AS ?computed_hobby)
+    OPTIONAL {
+      <${D}bob> <https://example.org/props/hobby> ?drop_hobby .
+      FILTER(!(BOUND(?drop_hobby)) || !(sameTerm(?drop_hobby, ?computed_hobby)))
+    }
     FILTER(EXISTS {
       <${D}bob> rdf:type ?t .
     })

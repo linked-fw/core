@@ -173,6 +173,11 @@
       "cases": [
         "shape.inheritance/lower-min",
         "shape.inheritance/higher-max",
+        "shape.inheritance/disallow-required",
+        "shape.inheritance/disallow-required-above",
+        "shape.inheritance/max-below-min",
+        "shape.inheritance/min-above-max",
+        "shape.inheritance/require-disallowed",
         "shape.inheritance/other-datatype",
         "shape.inheritance/other-path",
         "shape.inheritance/other-shape",
@@ -271,7 +276,16 @@
         "select.subselect/across-packages",
         "select.subselect/subclass",
         "select.subselect/outer-path",
-        "select.subselect/outer-computed"
+        "select.subselect/outer-computed",
+        "select.subselect/outer-named",
+        "select.subselect/outer-through",
+        "select.subselect/outer-two",
+        "select.subselect/outer-relation",
+        "select.subselect/outer-set",
+        "select.subselect/outer-node",
+        "select.subselect/outer-size",
+        "select.subselect/twice",
+        "select.subselect/twice-filtered"
       ]
     },
     {
@@ -337,7 +351,56 @@
         "select.inline-filter/count-subselect",
         "select.inline-filter/boolean-property",
         "select.inline-filter/outer-path",
+        "select.inline-filter/outer-subselect",
+        "select.inline-filter/outer-nested",
+        "select.inline-filter/outer-count",
         "select.inline-filter/computed"
+      ]
+    },
+    {
+      "id": "select.match",
+      "layer": "dsl",
+      "title": "The nodes of a shape that no relation reaches (`match`)",
+      "cases": [
+        "select.match/subselect",
+        "select.match/unnamed",
+        "select.match/property",
+        "select.match/nodes",
+        "select.match/all",
+        "select.match/size",
+        "select.match/size-all",
+        "select.match/paging",
+        "select.match/nested",
+        "select.match/sort",
+        "select.match/outside"
+      ]
+    },
+    {
+      "id": "select.shared-nodes",
+      "layer": "dsl",
+      "title": "Paths that must end at the same node (`as`, `matches`)",
+      "cases": [
+        "select.shared-nodes/texts",
+        "select.shared-nodes/matches",
+        "select.shared-nodes/through-set",
+        "select.shared-nodes/labels",
+        "select.shared-nodes/named",
+        "select.shared-nodes/relations",
+        "select.shared-nodes/subselect",
+        "select.shared-nodes/filtered",
+        "select.shared-nodes/nested",
+        "select.shared-nodes/set",
+        "select.shared-nodes/set-matches",
+        "select.shared-nodes/one",
+        "select.shared-nodes/with-min",
+        "select.shared-nodes/grouped",
+        "select.shared-nodes/in-condition",
+        "select.shared-nodes/onwards",
+        "select.shared-nodes/subject",
+        "select.shared-nodes/empty-name",
+        "select.shared-nodes/matches-unnamed",
+        "select.shared-nodes/count",
+        "select.shared-nodes/exists"
       ]
     },
     {
@@ -383,6 +446,8 @@
         "select.cast/set",
         "select.cast/single",
         "select.cast/inherited-property",
+        "select.cast/same-shape",
+        "select.cast/behind-set",
         "select.cast/alone",
         "select.cast/nested",
         "select.cast/to-employee",
@@ -459,6 +524,10 @@
         "select.target/several-after-several",
         "select.target/all-after-several",
         "select.target/none-after-one",
+        "select.target/one-after-none",
+        "select.target/all-after-none",
+        "select.target/null-after-none",
+        "select.target/none-first",
         "select.target/several-repeated",
         "select.target/several-after-first",
         "select.target/several-first",
@@ -758,7 +827,19 @@
         "where.logic/boolean-property-not-and",
         "where.logic/boolean-property-alone",
         "where.logic/boolean-property-last",
-        "where.logic/boolean-property-last-or"
+        "where.logic/boolean-property-last-or",
+        "where.logic/boolean-property-both",
+        "where.logic/boolean-property-path",
+        "where.logic/boolean-property-outer",
+        "where.logic/untyped-property",
+        "where.logic/untyped-property-not",
+        "where.logic/untyped-property-alone",
+        "where.logic/other-datatype",
+        "where.logic/other-datatype-last",
+        "where.logic/other-datatype-not",
+        "where.logic/relation",
+        "where.logic/relation-last",
+        "where.logic/node"
       ]
     },
     {
@@ -791,6 +872,9 @@
         "where.quantifiers/in-expression",
         "where.quantifiers/not-a-condition",
         "where.quantifiers/boolean-property",
+        "where.quantifiers/boolean-property-alone",
+        "where.quantifiers/boolean-property-every-one",
+        "where.quantifiers/relation-alone",
         "where.quantifiers/boolean-property-every",
         "where.quantifiers/filtered-some",
         "where.quantifiers/filtered-none",
@@ -803,6 +887,83 @@
         "where.quantifiers/filtered-earlier",
         "where.quantifiers/outer-prebuilt",
         "where.quantifiers/outer-alone"
+      ]
+    },
+    {
+      "id": "where.quantifier-bare",
+      "layer": "dsl",
+      "title": "Quantifiers without a condition, and filters before a later quantifier",
+      "cases": [
+        "where.quantifier-bare/some",
+        "where.quantifier-bare/none",
+        "where.quantifier-bare/filtered-some",
+        "where.quantifier-bare/filtered-none",
+        "where.quantifier-bare/nested",
+        "where.quantifier-bare/earlier-none",
+        "where.quantifier-bare/earlier-every",
+        "where.quantifier-bare/earlier-equals",
+        "where.quantifier-bare/earlier-far",
+        "where.quantifier-bare/earlier-outer",
+        "where.quantifier-bare/earlier-size"
+      ]
+    },
+    {
+      "id": "where.outer",
+      "layer": "dsl",
+      "title": "Paths of the nodes around a member (`^`)",
+      "cases": [
+        "where.outer/node",
+        "where.outer/node-is-member",
+        "where.outer/node-on-the-left",
+        "where.outer/left",
+        "where.outer/one-of",
+        "where.outer/not-equals",
+        "where.outer/operators",
+        "where.outer/quantifier",
+        "where.outer/two-out",
+        "where.outer/size",
+        "where.outer/size-left",
+        "where.outer/computed",
+        "where.outer/cast",
+        "where.outer/boolean",
+        "where.outer/every",
+        "where.outer/filtered",
+        "where.outer/implicit-some",
+        "where.outer/minus",
+        "where.outer/sort-filter",
+        "where.outer/count",
+        "where.outer/update",
+        "where.outer/delete",
+        "where.outer/other-query"
+      ]
+    },
+    {
+      "id": "where.node-path",
+      "layer": "dsl",
+      "title": "Nodes compared with the end of a path",
+      "cases": [
+        "where.node-path/path",
+        "where.node-path/subject",
+        "where.node-path/subject-left"
+      ]
+    },
+    {
+      "id": "where.match",
+      "layer": "dsl",
+      "title": "Conditions on the nodes of a shape that no relation reaches (`match`)",
+      "cases": [
+        "where.match/some",
+        "where.match/some-condition",
+        "where.match/none",
+        "where.match/every",
+        "where.match/every-node",
+        "where.match/size",
+        "where.match/filtered-size",
+        "where.match/then-relation",
+        "where.match/cast-relation",
+        "where.match/nested",
+        "where.match/minus",
+        "where.match/delete"
       ]
     },
     {
@@ -831,6 +992,8 @@
       "title": "Quantifiers combined with other conditions",
       "cases": [
         "where.quantifier-logic/and-condition",
+        "where.quantifier-logic/and-boolean-property",
+        "where.quantifier-logic/and-relation",
         "where.quantifier-logic/or-condition",
         "where.quantifier-logic/and-quantifier",
         "where.quantifier-logic/and-same-relation",
@@ -1139,6 +1302,13 @@
         "expr.functions/if-then-where",
         "expr.functions/not",
         "expr.functions/count",
+        "expr.functions/concat-properties",
+        "expr.functions/first-defined-size",
+        "expr.functions/if-then-property",
+        "expr.functions/not-property",
+        "expr.functions/computed-argument",
+        "expr.functions/computed-argument-size",
+        "expr.functions/relation-argument",
         "expr.functions/concat-one",
         "expr.functions/first-defined-one"
       ]
@@ -1244,6 +1414,25 @@
         "values.dates/date-only-datatype",
         "values.dates/date-only-with-time",
         "values.dates/time"
+      ]
+    },
+    {
+      "id": "values.typed-literals",
+      "layer": "dsl",
+      "title": "Literals of any other datatype",
+      "cases": [
+        "values.typed-literals/equals",
+        "values.typed-literals/not-equals",
+        "values.typed-literals/one-of",
+        "values.typed-literals/argument",
+        "values.typed-literals/empty",
+        "values.typed-literals/create",
+        "values.typed-literals/create-with-id",
+        "values.typed-literals/fields",
+        "values.typed-literals/update",
+        "values.typed-literals/list",
+        "values.typed-literals/no-datatype",
+        "values.typed-literals/other-datatype"
       ]
     },
     {
@@ -1403,6 +1592,8 @@
       "title": "Updating many nodes",
       "cases": [
         "update.bulk/all",
+        "update.bulk/all-list",
+        "update.bulk/all-empty-list",
         "update.bulk/where",
         "update.bulk/where-and",
         "update.bulk/where-quantifier",
@@ -1445,6 +1636,8 @@
         "delete/duplicate",
         "delete/all",
         "delete/all-builder",
+        "delete/all-list",
+        "delete/all-builder-list",
         "delete/where",
         "delete/where-builder",
         "delete/where-quantifier",
@@ -1564,6 +1757,7 @@
         "count/context-where",
         "count/nobody",
         "count/nobody-where",
+        "count/nobody-list",
         "count/one",
         "count/graphs",
         "count/graphs-on-count",
@@ -1580,6 +1774,7 @@
         "ask/by-id",
         "ask/nobody",
         "ask/nobody-shapeless",
+        "ask/nobody-list",
         "ask/by-string",
         "ask/context-where",
         "ask/where",
@@ -1641,6 +1836,7 @@
         "group-by/where",
         "group-by/graphs",
         "group-by/subjects",
+        "group-by/nobody",
         "group-by/everything",
         "group-by/everything-max"
       ]
@@ -1803,10 +1999,61 @@
         "fieldset.compose/select",
         "fieldset.compose/merge",
         "fieldset.compose/merge-aggregate",
+        "fieldset.compose/merge-computed",
+        "fieldset.compose/merge-computed-same",
+        "fieldset.compose/merge-filtered",
+        "fieldset.compose/merge-named",
+        "fieldset.compose/merge-nested",
+        "fieldset.compose/add-computed",
+        "fieldset.compose/add-filtered",
+        "fieldset.compose/shared-nodes",
         "fieldset.compose/in-select",
         "fieldset.compose/empty",
         "fieldset.compose/merge-none",
         "fieldset.compose/merge-shapes"
+      ]
+    },
+    {
+      "id": "extensions.calls",
+      "layer": "dsl",
+      "title": "Functions and aggregates of a query extension",
+      "cases": [
+        "extensions.calls/field",
+        "extensions.calls/chain",
+        "extensions.calls/condition",
+        "extensions.calls/comparison",
+        "extensions.calls/equals",
+        "extensions.calls/path-argument",
+        "extensions.calls/aggregate",
+        "extensions.calls/set-method",
+        "extensions.calls/grouped",
+        "extensions.calls/sort",
+        "extensions.calls/minus",
+        "extensions.calls/match",
+        "extensions.calls/with-min",
+        "extensions.calls/value-only",
+        "extensions.calls/count",
+        "extensions.calls/ask",
+        "extensions.calls/create",
+        "extensions.calls/update",
+        "extensions.calls/update-where",
+        "extensions.calls/upsert",
+        "extensions.calls/transaction",
+        "extensions.calls/delete"
+      ]
+    },
+    {
+      "id": "extensions.register",
+      "layer": "dsl",
+      "title": "What an extension may be called",
+      "cases": [
+        "extensions.register/name",
+        "extensions.register/name-dash",
+        "extensions.register/name-of-core",
+        "extensions.register/member",
+        "extensions.register/member-twice",
+        "extensions.register/relative-iri",
+        "extensions.register/datatype-taken"
       ]
     },
     {
@@ -2079,7 +2326,8 @@
         "turtle.shapes/Blank",
         "turtle.shapes/Sealed",
         "turtle.shapes/Resealed",
-        "turtle.shapes/Reopened"
+        "turtle.shapes/Reopened",
+        "turtle.shapes/Awake"
       ]
     },
     {
@@ -2174,6 +2422,7 @@
         "shape-hash.shapes/Sealed",
         "shape-hash.shapes/Resealed",
         "shape-hash.shapes/Reopened",
+        "shape-hash.shapes/Awake",
         "shape-hash.shapes/NativeTypes",
         "shape-hash.shapes/core-Shape",
         "shape-hash.shapes/core-NodeShape",
@@ -2389,6 +2638,8 @@
         "results.labels/path",
         "results.labels/subselect",
         "results.labels/filtered",
+        "results.labels/subselect-twice",
+        "results.labels/subselect-twice-filtered",
         "results.labels/computed",
         "results.labels/computed-named",
         "results.labels/size",
@@ -2415,6 +2666,10 @@
         "results.nested/filtered-text",
         "results.nested/cast",
         "results.nested/size",
+        "results.nested/outer",
+        "results.nested/outer-two",
+        "results.nested/outer-filter",
+        "results.nested/outer-count",
         "results.nested/list",
         "results.nested/computed",
         "results.nested/computed-path",
@@ -2428,6 +2683,10 @@
       "layer": "results",
       "title": "What a missing value and a count mean in a condition",
       "cases": [
+        "results.conditions/boolean",
+        "results.conditions/boolean-not",
+        "results.conditions/boolean-last",
+        "results.conditions/boolean-every",
         "results.conditions/not",
         "results.conditions/not-or",
         "results.conditions/several-not",
@@ -2444,6 +2703,48 @@
         "results.conditions/size-argument",
         "results.conditions/size-minus",
         "results.conditions/where-twice"
+      ]
+    },
+    {
+      "id": "results.outer",
+      "layer": "results",
+      "title": "Conditions with a path of the node around",
+      "cases": [
+        "results.outer/property",
+        "results.outer/comparison",
+        "results.outer/one-of",
+        "results.outer/every",
+        "results.outer/filtered",
+        "results.outer/two-out",
+        "results.outer/set",
+        "results.outer/some",
+        "results.outer/none",
+        "results.outer/filtered-none",
+        "results.outer/filtered-earlier"
+      ]
+    },
+    {
+      "id": "results.match",
+      "layer": "results",
+      "title": "Nodes of a shape that no relation reaches",
+      "cases": [
+        "results.match/subselect",
+        "results.match/unnamed",
+        "results.match/nodes",
+        "results.match/size",
+        "results.match/all",
+        "results.match/some",
+        "results.match/none"
+      ]
+    },
+    {
+      "id": "results.shared-nodes",
+      "layer": "results",
+      "title": "Paths that end at the same node",
+      "cases": [
+        "results.shared-nodes/texts",
+        "results.shared-nodes/relations",
+        "results.shared-nodes/none"
       ]
     },
     {
@@ -2467,6 +2768,7 @@
       "title": "Grouped rows",
       "cases": [
         "results.grouped/count",
+        "results.grouped/nobody",
         "results.grouped/two-keys",
         "results.grouped/relation-key",
         "results.grouped/dates",
@@ -2512,6 +2814,10 @@
         "results.scalars/ask",
         "results.scalars/ask-no",
         "results.scalars/nobody",
+        "results.scalars/nobody-list",
+        "results.scalars/nobody-list-one",
+        "results.scalars/count-nobody-list",
+        "results.scalars/ask-nobody-list",
         "results.scalars/count-nobody",
         "results.scalars/count-nobody-where",
         "results.scalars/ask-nobody",
@@ -2810,6 +3116,8 @@
         "routing.features/group-by",
         "routing.features/min-max",
         "routing.features/remote",
+        "routing.features/shared-nodes",
+        "routing.features/extension",
         "routing.features/named",
         "routing.features/baseline",
         "routing.features/triples",
@@ -2886,6 +3194,21 @@
         "routing.transactions/begin-without-id",
         "routing.transactions/commit-fails",
         "routing.transactions/commit-fails-later",
+        "routing.transactions/commit-unknown",
+        "routing.transactions/commit-unknown-first",
+        "routing.transactions/commit-unknown-later",
+        "routing.transactions/commit-unknown-kept",
+        "routing.transactions/block-unknown",
+        "routing.transactions/query-unknown",
+        "routing.transactions/begin-unknown",
+        "routing.transactions/block-query-unknown",
+        "routing.transactions/unsupported-unknown",
+        "routing.transactions/unsupported-unknown-later",
+        "routing.transactions/unsupported-unknown-read",
+        "routing.transactions/unsupported-block-unknown",
+        "routing.transactions/unsupported-block-throws",
+        "routing.transactions/block-outside-unknown",
+        "routing.transactions/nobody",
         "routing.transactions/rollback-fails",
         "routing.transactions/after-commit",
         "routing.transactions/rollback-twice",
@@ -3268,11 +3591,23 @@
         "catalogs.decode/active",
         "catalogs.decode/unknown-shape",
         "catalogs.decode/writes",
+        "catalogs.decode/empty-subjects",
+        "catalogs.decode/not-a-condition",
         "catalogs.decode/contradictions",
+        "catalogs.decode/write-subjects",
         "catalogs.decode/null-members",
         "catalogs.decode/unknown-op",
         "catalogs.decode/context-path",
-        "catalogs.decode/context-path-malformed"
+        "catalogs.decode/context-path-malformed",
+        "catalogs.decode/version",
+        "catalogs.decode/other-major",
+        "catalogs.decode/requires",
+        "catalogs.decode/unknown-extension",
+        "catalogs.decode/outer-path",
+        "catalogs.decode/match",
+        "catalogs.decode/match-ambiguous",
+        "catalogs.decode/typed-literal",
+        "catalogs.decode/typed-literal-malformed"
       ]
     },
     {

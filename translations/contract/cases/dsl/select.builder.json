@@ -7,49 +7,49 @@
       "title": "fields by label",
       "kind": "select",
       "ts": "SelectBuilder.from(Person).select(['name', 'friends'])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends\"]}"
     },
     {
       "id": "select.builder/shape-iri",
       "title": "the shape by IRI",
       "kind": "select",
       "ts": "SelectBuilder.from<typeof Person.prototype>('https://linked.cm/shape/core/Person').select(['name'])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
     },
     {
       "id": "select.builder/iri-callback",
       "title": "callbacks work on it too",
       "kind": "select",
       "ts": "SelectBuilder.from<Person>('https://linked.cm/shape/core/Person').select((p) => p.name).where((p) => p.name.equals('Moa'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"Moa\"}}"
     },
     {
       "id": "select.builder/fieldset",
       "title": "the fields of a FieldSet",
       "kind": "select",
       "ts": "SelectBuilder.from(Person).select(FieldSet.for(Person, ['name', 'friends.name']))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends.name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends.name\"]}"
     },
     {
       "id": "select.builder/replaced",
       "title": "a second `select` replaces the first",
       "kind": "select",
       "ts": "Person.select((p) => p.name).select((p) => p.hobby)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}"
     },
     {
       "id": "select.builder/where-replaced",
       "title": "a second `where` adds its condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"Moa\",\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"Moa\",\"hobby\":\"Chess\"}}"
     },
     {
       "id": "select.builder/everything",
       "title": "the key order of a full select, whatever the call order",
       "kind": "select",
       "ts": "Person.select((p) => p.name)\n  .from('urn:graph:a')\n  .minus(Employee)\n  .orderBy((p) => p.name)\n  .where((p) => p.hobby.equals('Chess'))\n  .forAll([entity('p1'), entity('p2')])\n  .offset(5)\n  .limit(10)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":10,\"offset\":5,\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"],\"where\":{\"hobby\":\"Chess\"},\"sortBy\":[{\"name\":\"ASC\"}],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"}],\"graphs\":[\"urn:graph:a\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":10,\"offset\":5,\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"],\"where\":{\"hobby\":\"Chess\"},\"sortBy\":[{\"name\":\"ASC\"}],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"}],\"graphs\":[\"urn:graph:a\"]}"
     },
     {
       "id": "select.builder/unknown-shape",
@@ -96,21 +96,21 @@
       "title": "conditions add up from the left, as with `.and()`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess')).where((p) => p.birthDate.isDefined())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\",\"hobby\":\"Chess\"},[\"BOUND\",{\"@path\":\"birthDate\"}]]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\",\"hobby\":\"Chess\"},[\"BOUND\",{\"@path\":\"birthDate\"}]]}}"
     },
     {
       "id": "select.builder/where-or",
       "title": "an `or` stays together",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Chess').or(p.hobby.equals('Go')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"or\":[{\"hobby\":\"Chess\"},{\"hobby\":\"Go\"}]}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"or\":[{\"hobby\":\"Chess\"},{\"hobby\":\"Go\"}]}]}}"
     },
     {
       "id": "select.builder/where-quantifier",
       "title": "a quantifier in a later `where` is written first",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Semmy')).where((p) => p.friends.some((f) => f.name.equals('Jinx')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
     }
   ]
 }

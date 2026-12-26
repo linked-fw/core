@@ -14,16 +14,17 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 633 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 742 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
-| `update` | `context/update-target-then-changed`, `context/update-target-then-set`, `context/remove-then-changed` and 60 more |
+| `update` | `where.outer/update`, `context/update-target-then-changed`, `context/update-target-then-set` and 61 more |
 | `upsert` | `context/upsert-target-then-changed`, `context/upsert-target`, `upsert/one` and 2 more |
 | `create` | `context/create-value`, `create/literals`, `create/order` and 22 more |
 | `delete` | `context/delete-set`, `context/delete`, `delete/one` and 7 more |
 | `deleteAll` | `delete/all` |
-| `deleteWhere` | `delete/where`, `delete/where-quantifier` |
+| `match` | `select.match/subselect`, `select.match/unnamed`, `select.match/property` and 18 more |
+| `deleteWhere` | `where.outer/delete`, `where.match/delete`, `delete/where` and 1 more |
 | `mapPropertyShapes` | none: internal to core |
 | `getSetOf` | none: internal to core |
 
@@ -34,23 +35,23 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `from` | `select.fields/root-shape-properties`, `select.all/builder`, `select.type/label` and 19 more |
 | `select` | `select.fields/root-shape-properties`, `select.type/label`, `select.preload/builder` and 6 more |
 | `selectAll` | `select.all/builder` |
-| `where` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.class-relation/equals` and 246 more |
-| `minus` | `select.minus/shape`, `select.minus/condition`, `select.minus/condition-and` and 18 more |
-| `orderBy` | `select.class-relation/sort`, `select.type/sort`, `select.target/one-sorted` and 21 more |
+| `where` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.class-relation/equals` and 304 more |
+| `minus` | `select.minus/shape`, `select.minus/condition`, `select.minus/condition-and` and 20 more |
+| `orderBy` | `select.class-relation/sort`, `select.match/sort`, `select.type/sort` and 23 more |
 | `sortBy` | `select.sort/old-name` |
 | `limit` | `select.target/for-after-limit`, `select.target/one-after-limit`, `select.target/limit-after-one` and 10 more |
 | `offset` | `select.paging/offset`, `select.paging/both`, `select.paging/zero` and 4 more |
-| `for` | `select.target/reference`, `select.target/string`, `select.target/prefixed` and 19 more |
+| `for` | `select.target/reference`, `select.target/string`, `select.target/prefixed` and 21 more |
 | `hasPendingContext` | none: reads the query back, no JSON of its own |
-| `forAll` | `select.target/several`, `select.target/several-strings`, `select.target/several-none` and 18 more |
-| `groupBy` | `group-by/count`, `group-by/context`, `group-by/two-keys` and 41 more |
+| `forAll` | `select.target/several`, `select.target/several-strings`, `select.target/several-none` and 24 more |
+| `groupBy` | `select.shared-nodes/grouped`, `group-by/count`, `group-by/context` and 43 more |
 | `expressionTrees` | none: internal to core |
 | `whereExpression` | none: internal to core |
 | `requiredFeatures` | none: internal to core |
-| `one` | `select.target/several-after-first`, `select.target/several-first`, `select.target/one` and 7 more |
+| `one` | `select.target/none-first`, `select.target/several-after-first`, `select.target/several-first` and 8 more |
 | `exists` | `ask/context-where`, `ask/where`, `ask/projection-dropped` and 4 more |
-| `count` | `count/where`, `count/projection-dropped`, `count/one-subject` and 3 more |
-| `toCount` | `count/to-count`, `count/context`, `count/context-where` and 6 more |
+| `count` | `where.outer/count`, `count/where`, `count/projection-dropped` and 4 more |
+| `toCount` | `count/to-count`, `count/context`, `count/context-where` and 7 more |
 | `preload` | `select.preload/builder`, `select.preload/builder-two`, `select.preload/builder-alone` |
 | `fields` | none: reads the query back, no JSON of its own |
 | `toJSON` | none: writes the `wire` of every case |
@@ -164,6 +165,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `forAll` | `update.expression/for-all`, `update.bulk/all`, `update.bulk/all-after-one` and 1 more |
 | `where` | `update.expression/where`, `update.bulk/where`, `update.bulk/where-and` and 5 more |
 | `set` | `update/builder`, `upsert/builder` |
+| `requiredFeatures` | none: internal to core |
 | `shape` | none: reads the query back, no JSON of its own |
 | `catalog` | none: reads the query back, no JSON of its own |
 | `into` | refused: `update/into` |
@@ -251,19 +253,20 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `shapeType` | none: internal to core |
 | `parentWherePath` | none: internal to core |
 | `parentWherePathIndex` | none: internal to core |
+| `sharedAs` | none: internal to core |
 | `innerLimit` | none: internal to core |
 | `innerOffset` | none: internal to core |
 | `innerOrderBy` | none: internal to core |
 | `catalog` | none: reads the query back, no JSON of its own |
-| `for` | `select.preload/fieldset-component`, `select.builder/fieldset`, `fieldset/labels` and 21 more |
+| `for` | `select.preload/fieldset-component`, `select.builder/fieldset`, `fieldset/labels` and 29 more |
 | `forSubSelect` | none: internal to core |
 | `all` | `fieldset.all/all`, `fieldset.all/subclass`, `fieldset.all/depth-one` and 2 more |
-| `merge` | `fieldset.compose/merge`, `fieldset.compose/merge-aggregate` |
+| `merge` | `fieldset.compose/merge`, `fieldset.compose/merge-aggregate`, `fieldset.compose/merge-computed` and 4 more |
 | `select` | `fieldset.compose/select` |
-| `limit` | `select.nested-paging/limit`, `select.nested-paging/limit-offset`, `select.nested-paging/everything` and 4 more |
+| `limit` | `select.match/paging`, `select.nested-paging/limit`, `select.nested-paging/limit-offset` and 5 more |
 | `offset` | `select.nested-paging/limit-offset`, `select.nested-paging/everything` |
-| `orderBy` | `select.nested-paging/order-label`, `select.nested-paging/order-direction`, `select.nested-paging/order-list` and 5 more |
-| `add` | `fieldset.compose/add`, `fieldset.compose/in-select` |
+| `orderBy` | `select.match/paging`, `select.nested-paging/order-label`, `select.nested-paging/order-direction` and 6 more |
+| `add` | `fieldset.compose/add`, `fieldset.compose/add-computed`, `fieldset.compose/add-filtered` and 1 more |
 | `remove` | `fieldset.compose/remove`, `fieldset.compose/remove-nested`, `fieldset.compose/empty` |
 | `set` | `fieldset.compose/set` |
 | `pick` | `fieldset.compose/pick` |
@@ -283,6 +286,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `wherePath` | none: internal to core |
+| `sharedAs` | none: internal to core |
 | `generatePathValue` | none: internal to core |
 | `getOriginalValue` | none: internal to core |
 | `getPropertyStep` | none: internal to core |
@@ -291,8 +295,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `getPropertyPath` | none: internal to core |
 | `id` | none: the id of a context node, written as `@ctx` (see `context`) |
 | `create` | none: internal to core |
-| `as` | `select.class-relation/path-single`, `select.cast/single`, `select.cast/nested` and 13 more |
-| `equals` | `select.inline-filter/member-itself`, `select.type/where-none`, `select.target/one-filtered` and 8 more |
+| `as` | `select.class-relation/path-single`, `select.shared-nodes/relations`, `select.shared-nodes/subselect` and 17 more |
+| `equals` | `select.inline-filter/member-itself`, `select.match/subselect`, `select.match/unnamed` and 31 more |
 | `$type` | `select.type/subject`, `select.type/named`, `select.type/nested` and 11 more |
 | `str` | `where.terms/string-of-node`, `where.terms/string-of-relation`, `expr.type/str-node` |
 | `isIri` | `where.quantifier-nesting/three`, `where.quantifier-logic/chain-mixed`, `where.quantifier-logic/and-chain` and 6 more |
@@ -300,7 +304,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `isDefined` | `where.quantifiers/filtered-cast`, `where.existence/relation`, `expr.null/relation-defined` |
 | `isNotDefined` | `where.existence/relation-not`, `expr.null/relation-defined` |
 | `countDistinct` | `expr.aggregates/count-distinct-relation` |
-| `oneOf` | `select.inline-filter/member-one-of`, `select.type/where-some`, `where.one-of/nodes` and 3 more |
+| `oneOf` | `select.inline-filter/member-one-of`, `select.type/where-some`, `where.one-of/nodes` and 4 more |
 | `notOneOf` | `where.one-of/not-nodes`, `where.one-of/subject-not` |
 | `select` | `select.subselect/single-valued`, `select.subselect/nested`, `select.subselect/siblings` and 6 more |
 | `selectAll` | `select.all/relation` |
@@ -312,26 +316,27 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `queryShapes` | none: internal to core |
 | `create` | none: internal to core |
 | `proxifyShapeSet` | none: internal to core |
-| `as` | `select.class-relation/path`, `select.class-relation/subselect`, `select.class-relation/filter` and 29 more |
+| `as` | `select.class-relation/path`, `select.class-relation/subselect`, `select.class-relation/filter` and 35 more |
 | `add` | none: internal to core |
 | `concat` | none: internal to core |
 | `getOriginalValue` | none: internal to core |
 | `callPropertyShapeAccessor` | none: internal to core |
 | `$type` | `select.type/nested`, `select.type/where-nested` |
-| `equals` | `select.class-relation/equals`, `select.type/where`, `select.type/where-both` and 7 more |
-| `size` | `select.inline-filter/count`, `select.inline-filter/count-named`, `select.inline-filter/count-second-segment` and 32 more |
-| `where` | `select.class-relation/filter`, `select.all/filtered`, `select.inline-filter/relation` and 36 more |
-| `select` | `select.subselect/one`, `select.subselect/list`, `select.subselect/object` and 39 more |
+| `equals` | `select.class-relation/equals`, `select.type/where`, `select.type/where-both` and 9 more |
+| `size` | `select.inline-filter/count`, `select.inline-filter/count-named`, `select.inline-filter/count-second-segment` and 40 more |
+| `where` | `select.subselect/twice-filtered`, `select.class-relation/filter`, `select.all/filtered` and 52 more |
+| `select` | `select.subselect/one`, `select.subselect/list`, `select.subselect/object` and 55 more |
 | `selectAll` | `select.all/relation-set`, `select.all/cast`, `select.all/filtered` |
-| `some` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.inline-filter/quantifier` and 50 more |
-| `every` | `select.class-relation/nested-quantifier`, `where.quantifiers/every`, `where.quantifiers/every-or` and 15 more |
-| `none` | `select.type/where-none`, `where.quantifiers/none`, `where.quantifiers/none-not` and 12 more |
+| `some` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.inline-filter/quantifier` and 87 more |
+| `every` | `select.class-relation/nested-quantifier`, `where.quantifiers/every`, `where.quantifiers/every-or` and 20 more |
+| `none` | `select.type/where-none`, `where.quantifiers/none`, `where.quantifiers/none-not` and 18 more |
 
 ## Query proxy: a literal
 
 | Member | Cases |
 | --- | --- |
-| `equals` | `select.class-relation/filter`, `select.class-relation/quantifier`, `select.class-relation/nested-quantifier` and 143 more |
+| `as` | `select.shared-nodes/texts`, `select.shared-nodes/matches`, `select.shared-nodes/through-set` and 8 more |
+| `equals` | `select.subselect/twice-filtered`, `select.class-relation/filter`, `select.class-relation/quantifier` and 181 more |
 | `oneOf` | `select.combinations/report`, `where.one-of/strings`, `where.one-of/numbers` and 7 more |
 | `notOneOf` | `where.one-of/not-strings`, `where.size/not-one-of`, `expr.compare/not-one-of` |
 | `where` | `select.inline-filter/literal`, `select.inline-filter/literal-nested` |
@@ -343,6 +348,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `contents` | none: internal to core |
 | `add` | none: internal to core |
 | `values` | none: internal to core |
+| `as` | `select.shared-nodes/set` |
+| `matches` | `select.shared-nodes/set-matches` |
 | `createNew` | none: internal to core |
 | `equals` | `where.implicit-some/literal-set`, `where.logic/several-literals-not`, `where.logic/several-double-not` and 2 more |
 | `getPropertyStep` | none: internal to core |
@@ -376,7 +383,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `not` | `where.quantifiers/some-not`, `where.quantifiers/none-not`, `where.quantifiers/every-not` and 7 more |
-| `and` | `where.quantifier-nesting/chain-inside`, `where.quantifier-nesting/chain-inside-none`, `where.quantifier-logic/and-condition` and 12 more |
+| `and` | `where.quantifier-nesting/chain-inside`, `where.quantifier-nesting/chain-inside-none`, `where.quantifier-logic/and-condition` and 13 more |
 | `or` | `where.quantifier-nesting/chain-inside-every`, `where.quantifier-logic/or-condition`, `where.quantifier-logic/or-quantifier` and 4 more |
 | `chain` | none: internal to core |
 
@@ -385,8 +392,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `eq` | `where.equals/eq` |
-| `equals` | `where.equals/date-with-time`, `where.equals/string`, `where.equals/integer` and 108 more |
-| `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 3 more |
+| `equals` | `where.equals/date-with-time`, `where.equals/string`, `where.equals/integer` and 137 more |
+| `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 7 more |
 | `notEquals` | `where.compare/not-equals` |
 | `oneOf` | `where.one-of/strings`, `where.one-of/numbers`, `where.one-of/dates` and 5 more |
 | `notOneOf` | `where.one-of/not-strings`, `expr.compare/not-one-of` |
@@ -439,9 +446,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `before` | `expr.string/before` |
 | `after` | `expr.string/after` |
 | `replace` | `expr.string/replace`, `expr.string/replace-flags`, `expr.string/replace-empty-flags` |
-| `ucase` | `expr.string/ucase`, `expr.functions/concat`, `expr.fields/unnamed-list` and 2 more |
+| `ucase` | `expr.string/ucase`, `expr.functions/concat`, `expr.functions/computed-argument` and 3 more |
 | `lcase` | `expr.string/lcase`, `expr.where/equals` |
-| `strlen` | `expr.arithmetic/nested-path`, `expr.string/strlen`, `expr.fields/unnamed` and 10 more |
+| `strlen` | `expr.arithmetic/nested-path`, `expr.string/strlen`, `expr.functions/computed-argument-size` and 11 more |
 | `encodeForUri` | `expr.string/encode-for-uri` |
 | `matches` | `expr.string/matches`, `expr.string/matches-flags` |
 | `gt` | `where.compare/string-gt` |
@@ -470,9 +477,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 
 | Member | Cases |
 | --- | --- |
-| `and` | `where.logic/boolean-property`, `where.logic/boolean-property-nested`, `expr.compare/boolean-logic` |
+| `and` | `where.logic/boolean-property`, `where.logic/boolean-property-nested`, `where.logic/boolean-property-both` and 1 more |
 | `or` | `where.logic/boolean-property-or` |
-| `not` | `where.logic/boolean-property-not`, `where.logic/boolean-property-not-and`, `expr.compare/boolean-logic` |
+| `not` | `where.logic/boolean-property-not`, `where.logic/boolean-property-not-and`, `where.logic/boolean-property-both` and 1 more |
 
 ## Expressions: aggregates
 
@@ -509,20 +516,20 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `floor` | `expr.arithmetic/floor` |
 | `power` | `expr.arithmetic/power`, `expr.arithmetic/power-one`, `expr.arithmetic/power-of-computed` |
 | `eq` | `where.equals/eq` |
-| `equals` | `where.equals/date-with-time`, `where.equals/string`, `where.equals/integer` and 112 more |
-| `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 3 more |
+| `equals` | `where.equals/date-with-time`, `where.equals/string`, `where.equals/integer` and 141 more |
+| `neq` | `where.compare/neq`, `where.compare/neq-string`, `where.compare/neq-boolean` and 7 more |
 | `notEquals` | `where.compare/not-equals` |
-| `gt` | `where.compare/gt`, `where.compare/date`, `where.compare/string-gt` and 22 more |
+| `gt` | `where.compare/gt`, `where.compare/date`, `where.compare/string-gt` and 25 more |
 | `greaterThan` | `where.compare/greater-than` |
 | `gte` | `where.compare/gte`, `where.compare/string-gte`, `where.compare/date-gte` and 3 more |
 | `greaterThanOrEqual` | `where.compare/greater-than-or-equal` |
-| `lt` | `where.compare/lt`, `where.compare/string`, `where.compare/range` and 4 more |
+| `lt` | `where.compare/lt`, `where.compare/string`, `where.compare/range` and 5 more |
 | `lessThan` | `where.compare/less-than` |
 | `lte` | `where.compare/lte`, `where.compare/string-lte`, `where.compare/nested` and 2 more |
 | `lessThanOrEqual` | `where.compare/less-than-or-equal` |
 | `oneOf` | `where.one-of/strings`, `where.one-of/numbers`, `where.one-of/dates` and 6 more |
 | `notOneOf` | `where.one-of/not-strings`, `where.one-of/computed-not`, `expr.compare/not-one-of` |
-| `concat` | `expr.string/concat`, `expr.string/concat-many`, `expr.fields/subselect-deep` |
+| `concat` | `expr.string/concat`, `expr.string/concat-many`, `expr.functions/computed-argument` and 1 more |
 | `contains` | `where.terms/string-of-relation`, `expr.string/contains`, `expr.string/contains-path` and 1 more |
 | `startsWith` | `where.terms/string-of-node`, `expr.string/starts-with` |
 | `endsWith` | `expr.string/ends-with` |
@@ -530,9 +537,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `before` | `expr.string/before` |
 | `after` | `expr.string/after` |
 | `replace` | `expr.string/replace`, `expr.string/replace-flags`, `expr.string/replace-empty-flags` |
-| `ucase` | `expr.string/ucase`, `expr.functions/concat`, `expr.fields/unnamed-list` and 3 more |
+| `ucase` | `expr.string/ucase`, `expr.functions/concat`, `expr.functions/computed-argument` and 4 more |
 | `lcase` | `where.one-of/computed`, `where.one-of/computed-not`, `expr.string/lcase` and 1 more |
-| `strlen` | `where.quantifiers/in-expression`, `where.quantifier-logic/and-computed`, `expr.arithmetic/nested-path` and 12 more |
+| `strlen` | `where.quantifiers/in-expression`, `where.outer/computed`, `where.outer/cast` and 15 more |
 | `encodeForUri` | `expr.string/encode-for-uri` |
 | `matches` | `expr.string/matches`, `expr.string/matches-flags` |
 | `year` | `expr.date/year`, `expr.date/date-property`, `expr.date/where` |
@@ -543,9 +550,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `seconds` | `expr.date/seconds` |
 | `timezone` | `expr.date/timezone` |
 | `tz` | `expr.date/tz` |
-| `and` | `where.compare/range`, `where.logic/and`, `where.logic/and-operators` and 27 more |
-| `or` | `where.logic/or`, `where.logic/or-three`, `where.logic/or-then-and` and 11 more |
-| `not` | `where.one-of/negated`, `where.logic/not`, `where.logic/not-and` and 21 more |
+| `and` | `where.compare/range`, `where.logic/and`, `where.logic/and-operators` and 36 more |
+| `or` | `where.logic/or`, `where.logic/or-three`, `where.logic/or-then-and` and 12 more |
+| `not` | `where.one-of/negated`, `where.logic/not`, `where.logic/not-and` and 22 more |
 | `isDefined` | `where.quantifiers/member-defined`, `where.existence/defined`, `where.existence/nested` and 5 more |
 | `isNotDefined` | `where.existence/not-defined`, `where.existence/or`, `expr.null/not-defined` |
 | `defaultTo` | `expr.null/default`, `expr.null/default-path`, `expr.null/default-where` |
@@ -569,11 +576,11 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `now` | `expr.functions/now`, `expr.functions/now-where` |
-| `concat` | `expr.functions/concat` |
-| `firstDefined` | `expr.functions/first-defined` |
-| `ifThen` | `expr.functions/if-then`, `expr.functions/if-then-nested`, `expr.functions/if-then-where` |
+| `concat` | `expr.functions/concat`, `expr.functions/concat-properties` |
+| `firstDefined` | `expr.functions/first-defined`, `expr.functions/first-defined-size`, `expr.functions/relation-argument` |
+| `ifThen` | `expr.functions/if-then`, `expr.functions/if-then-nested`, `expr.functions/if-then-where` and 1 more |
 | `count` | `expr.functions/count` |
-| `not` | `expr.functions/not` |
+| `not` | `expr.functions/not`, `expr.functions/not-property` |
 
 ## Options of a shape
 
@@ -674,17 +681,31 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `getUniquePropertyShapes` | `registry.properties/unique`, `registry.properties/unique-employee` |
 | `getPropertyShape` | `registry.properties/by-label`, `registry.properties/by-label-own` |
 | `nodeTypePropertyShape` | none: the property behind `$type`, see SPEC section 2 |
+| `matchedShapeOf` | none: internal to core |
+| `matchPropertyShape` | none: internal to core |
 | `getQueryPropertyShape` | none: as `getPropertyShape`, and `$type`; every path of the `dsl` layer uses it |
 | `nodeShapeEquals` | none: internal to core |
 | `addPropertyShape` | none: part of a declaration |
 | `clonePropertyShape` | none: part of a declaration |
 | `propertyShapeToResult` | none: internal to core |
 
+## Query extensions
+
+| Member | Cases |
+| --- | --- |
+| `registerQueryExtension` | refused: `extensions.register/name`, `extensions.register/name-dash`, `extensions.register/name-of-core` and 4 more |
+| `queryExtensionNames` | none: internal to core |
+| `isQueryExtension` | none: internal to core |
+| `extensionOfCall` | none: internal to core |
+| `assertExtensionCall` | none: what a reader does with an unknown function, see `catalogs.decode/unknown-extension` |
+| `extensionDatatype` | none: internal to core |
+| `typedLiteralValue` | none: what a result holds, see SPEC section 26 |
+
 ## Shapes to Turtle
 
 | Member | Cases |
 | --- | --- |
-| `shapesToTurtle` | `turtle.shapes/Person`, `turtle.shapes/Employee`, `turtle.shapes/Pet` and 31 more |
+| `shapesToTurtle` | `turtle.shapes/Person`, `turtle.shapes/Employee`, `turtle.shapes/Pet` and 32 more |
 | `singleOwnerShapesTurtle` | `turtle.single-owner/one`, `turtle.single-owner/lists`, `turtle.single-owner/several` and 3 more |
 | `packageShapes` | `registry.packages/shapes`, `registry.packages/base-uri`, `registry.packages/core` and 2 more |
 | `packagesWithShapes` | `registry.packages/names` |
@@ -694,7 +715,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 
 | Member | Cases |
 | --- | --- |
-| `prefixes` | `turtle.shapes/Person`, `turtle.shapes/Employee`, `turtle.shapes/Pet` and 27 more |
+| `prefixes` | `turtle.shapes/Person`, `turtle.shapes/Employee`, `turtle.shapes/Pet` and 28 more |
 | `ownNamespace` | `turtle.options/own-namespace` |
 
 ## Shape sync
@@ -702,8 +723,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `buildPropertyShapeData` | none: the property part of `buildNodeShapeData` |
-| `buildNodeShapeData` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 30 more |
-| `shapeSyncHash` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 30 more |
+| `buildNodeShapeData` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 31 more |
+| `shapeSyncHash` | `shape-hash.shapes/Topic`, `shape-hash.shapes/Section`, `shape-hash.shapes/Entry` and 31 more |
 | `readStoredHashes` | none: the first read of every sync |
 | `syncShapes` | `shape-sync.all/empty-store`, `shape-sync.all/unchanged`, `shape-sync.all/one-changed` and 12 more |
 | `syncShape` | `shape-sync.data/Topic`, `shape-sync.data/Section`, `shape-sync.data/Entry` and 20 more |
