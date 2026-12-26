@@ -1,0 +1,151 @@
+error: a type for literals says which datatype they have: `#[literal(datatype = …)]`
+  --> tests/refused/extensions.rs:20:8
+   |
+20 | struct NoDatatype;
+   |        ^^^^^^^^^^
+
+error[E0277]: `NoText` doesn't implement `std::fmt::Display`
+  --> tests/refused/extensions.rs:22:17
+   |
+22 | #[derive(Clone, Literal)]
+   |                 ^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `std::fmt::Display` is not implemented for `NoText`
+  --> tests/refused/extensions.rs:24:1
+   |
+24 | struct NoText;
+   | ^^^^^^^^^^^^^
+note: required by a bound in `linked_core::__private::literal_ast`
+  --> src/lib.rs
+   |
+   |     pub fn literal_ast<T: Literal + std::fmt::Display>(value: &T) -> Ast {
+   |                                     ^^^^^^^^^^^^^^^^^ required by this bound in `literal_ast`
+   = note: this error originates in the derive macro `Literal` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `NoText: FromStr` is not satisfied
+  --> tests/refused/extensions.rs:22:17
+   |
+22 | #[derive(Clone, Literal)]
+   |                 ^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `FromStr` is not implemented for `NoText`
+  --> tests/refused/extensions.rs:24:1
+   |
+24 | struct NoText;
+   | ^^^^^^^^^^^^^
+   = help: the following other types implement trait `FromStr`:
+             ByteString
+             CString
+             DateTime
+             IpAddr
+             Ipv4Addr
+             Ipv6Addr
+             NonZero<i128>
+             NonZero<i16>
+           and $N others
+note: required by a bound in `linked_core::__private::of_literal`
+  --> src/lib.rs
+   |
+   |     pub fn of_literal<T: Literal + std::str::FromStr>(literal: &TypedLiteral) -> Option<T> {
+   |                                    ^^^^^^^^^^^^^^^^^ required by this bound in `of_literal`
+   = note: this error originates in the derive macro `Literal` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: `Prop<span::Span, Many, Result<span::Span, TypedLiteral>>` is not one `span::Span` value of a query
+  --> tests/refused/extensions.rs:28:44
+   |
+28 |     let _ = Booking::select(|b| b.breaks().measure());
+   |                                            ^^^^^^^ expected a path with at most one value, or an expression
+   |
+  ::: src/handle.rs
+   |
+   | pub struct Prop<K: Kind, C = One, V = <K as Kind>::Value> {
+   | --------------------------------------------------------- doesn't satisfy `_: OneValue<Span>` or `_: SpanMethods`
+   |
+note: the following trait bounds were not satisfied:
+      `&Prop<span::Span, Many, Result<span::Span, TypedLiteral>>: OneValue<span::Span>`
+      `&mut Prop<span::Span, Many, Result<span::Span, TypedLiteral>>: OneValue<span::Span>`
+      `Prop<span::Span, Many, Result<span::Span, TypedLiteral>>: OneValue<span::Span>`
+  --> tests/refused/../support/span.rs
+   |
+   | impl<T: OneValue<Span>> SpanMethods for T {}
+   |         ^^^^^^^^^^^^^^  -----------     -
+   |         |
+   |         unsatisfied trait bound introduced here
+   = note: of several values each one can be asked in a closure, such as `p.friends().some(|f| …)`
+   = help: items from traits can only be used if the trait is implemented and in scope
+note: `span::SpanMethods` defines an item `measure`, perhaps you need to implement it
+  --> tests/refused/../support/span.rs
+   |
+   | pub trait SpanMethods: OneValue<Span> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0277]: `&str` is not a `span::Span` value
+  --> tests/refused/extensions.rs:29:72
+   |
+29 |     let _ = Booking::select(|b| b.name()).where_(|b| b.during().equals("1..5"));
+   |                                                                 ------ ^^^^^^ expected a `span::Span` value here
+   |                                                                 |
+   |                                                                 required by a bound introduced by this call
+   |
+   = help: the trait `Operand<span::Span>` is not implemented for `&str`
+   = note: text takes `&str` and `String`, numbers take integers and floats, dates take `DateTime` and `Date`, and a node takes an `Iri` (`iri("https://…")`) or a `Context`, never a plain string
+help: `&str` implements trait `Operand<K>`
+  --> src/expr.rs
+   |
+   |           impl Operand<$kind> for $type {
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Operand<linked_core::expr::kind::Text>`
+...
+   |           impl Operand<Any> for $type {
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Operand<linked_core::expr::kind::Any>`
+...
+   | / values! {
+   | |     Text {
+   | |         &str => |text| Ast::Text(text.to_owned());
+   | |         String => |text| Ast::Text(text);
+...  |
+   | | }
+   | |_- in this macro invocation
+note: required by a bound in `expr::inherent::<impl Prop<T, C, V>>::equals`
+  --> src/expr.rs
+   |
+   |               equals(value: impl Operand<$kind>) -> Bool = |x| same::<$kind>(x, value);
+   |                                  ^^^^^^^^^^^^^^ required by this bound in `expr::inherent::<impl Prop<T, C, V>>::equals`
+...
+   | /     all_methods! {
+   | |         [V] Expr<Text, V> => Text { ordered text }
+   | |         [C: Single, V] Prop<Text, C, V> => Text { ordered text }
+   | |         [V] Expr<Number, V> => Number { ordered number }
+...  |
+   | |         [C: Single, V] Prop<Any, C, V> => Any { ordered text number moment logic }
+   | |     }
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `values` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: `Prop<linked_core::expr::kind::Text, Optional, std::string::String>` is not one `span::Span` value of a query
+  --> tests/refused/extensions.rs:30:63
+   |
+30 |     let _ = Booking::select(|b| b.name()).where_(|b| b.name().measure().gt(3));
+   |                                                               ^^^^^^^ expected a path with at most one value, or an expression
+   |
+  ::: src/handle.rs
+   |
+   | pub struct Prop<K: Kind, C = One, V = <K as Kind>::Value> {
+   | --------------------------------------------------------- doesn't satisfy `_: OneValue<Span>` or `_: SpanMethods`
+   |
+note: the following trait bounds were not satisfied:
+      `&Prop<linked_core::expr::kind::Text, Optional, std::string::String>: OneValue<span::Span>`
+      `&mut Prop<linked_core::expr::kind::Text, Optional, std::string::String>: OneValue<span::Span>`
+      `Prop<linked_core::expr::kind::Text, Optional, std::string::String>: OneValue<span::Span>`
+  --> tests/refused/../support/span.rs
+   |
+   | impl<T: OneValue<Span>> SpanMethods for T {}
+   |         ^^^^^^^^^^^^^^  -----------     -
+   |         |
+   |         unsatisfied trait bound introduced here
+   = note: of several values each one can be asked in a closure, such as `p.friends().some(|f| …)`
+   = help: items from traits can only be used if the trait is implemented and in scope
+note: `span::SpanMethods` defines an item `measure`, perhaps you need to implement it
+  --> tests/refused/../support/span.rs
+   |
+   | pub trait SpanMethods: OneValue<Span> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

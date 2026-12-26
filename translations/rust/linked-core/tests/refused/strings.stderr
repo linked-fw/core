@@ -1,0 +1,7 @@
+error: invalid unicode character escape
+ --> tests/refused/strings.rs:5:15
+  |
+5 |     let _ = "a\u{d83d}z";
+  |               ^^^^^^^^ invalid escape
+  |
+  = help: unicode escape must not be a surrogate

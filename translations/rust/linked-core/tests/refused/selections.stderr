@@ -1,0 +1,222 @@
+error[E0599]: no method named `name` found for struct `linked_core::Node<S, C>` in the current scope
+  --> tests/refused/selections.rs:11:44
+   |
+11 |     let _ = Article::select(|a| a.topics().name());
+   |                                            ^^^^
+   |
+help: there is a method `named` with a similar name, but with different arguments
+  --> src/selection.rs
+   |
+   |     fn named(self, name: impl Into<String>) -> Field<Self::Answer> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0277]: a query cannot be sorted by `linked_core::Count`
+  --> tests/refused/selections.rs:13:29
+   |
+13 |     let _ = Person::query().order_by(|p| p.friends().size());
+   |                             ^^^^^^^^ expected a property, a node or a computed value, or a tuple of them
+   |
+   = help: the trait `AsNode` is not implemented for `linked_core::Count`
+   = note: a select does not sort by a count; group it, or read the count and sort the result
+   = help: the following other types implement trait `AsNode`:
+             ArticleFields<__S, __C>
+             BookingFields<__S, __C>
+             DogFields<__S, __C>
+             EmployeeFields<__S, __C>
+             EntryFields<__S, __C>
+             MetricFields<__S, __C>
+             NodeShapeFields<__S, __C>
+             NoticeFields<__S, __C>
+           and $N others
+   = note: required for `linked_core::Count` to implement `SortKeys`
+note: required by a bound in `linked_core::Select::<S, R, C>::order_by`
+  --> src/select.rs
+   |
+   |     pub fn order_by<T: SortKeys>(self, keys: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+   |                        ^^^^^^^^ required by this bound in `Select::<S, R, C>::order_by`
+
+error[E0277]: a query cannot be sorted by `&str`
+  --> tests/refused/selections.rs:15:29
+   |
+15 |     let _ = Person::query().order_by(|_| "name");
+   |                             ^^^^^^^^ expected a property, a node or a computed value, or a tuple of them
+   |
+   = help: the trait `AsNode` is not implemented for `&str`
+   = note: a select does not sort by a count; group it, or read the count and sort the result
+   = help: the following other types implement trait `AsNode`:
+             ArticleFields<__S, __C>
+             BookingFields<__S, __C>
+             DogFields<__S, __C>
+             EmployeeFields<__S, __C>
+             EntryFields<__S, __C>
+             MetricFields<__S, __C>
+             NodeShapeFields<__S, __C>
+             NoticeFields<__S, __C>
+           and $N others
+   = note: required for `&str` to implement `SortKeys`
+note: required by a bound in `linked_core::Select::<S, R, C>::order_by`
+  --> src/select.rs
+   |
+   |     pub fn order_by<T: SortKeys>(self, keys: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+   |                        ^^^^^^^^ required by this bound in `Select::<S, R, C>::order_by`
+
+error[E0277]: a query cannot be sorted by `()`
+  --> tests/refused/selections.rs:17:29
+   |
+17 |     let _ = Person::query().order_by(|_| ());
+   |                             ^^^^^^^^ expected a property, a node or a computed value, or a tuple of them
+   |
+   = help: the trait `AsNode` is not implemented for `()`
+   = note: a select does not sort by a count; group it, or read the count and sort the result
+   = help: the following other types implement trait `AsNode`:
+             ArticleFields<__S, __C>
+             BookingFields<__S, __C>
+             DogFields<__S, __C>
+             EmployeeFields<__S, __C>
+             EntryFields<__S, __C>
+             MetricFields<__S, __C>
+             NodeShapeFields<__S, __C>
+             NoticeFields<__S, __C>
+           and $N others
+   = note: required for `()` to implement `SortKeys`
+note: required by a bound in `linked_core::Select::<S, R, C>::order_by`
+  --> src/select.rs
+   |
+   |     pub fn order_by<T: SortKeys>(self, keys: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
+   |                        ^^^^^^^^ required by this bound in `Select::<S, R, C>::order_by`
+
+error[E0308]: mismatched types
+  --> tests/refused/selections.rs:19:50
+   |
+19 |     let _ = Metric::select(|m| m.counted().power(1.5));
+   |                                            ----- ^^^ expected `u32`, found floating-point number
+   |                                            |
+   |                                            arguments to this method are incorrect
+   |
+note: method defined here
+  --> src/expr.rs
+   |
+   |               power(exponent: u32) -> Number = |x| power(x, exponent);
+   |               ^^^^^
+...
+   | /     all_methods! {
+   | |         [V] Expr<Text, V> => Text { ordered text }
+   | |         [C: Single, V] Prop<Text, C, V> => Text { ordered text }
+   | |         [V] Expr<Number, V> => Number { ordered number }
+...  |
+   | |         [C: Single, V] Prop<Any, C, V> => Any { ordered text number moment logic }
+   | |     }
+   | |_____- in this macro invocation
+   = note: this error originates in the macro `number_methods` which comes from the expansion of the macro `all_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: `Resource` is not an iterator
+  --> tests/refused/selections.rs:21:23
+   |
+21 |     let _ = Resource::count();
+   |                       ^^^^^ `Resource` is not an iterator
+   |
+  ::: src/builtin.rs
+   |
+   | pub enum Resource {}
+   | ----------------- doesn't satisfy `Resource: Iterator`
+   |
+   = note: the following trait bounds were not satisfied:
+           `Resource: Iterator`
+           which is required by `&mut Resource: Iterator`
+
+error[E0277]: the trait bound `&str: AsNode` is not satisfied
+  --> tests/refused/selections.rs:23:13
+   |
+23 |     let _ = Person::select(|_| "name");
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `AsNode` is not implemented for `&str`
+   |
+   = help: the following other types implement trait `AsNode`:
+             ArticleFields<__S, __C>
+             BookingFields<__S, __C>
+             DogFields<__S, __C>
+             EmployeeFields<__S, __C>
+             EntryFields<__S, __C>
+             MetricFields<__S, __C>
+             NodeShapeFields<__S, __C>
+             NoticeFields<__S, __C>
+           and $N others
+   = note: required for `&str` to implement `Selectable`
+
+error[E0599]: no method named `nope` found for struct `PersonFields` in the current scope
+  --> tests/refused/selections.rs:25:34
+   |
+25 |     let _ = Person::select(|p| p.nope());
+   |                                  ^^^^ method not found in `PersonFields`
+   |
+  ::: tests/refused/../contract/shapes.rs
+   |
+   | #[derive(Shape)]
+   |          ----- method `nope` not found for this struct
+
+error[E0600]: cannot apply unary operator `-` to type `u64`
+  --> tests/refused/selections.rs:27:35
+   |
+27 |     let _ = Person::query().limit(-1);
+   |                                   ^^ cannot apply unary operator `-`
+   |
+   = note: unsigned values cannot be negated
+help: you may have meant the maximum value of `u64`
+   |
+27 -     let _ = Person::query().limit(-1);
+27 +     let _ = Person::query().limit(u64::MAX);
+   |
+
+error[E0308]: mismatched types
+  --> tests/refused/selections.rs:29:35
+   |
+29 |     let _ = Person::query().limit(1.5);
+   |                             ----- ^^^ expected `u64`, found floating-point number
+   |                             |
+   |                             arguments to this method are incorrect
+   |
+note: method defined here
+  --> src/select.rs
+   |
+   |     pub fn limit(mut self, count: u64) -> Self {
+   |            ^^^^^
+
+error[E0600]: cannot apply unary operator `-` to type `u64`
+  --> tests/refused/selections.rs:31:36
+   |
+31 |     let _ = Person::query().offset(-1);
+   |                                    ^^ cannot apply unary operator `-`
+   |
+   = note: unsigned values cannot be negated
+help: you may have meant the maximum value of `u64`
+   |
+31 -     let _ = Person::query().offset(-1);
+31 +     let _ = Person::query().offset(u64::MAX);
+   |
+
+error[E0600]: cannot apply unary operator `-` to type `u64`
+  --> tests/refused/selections.rs:33:71
+   |
+33 |     let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(-1));
+   |                                                                       ^^ cannot apply unary operator `-`
+   |
+   = note: unsigned values cannot be negated
+help: you may have meant the maximum value of `u64`
+   |
+33 -     let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(-1));
+33 +     let _ = Person::select(|p| p.friends().select(|f| f.name()).limit(u64::MAX));
+   |
+
+error[E0599]: no method named `to_json` found for struct `ArticleFields<shapes::Article, Many>` in the current scope
+  --> tests/refused/selections.rs:35:60
+   |
+35 |     let _ = Article::match_(|a| a.title().equals("Dikes")).to_json();
+   |                                                            ^^^^^^^ method not found in `ArticleFields<shapes::Article, Many>`
+   |
+  ::: tests/refused/../contract/shapes.rs
+   |
+   | #[derive(Shape)]
+   |          ----- method `to_json` not found for this struct
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `to_json`, perhaps you need to implement it:
+           candidate #1: `linked_core::Query`

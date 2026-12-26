@@ -1,0 +1,41 @@
+error: the term `a` is listed twice
+ --> tests/refused/ontology.rs:6:48
+  |
+6 |     mod twice = "https://example.org/" { a, b, a }
+  |                                                ^
+
+error: the terms `a-b` and `a_b` both have the name `a_b`: name one yourself, `other = "a_b"`
+  --> tests/refused/ontology.rs:10:48
+   |
+10 |     mod same = "https://example.org/" { "a-b", a_b }
+   |                                                ^^^
+
+error: an ontology needs a namespace
+  --> tests/refused/ontology.rs:14:19
+   |
+14 |     mod nowhere = "" { a }
+   |                   ^^
+
+error: `Capital` is no name for an ontology: lowercase letters and digits, in words joined by `-` or `_`; give one with `#[ontology(name = "…")]`
+  --> tests/refused/ontology.rs:18:9
+   |
+18 |     mod Capital = "https://example.org/" { a }
+   |         ^^^^^^^
+
+error: a prefix is a letter, then letters, digits, `_`, `-` and dots that are not at the end
+  --> tests/refused/ontology.rs:22:35
+   |
+22 |     #[ontology(suggested_prefix = "1a")]
+   |                                   ^^^^
+
+error: unknown key `prefix`; expected one of: name, package, suggested_prefix, data, crate
+  --> tests/refused/ontology.rs:27:16
+   |
+27 |     #[ontology(prefix = "a")]
+   |                ^^^^^^
+
+error: `` gives no name for a constant: write `name = ""`
+  --> tests/refused/ontology.rs:32:45
+   |
+32 |     mod nameless = "https://example.org/" { "" }
+   |                                             ^^
