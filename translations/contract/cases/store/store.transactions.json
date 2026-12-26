@@ -82,7 +82,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\"},\"txId\":\"t-1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\"},\"txId\":\"t-1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -1034,7 +1034,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 503,
@@ -1071,7 +1071,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 500,
@@ -1108,7 +1108,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 503,
@@ -1142,7 +1142,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 520,
@@ -1176,7 +1176,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 503,
@@ -1213,7 +1213,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}]}"
               },
               "answer": {
                 "status": 503,
@@ -1249,7 +1249,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 503,
@@ -1283,7 +1283,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 500,
@@ -1317,7 +1317,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 404,
@@ -1485,7 +1485,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 408,
@@ -1522,7 +1522,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 502,
@@ -1559,7 +1559,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 504,
@@ -1594,7 +1594,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 524,
@@ -1631,7 +1631,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": "closed"
             }

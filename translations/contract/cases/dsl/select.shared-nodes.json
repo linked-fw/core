@@ -1,0 +1,171 @@
+{
+  "feature": "select.shared-nodes",
+  "title": "Paths that must end at the same node (`as`, `matches`)",
+  "cases": [
+    {
+      "id": "select.shared-nodes/texts",
+      "title": "two properties with one value",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name, p.bestFriend.hobby.as('hobby'), p.hobby.as('hobby')])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[\"name\",{\"bestFriend.hobby\":{\"sharedAs\":\"hobby\"}},{\"hobby\":{\"sharedAs\":\"hobby\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/matches",
+      "title": "`matches` names a path after another",
+      "kind": "select",
+      "ts": "Person.select((p) => {\n  const hobby = p.bestFriend.hobby.as('hobby');\n  return [p.name, hobby, p.hobby.matches(hobby)];\n})",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[\"name\",{\"bestFriend.hobby\":{\"sharedAs\":\"hobby\"}},{\"hobby\":{\"sharedAs\":\"hobby\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/through-set",
+      "title": "one of them of several nodes",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name, p.friends.hobby.as('hobby'), p.hobby.as('hobby')])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[\"name\",{\"friends.hobby\":{\"sharedAs\":\"hobby\"}},{\"hobby\":{\"sharedAs\":\"hobby\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/labels",
+      "title": "in a list of labels",
+      "kind": "select",
+      "ts": "Person.select(['name', {path: 'bestFriend.hobby', as: 'hobby'}, {path: 'hobby', as: 'hobby'}] as any)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[\"name\",{\"bestFriend.hobby\":{\"sharedAs\":\"hobby\"}},{\"hobby\":{\"sharedAs\":\"hobby\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/named",
+      "title": "with names in the answer",
+      "kind": "select",
+      "ts": "Person.select((p) => ({theirs: p.bestFriend.hobby.as('hobby'), own: p.hobby.as('hobby')}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[{\"bestFriend.hobby\":{\"customKey\":\"theirs\",\"sharedAs\":\"hobby\"}},{\"hobby\":{\"customKey\":\"own\",\"sharedAs\":\"hobby\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/relations",
+      "title": "relations",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.friends.as('mate'), p.bestFriend.as('mate')])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[{\"friends\":{\"sharedAs\":\"mate\"}},{\"bestFriend\":{\"sharedAs\":\"mate\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/subselect",
+      "title": "with fields of the node",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.friends.as('mate').select((f) => [f.name]), p.bestFriend.as('mate')])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[{\"friends\":{\"sharedAs\":\"mate\",\"fields\":[\"name\"]}},{\"bestFriend\":{\"sharedAs\":\"mate\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/filtered",
+      "title": "with a filter",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.friends.where((f) => f.name.equals('Moa')).as('mate'), p.bestFriend.as('mate')])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[{\"friends\":{\"sharedAs\":\"mate\",\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}},{\"bestFriend\":{\"sharedAs\":\"mate\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/nested",
+      "title": "across a sub-select",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.hobby.as('hobby'), p.friends.select((f) => [f.hobby.as('hobby')])])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[{\"hobby\":{\"sharedAs\":\"hobby\"}},{\"friends\":[{\"hobby\":{\"sharedAs\":\"hobby\"}}]}]}"
+    },
+    {
+      "id": "select.shared-nodes/set",
+      "title": "a set of texts",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.nickNames.as('nick'), p.friends.name.as('nick')])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[{\"nickNames\":{\"sharedAs\":\"nick\"}},{\"friends.name\":{\"sharedAs\":\"nick\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/set-matches",
+      "title": "`matches` by the name; on one text that is the regular expression",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name.as('nick'), p.nickNames.matches('nick')])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[{\"name\":{\"sharedAs\":\"nick\"}},{\"nickNames\":{\"sharedAs\":\"nick\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/one",
+      "title": "a name only one path has is written too",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name, p.hobby.as('hobby')])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[\"name\",{\"hobby\":{\"sharedAs\":\"hobby\"}}]}"
+    },
+    {
+      "id": "select.shared-nodes/with-min",
+      "title": "`requires` has the names in a fixed order",
+      "kind": "select",
+      "ts": "Person.select((p) => ({a: p.hobby.as('hobby'), b: p.bestFriend.hobby.as('hobby'), first: p.friends.name.min()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"min\",\"sharedNodes\"],\"fields\":[{\"hobby\":{\"customKey\":\"a\",\"sharedAs\":\"hobby\"}},{\"bestFriend.hobby\":{\"customKey\":\"b\",\"sharedAs\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"friends.name\"}],\"customKey\":\"first\"}]}"
+    },
+    {
+      "id": "select.shared-nodes/grouped",
+      "title": "beside a group",
+      "kind": "select",
+      "ts": "Person.select((p) => ({hobby: p.hobby.as('hobby'), mates: p.bestFriend.hobby.as('hobby'), n: Expr.count()})).groupBy('hobby', 'mates')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\",\"groupBy\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\",\"sharedAs\":\"hobby\"}},{\"bestFriend.hobby\":{\"customKey\":\"mates\",\"sharedAs\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"groupBy\":[\"hobby\",\"mates\"]}"
+    },
+    {
+      "id": "select.shared-nodes/in-condition",
+      "title": "in a condition the name is not written",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.hobby.as('hobby').equals('Go'))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":\"Go\"}}"
+    },
+    {
+      "id": "select.shared-nodes/onwards",
+      "title": "a path that goes on from the named end",
+      "ts": "Person.select((p) => [(p.friends.as('mate') as any).name, p.bestFriend.as('mate')])",
+      "error": {
+        "name": "Error",
+        "message": ".as('mate') names the end of a path, and this field goes on from it. Select the named path itself, with .select() for its fields: `p.friends.as('x').select((f) => f.name)`.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.shared-nodes/subject",
+      "title": "the subject has no path to name",
+      "ts": "Person.select((p) => [(p as any).as('me'), p.name])",
+      "error": {
+        "name": "Error",
+        "message": ".as('me') names the end of a path; the subject of the query has none.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.shared-nodes/empty-name",
+      "title": "an empty name",
+      "ts": "Person.select((p) => [p.hobby.as('')])",
+      "error": {
+        "name": "Error",
+        "message": ".as('…') needs a name: the paths of a select named alike end at the same node.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.shared-nodes/matches-unnamed",
+      "title": "`matches` with a path that has no name",
+      "ts": "Person.select((p) => [p.hobby, p.hobby.matches(p.bestFriend.hobby as any)])",
+      "error": {
+        "name": "Error",
+        "message": ".matches(path) needs a named path: `const hobby = p.bestFriend.hobby.as('hobby')`, then `p.hobbies.matches(hobby)`.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.shared-nodes/count",
+      "title": "a count cannot hold them",
+      "ts": "Person.select((p) => [p.hobby.as('hobby'), p.bestFriend.hobby.as('hobby')]).count()",
+      "error": {
+        "name": "Error",
+        "message": "This select has paths that end at one node (.as('hobby')), which a count or an existence test cannot hold. Compare them in its `.where(…)` instead.",
+        "when": "send"
+      }
+    },
+    {
+      "id": "select.shared-nodes/exists",
+      "title": "nor can an ask",
+      "ts": "Person.select((p) => [p.hobby.as('hobby'), p.bestFriend.hobby.as('hobby')]).exists()",
+      "error": {
+        "name": "Error",
+        "message": "This select has paths that end at one node (.as('hobby')), which a count or an existence test cannot hold. Compare them in its `.where(…)` instead.",
+        "when": "send"
+      }
+    }
+  ]
+}

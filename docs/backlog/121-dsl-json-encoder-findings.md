@@ -141,10 +141,10 @@ Its own open points, and what the contract showed on the new build.
 92. **An `and` with one operand** (`["and", {"@path": …}]`) is a new shape of the array form, written for `none(p => p.active.not())`. Readers other than core's must take it.
 93. **A count as the value of an update** is written and refused only where the query is lowered, like finding 11 (`update.expression/size`).
 94. **The message about a path of an outer node names its last label only**, which does not say which node was meant.
-95. **A filtered relation with a name** (`{chess: p.friends.where(…)}`) is answered under `friends`; without the filter under its name. See 67.
+95. **A filtered relation with a name** (`{chess: p.friends.where(…)}`) was answered under `friends`; since the merge of 5.1 it is answered under its name. See 112.
 96. **A count over two relations** (`{m: p.friends.friends.size()}`) is one total on the root, but beside any other field a count per friend.
 97. **Two reads of one relation under one name are refused**: a field named like a relation another field reads, and a filtered beside an unfiltered read. They could be answered under their own names.
-98. **A computed value takes no quantifier or count as its argument**: `p.name.strlen().gt(p.friends.size())` throws "Invalid expression input". See 17.
+98. **A computed value takes no quantifier as its argument.** A count works since 5.1 (`expr.functions/computed-argument-size`). See 17.
 99. **A `where` with a count on a grouped select is refused**, though the lowering could answer it now.
 100. **A cast names a shape by its label**, so of two registered shapes with one label the first is taken.
 101. **A transaction that kept a write says `rolledBack`** (`failWith`, `rollback` and `commit` in `src/utils/Transaction.ts`). A store without transactions has applied it already, which only a warning tells. The libraries say `failed` (`routing.transactions/unsupported`).
@@ -180,3 +180,18 @@ Left open by report 126:
 Found by running the ontology sync of a library on the reference server:
 
 110. **The hierarchy probe leaves its two graphs behind on a store that refuses its update** (`runProbe` in `src/ontology/hierarchyProbe.ts`). When the axiom cannot be written, `axiomAdded` is true already, so the probe tries to take it away; that is refused too, and the graphs stay as a mark for the next sweep. The sweep begins with the same update, so it fails at the first old probe and drops none. The probe rejects and is not cached, so every sync adds two graphs. Shown with a store that infers nothing and refuses every update: two probes, four graphs. An axiom whose write was refused needs no removal, unless the outcome of that write is unknown.
+
+## After the merge of 5.1 and 5.2
+
+What revision 1.11.0 of the contract showed. 111 and 112 are changes no changelog names: their cases are out of the contract until somebody decides.
+
+111. **A path is taken as the second part of `and` and `or`.** `p.name.equals('Moa').and(p.isRealPerson)` was refused and is written `["and",["=",…],{"@path":"isRealPerson"}]`. So is `.and(p.friends)`, a relation, which is no condition. After a quantifier it is `{"and":[…,["and",{"@path":"isRealPerson"}]]}`. Either allow only a boolean property, alone too, or refuse all of them as before.
+112. **A filtered relation with a name and no fields is answered under its name** (`{chess: p.friends.where(…)}`), where it was `friends`. The changelog says so of nested selects only, and report 126 (4) still says the opposite.
+113. **A cast of a class relation behind a set crashes**: `related.topics.as(Topic).some(…)` and `Article.match().topics.as(Topic)` throw "Cannot read properties of null (reading 'getLeastSpecificShape')" (`QueryShapeSet.as` in `src/queries/SelectQuery.ts`).
+114. **The store of a data server never sends `sharedNodes` or a query of an extension.** `RemoteDataset` of `@_linked/server` lists `ask`, `groupBy`, `min` and `max`, and takes only `transactions` from `ping`. Such a query is refused, though the server could run it.
+115. **A literal of another datatype comes back in a form nobody reads.** `JSONWriter` of `@_linked/server-utils` 2.1.1 writes a `TypedLiteral` as `{"lexical","datatype"}`, and `JSONParser` leaves it an object. It should be `{"@value","@type"}`, as in a query. No case shows an answer with one.
+116. **A write takes a literal of any datatype for a property whose own datatype is not of XSD.** Only a declared XSD datatype is compared.
+117. **A 1.10 reader misreads a literal with a datatype in a condition.** It compares with the text `[object Object]`: nothing in `requires` protects it. A server from before 1.11 has to be upgraded first.
+118. **A count, an ask and a write name no feature they need**, so an extension they call is found by reading the calls. `requires` on every envelope would say it.
+119. **`p.bestFriend.equals(p.firstPet)` runs and does not compile**, see 91.
+120. **An unnamed `match` in a select with a shape catalog fails after the store has answered**: "match(): the shape … is not registered". `mapSparqlSelectResult` (`src/sparql/resultMapping.ts`) asks for the label of the shape after a wait, outside the catalog, in the registry. A named one works. The reference server cannot answer `select.match/unnamed` and `/property` for it.

@@ -89,6 +89,15 @@ export const routingFeatures: DataFeature<RoutingCaseDefinition>[] = [
     routing('remote', 'the store of a data server lists all three, always', {a: REMOTE}, [
       setDefault('a'), send('group-by/count'), send('group-by/min-max'), send('expr.aggregates/min-max'), send('expr.aggregates/where'),
     ]),
+    routing('shared-nodes', '`sharedNodes`', {a: {supports: ['groupBy', 'min', 'max']}, b: {supports: ['sharedNodes']}}, [
+      sendTo('a', 'select.shared-nodes/texts'), sendTo('b', 'select.shared-nodes/texts'), sendTo('b', 'select.shared-nodes/with-min'),
+    ]),
+    routing('extension', 'the name of an extension, for reads and writes', {a: ALL, b: {supports: [...ALL.supports, 'span']}}, [
+      ...['a', 'b'].flatMap((store) => [
+        sendTo(store, 'extensions.calls/condition'), sendTo(store, 'extensions.calls/count', ...(store === 'b' ? [value(1)] : [])), sendTo(store, 'extensions.calls/sort'),
+        sendTo(store, 'extensions.calls/update'), sendTo(store, 'extensions.calls/delete'), sendTo(store, 'extensions.calls/create'),
+      ]),
+    ], 'A create that only holds a value of the extension needs nothing. A count and a write do not name the extension on the wire, but need it all the same.'),
     routing('named', 'also for a store that is named', {a: PLAIN}, [sendTo('a', 'group-by/count')]),
     routing('baseline', 'the rest needs nothing', {a: BARE}, [setDefault('a'), send(PERSON), send('count/shape'), send(CREATE), send('select.size/two'), send('select.nested-paging/limit')]),
     routing('triples', '`triples`, and `triplesPattern` for a predicate or an object', {a: BARE, b: {supports: ['triples']}}, [

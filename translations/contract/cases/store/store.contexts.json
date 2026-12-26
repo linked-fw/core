@@ -24,7 +24,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}]}"
               },
               "answer": {
                 "status": 200,
@@ -67,7 +67,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
               },
               "answer": {
                 "status": 200,
@@ -112,7 +112,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}}]}"
               },
               "answer": {
                 "status": 200,
@@ -157,7 +157,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p3\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p3\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}]}"
               },
               "answer": {
                 "status": 200,
@@ -202,7 +202,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}]}"
               },
               "answer": {
                 "status": 200,
@@ -247,7 +247,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"whereIndex\":0}}]}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"whereIndex\":0}}]}]}"
               },
               "answer": {
                 "status": 200,
@@ -287,7 +287,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p3\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p3\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -327,7 +327,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p3\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p3\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -370,7 +370,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -413,7 +413,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p3\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p3\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -456,7 +456,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p3\"]}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p3\"]}]}"
               },
               "answer": {
                 "status": 200,
@@ -503,7 +503,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
               },
               "answer": {
                 "status": 200,
@@ -539,7 +539,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p4\"}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p4\"}}}]}"
               },
               "answer": {
                 "status": 200,

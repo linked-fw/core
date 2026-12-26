@@ -120,9 +120,12 @@ const LISTS = Article.shape.propertyShapes.filter(({list}) => list).map(({label}
 /** The reference server can run on `InMemoryDataset` too: it answers as recorded, or refuses. */
 async function checkInMemory(id: string, wire: string, seed: Seed, answer: string): Promise<void> {
   const store = await seeded(new InMemoryDataset(), seed);
+  const query = decode(wire);
+  // What it does not list it is not sent.
+  if (query.requiredFeatures?.().some((name: string) => !(store.supports as readonly string[]).includes(name))) return;
   let own: unknown;
   try {
-    own = await (store[methodOf(wire)] as (query: unknown) => Promise<unknown>)(decode(wire));
+    own = await (store[methodOf(wire)] as (query: unknown) => Promise<unknown>)(query);
   } catch (error) {
     if (error instanceof InMemoryQueryRefusal) return;
     throw error;

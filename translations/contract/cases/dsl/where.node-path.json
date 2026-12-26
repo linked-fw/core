@@ -1,0 +1,27 @@
+{
+  "feature": "where.node-path",
+  "title": "Nodes compared with the end of a path",
+  "cases": [
+    {
+      "id": "where.node-path/path",
+      "title": "another relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.equals(p.firstPet as any))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@path\":\"firstPet\"}}}"
+    },
+    {
+      "id": "where.node-path/subject",
+      "title": "the subject on the right",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.equals(p))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@path\":\"\"}}}"
+    },
+    {
+      "id": "where.node-path/subject-left",
+      "title": "on the left",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.equals(p.bestFriend))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"\":{\"@path\":\"bestFriend\"}}}"
+    }
+  ]
+}

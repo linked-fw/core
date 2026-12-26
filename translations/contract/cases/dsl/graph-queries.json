@@ -166,7 +166,7 @@
       "title": "records are read with an ordinary select",
       "kind": "select",
       "ts": "NamedGraph.select((g) => [g.name, g.contentHash, g.modified])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"fields\":[\"name\",\"contentHash\",\"modified\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/NamedGraph\",\"fields\":[\"name\",\"contentHash\",\"modified\"]}"
     },
     {
       "id": "graph-queries/exec",

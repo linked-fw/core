@@ -1,6 +1,6 @@
 # Cases
 
-Generated from core by `npm run contract:update`; do not edit. 1279 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 1421 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`shape.iri`](#shapeiri) The IRIs of shapes (3)
 - [`shape.options`](#shapeoptions) Options of a shape (0)
@@ -18,10 +18,12 @@ Generated from core by `npm run contract:update`; do not edit. 1279 cases. The J
 - [`shape.owned-refusals`](#shapeowned-refusals) Ownership needs a shape (1)
 - [`select.fields`](#selectfields) Selecting paths (22)
 - [`select.object`](#selectobject) Named fields (an object result) (7)
-- [`select.subselect`](#selectsubselect) Sub-selects on a relation (16)
+- [`select.subselect`](#selectsubselect) Sub-selects on a relation (25)
 - [`select.class-relation`](#selectclass-relation) Relations that name a class instead of a shape (12)
 - [`select.all`](#selectall) Selecting every property (9)
-- [`select.inline-filter`](#selectinline-filter) Filters inside a selected path (`where` on a segment) (24)
+- [`select.inline-filter`](#selectinline-filter) Filters inside a selected path (`where` on a segment) (27)
+- [`select.match`](#selectmatch) The nodes of a shape that no relation reaches (`match`) (11)
+- [`select.shared-nodes`](#selectshared-nodes) Paths that must end at the same node (`as`, `matches`) (21)
 - [`select.size`](#selectsize) Counting the values of a property (7)
 - [`select.nested-paging`](#selectnested-paging) Sorting and paging inside a sub-select (14)
 - [`select.cast`](#selectcast) Reading a relation as a sub-shape (`as`) (16)
@@ -40,8 +42,12 @@ Generated from core by `npm run contract:update`; do not edit. 1279 cases. The J
 - [`where.implicit-some`](#whereimplicit-some) A condition on a multi-valued path holds when some value meets it (7)
 - [`where.compare`](#wherecompare) Comparison operators (21)
 - [`where.one-of`](#whereone-of) Membership (15)
-- [`where.logic`](#wherelogic) Combining conditions (32)
+- [`where.logic`](#wherelogic) Combining conditions (30)
 - [`where.quantifiers`](#wherequantifiers) Conditions on the members of a relation (37)
+- [`where.quantifier-bare`](#wherequantifier-bare) Quantifiers without a condition, and filters before a later quantifier (11)
+- [`where.outer`](#whereouter) Paths of the nodes around a member (`^`) (23)
+- [`where.node-path`](#wherenode-path) Nodes compared with the end of a path (3)
+- [`where.match`](#wherematch) Conditions on the nodes of a shape that no relation reaches (`match`) (11)
 - [`where.quantifier-nesting`](#wherequantifier-nesting) Quantifiers inside quantifiers (13)
 - [`where.quantifier-logic`](#wherequantifier-logic) Quantifiers combined with other conditions (18)
 - [`where.cast`](#wherecast) Casts in conditions (14)
@@ -57,13 +63,14 @@ Generated from core by `npm run contract:update`; do not edit. 1279 cases. The J
 - [`expr.null`](#exprnull) Missing values (6)
 - [`expr.type`](#exprtype) Conversions and term functions (10)
 - [`expr.hash`](#exprhash) Hashes (3)
-- [`expr.functions`](#exprfunctions) Functions of `Expr` (11)
+- [`expr.functions`](#exprfunctions) Functions of `Expr` (18)
 - [`expr.aggregates`](#expraggregates) Aggregates outside a grouping (10)
 - [`expr.fields`](#exprfields) Computed fields (11)
 - [`expr.where`](#exprwhere) Computed conditions (10)
 - [`values.numbers`](#valuesnumbers) How numbers are written (12)
 - [`values.strings`](#valuesstrings) How strings are written (10)
 - [`values.dates`](#valuesdates) How dates are written (8)
+- [`values.typed-literals`](#valuestyped-literals) Literals of any other datatype (12)
 - [`values.booleans`](#valuesbooleans) Booleans (2)
 - [`create`](#create) Creating nodes (24)
 - [`create.nested`](#createnested) Creating nodes inside nodes (15)
@@ -86,7 +93,9 @@ Generated from core by `npm run contract:update`; do not edit. 1279 cases. The J
 - [`graph-queries`](#graph-queries) Changing named graphs and their records (30)
 - [`fieldset`](#fieldset) Reusable selections (`FieldSet`) (16)
 - [`fieldset.all`](#fieldsetall) Every property (6)
-- [`fieldset.compose`](#fieldsetcompose) Composing selections (12)
+- [`fieldset.compose`](#fieldsetcompose) Composing selections (20)
+- [`extensions.calls`](#extensionscalls) Functions and aggregates of a query extension (18)
+- [`extensions.register`](#extensionsregister) What an extension may be called (7)
 - [`fixtures.queries`](#fixturesqueries) The queries of core's own test suites (136)
 - [`fixtures.counts`](#fixturescounts) The counts of core's own test suites (9)
 - [`fixtures.asks`](#fixturesasks) The asks of core's own test suites (4)
@@ -107,7 +116,7 @@ Article.select()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article"
 }
 ```
@@ -122,7 +131,7 @@ Part.select()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://acme.example.org/shape/acme-inventory/Part"
 }
 ```
@@ -137,7 +146,7 @@ PressReleaseShape.select()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/PressRelease"
 }
 ```
@@ -692,7 +701,7 @@ Person.select()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person"
 }
 ```
@@ -707,7 +716,7 @@ Person.select((p) => p.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -725,7 +734,7 @@ Person.select((p) => [p.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -743,7 +752,7 @@ Person.select((p) => [p.hobby, p.name, p.birthDate, p.isRealPerson])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "hobby",
@@ -764,7 +773,7 @@ Person.select((p) => p.nickNames)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "nickNames"
@@ -782,7 +791,7 @@ Person.select((p) => p.bestFriend)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend"
@@ -800,7 +809,7 @@ Person.select((p) => p.friends)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends"
@@ -818,7 +827,7 @@ Person.select((p) => p.bestFriend.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend.name"
@@ -836,7 +845,7 @@ Person.select((p) => p.friends.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends.name"
@@ -854,7 +863,7 @@ Person.select((p) => p.friends.bestFriend.bestFriend.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends.bestFriend.bestFriend.name"
@@ -872,7 +881,7 @@ Person.select((p) => [p.name, p.friends, p.bestFriend.name, p.friends.friends.na
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -893,7 +902,7 @@ Person.select((p) => [p.bestFriend.name, p.bestFriend.hobby])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend.name",
@@ -912,7 +921,7 @@ Person.select((p) => [p.name, p.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -931,7 +940,7 @@ Person.select((p) => [p, p.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "",
@@ -952,7 +961,7 @@ Metric.select((m) => [m.score, m.rating, m.views, m.count, m.joinedOn, m.scores]
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "score",
@@ -975,7 +984,7 @@ PathNode.select((n) => [n.friendName, n.contact, n.knownByName, n.reportNames, n
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/PathNode",
   "fields": [
     "friendName",
@@ -998,7 +1007,7 @@ Route.select((r) => [r.iri, r.prefixed, r.sequence, r.alternative, r.previous.ir
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Route",
   "fields": [
     "iri",
@@ -1024,7 +1033,7 @@ Article.select((a) => [a.keywords, a.contributors, a.references])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "keywords",
@@ -1044,7 +1053,7 @@ Article.select((a) => a.related.keywords)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "related.keywords"
@@ -1062,7 +1071,7 @@ PressReleaseShape.select((r) => [r.title, r.code, r.contacts, r.author.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/PressRelease",
   "fields": [
     "title",
@@ -1083,7 +1092,7 @@ SelectBuilder.from(Person).select(['label', 'type'])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "label",
@@ -1102,13 +1111,13 @@ Person.select(() => [] as never[])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": []
 }
 ```
 
-Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person"}`.
+Decoded and encoded again, core writes `{"v":"1.11","shape":"https://linked.cm/shape/core/Person"}`.
 
 ## select.object
 
@@ -1124,7 +1133,7 @@ Person.select((p) => ({title: p.name, pastime: p.hobby}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1151,7 +1160,7 @@ Person.select((p) => ({name: p.name}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1173,7 +1182,7 @@ Person.select((p) => ({friendName: p.bestFriend.name, names: p.friends.name}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1200,7 +1209,7 @@ Person.select((p) => ({friend: p.bestFriend, all: p.friends}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1227,7 +1236,7 @@ Person.select((p) => ({person: p, name: p.name}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1254,7 +1263,7 @@ Person.select((p) => ({z: p.name, a: p.hobby, m: p.birthDate}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1286,7 +1295,7 @@ Person.select((p) => ({'first name': p.name, 'größe': p.hobby, 'a.b': p.birthD
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1327,7 +1336,7 @@ Person.select((p) => p.friends.select((f) => f.name))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1349,7 +1358,7 @@ Person.select((p) => p.friends.select((f) => [f.name, f.hobby]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1372,7 +1381,7 @@ Person.select((p) => p.bestFriend.select((f) => [f.name, f.hobby]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1395,7 +1404,7 @@ Person.select((p) => p.friends.select((f) => ({name: f.name, pastime: f.hobby}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1426,7 +1435,7 @@ Person.select((p) => ({circle: p.friends.select((f) => ({name: f.name}))}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1457,7 +1466,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1496,7 +1505,7 @@ Person.select((p) => [p.name, p.friends.select((f) => ({name: f.name})), p.bestF
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -1528,7 +1537,7 @@ Person.select((p) => p.friends.select((f) => [f.bestFriend.name, f.pets]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1551,7 +1560,7 @@ Person.select((p) => p.bestFriend.friends.select((f) => [f.name]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1573,7 +1582,7 @@ Person.select((p) => p.friends.select(() => [] as never[]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends"
@@ -1591,7 +1600,7 @@ Person.select((p) => p.friends.select((f) => [f.name, null, undefined, f.hobby])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1614,7 +1623,7 @@ Person.select((p) => p.friends.select((f) => ({friend: f, name: f.name})))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -1645,7 +1654,7 @@ Article.select((a) => a.author.select((p) => [p.name, p.bestFriend.name]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     {
@@ -1668,7 +1677,7 @@ Employee.select((e) => e.bestFriend.select((b) => ({name: b.name, dept: b.depart
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Employee",
   "fields": [
     {
@@ -1691,16 +1700,29 @@ Employee.select((e) => e.bestFriend.select((b) => ({name: b.name, dept: b.depart
 
 #### `select.subselect/outer-path`
 
-A path of the outer node as a field.
+A property of the outer node as a field: a computed item.
 
 ```ts
 Person.select((p) => p.friends.select((f) => [f.name, p.name]))
 ```
 
-Refused (serialize): 
-
-```text
-The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": [
+        "name",
+        {
+          "value": {
+            "@path": "^.name"
+          }
+        }
+      ]
+    }
+  ]
+}
 ```
 
 #### `select.subselect/outer-computed`
@@ -1711,10 +1733,263 @@ Or in a computed field.
 Person.select((p) => p.friends.select((f) => ({both: f.name.concat(p.name as any)})))
 ```
 
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": [
+        {
+          "value": [
+            "CONCAT",
+            {
+              "@path": "name"
+            },
+            {
+              "@path": "^.name"
+            }
+          ],
+          "customKey": "both"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### `select.subselect/outer-named`
+
+Under a name.
+
+```ts
+Person.select((p) => p.friends.select((f) => ({name: f.name, of: p.name})))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": [
+        {
+          "name": {
+            "customKey": "name"
+          }
+        },
+        {
+          "value": {
+            "@path": "^.name"
+          },
+          "customKey": "of"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### `select.subselect/outer-through`
+
+Through a relation to one node.
+
+```ts
+Person.select((p) => p.friends.select(() => ({mate: p.bestFriend.name})))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": [
+        {
+          "value": {
+            "@path": "^.bestFriend.name"
+          },
+          "customKey": "mate"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### `select.subselect/outer-two`
+
+Two sub-selects out.
+
+```ts
+Person.select((p) => p.friends.select((f) => f.friends.select((g) => ({a: p.name, b: f.name, c: g.name}))))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": [
+        {
+          "friends": [
+            {
+              "value": {
+                "@path": "^.^.name"
+              },
+              "customKey": "a"
+            },
+            {
+              "value": {
+                "@path": "^.name"
+              },
+              "customKey": "b"
+            },
+            {
+              "name": {
+                "customKey": "c"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### `select.subselect/outer-relation`
+
+A relation of the outer node: select it there.
+
+```ts
+Person.select((p) => p.friends.select((f) => [f.name, p.bestFriend]))
+```
+
 Refused (serialize): 
 
 ```text
-The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+A nested select cannot take 'bestFriend' of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.
+```
+
+#### `select.subselect/outer-set`
+
+Or several values.
+
+```ts
+Person.select((p) => p.friends.select((f) => [f.name, p.nickNames]))
+```
+
+Refused (serialize): 
+
+```text
+A nested select cannot take 'nickNames' of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.
+```
+
+#### `select.subselect/outer-node`
+
+Or the node itself.
+
+```ts
+Person.select((p) => p.friends.select((f) => ({name: f.name, of: p})))
+```
+
+Refused (serialize): 
+
+```text
+A nested select cannot take a relation of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.
+```
+
+#### `select.subselect/outer-size`
+
+Or a number of values.
+
+```ts
+Person.select((p) => p.friends.select((f) => ({name: f.name, n: p.friends.size()})))
+```
+
+Refused (serialize): 
+
+```text
+A nested select cannot take a relation of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.
+```
+
+#### `select.subselect/twice`
+
+One relation twice, under two names: two answers.
+
+```ts
+Person.select((p) => ({names: p.friends.select((f) => [f.name]), hobbies: p.friends.select((f) => [f.hobby])}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": {
+        "customKey": "names",
+        "fields": [
+          "name"
+        ]
+      }
+    },
+    {
+      "friends": {
+        "customKey": "hobbies",
+        "fields": [
+          "hobby"
+        ]
+      }
+    }
+  ]
+}
+```
+
+#### `select.subselect/twice-filtered`
+
+Each with a filter.
+
+```ts
+Person.select((p) => ({
+  players: p.friends.where((f) => f.hobby.equals('Chess')).select((f) => [f.name]),
+  others: p.friends.where((f) => f.hobby.equals('Jogging')).select((f) => [f.name]),
+}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": {
+        "customKey": "players",
+        "where": {
+          "hobby": "Chess"
+        },
+        "whereIndex": 0,
+        "fields": [
+          "name"
+        ]
+      }
+    },
+    {
+      "friends": {
+        "customKey": "others",
+        "where": {
+          "hobby": "Jogging"
+        },
+        "whereIndex": 0,
+        "fields": [
+          "name"
+        ]
+      }
+    }
+  ]
+}
 ```
 
 ## select.class-relation
@@ -1731,7 +2006,7 @@ Article.select((a) => [a.topics, a.mainTopic])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "topics",
@@ -1750,7 +2025,7 @@ Article.select((a) => [(a.topics as any).label, (a.mainTopic as any).label])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "topics.label",
@@ -1771,7 +2046,7 @@ Article.select((a) => a.topics.as(Topic).name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "topics.as(Topic).name"
@@ -1789,7 +2064,7 @@ Article.select((a) => a.mainTopic.as(Topic).name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "mainTopic.as(Topic).name"
@@ -1807,7 +2082,7 @@ Article.select((a) => a.topics.as(Topic).select((t) => [t.name]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     {
@@ -1832,7 +2107,7 @@ Article.select((a) => a.topics.select((t) => [(t as any).label]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     {
@@ -1857,7 +2132,7 @@ Article.select((a) => a.topics.as(Topic).where((t) => t.name.equals('Birds')).na
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     {
@@ -1882,7 +2157,7 @@ Article.select((a) => a.title).where((a) => a.topics.as(Topic).some((t) => t.nam
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -1905,7 +2180,7 @@ Article.select((a) => a.title).where((a) => a.topics.as(Topic).some((t) => t.bro
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -1930,7 +2205,7 @@ Article.select((a) => a.title).where((a) => a.topics.equals(field('Topic1')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -1955,7 +2230,7 @@ Article.select((a) => a.title).orderBy((a) => a.topics.as(Topic).name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -1996,7 +2271,7 @@ Person.selectAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -2025,7 +2300,7 @@ Employee.selectAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Employee",
   "fields": [
     "name",
@@ -2055,7 +2330,7 @@ PressReleaseShape.selectAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/PressRelease",
   "fields": [
     "title",
@@ -2101,7 +2376,7 @@ SelectBuilder.from(Metric).selectAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "score",
@@ -2126,7 +2401,7 @@ Person.select((p) => p.bestFriend.selectAll())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2159,7 +2434,7 @@ Person.select((p) => p.friends.selectAll())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2192,7 +2467,7 @@ Person.select((p) => p.pets.as(Dog).selectAll())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2220,7 +2495,7 @@ Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).selectAll())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2259,7 +2534,7 @@ Part.selectAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://acme.example.org/shape/acme-inventory/Part",
   "fields": [
     "sku",
@@ -2283,7 +2558,7 @@ Person.select((p) => p.friends.where((f) => f.name.equals('Moa')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2308,7 +2583,7 @@ Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2333,7 +2608,7 @@ Person.select((p) => p.bestFriend.friends.where((f) => f.name.equals('Moa')).hob
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2358,7 +2633,7 @@ Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).bestFriend.hob
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2383,7 +2658,7 @@ Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).select((f) 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2416,7 +2691,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2459,7 +2734,7 @@ Person.select((p) => ({moas: p.friends.where((f) => f.name.equals('Moa'))}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2485,7 +2760,7 @@ Person.select((p) => p.friends.where((f) => f.name.equals('Moa').and(f.hobby.equ
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2511,7 +2786,7 @@ Person.select((p) => p.friends.where((f) => f.name.strlen().gt(3)).name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2543,7 +2818,7 @@ Person.select((p) => p.friends.where((f) => f.friends.some((g) => g.name.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2570,7 +2845,7 @@ Person.select((p) => p.hobby.where((h) => h.equals('Jogging')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2595,7 +2870,7 @@ Person.select((p) => p.bestFriend.hobby.where((h) => h.equals('Jogging')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2620,7 +2895,7 @@ Person.select((p) => p.friends.where((f) => f.equals(entity('p2'))).name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2647,7 +2922,7 @@ Person.select((p) => p.friends.where((f) => f.oneOf([entity('p2'), entity('p3')]
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2681,7 +2956,7 @@ Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).size())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2735,7 +3010,7 @@ Person.select((p) => ({all: p.friends.size(), moas: p.friends.where((f) => f.nam
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2768,7 +3043,7 @@ Person.select((p) => p.bestFriend.friends.where((f) => f.name.equals('Moa')).siz
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2794,7 +3069,7 @@ Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).friends.size()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2820,7 +3095,7 @@ Person.select((p) => p.friends.select((f) => ({name: f.name, moas: f.friends.whe
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2856,7 +3131,7 @@ Person.select((p) => p.friends.where((f) => f.isRealPerson.and(f.name.equals('Mo
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2889,10 +3164,122 @@ A path of the outer node in the filter.
 Person.select((p) => p.friends.where((f) => f.name.equals(p.name)).name)
 ```
 
-Refused (serialize): 
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends.name": {
+        "where": {
+          "name": {
+            "@path": "^.name"
+          }
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
 
-```text
-The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+#### `select.inline-filter/outer-subselect`
+
+Before a sub-select.
+
+```ts
+Person.select((p) => p.friends.where((f) => f.hobby.equals(p.hobby)).select((f) => [f.name]))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": {
+        "where": {
+          "hobby": {
+            "@path": "^.hobby"
+          }
+        },
+        "whereIndex": 0,
+        "fields": [
+          "name"
+        ]
+      }
+    }
+  ]
+}
+```
+
+#### `select.inline-filter/outer-nested`
+
+In a sub-select: one node out and two.
+
+```ts
+Person.select((p) => p.friends.select((f) => [f.friends.where((g) => g.name.equals(p.name).or(g.name.equals(f.name))).name]))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": [
+        {
+          "friends.name": {
+            "where": {
+              "or": [
+                {
+                  "name": {
+                    "@path": "^.^.name"
+                  }
+                },
+                {
+                  "name": {
+                    "@path": "^.name"
+                  }
+                }
+              ]
+            },
+            "whereIndex": 0
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### `select.inline-filter/outer-count`
+
+The number of values that fit.
+
+```ts
+Person.select((p) => ({n: p.friends.where((f) => f.hobby.equals(p.hobby)).size()}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": {
+        "aggregation": "count",
+        "customKey": "n",
+        "where": {
+          "hobby": {
+            "@path": "^.hobby"
+          }
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
 ```
 
 #### `select.inline-filter/computed`
@@ -2909,6 +3296,913 @@ Refused (serialize):
 The inline filter on "hobby" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.hobby.some((m) => …)` on a relation.
 ```
 
+## select.match
+
+The nodes of a shape that no relation reaches (`match`).
+
+#### `select.match/subselect`
+
+Their fields.
+
+```ts
+Person.select((p) => ({articles: Article.match((a) => a.author.equals(p)).select((a) => [a.title])}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "match(Article)": {
+        "customKey": "articles",
+        "where": {
+          "author": {
+            "@path": "^"
+          }
+        },
+        "whereIndex": 0,
+        "fields": [
+          "title"
+        ]
+      }
+    }
+  ]
+}
+```
+
+#### `select.match/unnamed`
+
+Without a name.
+
+```ts
+Person.select((p) => [p.name, Article.match((a) => a.author.equals(p)).select((a) => [a.title])])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name",
+    {
+      "match(Article)": {
+        "where": {
+          "author": {
+            "@path": "^"
+          }
+        },
+        "whereIndex": 0,
+        "fields": [
+          "title"
+        ]
+      }
+    }
+  ]
+}
+```
+
+#### `select.match/property`
+
+One property.
+
+```ts
+Person.select((p) => Article.match((a) => a.author.equals(p)).title)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "match(Article).title": {
+        "where": {
+          "author": {
+            "@path": "^"
+          }
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `select.match/nodes`
+
+The nodes themselves.
+
+```ts
+Person.select((p) => ({articles: Article.match((a) => a.author.equals(p)) as any}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "match(Article)": {
+        "customKey": "articles",
+        "where": {
+          "author": {
+            "@path": "^"
+          }
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `select.match/all`
+
+Without a condition: every node.
+
+```ts
+Person.select(() => ({articles: Article.match().select((a) => [a.title])}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "match(Article)": {
+        "customKey": "articles",
+        "fields": [
+          "title"
+        ]
+      }
+    }
+  ]
+}
+```
+
+#### `select.match/size`
+
+Their number.
+
+```ts
+Person.select((p) => ({n: Article.match((a) => a.author.equals(p)).size()}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "match(Article)": {
+        "aggregation": "count",
+        "customKey": "n",
+        "where": {
+          "author": {
+            "@path": "^"
+          }
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `select.match/size-all`
+
+The number of all.
+
+```ts
+Person.select(() => ({n: Article.match().size()}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "match(Article)": {
+        "aggregation": "count",
+        "customKey": "n"
+      }
+    }
+  ]
+}
+```
+
+#### `select.match/paging`
+
+Sorted and paged.
+
+```ts
+Person.select((p) => ({articles: Article.match((a) => a.author.equals(p)).select((a) => [a.title]).orderBy((a: any) => a.title).limit(2)}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "match(Article)": {
+        "customKey": "articles",
+        "where": {
+          "author": {
+            "@path": "^"
+          }
+        },
+        "whereIndex": 0,
+        "limit": 2,
+        "orderBy": [
+          {
+            "title": "ASC"
+          }
+        ],
+        "fields": [
+          "title"
+        ]
+      }
+    }
+  ]
+}
+```
+
+#### `select.match/nested`
+
+In a sub-select.
+
+```ts
+Person.select((p) =>
+  p.friends.select((f) => ({articles: Article.match((a) => a.author.equals(f).and(a.title.equals(p.name))).select((a) => [a.title])})),
+)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": [
+        {
+          "match(Article)": {
+            "customKey": "articles",
+            "where": {
+              "author": {
+                "@path": "^"
+              },
+              "title": {
+                "@path": "^.^.name"
+              }
+            },
+            "whereIndex": 0,
+            "fields": [
+              "title"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### `select.match/sort`
+
+As a sort key.
+
+```ts
+Person.select((p) => p.name).orderBy((p) => Article.match((a) => a.author.equals(p)).title as any)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "sortBy": [
+    {
+      "match(Article).title": {
+        "direction": "ASC",
+        "where": {
+          "author": {
+            "@path": "^"
+          }
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `select.match/outside`
+
+Outside the callback of a query.
+
+```ts
+Article.match((a) => a.title.equals('Dikes'))
+```
+
+Refused (build): 
+
+```text
+Article.match() is a set inside another query's callback, as in `District.select((d) => ({shops: Shop.match((s) => s.location.within(d.boundary)).select((s) => s.name)}))`. On its own, use `.select()` and `.where()`.
+```
+
+## select.shared-nodes
+
+Paths that must end at the same node (`as`, `matches`).
+
+#### `select.shared-nodes/texts`
+
+Two properties with one value.
+
+```ts
+Person.select((p) => [p.name, p.bestFriend.hobby.as('hobby'), p.hobby.as('hobby')])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    "name",
+    {
+      "bestFriend.hobby": {
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "hobby": {
+        "sharedAs": "hobby"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/matches`
+
+`matches` names a path after another.
+
+```ts
+Person.select((p) => {
+  const hobby = p.bestFriend.hobby.as('hobby');
+  return [p.name, hobby, p.hobby.matches(hobby)];
+})
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    "name",
+    {
+      "bestFriend.hobby": {
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "hobby": {
+        "sharedAs": "hobby"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/through-set`
+
+One of them of several nodes.
+
+```ts
+Person.select((p) => [p.name, p.friends.hobby.as('hobby'), p.hobby.as('hobby')])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    "name",
+    {
+      "friends.hobby": {
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "hobby": {
+        "sharedAs": "hobby"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/labels`
+
+In a list of labels.
+
+```ts
+Person.select(['name', {path: 'bestFriend.hobby', as: 'hobby'}, {path: 'hobby', as: 'hobby'}] as any)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    "name",
+    {
+      "bestFriend.hobby": {
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "hobby": {
+        "sharedAs": "hobby"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/named`
+
+With names in the answer.
+
+```ts
+Person.select((p) => ({theirs: p.bestFriend.hobby.as('hobby'), own: p.hobby.as('hobby')}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    {
+      "bestFriend.hobby": {
+        "customKey": "theirs",
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "hobby": {
+        "customKey": "own",
+        "sharedAs": "hobby"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/relations`
+
+Relations.
+
+```ts
+Person.select((p) => [p.friends.as('mate'), p.bestFriend.as('mate')])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    {
+      "friends": {
+        "sharedAs": "mate"
+      }
+    },
+    {
+      "bestFriend": {
+        "sharedAs": "mate"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/subselect`
+
+With fields of the node.
+
+```ts
+Person.select((p) => [p.friends.as('mate').select((f) => [f.name]), p.bestFriend.as('mate')])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    {
+      "friends": {
+        "sharedAs": "mate",
+        "fields": [
+          "name"
+        ]
+      }
+    },
+    {
+      "bestFriend": {
+        "sharedAs": "mate"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/filtered`
+
+With a filter.
+
+```ts
+Person.select((p) => [p.friends.where((f) => f.name.equals('Moa')).as('mate'), p.bestFriend.as('mate')])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    {
+      "friends": {
+        "sharedAs": "mate",
+        "where": {
+          "name": "Moa"
+        },
+        "whereIndex": 0
+      }
+    },
+    {
+      "bestFriend": {
+        "sharedAs": "mate"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/nested`
+
+Across a sub-select.
+
+```ts
+Person.select((p) => [p.hobby.as('hobby'), p.friends.select((f) => [f.hobby.as('hobby')])])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    {
+      "hobby": {
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "friends": [
+        {
+          "hobby": {
+            "sharedAs": "hobby"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/set`
+
+A set of texts.
+
+```ts
+Person.select((p) => [p.nickNames.as('nick'), p.friends.name.as('nick')])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    {
+      "nickNames": {
+        "sharedAs": "nick"
+      }
+    },
+    {
+      "friends.name": {
+        "sharedAs": "nick"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/set-matches`
+
+`matches` by the name; on one text that is the regular expression.
+
+```ts
+Person.select((p) => [p.name.as('nick'), p.nickNames.matches('nick')])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    {
+      "name": {
+        "sharedAs": "nick"
+      }
+    },
+    {
+      "nickNames": {
+        "sharedAs": "nick"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/one`
+
+A name only one path has is written too.
+
+```ts
+Person.select((p) => [p.name, p.hobby.as('hobby')])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes"
+  ],
+  "fields": [
+    "name",
+    {
+      "hobby": {
+        "sharedAs": "hobby"
+      }
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/with-min`
+
+`requires` has the names in a fixed order.
+
+```ts
+Person.select((p) => ({a: p.hobby.as('hobby'), b: p.bestFriend.hobby.as('hobby'), first: p.friends.name.min()}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "min",
+    "sharedNodes"
+  ],
+  "fields": [
+    {
+      "hobby": {
+        "customKey": "a",
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "bestFriend.hobby": {
+        "customKey": "b",
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "value": [
+        "min",
+        {
+          "@path": "friends.name"
+        }
+      ],
+      "customKey": "first"
+    }
+  ]
+}
+```
+
+#### `select.shared-nodes/grouped`
+
+Beside a group.
+
+```ts
+Person.select((p) => ({hobby: p.hobby.as('hobby'), mates: p.bestFriend.hobby.as('hobby'), n: Expr.count()})).groupBy('hobby', 'mates')
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "op": "select",
+  "requires": [
+    "sharedNodes",
+    "groupBy"
+  ],
+  "fields": [
+    {
+      "hobby": {
+        "customKey": "hobby",
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "bestFriend.hobby": {
+        "customKey": "mates",
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "groupBy": [
+    "hobby",
+    "mates"
+  ]
+}
+```
+
+#### `select.shared-nodes/in-condition`
+
+In a condition the name is not written.
+
+```ts
+Person.select((p) => p.name).where((p) => p.hobby.as('hobby').equals('Go'))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "hobby": "Go"
+  }
+}
+```
+
+#### `select.shared-nodes/onwards`
+
+A path that goes on from the named end.
+
+```ts
+Person.select((p) => [(p.friends.as('mate') as any).name, p.bestFriend.as('mate')])
+```
+
+Refused (serialize): 
+
+```text
+.as('mate') names the end of a path, and this field goes on from it. Select the named path itself, with .select() for its fields: `p.friends.as('x').select((f) => f.name)`.
+```
+
+#### `select.shared-nodes/subject`
+
+The subject has no path to name.
+
+```ts
+Person.select((p) => [(p as any).as('me'), p.name])
+```
+
+Refused (serialize): 
+
+```text
+.as('me') names the end of a path; the subject of the query has none.
+```
+
+#### `select.shared-nodes/empty-name`
+
+An empty name.
+
+```ts
+Person.select((p) => [p.hobby.as('')])
+```
+
+Refused (serialize): 
+
+```text
+.as('…') needs a name: the paths of a select named alike end at the same node.
+```
+
+#### `select.shared-nodes/matches-unnamed`
+
+`matches` with a path that has no name.
+
+```ts
+Person.select((p) => [p.hobby, p.hobby.matches(p.bestFriend.hobby as any)])
+```
+
+Refused (serialize): 
+
+```text
+.matches(path) needs a named path: `const hobby = p.bestFriend.hobby.as('hobby')`, then `p.hobbies.matches(hobby)`.
+```
+
+#### `select.shared-nodes/count`
+
+A count cannot hold them.
+
+```ts
+Person.select((p) => [p.hobby.as('hobby'), p.bestFriend.hobby.as('hobby')]).count()
+```
+
+Refused (send): 
+
+```text
+This select has paths that end at one node (.as('hobby')), which a count or an existence test cannot hold. Compare them in its `.where(…)` instead.
+```
+
+#### `select.shared-nodes/exists`
+
+Nor can an ask.
+
+```ts
+Person.select((p) => [p.hobby.as('hobby'), p.bestFriend.hobby.as('hobby')]).exists()
+```
+
+Refused (send): 
+
+```text
+This select has paths that end at one node (.as('hobby')), which a count or an existence test cannot hold. Compare them in its `.where(…)` instead.
+```
+
 ## select.size
 
 Counting the values of a property.
@@ -2923,7 +4217,7 @@ Person.select((p) => p.friends.size())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2945,7 +4239,7 @@ Person.select((p) => p.nickNames.size())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2967,7 +4261,7 @@ Person.select((p) => p.friends.friends.size())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -2989,7 +4283,7 @@ Person.select((p) => ({numFriends: p.friends.size()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3012,7 +4306,7 @@ Person.select((p) => p.friends.select((f) => ({name: f.name, numFriends: f.frien
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3044,7 +4338,7 @@ Person.select((p) => ({friends: p.friends.size(), nicks: p.nickNames.size()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3073,7 +4367,7 @@ Person.select((p) => p.friends.size().as('howMany'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3099,7 +4393,7 @@ Person.select((p) => p.friends.select((f) => f.name).limit(3))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3124,7 +4418,7 @@ Person.select((p) => p.friends.select((f) => [f.name]).limit(3).offset(6))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3150,7 +4444,7 @@ Person.select((p) => p.friends.select((f) => f.name).orderBy('name'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3179,7 +4473,7 @@ Person.select((p) => p.friends.select((f) => f.name).orderBy('hobby', 'DESC'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3208,7 +4502,7 @@ Person.select((p) => p.friends.select((f) => f.name).orderBy(['hobby', 'name'], 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3240,7 +4534,7 @@ Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.birthDate,
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3269,7 +4563,7 @@ Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => [f.hobby, f.
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3308,7 +4602,7 @@ Person.select((p) => ({
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3356,7 +4650,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3394,7 +4688,7 @@ Person.select((p) => p.friends.select((f) => f.name).limit(0))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3448,7 +4742,7 @@ Person.select((p) => p.friends.select((f) => f.name).orderBy(() => p.name))
 Refused (serialize): 
 
 ```text
-orderBy: a nested select sorts by the member's own properties, and "name" is a path of another node. Use one property of the callback's own argument.
+orderBy: a nested select sorts by the member's own properties, not by one of the select around it
 ```
 
 #### `select.nested-paging/limit-negative`
@@ -3479,7 +4773,7 @@ Person.select((p) => p.pets.as(Dog).guardDogLevel)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "pets.as(Dog).guardDogLevel"
@@ -3497,7 +4791,7 @@ Person.select((p) => p.firstPet.as(Dog).guardDogLevel)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "firstPet.as(Dog).guardDogLevel"
@@ -3515,7 +4809,7 @@ Person.select((p) => p.pets.as(Dog).bestFriend)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "pets.bestFriend"
@@ -3533,7 +4827,7 @@ Person.select((p) => p.pets.as(Dog))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "pets"
@@ -3551,7 +4845,7 @@ Person.select((p) => p.bestFriend.firstPet.as(Dog).guardDogLevel)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend.firstPet.as(Dog).guardDogLevel"
@@ -3569,7 +4863,7 @@ Person.select((p) => p.friends.as(Employee).department)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends.as(Employee).department"
@@ -3587,7 +4881,7 @@ Notice.select((n) => n.entries.as(PressReleaseShape).status)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "fields": [
     "entries.as(Article).status"
@@ -3605,7 +4899,7 @@ Article.select((a) => a.related.as(PressReleaseShape).contacts)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "related.as(PressRelease).contacts"
@@ -3623,7 +4917,7 @@ Article.select((a) => a.license.as(Topic).name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "license.as(Topic).name"
@@ -3641,7 +4935,7 @@ Person.select((p) => p.pets.as(Dog).select((d) => [d.guardDogLevel, d.bestFriend
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3667,7 +4961,7 @@ Person.select((p) => p.pets.as(Dog).select(() => []))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "pets"
@@ -3685,7 +4979,7 @@ Person.select((p) => p.pets.as(Dog).select(() => []).limit(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3707,7 +5001,7 @@ Person.select((p) => ({dogs: p.pets.as(Dog).select((d) => ({level: d.guardDogLev
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3737,7 +5031,7 @@ Person.select((p) => p.pets.as(Dog).where((d) => d.guardDogLevel.gt(2)).guardDog
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3764,7 +5058,7 @@ Person.select((p) => p.pets.as(Dog).where((d) => d.guardDogLevel.gt(2)).select((
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3795,7 +5089,7 @@ Person.select((p) => p.bestFriend.as(Employee).firstPet.as(Dog).guardDogLevel)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend.firstPet.as(Dog).guardDogLevel"
@@ -3817,7 +5111,7 @@ Person.select((p) => [p.name, p.$type()])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -3836,7 +5130,7 @@ Person.select((p) => ({kind: p.$type()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3858,7 +5152,7 @@ Person.select((p) => [p.bestFriend.$type(), p.friends.$type()])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend.$type",
@@ -3877,7 +5171,7 @@ Person.select((p) => p.friends.select((f) => [f.name, f.$type()]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -3900,7 +5194,7 @@ SelectBuilder.from(Person).select(['name', '$type'])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -3919,7 +5213,7 @@ Person.select((p) => p.name).where((p) => p.$type().equals(field('Topic')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -3944,7 +5238,7 @@ Person.select((p) => p.name).where((p) => p.$type().equals(field('A')).and(p.$ty
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -3980,7 +5274,7 @@ Person.select((p) => p.name).where((p) => p.$type().equals(field('Topic')).not()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4005,7 +5299,7 @@ Person.select((p) => p.name).where((p) => p.$type().some((t) => t.oneOf([field('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4037,7 +5331,7 @@ Person.select((p) => p.name).where((p) => p.$type().none((t) => t.equals(field('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4062,7 +5356,7 @@ Person.select((p) => p.name).where((p) => p.friends.$type().equals(field('Topic'
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4087,7 +5381,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.$type().equals
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4121,7 +5415,7 @@ Person.select((p) => p.name).orderBy((p) => p.bestFriend.$type())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4148,7 +5442,7 @@ Person.select((p) => [p.hobby, p.bestFriend.preloadFor(PersonCard)])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "hobby",
@@ -4181,7 +5475,7 @@ return Person.select((p) => p.bestFriend.preloadFor(component));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -4201,7 +5495,7 @@ return Person.select((p) => p.bestFriend.preloadFor(component));
 }
 ```
 
-Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","op":"select","requires":["min"],"fields":[{"bestFriend":[{"value":["min",{"@path":"nickNames"}],"customKey":"first"}]}]}`.
+Decoded and encoded again, core writes `{"v":"1.11","shape":"https://linked.cm/shape/core/Person","op":"select","requires":["min"],"fields":[{"bestFriend":[{"value":["min",{"@path":"nickNames"}],"customKey":"first"}]}]}`.
 
 #### `select.preload/field-set`
 
@@ -4213,7 +5507,7 @@ Person.select((p) => p.friends.preloadFor(PersonCard))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -4245,7 +5539,7 @@ return Person.select((p) => p.bestFriend.preloadFor(card));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -4268,7 +5562,7 @@ SelectBuilder.from(Person).select((p) => [p.name]).preload('bestFriend', PersonC
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -4300,7 +5594,7 @@ SelectBuilder.from(Person).preload('friends', PersonCard).preload('bestFriend', 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -4346,7 +5640,7 @@ SelectBuilder.from(Person).preload('bestFriend', PersonCard)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -4377,7 +5671,7 @@ Person.select((p) => p.friends.where((f) => f.hobby.equals('Chess')).preloadFor(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -4418,7 +5712,7 @@ Person.select((p) => p.name).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4438,7 +5732,7 @@ Person.select((p) => p.name).for('https://data.example.org/p1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4458,7 +5752,7 @@ Person.select((p) => p.name).for('ex:p1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4478,7 +5772,7 @@ Person.select((p) => p.name).for('urn:person:p1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4498,7 +5792,7 @@ Person.select((p) => p.name).for({id: 'ex:p1'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4508,7 +5802,7 @@ Person.select((p) => p.name).for({id: 'ex:p1'})
 }
 ```
 
-Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"subject":"https://data.example.org/p1","one":true}`.
+Decoded and encoded again, core writes `{"v":"1.11","shape":"https://linked.cm/shape/core/Person","fields":["name"],"subject":"https://data.example.org/p1","one":true}`.
 
 #### `select.target/null`
 
@@ -4520,7 +5814,7 @@ Person.select((p) => p.name).for(null)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4540,7 +5834,7 @@ Person.select((p) => p.name).forAll([entity('p1'), entity('p2')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4562,7 +5856,7 @@ Person.select((p) => p.name).forAll(['ex:p1', entity('p2')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4584,7 +5878,7 @@ Person.select((p) => p.name).forAll([])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4602,7 +5896,7 @@ Person.select((p) => p.name).for(entity('p1')).forAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4620,7 +5914,7 @@ Person.select((p) => p.name).forAll([entity('p1')]).for(entity('p2'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4640,7 +5934,7 @@ Person.select((p) => p.name).for(null).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4660,7 +5954,7 @@ Person.select((p) => p.name).for(entity('p1')).for(null)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4680,7 +5974,7 @@ Person.select((p) => p.name).forAll([entity('p1')]).for(null)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4700,7 +5994,7 @@ Person.select((p) => p.name).for(null).forAll([entity('p1')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4721,7 +6015,7 @@ Person.select((p) => p.name).for(null).forAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4739,7 +6033,7 @@ Person.select((p) => p.name).for(entity('p1')).for(entity('p2'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4759,7 +6053,7 @@ Person.select((p) => p.name).for(entity('p1')).forAll([entity('p2')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4780,7 +6074,7 @@ Person.select((p) => p.name).forAll([entity('p1')]).forAll([entity('p2')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4801,7 +6095,7 @@ Person.select((p) => p.name).forAll([entity('p1')]).forAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4819,7 +6113,7 @@ Person.select((p) => p.name).for(entity('p1')).forAll([])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4837,7 +6131,7 @@ Person.select((p) => p.name).forAll([entity('p1'), entity('p1')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4859,7 +6153,7 @@ Person.select((p) => p.name).one().forAll([entity('p1'), entity('p2')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4882,7 +6176,7 @@ Person.select((p) => p.name).forAll([entity('p1'), entity('p2')]).one()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4906,7 +6200,7 @@ Person.select((p) => p.name).limit(5).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4927,7 +6221,7 @@ Person.select((p) => p.name).one()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4947,7 +6241,7 @@ Person.select((p) => p.name).where((p) => p.equals(entity('p1'))).one()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4972,7 +6266,7 @@ Person.select((p) => p.name).orderBy((p) => p.name, 'DESC').one()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -4997,7 +6291,7 @@ Person.select((p) => p.name).limit(5).one()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5017,7 +6311,7 @@ Person.select((p) => p.name).one().limit(5)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5027,7 +6321,7 @@ Person.select((p) => p.name).one().limit(5)
 }
 ```
 
-Decoded and encoded again, core writes `{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":["name"],"limit":1,"one":true}`.
+Decoded and encoded again, core writes `{"v":"1.11","shape":"https://linked.cm/shape/core/Person","fields":["name"],"limit":1,"one":true}`.
 
 #### `select.target/all-after-first`
 
@@ -5039,7 +6333,7 @@ Person.select((p) => p.name).limit(5).one().forAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5090,7 +6384,7 @@ Person.select((p) => p.name).limit(10)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5109,7 +6403,7 @@ Person.select((p) => p.name).offset(20)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5128,7 +6422,7 @@ Person.select((p) => p.name).offset(20).limit(10)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5148,7 +6442,7 @@ Person.select((p) => p.name).limit(0).offset(0)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5168,7 +6462,7 @@ Person.select((p) => p.name).limit(10).limit(3)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5233,7 +6527,7 @@ Person.select((p) => p.name).orderBy((p) => p.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5256,7 +6550,7 @@ Person.select((p) => p.name).orderBy((p) => p.name, 'DESC')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5279,7 +6573,7 @@ Person.select((p) => p.name).orderBy((p) => [p.hobby, p.name], 'DESC')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5305,7 +6599,7 @@ Person.select((p) => p.name).orderBy((p) => p.bestFriend.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5328,7 +6622,7 @@ Person.select((p) => p.name).orderBy((p) => p.bestFriend)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5351,7 +6645,7 @@ Person.select((p) => p.name).orderBy((p) => p)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5374,7 +6668,7 @@ Person.select((p) => p.name).orderBy((p) => [p.name, p])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5400,7 +6694,7 @@ Person.select((p) => p.name).sortBy((p) => p.name, 'DESC')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5423,7 +6717,7 @@ Person.select((p) => p.name).orderBy((p) => p.hobby.strlen(), 'DESC')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5452,7 +6746,7 @@ Person.select((p) => p.name).orderBy((p) => [p.hobby.lcase(), p.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5484,7 +6778,7 @@ Person.select((p) => p.name).orderBy((p) => p.friends.where((f) => f.name.equals
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5513,7 +6807,7 @@ Person.select((p) => p.name).orderBy((p) => p.bestFriend.friends.where((f) => f.
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5542,7 +6836,7 @@ Person.select((p) => p.name).orderBy((p) => p.friends.where((f) => f.name.equals
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5572,7 +6866,7 @@ Person.select((p) => p.name).orderBy((p) => p.pets.as(Dog).where((d) => d.guardD
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5603,7 +6897,7 @@ Article.select((a) => a.title).orderBy((a) => a.topics.as(Topic).where((t) => t.
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -5632,7 +6926,7 @@ Person.select((p) => p.name).orderBy((p) => p.firstPet.as(Dog).guardDogLevel)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5655,7 +6949,7 @@ Person.select((p) => p.name).orderBy((p) => p.hobby).orderBy((p) => p.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5724,7 +7018,7 @@ Person.select((p) => p.name).minus(Employee)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5747,7 +7041,7 @@ Person.select((p) => p.name).minus((p) => p.hobby.equals('Chess'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5772,7 +7066,7 @@ Person.select((p) => p.name).minus((p) => p.hobby.equals('Chess').and(p.name.equ
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5798,7 +7092,7 @@ Person.select((p) => p.name).minus((p) => p.friends.some((f) => f.name.equals('M
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5825,7 +7119,7 @@ Person.select((p) => p.name).minus((p) => p.isBlank())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5853,7 +7147,7 @@ Person.select((p) => p.name).minus((p) => p.hobby)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5880,7 +7174,7 @@ Person.select((p) => p.name).minus((p) => [p.hobby, p.nickNames])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5910,7 +7204,7 @@ Person.select((p) => p.name).minus((p) => [p.bestFriend.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5938,7 +7232,7 @@ Person.select((p) => p.name).minus((p) => [p.hobby, p.bestFriend.friends.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5970,7 +7264,7 @@ Person.select((p) => p.name).minus((p) => p.friends)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -5997,7 +7291,7 @@ Employee.select((e) => e.name).minus((e) => [e.name, e.hobby])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Employee",
   "fields": [
     "name"
@@ -6027,7 +7321,7 @@ Person.select((p) => p.name).minus(Employee).minus((p) => p.hobby.equals('Chess'
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6076,7 +7370,7 @@ Person.select((p) => p.name).minus((p) => p.friends.size().gt(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6112,7 +7406,7 @@ Person.select((p) => p.name).from('https://data.example.org/graph/a')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6133,7 +7427,7 @@ Person.select((p) => p.name).from(['https://data.example.org/graph/b', 'https://
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6155,7 +7449,7 @@ Person.select((p) => p.name).from([graphs.default, graphs.union, graphs.allOntol
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6180,7 +7474,7 @@ Person.select((p) => p.name).from('urn:graph:a')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6201,7 +7495,7 @@ Person.select((p) => p.name).from('urn:graph:a').where((p) => p.name.equals('Moa
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6231,7 +7525,7 @@ Person.select((p) => p.name).from('urn:graph:a').from('urn:graph:b')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6298,7 +7592,7 @@ SelectBuilder.from(Person).select(['name', 'friends'])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -6317,7 +7611,7 @@ SelectBuilder.from<typeof Person.prototype>('https://linked.cm/shape/core/Person
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6335,7 +7629,7 @@ SelectBuilder.from<Person>('https://linked.cm/shape/core/Person').select((p) => 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6356,7 +7650,7 @@ SelectBuilder.from(Person).select(FieldSet.for(Person, ['name', 'friends.name'])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -6375,7 +7669,7 @@ Person.select((p) => p.name).select((p) => p.hobby)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "hobby"
@@ -6393,7 +7687,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.h
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6422,7 +7716,7 @@ Person.select((p) => p.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6518,7 +7812,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.h
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6550,7 +7844,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa')).where((p) => p.h
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6585,7 +7879,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Semmy')).where((p) => p
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6619,7 +7913,7 @@ Person.select((p) => p.friends.select((f) => [f.name, f.hobby, f.birthDate]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -6643,7 +7937,7 @@ Person.select((p) => p.bestFriend.select((bf) => [bf.name, bf.hobby, bf.isRealPe
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -6667,7 +7961,7 @@ Person.select((p) => [p.name, p.friends.select((f) => ({name: f.name, hobby: f.h
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -6699,7 +7993,7 @@ Person.select((p) => [p.friends.select((f) => ({name: f.name})), p.bestFriend.se
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -6736,7 +8030,7 @@ Person.select((p) => p.friends.select((f) => ({name: f.name, hobby: f.hobby})))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -6774,7 +8068,7 @@ Person.select((p) => p.name).minus(Employee).minus((p) => p.hobby.equals('Chess'
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6802,7 +8096,7 @@ Person.select((p) => p.name).minus((p) => [p.hobby, p.bestFriend.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -6833,7 +8127,7 @@ Person.select((p) => ({nameLen: p.name.strlen()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -6859,7 +8153,7 @@ Person.select((p) => p.bestFriend.name.ucase())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -6884,7 +8178,7 @@ Person.select((p) => [p.name, p.name.strlen()])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -6910,7 +8204,7 @@ Person.select((p) => ({name: p.name})).where((p) => p.name.strlen().gt(5))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -6942,7 +8236,7 @@ Person.select((p) => ({name: p.name})).where((p) => p.name.strlen().plus(10).lt(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -6978,7 +8272,7 @@ Person.select((p) => ({name: p.name})).where((p) => p.name.strlen().gt(5).and(p.
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -7024,7 +8318,7 @@ Person.select((p) => ({name: p.name})).where((p) => p.name.equals('Bob').and(p.n
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -7063,7 +8357,7 @@ Person.select((p) => ({name: p.name})).where((p) => p.bestFriend.name.strlen().g
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -7095,7 +8389,7 @@ Person.select((p) => ({name: p.name, nameLen: p.name.strlen()})).where((p) => p.
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -7155,7 +8449,7 @@ Article.select((a) => ({
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "op": "select",
   "requires": [
@@ -7401,7 +8695,7 @@ inTransaction(Person.select((p) => p.name).from('urn:graph:a'), 't-1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7423,7 +8717,7 @@ inTransaction(Person.create({name: 'Moa'}), 't-1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -7443,7 +8737,7 @@ inTransaction(Person.update({name: 'Moa'}).for(entity('p1')), 't-1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -7465,7 +8759,7 @@ inTransaction(Person.delete(entity('p1')), 't-1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -7486,7 +8780,7 @@ inTransaction(Person.select().toCount(), 't-1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "txId": "t-1"
@@ -7503,7 +8797,7 @@ inTransaction(Person.select((p) => p.name), 't-1').toCount()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "txId": "t-1"
@@ -7520,7 +8814,7 @@ inTransaction(Person.select((p) => p.name), 't-1').exists()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "txId": "t-1"
@@ -7537,7 +8831,7 @@ inTransaction(inTransaction(Person.select((p) => p.name), 't-1'), 't-1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7584,7 +8878,7 @@ inTransaction(Person.select((p) => p.name), 't-1').limit(3)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7604,7 +8898,7 @@ inTransaction(Person.update({name: 'Moa'}), 't-1').for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -7630,7 +8924,7 @@ Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals('x'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "fields": [
     "digits"
@@ -7651,7 +8945,7 @@ Notice.select((n) => n.digits).where((n) => (n.subtitle as any).equals(3))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "fields": [
     "digits"
@@ -7672,7 +8966,7 @@ Notice.select((n) => n.digits).where((n) => (n.remarks as any).equals('x'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "fields": [
     "digits"
@@ -7693,7 +8987,7 @@ Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2024-12-3
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -7716,7 +9010,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Semmy'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7737,7 +9031,7 @@ Metric.select((m) => m.count).where((m) => m.count.equals(42))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -7758,7 +9052,7 @@ Metric.select((m) => m.score).where((m) => m.score.equals(1.5))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "score"
@@ -7779,7 +9073,7 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.equals(true))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7800,7 +9094,7 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.equals(false))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7821,7 +9115,7 @@ Person.select((p) => p.name).where((p) => p.birthDate.equals(new Date('1990-05-1
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7844,7 +9138,7 @@ Metric.select((m) => m.count).where((m) => m.joinedOn.equals(new Date('2020-06-1
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -7867,7 +9161,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.equals(entity('p3')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7890,7 +9184,7 @@ Person.select((p) => p.name).where((p) => p.equals(entity('p1')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7913,7 +9207,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.name.equals('Moa'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7934,7 +9228,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.bestFriend.equals(entity(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7957,7 +9251,7 @@ Person.select((p) => p.name).where((p) => p.name.equals(''))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -7978,7 +9272,7 @@ Person.select((p) => p.name).where((p) => p.name.equals(p.hobby))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8001,7 +9295,7 @@ Person.select((p) => p.name).where((p) => p.name.equals(p.bestFriend.name))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8024,7 +9318,7 @@ Metric.select((m) => m.count).where((m) => m.count.eq(42))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8045,7 +9339,7 @@ PathNode.select((n) => n.friendName).where((n) => n.friendName.equals('Bea'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/PathNode",
   "fields": [
     "friendName"
@@ -8066,7 +9360,7 @@ Person.select((p) => p.name).where((p) => p.firstPet.as(Dog).guardDogLevel.equal
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8105,7 +9399,7 @@ Person.select((p) => p.name).where((p) => p.nickNames.equals('Sem'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8126,7 +9420,7 @@ Article.select((a) => a.title).where((a) => (a.sources as any).equals(field('Arc
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -8151,7 +9445,7 @@ Person.select((p) => p.name).where((p) => p.friends.name.equals('Moa'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8172,7 +9466,7 @@ Person.select((p) => p.name).where((p) => p.friends.friends.name.equals('Moa'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8193,7 +9487,7 @@ Person.select((p) => p.name).where((p) => p.friends.equals(entity('p2')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8218,7 +9512,7 @@ Person.select((p) => p.name).where((p) => p.friends.equals(entity('p2')).not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8243,7 +9537,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.friends.equals(entity('p2
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8272,7 +9566,7 @@ Metric.select((m) => m.count).where((m) => m.count.neq(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8295,7 +9589,7 @@ Metric.select((m) => m.count).where((m) => m.count.notEquals(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8318,7 +9612,7 @@ Person.select((p) => p.name).where((p) => p.name.neq('Alice'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8341,7 +9635,7 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.neq(true))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8364,7 +9658,7 @@ Metric.select((m) => m.count).where((m) => m.count.gt(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8387,7 +9681,7 @@ Metric.select((m) => m.count).where((m) => m.count.greaterThan(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8410,7 +9704,7 @@ Metric.select((m) => m.count).where((m) => m.count.gte(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8433,7 +9727,7 @@ Metric.select((m) => m.count).where((m) => m.count.greaterThanOrEqual(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8456,7 +9750,7 @@ Metric.select((m) => m.count).where((m) => m.count.lt(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8479,7 +9773,7 @@ Metric.select((m) => m.count).where((m) => m.count.lessThan(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8502,7 +9796,7 @@ Metric.select((m) => m.count).where((m) => m.count.lte(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8525,7 +9819,7 @@ Metric.select((m) => m.count).where((m) => m.count.lessThanOrEqual(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8548,7 +9842,7 @@ Person.select((p) => p.name).where((p) => p.birthDate.gt(new Date('2000-01-01'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8573,7 +9867,7 @@ Person.select((p) => p.name).where((p) => p.name.lt('M'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8596,7 +9890,7 @@ Person.select((p) => p.name).where((p) => p.name.gt('M'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8619,7 +9913,7 @@ Person.select((p) => p.name).where((p) => p.name.gte('M'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8642,7 +9936,7 @@ Person.select((p) => p.name).where((p) => p.name.lte('M'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8665,7 +9959,7 @@ Person.select((p) => p.name).where((p) => p.birthDate.gte(new Date('2000-01-01')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8690,7 +9984,7 @@ Metric.select((m) => m.count).where((m) => m.score.gt(m.rating as any))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8715,7 +10009,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.birthDate.lte(new Date('2
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8740,7 +10034,7 @@ Metric.select((m) => m.count).where((m) => m.count.gte(1).and(m.count.lt(10)))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8776,7 +10070,7 @@ Person.select((p) => p.name).where((p) => p.hobby.oneOf(['Chess', 'Go']))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8802,7 +10096,7 @@ Person.select((p) => p.name).where((p) => p.hobby.notOneOf(['Golf']))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8827,7 +10121,7 @@ Metric.select((m) => m.count).where((m) => m.count.oneOf([1, 2, 3.5]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -8854,7 +10148,7 @@ Person.select((p) => p.name).where((p) => p.birthDate.oneOf([new Date('2000-01-0
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8884,7 +10178,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([entity('p1'), enti
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8914,7 +10208,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.notOneOf([entity('p1')]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8941,7 +10235,7 @@ Person.select((p) => p.name).where((p) => p.oneOf([entity('p1'), entity('p2')]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8971,7 +10265,7 @@ Person.select((p) => p.name).where((p) => p.notOneOf([entity('p1')]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -8998,7 +10292,7 @@ Person.select((p) => p.name).where((p) => p.name.oneOf([p.hobby.str(), 'Moa']))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9029,7 +10323,7 @@ Notice.select((n) => n.digits).where((n) => (n.about as any).oneOf(['x', field('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "fields": [
     "digits"
@@ -9057,7 +10351,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([p.firstPet, p] as 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9087,7 +10381,7 @@ Person.select((p) => p.name).where((p) => p.hobby.oneOf([]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9110,7 +10404,7 @@ Person.select((p) => p.name).where((p) => p.name.lcase().oneOf(['moa', 'jinx']))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9139,7 +10433,7 @@ Person.select((p) => p.name).where((p) => p.name.lcase().notOneOf(['moa']))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9167,7 +10461,7 @@ Person.select((p) => p.name).where((p) => p.hobby.oneOf(['Chess']).not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9198,7 +10492,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equal
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9220,7 +10514,7 @@ Metric.select((m) => m.count).where((m) => m.count.gt(1).and(m.rating.lte(4.5)))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -9246,7 +10540,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.name.neq('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9276,7 +10570,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equal
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9307,7 +10601,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9345,7 +10639,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equal
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9376,7 +10670,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9406,7 +10700,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.hobby.equals
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9434,7 +10728,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.name.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9469,7 +10763,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Jinx').or(p.hobby.equal
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9506,7 +10800,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9536,7 +10830,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9559,7 +10853,7 @@ Person.select((p) => p.name).where((p) => Expr.not(p.name.equals('Moa')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9582,7 +10876,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equal
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9606,7 +10900,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.hobby.equals
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9636,7 +10930,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equal
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9666,7 +10960,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equal
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9701,7 +10995,7 @@ Person.select((p) => p.name).where((p) => p.friends.name.equals('Moa').not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9724,7 +11018,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.neq('Moa'
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9749,7 +11043,7 @@ Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9772,7 +11066,7 @@ Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not().not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9797,7 +11091,7 @@ Person.select((p) => p.name).where((p) => p.nickNames.equals('S').or(p.name.equa
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9827,7 +11121,7 @@ Person.select((p) => p.nickNames).where((p) => p.nickNames.equals('X').not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "nickNames"
@@ -9850,7 +11144,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').not().not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9875,7 +11169,7 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Moa'
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9906,7 +11200,7 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9930,7 +11224,7 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.or(p.name.equals('Moa')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -9961,7 +11255,7 @@ Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Semm
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10000,7 +11294,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerso
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10035,34 +11329,6 @@ Refused (serialize):
 WHERE callback must return ExpressionNode or ExistsCondition
 ```
 
-#### `where.logic/boolean-property-last`
-
-Nor as the second part of an `and`.
-
-```ts
-Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson as any))
-```
-
-Refused (serialize): 
-
-```text
-Invalid expression input: [object Object]
-```
-
-#### `where.logic/boolean-property-last-or`
-
-Nor of an `or`.
-
-```ts
-Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson as any))
-```
-
-Refused (serialize): 
-
-```text
-Invalid expression input: [object Object]
-```
-
 ## where.quantifiers
 
 Conditions on the members of a relation.
@@ -10077,7 +11343,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('M
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10100,7 +11366,7 @@ Person.select((p) => p.name).where((p) => p.friends.every((f) => f.name.equals('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10123,7 +11389,7 @@ Person.select((p) => p.name).where((p) => p.friends.none((f) => f.hobby.equals('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10146,7 +11412,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('M
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10170,7 +11436,7 @@ Person.select((p) => p.name).where((p) => p.friends.every((f) => f.name.equals('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10200,7 +11466,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.friends.some((f) => f.nam
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10223,7 +11489,7 @@ Person.select((p) => p.name).where((p) => p.friends.friends.some((f) => f.name.e
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10246,7 +11512,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.bestFriend.nam
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10269,7 +11535,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(entity(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10294,7 +11560,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.oneOf([entity(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10326,7 +11592,7 @@ Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.isDefin
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10352,7 +11618,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(n
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10379,7 +11645,7 @@ Article.select((a) => a.title).where((a) => (a.sources as any).some((s: any) => 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -10402,7 +11668,7 @@ Article.select((a) => a.title).where((a) => (a.sources as any).none((s: any) => 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -10417,16 +11683,27 @@ Article.select((a) => a.title).where((a) => (a.sources as any).none((s: any) => 
 
 #### `where.quantifiers/outer-path`
 
-A path of an outer node has no form.
+Compared with a path of the outer node: `^.`.
 
 ```ts
 Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name)))
 ```
 
-Refused (serialize): 
-
-```text
-The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "name": {
+        "@path": "^.bestFriend.name"
+      }
+    }
+  }
+}
 ```
 
 #### `where.quantifiers/two-of-the-member`
@@ -10439,7 +11716,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('M
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10471,7 +11748,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.hobby.equals('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10494,7 +11771,7 @@ Person.select((p) => p.name).where((p) => p.friends.none((f) => f.hobby.equals('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10517,7 +11794,7 @@ Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10542,7 +11819,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.hobby.equals('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10567,7 +11844,7 @@ Person.select((p) => p.name).where((p) => p.friends.none((f) => f.hobby.equals('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10590,7 +11867,7 @@ Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10615,7 +11892,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.strlen().
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10659,7 +11936,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson.a
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10692,7 +11969,7 @@ Person.select((p) => p.name).where((p) => p.friends.none((f) => f.isRealPerson.n
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10718,7 +11995,7 @@ Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10742,7 +12019,7 @@ Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10766,7 +12043,7 @@ Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10798,7 +12075,7 @@ Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10830,7 +12107,7 @@ Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10858,7 +12135,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10892,7 +12169,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -10933,21 +12210,39 @@ The inline filter on "friends" cannot be used in a condition or a computed value
 
 #### `where.quantifiers/filtered-earlier`
 
-A filter on an earlier relation.
+A filter on an earlier relation: a quantifier on that relation.
 
 ```ts
 Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.some((f) => f.name.equals('Moa')))
 ```
 
-Refused (serialize): 
-
-```text
-The inline filter on "friends" cannot be used in a quantifier on a relation after it: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "and": [
+        {
+          "friends.some": {
+            "name": "Moa"
+          }
+        },
+        {
+          "hobby": "Chess"
+        }
+      ]
+    }
+  }
+}
 ```
 
 #### `where.quantifiers/outer-prebuilt`
 
-Nor of a node further out, in a condition made before.
+A condition made before, used two quantifiers further in.
 
 ```ts
 Person.select((p) => p.name).where((p) => {
@@ -10956,10 +12251,22 @@ Person.select((p) => p.name).where((p) => {
 })
 ```
 
-Refused (serialize): 
-
-```text
-The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "friends.some": {
+        "hobby": "Chess",
+        "^.^.name": "Moa"
+      }
+    }
+  }
+}
 ```
 
 #### `where.quantifiers/outer-alone`
@@ -10970,10 +12277,1430 @@ A condition on the outer node only.
 Person.select((p) => p.name).where((p) => p.friends.every(() => p.name.equals('Moa')))
 ```
 
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.every": {
+      "^.name": "Moa"
+    }
+  }
+}
+```
+
+## where.quantifier-bare
+
+Quantifiers without a condition, and filters before a later quantifier.
+
+#### `where.quantifier-bare/some`
+
+Some member at all.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some())
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": [
+      "BOUND",
+      {
+        "@path": ""
+      }
+    ]
+  }
+}
+```
+
+#### `where.quantifier-bare/none`
+
+No member at all.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.none())
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.none": [
+      "BOUND",
+      {
+        "@path": ""
+      }
+    ]
+  }
+}
+```
+
+#### `where.quantifier-bare/filtered-some`
+
+A member that passes the filter.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).some())
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "and": [
+        {
+          "hobby": "Chess"
+        },
+        [
+          "BOUND",
+          {
+            "@path": ""
+          }
+        ]
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifier-bare/filtered-none`
+
+No member that passes it.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).none())
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.none": {
+      "and": [
+        {
+          "hobby": "Chess"
+        },
+        [
+          "BOUND",
+          {
+            "@path": ""
+          }
+        ]
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifier-bare/nested`
+
+Inside another quantifier.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.pets.none()))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "pets.none": [
+        "BOUND",
+        {
+          "@path": ""
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifier-bare/earlier-none`
+
+`none` after a filter on an earlier relation.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.none((f) => f.name.equals('Moa')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.none": {
+      "and": [
+        {
+          "friends.some": {
+            "name": "Moa"
+          }
+        },
+        {
+          "hobby": "Chess"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifier-bare/earlier-every`
+
+`every` after one.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.every((f) => f.name.equals('Moa')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.none": {
+      "and": [
+        {
+          "friends.some": {
+            "not": {
+              "name": "Moa"
+            }
+          }
+        },
+        {
+          "hobby": "Chess"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifier-bare/earlier-equals`
+
+`equals` after one.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.equals(entity('p2')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "and": [
+        {
+          "friends.some": {
+            "": {
+              "@id": "linked://tmp/entities/p2"
+            }
+          }
+        },
+        {
+          "hobby": "Chess"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifier-bare/earlier-far`
+
+With a relation between the filter and the quantifier.
+
+```ts
+Person.select((p) => p.name).where((p) =>
+  p.friends.where((f) => f.hobby.equals('Chess')).bestFriend.friends.some((f) => f.name.equals('Moa')),
+)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "and": [
+        {
+          "bestFriend.friends.some": {
+            "name": "Moa"
+          }
+        },
+        {
+          "hobby": "Chess"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifier-bare/earlier-outer`
+
+The condition stands one node further in than it is written, which its outer paths count.
+
+```ts
+Person.select((p) => p.name).where((p) =>
+  p.friends.where((f) => f.hobby.neq(p.hobby)).friends.some((g) => g.name.neq(p.name)),
+)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "and": [
+        {
+          "friends.some": {
+            "name": {
+              "!=": {
+                "@path": "^.^.name"
+              }
+            }
+          }
+        },
+        {
+          "hobby": {
+            "!=": {
+              "@path": "^.hobby"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.quantifier-bare/earlier-size`
+
+A count after a filter.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.size().gt(1))
+```
+
 Refused (serialize): 
 
 ```text
-The callback on "friends" uses "name" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.
+The inline filter on "friends" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.
+```
+
+## where.outer
+
+Paths of the nodes around a member (`^`).
+
+#### `where.outer/node`
+
+The outer node itself.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.bestFriend.equals(p)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "bestFriend": {
+        "@path": "^"
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/node-is-member`
+
+The member is the outer node.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(p)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "": {
+        "@path": "^"
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/node-on-the-left`
+
+The outer node on the left.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => p.equals(f)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "^": {
+        "@path": ""
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/left`
+
+An outer property on the left.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => p.name.equals(f.name)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "^.name": {
+        "@path": "name"
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/one-of`
+
+Members of a list.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.oneOf([p, p.bestFriend])))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "": {
+        "oneOf": [
+          {
+            "@path": "^"
+          },
+          {
+            "@path": "^.bestFriend"
+          }
+        ]
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/not-equals`
+
+With an operator.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.neq(p.name)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "name": {
+        "!=": {
+          "@path": "^.name"
+        }
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/operators`
+
+Two on one member.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(p.birthDate).and(f.name.neq(p.name))))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "birthDate": {
+        "<": {
+          "@path": "^.birthDate"
+        }
+      },
+      "name": {
+        "!=": {
+          "@path": "^.name"
+        }
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/quantifier`
+
+A quantifier on a relation of the outer node; inside it that node is still one out.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => p.friends.some((g) => g.name.equals(f.hobby))))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "^.friends.some": {
+        "name": {
+          "@path": "^.hobby"
+        }
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/two-out`
+
+Two nodes out.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((g) => g.name.equals(p.name).and(g.hobby.equals(f.hobby)))))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "friends.some": {
+        "name": {
+          "@path": "^.^.name"
+        },
+        "hobby": {
+          "@path": "^.hobby"
+        }
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/size`
+
+A number of values of the outer node.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.size().gt(p.friends.size())))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": [
+      ">",
+      [
+        "count",
+        {
+          "@path": "friends"
+        }
+      ],
+      [
+        "count",
+        {
+          "@path": "^.friends"
+        }
+      ]
+    ]
+  }
+}
+```
+
+#### `where.outer/size-left`
+
+On the left.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some(() => p.friends.size().gt(1)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": [
+      ">",
+      [
+        "count",
+        {
+          "@path": "^.friends"
+        }
+      ],
+      1
+    ]
+  }
+}
+```
+
+#### `where.outer/computed`
+
+In a computed value.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.strlen().gt(p.name.strlen())))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": [
+      ">",
+      [
+        "STRLEN",
+        {
+          "@path": "name"
+        }
+      ],
+      [
+        "STRLEN",
+        {
+          "@path": "^.name"
+        }
+      ]
+    ]
+  }
+}
+```
+
+#### `where.outer/cast`
+
+With a cast.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.strlen().gt(p.pets.as(Dog).guardDogLevel)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": [
+      ">",
+      [
+        "STRLEN",
+        {
+          "@path": "name"
+        }
+      ],
+      {
+        "@path": "^.pets.as(Dog).guardDogLevel"
+      }
+    ]
+  }
+}
+```
+
+#### `where.outer/boolean`
+
+A boolean property of the outer node beside a condition.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => p.isRealPerson.and(f.name.equals('Moa'))))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": [
+      "and",
+      {
+        "@path": "^.isRealPerson"
+      },
+      [
+        "=",
+        {
+          "@path": "name"
+        },
+        "Moa"
+      ]
+    ]
+  }
+}
+```
+
+#### `where.outer/every`
+
+In `every`.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.equals(p.hobby)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.every": {
+      "hobby": {
+        "@path": "^.hobby"
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/filtered`
+
+In the filter and in the quantifier.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals(p.hobby)).some((f) => f.name.neq(p.name)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "hobby": {
+        "@path": "^.hobby"
+      },
+      "name": {
+        "!=": {
+          "@path": "^.name"
+        }
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/implicit-some`
+
+A set compared with a node of the same node: the set is a quantifier, so the path is one out.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.equals(p.bestFriend))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "": {
+        "@path": "^.bestFriend"
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/minus`
+
+In `minus`.
+
+```ts
+Person.select((p) => p.name).minus((p) => p.friends.some((f) => f.name.equals(p.name)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "minusEntries": [
+    {
+      "where": {
+        "friends.some": {
+          "name": {
+            "@path": "^.name"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+#### `where.outer/sort-filter`
+
+In the filter of a sort key.
+
+```ts
+Person.select((p) => p.name).orderBy((p) => p.friends.where((f) => f.hobby.equals(p.hobby)).name)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "sortBy": [
+    {
+      "friends.name": {
+        "direction": "ASC",
+        "where": {
+          "hobby": {
+            "@path": "^.hobby"
+          }
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `where.outer/count`
+
+In a count.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.name))).count()
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "count",
+  "shape": "https://linked.cm/shape/core/Person",
+  "where": {
+    "friends.some": {
+      "name": {
+        "@path": "^.name"
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/update`
+
+In the filter of an update.
+
+```ts
+Person.update({hobby: 'Go'}).where((p) => p.friends.some((f) => f.name.equals(p.name)))
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "update",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "where",
+  "data": {
+    "hobby": "Go"
+  },
+  "where": {
+    "friends.some": {
+      "name": {
+        "@path": "^.name"
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/delete`
+
+In that of a delete.
+
+```ts
+Person.deleteWhere((p) => p.friends.some((f) => f.name.equals(p.name)))
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "delete",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "where",
+  "where": {
+    "friends.some": {
+      "name": {
+        "@path": "^.name"
+      }
+    }
+  }
+}
+```
+
+#### `where.outer/other-query`
+
+A path of another query.
+
+```ts
+let other: any;
+Person.select((p) => p.name).where((p) => {
+  other = p;
+  return p.name.equals('Moa');
+}).toJSON();
+return Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(other.name)));
+```
+
+Refused (serialize): 
+
+```text
+A path of another query is used in this one: its callback has already returned. Use the parameters of this query and of the callbacks around it.
+```
+
+## where.node-path
+
+Nodes compared with the end of a path.
+
+#### `where.node-path/path`
+
+Another relation.
+
+```ts
+Person.select((p) => p.name).where((p) => p.bestFriend.equals(p.firstPet as any))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "bestFriend": {
+      "@path": "firstPet"
+    }
+  }
+}
+```
+
+#### `where.node-path/subject`
+
+The subject on the right.
+
+```ts
+Person.select((p) => p.name).where((p) => p.bestFriend.equals(p))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "bestFriend": {
+      "@path": ""
+    }
+  }
+}
+```
+
+#### `where.node-path/subject-left`
+
+On the left.
+
+```ts
+Person.select((p) => p.name).where((p) => p.equals(p.bestFriend))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "": {
+      "@path": "bestFriend"
+    }
+  }
+}
+```
+
+## where.match
+
+Conditions on the nodes of a shape that no relation reaches (`match`).
+
+#### `where.match/some`
+
+Some node that fits.
+
+```ts
+Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).some())
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "match(Article).some": {
+      "and": [
+        {
+          "author": {
+            "@path": "^"
+          }
+        },
+        [
+          "BOUND",
+          {
+            "@path": ""
+          }
+        ]
+      ]
+    }
+  }
+}
+```
+
+#### `where.match/some-condition`
+
+And meets a condition.
+
+```ts
+Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).some((a) => a.title.equals('Dikes')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "match(Article).some": {
+      "author": {
+        "@path": "^"
+      },
+      "title": "Dikes"
+    }
+  }
+}
+```
+
+#### `where.match/none`
+
+No node that fits.
+
+```ts
+Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).none())
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "match(Article).none": {
+      "and": [
+        {
+          "author": {
+            "@path": "^"
+          }
+        },
+        [
+          "BOUND",
+          {
+            "@path": ""
+          }
+        ]
+      ]
+    }
+  }
+}
+```
+
+#### `where.match/every`
+
+Every one that fits.
+
+```ts
+Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).every((a) => a.title.equals('Dikes')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "match(Article).none": {
+      "and": [
+        {
+          "author": {
+            "@path": "^"
+          }
+        },
+        {
+          "not": {
+            "title": "Dikes"
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.match/every-node`
+
+Without a condition: all nodes of the shape.
+
+```ts
+Person.select((p) => p.name).where((p) => Article.match().some((a) => a.title.equals(p.name)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "match(Article).some": {
+      "title": {
+        "@path": "^.name"
+      }
+    }
+  }
+}
+```
+
+#### `where.match/size`
+
+Their number.
+
+```ts
+Person.select((p) => p.name).where(() => Article.match().size().gt(1))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    ">",
+    [
+      "count",
+      {
+        "@path": "match(Article)"
+      }
+    ],
+    1
+  ]
+}
+```
+
+#### `where.match/filtered-size`
+
+The number of those that fit.
+
+```ts
+Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).size().gt(1))
+```
+
+Refused (serialize): 
+
+```text
+The inline filter on "match(Article)" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.match(Article).some((m) => …)` on a relation.
+```
+
+#### `where.match/then-relation`
+
+A quantifier on a relation of theirs.
+
+```ts
+Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).author.friends.some((f: any) => f.name.equals('Moa')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "match(Article).some": {
+      "and": [
+        {
+          "author.friends.some": {
+            "name": "Moa"
+          }
+        },
+        {
+          "author": {
+            "@path": "^"
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `where.match/nested`
+
+Inside a quantifier.
+
+```ts
+Person.select((p) => p.name).where((p) => p.friends.some((f) => Article.match((a) => a.author.equals(f).and(a.title.equals(p.name))).some()))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "friends.some": {
+      "match(Article).some": {
+        "and": [
+          {
+            "author": {
+              "@path": "^"
+            },
+            "title": {
+              "@path": "^.^.name"
+            }
+          },
+          [
+            "BOUND",
+            {
+              "@path": ""
+            }
+          ]
+        ]
+      }
+    }
+  }
+}
+```
+
+#### `where.match/minus`
+
+In `minus`.
+
+```ts
+Person.select((p) => p.name).minus((p) => Article.match((a) => a.author.equals(p)).some())
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "minusEntries": [
+    {
+      "where": {
+        "match(Article).some": {
+          "and": [
+            {
+              "author": {
+                "@path": "^"
+              }
+            },
+            [
+              "BOUND",
+              {
+                "@path": ""
+              }
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+#### `where.match/delete`
+
+In the filter of a delete.
+
+```ts
+Person.deleteWhere((p) => Article.match((a) => a.author.equals(p)).none())
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "delete",
+  "shape": "https://linked.cm/shape/core/Person",
+  "mode": "where",
+  "where": {
+    "match(Article).none": {
+      "and": [
+        {
+          "author": {
+            "@path": "^"
+          }
+        },
+        [
+          "BOUND",
+          {
+            "@path": ""
+          }
+        ]
+      ]
+    }
+  }
+}
 ```
 
 ## where.quantifier-nesting
@@ -10990,7 +13717,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11015,7 +13742,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.none((
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11040,7 +13767,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.every(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11065,7 +13792,7 @@ Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.some(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11090,7 +13817,7 @@ Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.none(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11115,7 +13842,7 @@ Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.every
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11142,7 +13869,7 @@ Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.some((
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11167,7 +13894,7 @@ Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.none((
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11192,7 +13919,7 @@ Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.every(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11217,7 +13944,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11247,7 +13974,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11279,7 +14006,7 @@ Person.select((p) => p.name).where((p) => p.friends.every((f) => f.friends.some(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11313,7 +14040,7 @@ Person.select((p) => p.name).where((p) => p.friends.none((f) => f.friends.some((
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11349,7 +14076,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11379,7 +14106,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11409,7 +14136,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11446,7 +14173,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11478,7 +14205,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11512,7 +14239,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11555,7 +14282,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11606,7 +14333,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11639,7 +14366,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11681,7 +14408,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11718,7 +14445,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11750,7 +14477,7 @@ Person.select((p) => p.name).where((p) => p.friends.none((f) => f.name.equals('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11784,7 +14511,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11821,7 +14548,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11853,7 +14580,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11894,7 +14621,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('J
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -11960,7 +14687,7 @@ Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).stat
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "fields": [
     "digits"
@@ -11981,7 +14708,7 @@ Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).some
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "fields": [
     "digits"
@@ -12004,7 +14731,7 @@ Person.select((p) => p.name).where((p) => p.pets.as(Dog).guardDogLevel.equals(2)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12025,7 +14752,7 @@ Person.select((p) => p.name).where((p) => p.pets.as(Dog).some((d) => d.guardDogL
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12050,7 +14777,7 @@ Person.select((p) => p.name).where((p) => p.pets.as(Dog).every((d) => d.guardDog
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12073,7 +14800,7 @@ Person.select((p) => p.name).where((p) => p.pets.as(Dog).none((d) => d.guardDogL
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12096,7 +14823,7 @@ Person.select((p) => p.name).where((p) => p.pets.as(Pet).some((x) => x.isIri()))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12122,7 +14849,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.pets.as(Dog).s
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12149,7 +14876,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.firstPet.as(Do
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12174,7 +14901,7 @@ Person.select((p) => p.friends.as(Employee).where((e) => e.department.equals('Sa
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -12199,7 +14926,7 @@ Person.select((p) => p.name).where((p) => p.firstPet.as(Dog).guardDogLevel.gt(2)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12223,7 +14950,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.as(Employee).firstPet.as(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12246,7 +14973,7 @@ Article.select((a) => a.title).where((a) => a.license.as(Topic).name.equals('CC0
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -12267,7 +14994,7 @@ Person.select((p) => p.name).where((p) => p.firstPet.as(Dog).guardDogLevel.plus(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12300,7 +15027,7 @@ Person.select((p) => p.name).where((p) => p.hobby.isDefined())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12324,7 +15051,7 @@ Person.select((p) => p.name).where((p) => p.hobby.isNotDefined())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12350,7 +15077,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.isDefined())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12374,7 +15101,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.isNotDefined())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12400,7 +15127,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.hobby.isDefined())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12424,7 +15151,7 @@ Person.select((p) => p.name).where((p) => p.hobby.isDefined().and(p.name.equals(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12455,7 +15182,7 @@ Person.select((p) => p.name).where((p) => p.hobby.isNotDefined().or(p.hobby.equa
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12492,7 +15219,7 @@ Person.select((p) => p.name).where((p) => p.isIri())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12516,7 +15243,7 @@ Person.select((p) => p.name).where((p) => p.isBlank())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12540,7 +15267,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.isIri())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12564,7 +15291,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.isBlank())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12588,7 +15315,7 @@ Person.select((p) => p.name).where((p) => p.isIri().not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12614,7 +15341,7 @@ Person.select((p) => p.name).where((p) => p.str().startsWith('https://'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12642,7 +15369,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.str().contains('p2'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12674,7 +15401,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().equals(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12702,7 +15429,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().eq(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12730,7 +15457,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().neq(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12758,7 +15485,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().notEquals(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12786,7 +15513,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().gt(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12814,7 +15541,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().greaterThan(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12842,7 +15569,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().gte(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12870,7 +15597,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().greaterThanOrEqual(2)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12898,7 +15625,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().lt(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12926,7 +15653,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().lessThan(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12954,7 +15681,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().lte(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -12982,7 +15709,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().lessThanOrEqual(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13010,7 +15737,7 @@ Person.select((p) => p.name).where((p) => p.nickNames.size().gt(0))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13038,7 +15765,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.friends.size().gt(1))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13066,7 +15793,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.size()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13096,7 +15823,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().gt(1).and(p.name.equa
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13131,7 +15858,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Semmy').and(p.friends.s
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13166,7 +15893,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().gt(1).not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13196,7 +15923,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().oneOf([1, 2]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13225,7 +15952,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().notOneOf([1, 2]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13254,7 +15981,7 @@ Metric.select((m) => m.count).where((m) => m.count.oneOf([m.scores.size() as any
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -13285,7 +16012,7 @@ Person.select((p) => p.name).where((p) => p.friends.size().gt(p.nickNames.size()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13318,7 +16045,7 @@ Metric.select((m) => m.count).where((m) => m.scores.size().gt(m.count))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -13348,7 +16075,7 @@ Metric.select((m) => m.count).where((m) => m.count.gt(m.scores.size() as any))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -13376,7 +16103,7 @@ Metric.select((m) => m.count).where((m) => m.count.equals(m.scores.size()))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -13402,7 +16129,7 @@ Person.select((p) => p.friends.where((f) => f.friends.size().gt(1)).name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -13452,7 +16179,7 @@ Person.select((p) => p.name).where((p) => (p as any).label.equals('Moa'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13473,7 +16200,7 @@ Person.select((p) => p.name).where((p) => (p as any).type.equals(field('Topic'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13498,7 +16225,7 @@ Metric.select((m) => m.count).where((m) => m.count.gt(1).and(m.score.gt(1)))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -13528,7 +16255,7 @@ Person.select((p) => p.name).for(getQueryContext('user'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13551,7 +16278,7 @@ return Person.select((p) => p.name).for(getQueryContext('user'));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13571,7 +16298,7 @@ Person.select((p) => p.name).for(null).for(getQueryContext('user'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13594,7 +16321,7 @@ return Person.select((p) => p.name).for(null).for(getQueryContext('user'));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13617,7 +16344,7 @@ return query;
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13639,7 +16366,7 @@ return query;
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13664,7 +16391,7 @@ return query;
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13689,7 +16416,7 @@ return query;
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -13712,7 +16439,7 @@ return query;
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -13738,7 +16465,7 @@ return query;
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "upsert",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -13762,7 +16489,7 @@ return query;
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -13789,7 +16516,7 @@ return query;
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -13815,7 +16542,7 @@ return Person.update({friends: {add: [getQueryContext<Person>('user') as any]}})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -13842,7 +16569,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.equals(getQueryContext('u
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13866,7 +16593,7 @@ return Person.select((p) => p.name).where((p) => p.bestFriend.equals(getQueryCon
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13889,7 +16616,7 @@ Person.select((p) => p.name).where((p) => p.equals(getQueryContext('user')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13912,7 +16639,7 @@ Person.select((p) => p.name).where((p) => p.friends.equals(getQueryContext('user
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13937,7 +16664,7 @@ Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(getQuer
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13962,7 +16689,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.oneOf([getQueryContext('u
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -13994,7 +16721,7 @@ return Person.select((p) => p.name).where((p) => p.name.equals(user.name));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -14036,7 +16763,7 @@ return Article.select((a) => a.title).where((a) => a.author.name.equals(user.nam
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -14060,7 +16787,7 @@ Person.select((p) => p.name).minus((p) => p.equals(getQueryContext('user')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -14087,7 +16814,7 @@ Person.select((p) => p.friends.where((f) => f.bestFriend.equals(getQueryContext(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -14114,7 +16841,7 @@ Person.update({hobby: 'Chess'}).for(getQueryContext('user'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -14138,7 +16865,7 @@ return Person.update({hobby: 'Chess'}).for(getQueryContext('user'));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -14160,7 +16887,7 @@ return Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(e
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -14185,7 +16912,7 @@ return Person.update(() => ({name: user.name.ucase()})).for(entity('p1'));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -14213,7 +16940,7 @@ return Person.delete(getQueryContext('user') as any);
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -14235,7 +16962,7 @@ Person.upsert({hobby: 'Chess'}).for(getQueryContext('user'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "upsert",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -14258,7 +16985,7 @@ Person.update({bestFriend: getQueryContext<Person>('user') as any}).for(entity('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -14281,7 +17008,7 @@ Person.create({friends: [entity('p2'), getQueryContext<Person>('user') as any]})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -14309,7 +17036,7 @@ Person.update({friends: {add: [getQueryContext<Person>('user') as any]}}).for(en
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -14337,7 +17064,7 @@ return Person.update({friends: {remove: [getQueryContext<Person>('user') as any]
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -14362,7 +17089,7 @@ Person.delete(getQueryContext('user') as any)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -14386,7 +17113,7 @@ return Person.select((p) => p.name).where((p) => p.name.equals(user.name));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -14412,7 +17139,7 @@ return Article.select((a) => a.title).where((a) => a.title.contains(user.name as
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -14442,7 +17169,7 @@ return Person.select((p) => ({mine: p.name, theirs: user.name}));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -14473,7 +17200,7 @@ return Article.select((a) => ({title: a.title, theirs: user.name}));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     {
@@ -14504,7 +17231,7 @@ return Person.select((p) => p.name).where((p) => p.friends.size().gt(user.friend
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -14540,7 +17267,7 @@ return Person.select((p) => p.name).where(() => user.friends.size().gt(1));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -14571,7 +17298,7 @@ return Article.select((a) => a.title).where((a) => a.wordCount.gt(user.friends.s
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     "title"
@@ -14618,7 +17345,7 @@ return Person.select((p) => p.name).orderBy((p) => p.name.equals(user.name));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -14699,7 +17426,7 @@ Metric.select((m) => ({x: m.count.plus(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14726,7 +17453,7 @@ Metric.select((m) => ({x: m.count.minus(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14753,7 +17480,7 @@ Metric.select((m) => ({x: m.count.times(2.5)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14780,7 +17507,7 @@ Metric.select((m) => ({x: m.count.divide(4)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14807,7 +17534,7 @@ Metric.select((m) => ({x: m.score.abs()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14833,7 +17560,7 @@ Metric.select((m) => ({x: m.score.round()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14859,7 +17586,7 @@ Metric.select((m) => ({x: m.score.ceil()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14885,7 +17612,7 @@ Metric.select((m) => ({x: m.score.floor()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14911,7 +17638,7 @@ Metric.select((m) => ({x: m.count.power(3)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14946,7 +17673,7 @@ Metric.select((m) => ({x: m.count.power(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -14969,7 +17696,7 @@ Metric.select((m) => ({x: m.count.plus(1).power(2)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -15006,7 +17733,7 @@ Metric.select((m) => ({x: m.count.plus(10).times(2).minus(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -15041,7 +17768,7 @@ Metric.select((m) => ({x: m.score.times(m.rating as any)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -15070,7 +17797,7 @@ Metric.select((m) => ({x: m.score.times(m.rating.plus(1))}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -15103,7 +17830,7 @@ Article.select((a) => ({x: a.wordCount.plus(a.author.name.strlen())}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     {
@@ -15181,7 +17908,7 @@ Person.select((p) => ({isMoa: p.name.equals('Moa')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15208,7 +17935,7 @@ Person.select((p) => ({isBest: p.bestFriend.equals(entity('p3'))}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15237,7 +17964,7 @@ Metric.select((m) => ({x: m.count.neq(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -15264,7 +17991,7 @@ Metric.select((m) => ({x: m.count.gt(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -15291,7 +18018,7 @@ Metric.select((m) => ({x: m.count.gte(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -15318,7 +18045,7 @@ Metric.select((m) => ({x: m.count.lt(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -15345,7 +18072,7 @@ Metric.select((m) => ({x: m.count.lte(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -15372,7 +18099,7 @@ Person.select((p) => ({x: p.hobby.oneOf(['Chess', 'Go'])}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15400,7 +18127,7 @@ Person.select((p) => ({x: p.hobby.notOneOf(['Chess'])}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15427,7 +18154,7 @@ Person.select((p) => ({x: p.name.equals('Moa').and(p.hobby.equals('Go').or(p.isR
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15477,7 +18204,7 @@ Person.select((p) => ({x: p.isRealPerson.and(p.name.equals('Moa')), y: p.isRealP
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15523,7 +18250,7 @@ Person.select((p) => ({x: p.name.concat(' says hello')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15550,7 +18277,7 @@ Person.select((p) => ({x: p.name.concat(' (', p.hobby as any, ')')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15581,7 +18308,7 @@ Person.select((p) => p.name).where((p) => p.name.contains('em'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -15606,7 +18333,7 @@ Person.select((p) => p.name).where((p) => p.name.startsWith('S'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -15631,7 +18358,7 @@ Person.select((p) => p.name).where((p) => p.name.endsWith('y'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -15656,7 +18383,7 @@ Person.select((p) => p.name).where((p) => p.name.contains(p.hobby as any))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -15683,7 +18410,7 @@ Person.select((p) => ({x: p.name.substr(2)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15710,7 +18437,7 @@ Person.select((p) => ({x: p.name.substr(2, 3)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15738,7 +18465,7 @@ Person.select((p) => ({x: p.name.before(' ')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15765,7 +18492,7 @@ Person.select((p) => ({x: p.name.after(' ')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15792,7 +18519,7 @@ Person.select((p) => ({x: p.name.replace('a', 'b')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15820,7 +18547,7 @@ Person.select((p) => ({x: p.name.replace('^A', 'b', 'i')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15849,7 +18576,7 @@ Person.select((p) => ({x: p.name.replace('a', 'b', '')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15877,7 +18604,7 @@ Person.select((p) => p.name).where((p) => p.name.matches('^S.*y$'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -15902,7 +18629,7 @@ Person.select((p) => p.name).where((p) => p.name.matches('^s', 'ims'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -15928,7 +18655,7 @@ Person.select((p) => ({x: p.name.ucase()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15954,7 +18681,7 @@ Person.select((p) => ({x: p.name.lcase()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -15980,7 +18707,7 @@ Person.select((p) => ({x: p.name.strlen()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16006,7 +18733,7 @@ Person.select((p) => ({x: p.name.encodeForUri()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16064,7 +18791,7 @@ Person.select((p) => ({x: p.birthDate.year()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16090,7 +18817,7 @@ Person.select((p) => ({x: p.birthDate.month()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16116,7 +18843,7 @@ Person.select((p) => ({x: p.birthDate.day()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16142,7 +18869,7 @@ Person.select((p) => ({x: p.birthDate.hours()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16168,7 +18895,7 @@ Person.select((p) => ({x: p.birthDate.minutes()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16194,7 +18921,7 @@ Person.select((p) => ({x: p.birthDate.seconds()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16220,7 +18947,7 @@ Person.select((p) => ({x: p.birthDate.timezone()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16246,7 +18973,7 @@ Person.select((p) => ({x: p.birthDate.tz()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16272,7 +18999,7 @@ Metric.select((m) => ({x: m.joinedOn.year()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -16298,7 +19025,7 @@ Person.select((p) => p.name).where((p) => p.birthDate.year().gte(2000))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -16330,7 +19057,7 @@ Person.select((p) => ({x: p.hobby.isDefined()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16356,7 +19083,7 @@ Person.select((p) => ({x: p.hobby.isNotDefined()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16385,7 +19112,7 @@ Person.select((p) => ({x: p.bestFriend.isDefined(), y: p.bestFriend.isNotDefined
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16423,7 +19150,7 @@ Person.select((p) => ({x: p.hobby.defaultTo('none')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16450,7 +19177,7 @@ Person.select((p) => ({x: p.hobby.defaultTo(p.name as any)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16479,7 +19206,7 @@ Person.select((p) => p.name).where((p) => p.hobby.defaultTo('none').equals('none
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -16512,7 +19239,7 @@ Metric.select((m) => ({x: m.count.str()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -16538,7 +19265,7 @@ Person.select((p) => ({x: p.str(), y: p.bestFriend.str()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16573,7 +19300,7 @@ Person.select((p) => ({x: p.name.iri()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16599,7 +19326,7 @@ Person.select((p) => ({x: p.name.isIri(), y: p.isIri(), z: p.bestFriend.isIri()}
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16643,7 +19370,7 @@ Person.select((p) => ({x: p.name.isBlank(), y: p.isBlank(), z: p.bestFriend.isBl
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16687,7 +19414,7 @@ Person.select((p) => ({x: p.name.isLiteral()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16713,7 +19440,7 @@ Metric.select((m) => ({x: m.count.isNumeric()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -16739,7 +19466,7 @@ Person.select((p) => ({x: p.name.lang()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16765,7 +19492,7 @@ Metric.select((m) => ({x: m.count.datatype()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -16791,7 +19518,7 @@ Person.select((p) => p.name).where((p) => p.name.lang().equals('en'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -16823,7 +19550,7 @@ Person.select((p) => ({x: p.name.md5()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16849,7 +19576,7 @@ Person.select((p) => ({x: p.name.sha256()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16875,7 +19602,7 @@ Person.select((p) => ({x: p.name.sha512()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16905,7 +19632,7 @@ Person.select((p) => ({name: p.name, at: Expr.now()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16933,7 +19660,7 @@ Person.select((p) => p.name).where((p) => p.birthDate.lt(Expr.now()))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -16958,7 +19685,7 @@ Person.select((p) => ({x: Expr.concat(p.name.str(), ' & ', p.bestFriend.name.uca
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -16994,7 +19721,7 @@ Person.select((p) => ({x: Expr.firstDefined(p.hobby.str(), p.name.str(), 'Unknow
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17030,7 +19757,7 @@ Person.select((p) => ({x: Expr.ifThen(p.name.equals('Moa'), 'yes', 'no')}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17062,7 +19789,7 @@ Metric.select((m) => ({x: Expr.ifThen(m.count.gt(10), m.count.minus(10), Expr.if
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     {
@@ -17111,7 +19838,7 @@ Person.select((p) => p.name).where((p) => Expr.ifThen(p.name.equals('Quinn'), 'q
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -17150,7 +19877,7 @@ Person.select((p) => ({x: Expr.not(p.name.equals('Moa'))}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17180,7 +19907,7 @@ Person.select(() => ({n: Expr.count()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17191,6 +19918,216 @@ Person.select(() => ({n: Expr.count()}))
         }
       ],
       "customKey": "n"
+    }
+  ]
+}
+```
+
+#### `expr.functions/concat-properties`
+
+Properties as they are.
+
+```ts
+Person.select((p) => ({x: Expr.concat(p.name, ' ', p.hobby)}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "value": [
+        "CONCAT",
+        {
+          "@path": "name"
+        },
+        " ",
+        {
+          "@path": "hobby"
+        }
+      ],
+      "customKey": "x"
+    }
+  ]
+}
+```
+
+#### `expr.functions/first-defined-size`
+
+A count.
+
+```ts
+Person.select((p) => ({x: Expr.firstDefined(p.friends.size(), 0)}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "value": [
+        "COALESCE",
+        [
+          "count",
+          {
+            "@path": "friends"
+          }
+        ],
+        0
+      ],
+      "customKey": "x"
+    }
+  ]
+}
+```
+
+#### `expr.functions/if-then-property`
+
+A boolean property as the condition of `ifThen`.
+
+```ts
+Person.select((p) => ({x: Expr.ifThen(p.isRealPerson, p.name, p.hobby)}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "value": [
+        "IF",
+        {
+          "@path": "isRealPerson"
+        },
+        {
+          "@path": "name"
+        },
+        {
+          "@path": "hobby"
+        }
+      ],
+      "customKey": "x"
+    }
+  ]
+}
+```
+
+#### `expr.functions/not-property`
+
+Or of `not`.
+
+```ts
+Person.select((p) => p.name).where((p) => Expr.not(p.isRealPerson))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "not",
+    {
+      "@path": "isRealPerson"
+    }
+  ]
+}
+```
+
+#### `expr.functions/computed-argument`
+
+A property as the argument of a computed value.
+
+```ts
+Person.select((p) => ({x: p.name.ucase().concat(p.hobby)}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "value": [
+        "CONCAT",
+        [
+          "UCASE",
+          {
+            "@path": "name"
+          }
+        ],
+        {
+          "@path": "hobby"
+        }
+      ],
+      "customKey": "x"
+    }
+  ]
+}
+```
+
+#### `expr.functions/computed-argument-size`
+
+A count.
+
+```ts
+Person.select((p) => p.name).where((p) => p.name.strlen().gt(p.friends.size()))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "name"
+  ],
+  "where": [
+    ">",
+    [
+      "STRLEN",
+      {
+        "@path": "name"
+      }
+    ],
+    [
+      "count",
+      {
+        "@path": "friends"
+      }
+    ]
+  ]
+}
+```
+
+#### `expr.functions/relation-argument`
+
+A relation as an argument is its path.
+
+```ts
+Person.select((p) => ({x: Expr.firstDefined(p.bestFriend as any, p.firstPet as any)}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "value": [
+        "COALESCE",
+        {
+          "@path": "bestFriend"
+        },
+        {
+          "@path": "firstPet"
+        }
+      ],
+      "customKey": "x"
     }
   ]
 }
@@ -17238,7 +20175,7 @@ Person.select((p) => ({x: p.hobby.countDistinct()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17264,7 +20201,7 @@ Person.select((p) => ({x: p.bestFriend.countDistinct()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17290,7 +20227,7 @@ Person.select((p) => ({first: p.nickNames.min()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -17320,7 +20257,7 @@ Metric.select((m) => ({best: m.scores.max()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "op": "select",
   "requires": [
@@ -17350,7 +20287,7 @@ Metric.select((m) => ({low: m.scores.min(), high: m.scores.max()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "op": "select",
   "requires": [
@@ -17390,7 +20327,7 @@ Metric.select((m) => ({x: m.score.min()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "op": "select",
   "requires": [
@@ -17420,7 +20357,7 @@ Person.select((p) => p.friends.select((f) => ({first: f.nickNames.min()})))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -17454,7 +20391,7 @@ Metric.select((m) => m.count).where((m) => m.scores.max().gt(10))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "op": "select",
   "requires": [
@@ -17486,7 +20423,7 @@ Metric.select((m) => ({spread: m.scores.max().minus(m.scores.min()).round()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "op": "select",
   "requires": [
@@ -17536,7 +20473,7 @@ Metric.select((m) => ({
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "op": "select",
   "requires": [
@@ -17636,7 +20573,7 @@ Person.select((p) => p.name.strlen())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17661,7 +20598,7 @@ Person.select((p) => [p.name, p.name.strlen(), p.hobby.ucase()])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -17695,7 +20632,7 @@ Person.select((p) => ({name: p.name, len: p.name.strlen()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17726,7 +20663,7 @@ Person.select((p) => ({x: p.bestFriend.name.ucase()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17752,7 +20689,7 @@ Person.select((p) => p.friends.select((f) => ({name: f.name, len: f.name.strlen(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17787,7 +20724,7 @@ Person.select((p) => p.friends.select((f) => [f.name, f.name.strlen()]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17817,7 +20754,7 @@ Person.select((p) => p.friends.select((f) => f.bestFriend.select((b) => ({x: b.n
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17852,7 +20789,7 @@ Person.select((p) => ({x: p.firstPet.as(Dog).guardDogLevel.plus(1)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -17879,7 +20816,7 @@ Person.select((p) => p.name).orderBy((p) => p.firstPet.as(Dog).guardDogLevel.plu
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -17909,7 +20846,7 @@ Person.update((p) => ({hobby: (p.firstPet as any).as(Dog).guardDogLevel.str()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -17935,7 +20872,7 @@ Article.select((a) => ({total: a.wordCount.plus(a.sections.size() as any)}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     {
@@ -17971,7 +20908,7 @@ Person.select((p) => p.name).where((p) => p.name.strlen().gt(5))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -17999,7 +20936,7 @@ Person.select((p) => p.name).where((p) => p.name.lcase().equals('moa'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18027,7 +20964,7 @@ Person.select((p) => p.name).where((p) => p.name.equals(p.hobby.ucase()))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18053,7 +20990,7 @@ Person.select((p) => p.name).where((p) => p.name.strlen().gt(5).and(p.name.strle
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18095,7 +21032,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('Bob').and(p.name.strlen
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18130,7 +21067,7 @@ Person.select((p) => p.name).where((p) => p.name.strlen().gt(3).or(p.name.equals
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18165,7 +21102,7 @@ Person.select((p) => p.name).where((p) => p.name.substr(1, 1).ucase().equals('S'
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18198,7 +21135,7 @@ Person.select((p) => p.name).where((p) => p.bestFriend.name.strlen().gt(3))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18226,7 +21163,7 @@ Person.select((p) => p.name).where((p) => p.name.contains('x').not())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18253,7 +21190,7 @@ Person.select((p) => p.name).where((p) => p.name.strlen().gt(p.hobby.strlen()))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18290,7 +21227,7 @@ Metric.create({count: 1, score: 1.0})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18310,7 +21247,7 @@ Metric.create({count: -17, score: -0.25})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18330,7 +21267,7 @@ Metric.create({score: 0.1, rating: 3.141592653589793})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18350,7 +21287,7 @@ Metric.create({score: 0.1 + 0.2})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18369,7 +21306,7 @@ Metric.create({rating: 100000000000000000000, score: 123456789012345680000})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18389,7 +21326,7 @@ Metric.create({rating: 1e21, score: 1.5e300})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18409,7 +21346,7 @@ Metric.create({rating: 0.000001, score: 0.00000123})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18429,7 +21366,7 @@ Metric.create({rating: 1e-7, score: 1.5e-10})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18449,7 +21386,7 @@ Metric.create({score: -0})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18468,7 +21405,7 @@ Metric.create({views: 9007199254740991})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18487,7 +21424,7 @@ Metric.select((m) => m.count).where((m) => m.rating.gt(1e21).and(m.score.lt(1e-7
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Metric",
   "fields": [
     "count"
@@ -18513,7 +21450,7 @@ Metric.create({rating: 1.7976931348623157e308, score: 5e-324})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18537,7 +21474,7 @@ Person.create({name: 'Say "hi" \\ bye'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18556,7 +21493,7 @@ Person.create({name: 'a\nb\tc\rd\be\ff\u0000g\u001fh\u007fi'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18575,7 +21512,7 @@ Person.create({name: 'Zoë Größe 日本語 ñ', hobby: '🎻🧗🏽'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18595,7 +21532,7 @@ Person.create({name: 'a\u2028b\u2029c'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18614,7 +21551,7 @@ Person.create({name: '</script> & <b>\'x\'</b>'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18633,7 +21570,7 @@ Person.create({name: 'a\ud83dz'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18654,7 +21591,7 @@ Person.create({name: ''})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18673,7 +21610,7 @@ Person.select((p) => p.name).where((p) => p.name.equals('"Zoë"\n'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -18694,7 +21631,7 @@ Person.create({name: 'https://example.org/x'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18713,7 +21650,7 @@ Person.create({name: '@id'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18736,7 +21673,7 @@ Person.create({birthDate: new Date('2020-01-01')})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18757,7 +21694,7 @@ Person.create({birthDate: new Date('2020-02-29T23:59:59.007Z')})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18778,7 +21715,7 @@ Person.create({birthDate: new Date('2020-01-01T00:30:00+02:00')})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18799,7 +21736,7 @@ Person.create({birthDate: new Date('1899-12-31T12:00:00Z')})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18820,7 +21757,7 @@ Person.create({birthDate: new Date('0099-03-01T00:00:00Z')})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18841,7 +21778,7 @@ Metric.create({joinedOn: new Date('2024-12-31')})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18862,7 +21799,7 @@ Metric.create({joinedOn: new Date('2024-12-31T14:30:00Z')})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Metric",
   "data": {
@@ -18885,7 +21822,7 @@ Article.update({embargo: '14:30:00.250Z'}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -18894,6 +21831,289 @@ Article.update({embargo: '14:30:00.250Z'}).for(entity('a1'))
   },
   "targetId": "linked://tmp/entities/a1"
 }
+```
+
+## values.typed-literals
+
+Literals of any other datatype.
+
+#### `values.typed-literals/equals`
+
+Compared.
+
+```ts
+Topic.select((t) => t.name).where((t) => t.name.equals(new TypedLiteral('A-1', CODE) as any))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Topic",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "name": {
+      "@value": "A-1",
+      "@type": "https://example.org/field/code"
+    }
+  }
+}
+```
+
+#### `values.typed-literals/not-equals`
+
+With an operator.
+
+```ts
+Topic.select((t) => t.name).where((t) => t.name.neq(new TypedLiteral('A-1', CODE) as any))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Topic",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "name": {
+      "!=": {
+        "@value": "A-1",
+        "@type": "https://example.org/field/code"
+      }
+    }
+  }
+}
+```
+
+#### `values.typed-literals/one-of`
+
+In a list.
+
+```ts
+Topic.select((t) => t.name).where((t) => t.name.oneOf([new TypedLiteral('A-1', CODE), 'x'] as any))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Topic",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "name": {
+      "oneOf": [
+        {
+          "@value": "A-1",
+          "@type": "https://example.org/field/code"
+        },
+        "x"
+      ]
+    }
+  }
+}
+```
+
+#### `values.typed-literals/argument`
+
+As an argument.
+
+```ts
+Topic.select((t) => ({x: t.name.defaultTo(new TypedLiteral('A-1', CODE) as any)}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Topic",
+  "fields": [
+    {
+      "value": [
+        "COALESCE",
+        {
+          "@path": "name"
+        },
+        {
+          "@value": "A-1",
+          "@type": "https://example.org/field/code"
+        }
+      ],
+      "customKey": "x"
+    }
+  ]
+}
+```
+
+#### `values.typed-literals/empty`
+
+Without text.
+
+```ts
+Booking.select((b) => b.name).where((b) => b.code.equals(new TypedLiteral('', CODE)))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "fields": [
+    "name"
+  ],
+  "where": {
+    "code": {
+      "@value": "",
+      "@type": "https://example.org/field/code"
+    }
+  }
+}
+```
+
+#### `values.typed-literals/create`
+
+Written.
+
+```ts
+Booking.create({name: 'Hall', code: new TypedLiteral('A-1', CODE)} as any)
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "data": {
+    "name": "Hall",
+    "code": {
+      "@value": "A-1",
+      "@type": "https://example.org/field/code"
+    }
+  }
+}
+```
+
+#### `values.typed-literals/create-with-id`
+
+With an id.
+
+```ts
+Booking.create({id: entity('b2').id, code: new TypedLiteral('A-1', CODE)} as any)
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "data": {
+    "__id": "linked://tmp/entities/b2",
+    "code": {
+      "@value": "A-1",
+      "@type": "https://example.org/field/code"
+    }
+  }
+}
+```
+
+#### `values.typed-literals/fields`
+
+Read.
+
+```ts
+Booking.select((b) => [b.name, b.code])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "fields": [
+    "name",
+    "code"
+  ]
+}
+```
+
+#### `values.typed-literals/update`
+
+In an update.
+
+```ts
+Booking.update({code: new TypedLiteral('A-1', CODE)} as any).for(entity('b1'))
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "update",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "mode": "for",
+  "data": {
+    "code": {
+      "@value": "A-1",
+      "@type": "https://example.org/field/code"
+    }
+  },
+  "targetId": "linked://tmp/entities/b1"
+}
+```
+
+#### `values.typed-literals/list`
+
+In a list property.
+
+```ts
+Article.update({keywords: [new TypedLiteral('A-1', CODE), 'b']} as any).for(entity('a1'))
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "update",
+  "shape": "https://linked.cm/shape/field-notes/Article",
+  "mode": "for",
+  "data": {
+    "keywords": {
+      "@list": [
+        {
+          "@value": "A-1",
+          "@type": "https://example.org/field/code"
+        },
+        "b"
+      ]
+    }
+  },
+  "targetId": "linked://tmp/entities/a1"
+}
+```
+
+#### `values.typed-literals/no-datatype`
+
+A literal without a datatype.
+
+```ts
+Booking.select((b) => b.name).where((b) => b.code.equals(new TypedLiteral('A-1', '')))
+```
+
+Refused (serialize): 
+
+```text
+A typed literal needs its datatype as an IRI string.
+```
+
+#### `values.typed-literals/other-datatype`
+
+A value of another datatype than the property states.
+
+```ts
+Article.update({title: new TypedLiteral('A-1', CODE)} as any).for(entity('a1'))
+```
+
+Refused (serialize): 
+
+```text
+Property 'title' expects xsd:string (a string), but was given a https://example.org/field/code literal.
 ```
 
 ## values.booleans
@@ -18910,7 +22130,7 @@ Person.create({isRealPerson: true})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18929,7 +22149,7 @@ Person.create({isRealPerson: false})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18952,7 +22172,7 @@ Person.create({name: 'Test Create', hobby: 'Chess'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18972,7 +22192,7 @@ Person.create({hobby: 'Chess', name: 'Test Create'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -18992,7 +22212,7 @@ Person.create({name: 'Moa', birthDate: new Date('1990-05-17T00:00:00Z'), isRealP
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19021,7 +22241,7 @@ Person.create({name: 'Moa', bestFriend: entity('p2')})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19043,7 +22263,7 @@ Person.create({friends: [entity('p2'), entity('p3')]})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19071,7 +22291,7 @@ CreateBuilder.from(Person).set({nickNames: 'Mo' as never})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19090,7 +22310,7 @@ Person.create({name: 'Moa', friends: []})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19112,7 +22332,7 @@ Person.create({})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {}
@@ -19129,7 +22349,7 @@ Person.create({name: 'Moa', id: 'https://data.example.org/moa'} as any)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19149,7 +22369,7 @@ Person.create({name: 'Moa', __id: 'https://data.example.org/moa'} as any)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19169,7 +22389,7 @@ CreateBuilder.from(Person).set({name: 'Moa'}).withId('https://data.example.org/m
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19189,7 +22409,7 @@ Person.create({id: 'ex:moa', name: 'Moa', bestFriend: {id: 'ex:jinx'}, friends: 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19220,7 +22440,7 @@ CreateBuilder.from(Person).set({name: 'Moa'}).withId('ex:moa')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19240,7 +22460,7 @@ Person.create({name: 'Moa', hobby: undefined})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19262,7 +22482,7 @@ Person.create({name: 'Moa', hobby: null})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19284,7 +22504,7 @@ Person.create({name: 'Moa', birthDate: Expr.now() as any})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19306,7 +22526,7 @@ Employee.create({name: 'Moa', department: 'Sales'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Employee",
   "data": {
@@ -19338,7 +22558,7 @@ Article.create({
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "data": {
@@ -19389,7 +22609,7 @@ CreateBuilder.from<Person>('https://linked.cm/shape/core/Person').set({name: 'Mo
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19408,7 +22628,7 @@ CreateBuilder.from(Person).set({name: 'Moa'}).set({hobby: 'Go'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19487,7 +22707,7 @@ Person.create({name: 'Moa', bestFriend: {name: 'Jinx'}})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19509,7 +22729,7 @@ Person.create({friends: [entity('p2'), {name: 'New Friend'}]})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19537,7 +22757,7 @@ Person.create({name: 'A', bestFriend: {name: 'B', bestFriend: {name: 'C', friend
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19569,7 +22789,7 @@ Person.create({name: 'Moa', bestFriend: {id: 'https://data.example.org/jinx', na
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19592,7 +22812,7 @@ Person.create({name: 'Moa', bestFriend: {__id: 'https://data.example.org/jinx', 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19615,7 +22835,7 @@ Person.create({name: 'Moa', bestFriend: {id: 'https://data.example.org/jinx'}})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19637,7 +22857,7 @@ Person.create({name: 'Moa', pets: [{shape: Dog, guardDogLevel: 3} as any]})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19664,7 +22884,7 @@ Person.create({name: 'Moa', firstPet: {guardDogLevel: 3, shape: Dog, id: 'https:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19688,7 +22908,7 @@ Person.create({name: 'Moa', bestFriend: {shape: Person, name: 'Jinx'} as any})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -19710,7 +22930,7 @@ Article.update({mainTopic: {shape: Topic, name: 'Birds'} as any}).for(entity('a1
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -19734,7 +22954,7 @@ Article.update({sections: [{heading: 'One', position: 1, subsections: [{heading:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -19830,7 +23050,7 @@ Article.update({keywords: ['b', 'a', 'b']}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -19857,7 +23077,7 @@ Article.update({contributors: [entity('p2'), entity('p1')]}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -19887,7 +23107,7 @@ Article.update({references: ['Atlas', entity('p1')]}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -19915,7 +23135,7 @@ Article.update({references: [1, 2.5, true] as any}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -19942,7 +23162,7 @@ Article.update({keywords: []}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -19965,7 +23185,7 @@ Article.update({keywords: undefined}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -19988,7 +23208,7 @@ Article.update({extra: rdfList(['a', entity('p1')])}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -20020,7 +23240,7 @@ Article.update({extra: rdfList(['a', 'b'], {base: 'https://data.example.org/list
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -20052,7 +23272,7 @@ Article.update({extra: rdfList([])}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -20131,7 +23351,7 @@ Article.update({references: [new Date('2020-01-01')] as any}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -20162,7 +23382,7 @@ Person.update({hobby: 'Chess'}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20183,7 +23403,7 @@ Person.update({hobby: 'Chess'}).for('https://data.example.org/p1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20204,7 +23424,7 @@ Person.update({hobby: 'Chess'}).for('ex:p1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20225,7 +23445,7 @@ Person.update({hobby: 'Chess'}).for('_:b1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20246,7 +23466,7 @@ Person.update({hobby: 'Chess'}).for('p1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20267,7 +23487,7 @@ Person.update({hobby: 'Chess', name: 'Moa', isRealPerson: false}).for(entity('p1
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20290,7 +23510,7 @@ Person.update({hobby: undefined}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20313,7 +23533,7 @@ Person.update({hobby: null}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20336,7 +23556,7 @@ Person.update({friends: undefined}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20359,7 +23579,7 @@ Person.update({friends: [entity('p2')]}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20386,7 +23606,7 @@ Person.update({friends: []}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20409,7 +23629,7 @@ Person.update({nickNames: ['Mo', 'M']}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20435,7 +23655,7 @@ Person.update({bestFriend: {name: 'Bestie'}}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20458,7 +23678,7 @@ Person.update({bestFriend: {id: 'https://data.example.org/bestie', name: 'Bestie
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20482,7 +23702,7 @@ Person.update({bestFriend: entity('p2')}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20505,7 +23725,7 @@ Person.update({birthDate: new Date('2020-01-01')}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20528,7 +23748,7 @@ Person.update({}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20547,7 +23767,7 @@ Article.update({status: 'published'}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -20568,7 +23788,7 @@ UpdateBuilder.from(Person).for(entity('p1')).set({hobby: 'Chess'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20589,7 +23809,7 @@ Person.update({hobby: 'Chess'}).for(entity('p1')).for(entity('p2'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20652,7 +23872,7 @@ Person.update({bestFriend: {id: 'ex:p2'}, friends: {add: [{id: 'ex:p3'}], remove
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20717,7 +23937,7 @@ Person.update({friends: {add: [entity('p2')]}}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20744,7 +23964,7 @@ Person.update({friends: {remove: [entity('p2')]}}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20769,7 +23989,7 @@ Person.update({friends: {remove: [entity('p3')], add: [entity('p2')]}}).for(enti
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20799,7 +24019,7 @@ Person.update({friends: {add: entity('p2')}}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20826,7 +24046,7 @@ Person.update({friends: {remove: entity('p2')}}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20851,7 +24071,7 @@ Person.update({friends: {add: [{name: 'New'}, entity('p2')]}}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20881,7 +24101,7 @@ Person.update({pets: {add: [{shape: Dog, guardDogLevel: 1} as any]}}).for(entity
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -20956,7 +24176,7 @@ Dog.update((d) => ({guardDogLevel: d.guardDogLevel.plus(1)})).for(entity('d1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Dog",
   "mode": "for",
@@ -20983,7 +24203,7 @@ Person.update((p) => ({name: 'Bob', hobby: p.hobby.ucase()})).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -21010,7 +24230,7 @@ Person.update((p) => ({hobby: p.bestFriend.name.ucase()})).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -21036,7 +24256,7 @@ Person.update((p) => ({name: p.bestFriend.name.ucase(), hobby: p.bestFriend.hobb
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -21068,7 +24288,7 @@ Person.update({birthDate: Expr.now() as any}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -21091,7 +24311,7 @@ Metric.update((m) => ({count: Expr.ifThen(m.count.gt(10), 10, m.count.plus(1))})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Metric",
   "mode": "for",
@@ -21129,7 +24349,7 @@ Metric.update((m) => ({count: m.count.plus(1)})).forAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Metric",
   "mode": "forAll",
@@ -21155,7 +24375,7 @@ Metric.update((m) => ({count: m.count.plus(1)})).where((m) => m.count.lt(10))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Metric",
   "mode": "where",
@@ -21186,7 +24406,7 @@ Metric.update((m) => ({count: m.joinedOn.year()})).for(entity('m1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Metric",
   "mode": "for",
@@ -21212,7 +24432,7 @@ Metric.update({count: Expr.count() as any}).for(entity('m1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Metric",
   "mode": "for",
@@ -21238,7 +24458,7 @@ Metric.update((m) => ({count: m.count.plus((m.scores as any).size())})).for(enti
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Metric",
   "mode": "for",
@@ -21274,7 +24494,7 @@ Person.update({hobby: 'Chess'}).forAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "forAll",
@@ -21294,7 +24514,7 @@ Person.update({hobby: 'Archived'}).where((p) => p.hobby.equals('Chess'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21317,7 +24537,7 @@ Person.update({hobby: 'Archived'}).where((p) => p.hobby.equals('Chess').and(p.is
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21341,7 +24561,7 @@ Person.update({hobby: 'Social'}).where((p) => p.friends.some((f) => f.name.equal
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21366,7 +24586,7 @@ Person.update({hobby: 'Archived'}).where((p) => p.name.strlen().gt(3))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21396,7 +24616,7 @@ Person.update({hobby: 'Chess'}).for(entity('p1')).for(entity('p2'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -21417,7 +24637,7 @@ Person.update({hobby: 'Chess'}).for(entity('p1')).forAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "forAll",
@@ -21481,7 +24701,7 @@ Person.update({hobby: 'Chess'}).forAll().where((p) => p.name.equals('Moa'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21504,7 +24724,7 @@ Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).where((p) => 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21528,7 +24748,7 @@ Person.update({hobby: 'Chess'}).where((p) => p.equals(entity('p1')).and(p.name.e
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21558,7 +24778,7 @@ Person.upsert({name: 'Moa'}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "upsert",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -21579,7 +24799,7 @@ Person.upsert({name: 'Moa', bestFriend: {name: 'Jinx'}}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "upsert",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -21603,7 +24823,7 @@ Person.upsert({friends: {add: [entity('p2')]}}).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "upsert",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -21630,7 +24850,7 @@ UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('ex:p1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "upsert",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -21711,7 +24931,7 @@ Person.delete(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -21731,7 +24951,7 @@ Person.delete([entity('p1'), entity('p2')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -21752,7 +24972,7 @@ Person.delete(['ex:p1', 'https://data.example.org/p2'])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -21773,7 +24993,7 @@ Person.delete('ex:p1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -21793,7 +25013,7 @@ Person.delete({id: 'ex:p1'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -21813,7 +25033,7 @@ Person.delete([entity('p1'), entity('p1')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -21834,7 +25054,7 @@ Person.deleteAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "all"
@@ -21851,7 +25071,7 @@ DeleteBuilder.from(Person).all()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "all"
@@ -21868,7 +25088,7 @@ Person.deleteWhere((p) => p.hobby.equals('Chess'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21888,7 +25108,7 @@ DeleteBuilder.from(Person).where((p) => p.name.strlen().gt(3))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21915,7 +25135,7 @@ Person.deleteWhere((p) => p.friends.none((f) => f.name.isDefined()))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -21940,7 +25160,7 @@ DeleteBuilder.from(Person, [entity('p1')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -22002,7 +25222,7 @@ DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).where((p) => p.hob
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -22023,7 +25243,7 @@ DeleteBuilder.from(Person).all().where((p) => p.name.equals('Moa'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -22075,7 +25295,7 @@ Shape.delete(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "mode": "shapeless",
   "ids": [
@@ -22094,7 +25314,7 @@ Shape.delete([entity('p1'), entity('p2')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "mode": "shapeless",
   "ids": [
@@ -22114,7 +25334,7 @@ DeleteBuilder.forNodes(['ex:p1'])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "mode": "shapeless",
   "ids": [
@@ -22251,7 +25471,7 @@ Article.update({sections: [{position: 1}]}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -22628,7 +25848,7 @@ Article.update({rating: 5, wordCount: 1}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -22650,7 +25870,7 @@ Entry.update({code: 'nl-12'}).for(entity('e1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Entry",
   "mode": "for",
@@ -22671,7 +25891,7 @@ Article.update({remarks: [entity('p1')] as any}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -22698,7 +25918,7 @@ Section.update({heading: undefined}).for(entity('s1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Section",
   "mode": "for",
@@ -22721,7 +25941,7 @@ Section.create({heading: undefined, position: 1})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Section",
   "data": {
@@ -22743,7 +25963,7 @@ Article.update({sources: ['x', entity('p1')]}).for(entity('a1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -22771,7 +25991,7 @@ Article.update({publishedOn: new Date('2024-01-02'), updatedAt: new Date('2024-0
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "mode": "for",
@@ -22801,7 +26021,7 @@ Notice.create({blank: '\u00a0'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -22820,7 +26040,7 @@ Notice.create({blank: '\ufeff'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -22839,7 +26059,7 @@ Notice.create({blank: '\u2028'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -22943,7 +26163,7 @@ Notice.create({unit: '\u0085'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -22990,7 +26210,7 @@ Notice.create({point: '🎻'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -23009,7 +26229,7 @@ Notice.create({dashed: '1-x'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -23042,7 +26262,7 @@ Notice.create({letter: 'S'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -23089,7 +26309,7 @@ Notice.create({folded: '\u017f'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -23108,7 +26328,7 @@ Notice.create({folded: '\u212a'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -23155,7 +26375,7 @@ Notice.create({edge: '\u00e9x'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -23174,7 +26394,7 @@ Notice.create({line: 'no\u2028ok'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "data": {
@@ -23211,7 +26431,7 @@ Person.count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person"
 }
@@ -23227,7 +26447,7 @@ Person.select().where((p) => p.name.equals('Semmy')).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -23246,7 +26466,7 @@ Person.select().where((p) => p.name.equals('Semmy')).toCount()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -23265,7 +26485,7 @@ Person.select((p) => [p.name, p.friends.name]).orderBy((p) => p.name).where((p) 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -23284,7 +26504,7 @@ Person.select().for(entity('p1')).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "linked://tmp/entities/p1"
@@ -23301,7 +26521,7 @@ Person.select().forAll([entity('p1'), entity('p2')]).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "subjects": [
@@ -23321,7 +26541,7 @@ Person.select().minus(Employee).minus((p) => p.hobby).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "minusEntries": [
@@ -23349,7 +26569,7 @@ Person.select().for(getQueryContext('user')).toCount()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": {
@@ -23368,7 +26588,7 @@ Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).toCou
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -23389,7 +26609,7 @@ Person.select().for(null).toCount()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "nullSubject": true
@@ -23406,7 +26626,7 @@ Person.select().where((p) => p.name.equals('Semmy')).for(null).toCount()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -23426,7 +26646,7 @@ Person.select().one().toCount()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person"
 }
@@ -23442,7 +26662,7 @@ Person.select().from('urn:graph:a').count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "graphs": [
@@ -23461,7 +26681,7 @@ Person.select().toCount().from(['urn:graph:a', graphs.default])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "graphs": [
@@ -23481,7 +26701,7 @@ Person.select().from('urn:graph:a').minus(Employee).where((p) => p.name.equals('
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "subjects": [
@@ -23511,7 +26731,7 @@ Metric.select().where((m) => m.scores.max().gt(10)).toCount()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Metric",
   "where": [
@@ -23555,7 +26775,7 @@ Person.exists(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "linked://tmp/entities/p1"
@@ -23572,7 +26792,7 @@ AskBuilder.of({shapeClass: Person, nullSubject: true})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "nullSubject": true
@@ -23589,7 +26809,7 @@ AskBuilder.forNode(null)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "nullSubject": true
 }
@@ -23605,7 +26825,7 @@ Person.exists('ex:p1')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "https://data.example.org/p1"
@@ -23622,7 +26842,7 @@ Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).exist
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -23643,7 +26863,7 @@ Person.select().where((p) => p.name.equals('Semmy')).exists()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -23662,7 +26882,7 @@ Person.select((p) => p.friends.name).orderBy((p) => p.name).for(entity('p1')).of
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "linked://tmp/entities/p1"
@@ -23679,7 +26899,7 @@ Person.select().forAll([entity('p1'), entity('p2')]).exists()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "subjects": [
@@ -23699,7 +26919,7 @@ Person.select().minus(Employee).minus((p) => p.name.equals('Moa')).exists()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "minusEntries": [
@@ -23725,7 +26945,7 @@ Person.select().from('urn:graph:a').where((p) => p.name.equals('Moa')).exists()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -23747,7 +26967,7 @@ Person.select().where((p) => p.friends.some((f) => f.name.equals('Moa'))).exists
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -23768,7 +26988,7 @@ Shape.exists(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "subject": "linked://tmp/entities/p1"
 }
@@ -23784,7 +27004,7 @@ AskBuilder.forNode(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "subject": "linked://tmp/entities/p1"
 }
@@ -23800,7 +27020,7 @@ AskBuilder.forNode(entity('p1')).from(['urn:graph:a', 'urn:graph:b'])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "subject": "linked://tmp/entities/p1",
   "graphs": [
@@ -23838,7 +27058,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -23876,7 +27096,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).where((p) => p.bestFri
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -23919,7 +27139,7 @@ Person.select((p) => ({hobby: p.hobby, real: p.isRealPerson, n: Expr.count()})).
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -23963,7 +27183,7 @@ Person.select((p) => ({hobby: p.hobby})).groupBy('hobby')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -23992,7 +27212,7 @@ Person.select((p) => ({friend: p.bestFriend, n: Expr.count()})).groupBy('friend'
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24030,7 +27250,7 @@ Person.select((p) => ({hobby: p.bestFriend.hobby, n: Expr.count()})).groupBy('ho
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24068,7 +27288,7 @@ Person.select((p) => ({nick: p.nickNames, n: Expr.count()})).groupBy('nick')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24106,7 +27326,7 @@ Person.select((p) => ({person: p, n: p.friends.size()})).groupBy('person')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24141,7 +27361,7 @@ Person.select((p) => ({kind: p.$type(), n: Expr.count()})).groupBy('kind')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24179,7 +27399,7 @@ Person.select((p) => ({level: p.firstPet.as(Dog).guardDogLevel, n: Expr.count()}
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24217,7 +27437,7 @@ Person.select((p) => ({hobby: p.hobby, names: p.name.countDistinct()})).groupBy(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24255,7 +27475,7 @@ Person.select((p) => ({hobby: p.hobby, friends: p.friends.size()})).groupBy('hob
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24290,7 +27510,7 @@ Person.select((p) => ({hobby: p.hobby, first: p.birthDate.min(), last: p.birthDa
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -24341,7 +27561,7 @@ Person.select((p) => ({
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -24414,7 +27634,7 @@ Person.select((p) => ({kind: p.$type(), n: Expr.count(), friends: p.friends.size
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -24483,7 +27703,7 @@ Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -24534,7 +27754,7 @@ Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -24587,7 +27807,7 @@ Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -24632,7 +27852,7 @@ Person.select((p) => ({real: p.isRealPerson, last: p.birthDate.max()})).groupBy(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -24677,7 +27897,7 @@ Person.select((p) => ({hobby: p.hobby, last: p.birthDate.max()})).groupBy('hobby
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -24716,7 +27936,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count().plus(1).times(2)})).group
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24762,7 +27982,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').havin
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24810,7 +28030,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').havin
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24853,7 +28073,7 @@ Person.select((p) => ({hobby: p.hobby, f: p.friends.size()})).groupBy('hobby').h
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24901,7 +28121,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24956,7 +28176,7 @@ Person.select((p) => ({friend: p.bestFriend, n: Expr.count()})).groupBy('friend'
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -24999,7 +28219,7 @@ Person.select((p) => ({friend: p.friends, n: Expr.count()})).groupBy('friend').h
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25042,7 +28262,7 @@ Person.select((p) => ({nick: p.nickNames, n: Expr.count()})).groupBy('nick').hav
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25085,7 +28305,7 @@ Person.select((p) => ({kind: p.$type(), n: Expr.count()})).groupBy('kind').havin
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25128,7 +28348,7 @@ Article.select((a) => ({topic: a.topics, n: Expr.count()})).groupBy('topic').hav
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Article",
   "fields": [
     {
@@ -25171,7 +28391,7 @@ Person.select((p) => ({person: p, n: p.friends.size()})).groupBy('person').havin
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25211,7 +28431,7 @@ Person.select((p) => ({level: p.firstPet.as(Dog).guardDogLevel, n: Expr.count()}
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25254,7 +28474,7 @@ Notice.select((n) => ({about: n.about, n: Expr.count()})).groupBy('about').havin
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/field-notes/Notice",
   "fields": [
     {
@@ -25295,7 +28515,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').havin
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25361,7 +28581,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25507,7 +28727,7 @@ Person.select((p) => ({friend: p.bestFriend, last: p.birthDate.max()})).groupBy(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -25558,7 +28778,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').order
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25602,7 +28822,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').order
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25650,7 +28870,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').limit
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25690,7 +28910,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).where((p) => p.name.is
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25734,7 +28954,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').from(
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25775,7 +28995,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).forAll([entity('p1'), 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25825,7 +29045,7 @@ Person.select((p) => ({hobby: p.hobby, n: Expr.count()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -25900,7 +29120,7 @@ Person.select((p) => ({hobby: p.hobby, last: p.birthDate.max()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "op": "select",
   "requires": [
@@ -27300,7 +30520,7 @@ NamedGraph.select((g) => [g.name, g.contentHash, g.modified])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NamedGraph",
   "fields": [
     "name",
@@ -28056,6 +31276,219 @@ FieldSet.merge([FieldSet.for(Person, ['friends']), FieldSet.for(Person, (p) => [
 }
 ```
 
+#### `fieldset.compose/merge-computed`
+
+Two computed fields of one path.
+
+```ts
+FieldSet.merge([FieldSet.for(Person, (p) => ({upper: p.name.ucase()})), FieldSet.for(Person, (p) => ({lower: p.name.lcase()}))])
+```
+
+```json
+{
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "value": [
+        "UCASE",
+        {
+          "@path": "name"
+        }
+      ],
+      "customKey": "upper"
+    },
+    {
+      "value": [
+        "LCASE",
+        {
+          "@path": "name"
+        }
+      ],
+      "customKey": "lower"
+    }
+  ]
+}
+```
+
+#### `fieldset.compose/merge-computed-same`
+
+The same computed field once.
+
+```ts
+FieldSet.merge([FieldSet.for(Person, (p) => ({upper: p.name.ucase()})), FieldSet.for(Person, (p) => ({upper: p.name.ucase()}))])
+```
+
+```json
+{
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "value": [
+        "UCASE",
+        {
+          "@path": "name"
+        }
+      ],
+      "customKey": "upper"
+    }
+  ]
+}
+```
+
+#### `fieldset.compose/merge-filtered`
+
+A path with a filter and without.
+
+```ts
+FieldSet.merge([FieldSet.for(Person, (p) => [p.friends.where((f) => f.name.equals('Moa')).name]), FieldSet.for(Person, ['friends.name'])])
+```
+
+```json
+{
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends.name": {
+        "where": {
+          "name": "Moa"
+        },
+        "whereIndex": 0
+      }
+    },
+    "friends.name"
+  ]
+}
+```
+
+#### `fieldset.compose/merge-named`
+
+A field with a name and without.
+
+```ts
+FieldSet.merge([FieldSet.for(Person, (p) => ({title: p.name})), FieldSet.for(Person, ['name'])])
+```
+
+```json
+{
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "name": {
+        "customKey": "title"
+      }
+    },
+    "name"
+  ]
+}
+```
+
+#### `fieldset.compose/merge-nested`
+
+The fields of one relation come together.
+
+```ts
+FieldSet.merge([FieldSet.for(Person, (p) => [p.friends.select((f) => [f.name])]), FieldSet.for(Person, (p) => [p.friends.select((f) => [f.name, f.hobby])])])
+```
+
+```json
+{
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "friends": [
+        "name",
+        "hobby"
+      ]
+    }
+  ]
+}
+```
+
+#### `fieldset.compose/add-computed`
+
+`add` keeps a computed field beside another.
+
+```ts
+FieldSet.for(Person, (p) => ({upper: p.name.ucase()})).add([FieldSet.for(Person, (p) => ({lower: p.name.lcase()})) as any])
+```
+
+```json
+{
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "value": [
+        "UCASE",
+        {
+          "@path": "name"
+        }
+      ],
+      "customKey": "upper"
+    },
+    {
+      "value": [
+        "LCASE",
+        {
+          "@path": "name"
+        }
+      ],
+      "customKey": "lower"
+    }
+  ]
+}
+```
+
+#### `fieldset.compose/add-filtered`
+
+And a path with another filter.
+
+```ts
+FieldSet.for(Person, ['friends.name']).add([FieldSet.for(Person, (p) => [p.friends.where((f) => f.name.equals('Moa')).name]) as any])
+```
+
+```json
+{
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    "friends.name",
+    {
+      "friends.name": {
+        "where": {
+          "name": "Moa"
+        },
+        "whereIndex": 0
+      }
+    }
+  ]
+}
+```
+
+#### `fieldset.compose/shared-nodes`
+
+Paths that end at the same node.
+
+```ts
+FieldSet.for(Person, [{path: 'bestFriend.hobby', as: 'hobby'}, {path: 'hobby', as: 'hobby'}] as any)
+```
+
+```json
+{
+  "shape": "https://linked.cm/shape/core/Person",
+  "fields": [
+    {
+      "bestFriend.hobby": {
+        "sharedAs": "hobby"
+      }
+    },
+    {
+      "hobby": {
+        "sharedAs": "hobby"
+      }
+    }
+  ]
+}
+```
+
 #### `fieldset.compose/in-select`
 
 Used in a select.
@@ -28066,7 +31499,7 @@ SelectBuilder.from(Person).select(FieldSet.for(Person, ['name']).add(['hobby']))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -28119,6 +31552,676 @@ Refused (build):
 Cannot merge FieldSets with different shapes: 'Person' and 'Topic'
 ```
 
+## extensions.calls
+
+Functions and aggregates of a query extension.
+
+#### `extensions.calls/field`
+
+A function as a field.
+
+```ts
+Booking.select((b) => ({long: b.during.measure()}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    {
+      "value": [
+        "span.measure",
+        {
+          "@path": "during"
+        }
+      ],
+      "customKey": "long"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/chain`
+
+Chained, and with a method of core after it.
+
+```ts
+Booking.select((b) => ({long: b.during.widen(2).measure().round()}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    {
+      "value": [
+        "ROUND",
+        [
+          "span.measure",
+          [
+            "span.widen",
+            {
+              "@path": "during"
+            },
+            2
+          ]
+        ]
+      ],
+      "customKey": "long"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/condition`
+
+As a condition.
+
+```ts
+Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "span.overlaps",
+    {
+      "@path": "during"
+    },
+    {
+      "@value": "1..5",
+      "@type": "https://example.org/field/span"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/comparison`
+
+Compared.
+
+```ts
+Booking.select((b) => b.name).where((b) => b.during.measure().gt(3))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    "name"
+  ],
+  "where": [
+    ">",
+    [
+      "span.measure",
+      {
+        "@path": "during"
+      }
+    ],
+    3
+  ]
+}
+```
+
+#### `extensions.calls/equals`
+
+`equals` may be a function of the extension.
+
+```ts
+Booking.select((b) => b.name).where((b) => b.during.equals(new Span('1..5')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "span.same",
+    {
+      "@path": "during"
+    },
+    {
+      "@value": "1..5",
+      "@type": "https://example.org/field/span"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/path-argument`
+
+A path as an argument.
+
+```ts
+Booking.select((b) => b.name).where((b) => b.during.overlaps(b.during))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    "name"
+  ],
+  "where": [
+    "span.overlaps",
+    {
+      "@path": "during"
+    },
+    {
+      "@path": "during"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/aggregate`
+
+An aggregate.
+
+```ts
+Booking.select((b) => ({all: b.breaks.hull()}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    {
+      "value": [
+        "span.hull",
+        {
+          "@path": "breaks"
+        }
+      ],
+      "customKey": "all"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/set-method`
+
+A set has the aggregates of the extension only.
+
+```ts
+Booking.select((b) => ({x: (b.breaks as any).measure()}))
+```
+
+Refused (serialize): 
+
+```text
+.measure() on 'breaks' would answer one value per member of a multi-valued path. Call it on each member, in .select((m) => …) or .some((m) => …) of the relation, or combine the values first (.hull()).
+```
+
+#### `extensions.calls/grouped`
+
+In a group.
+
+```ts
+Booking.select((b) => ({name: b.name, all: b.during.hull(), n: Expr.count()})).groupBy('name')
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "groupBy",
+    "span"
+  ],
+  "fields": [
+    {
+      "name": {
+        "customKey": "name"
+      }
+    },
+    {
+      "value": [
+        "span.hull",
+        {
+          "@path": "during"
+        }
+      ],
+      "customKey": "all"
+    },
+    {
+      "value": [
+        "count",
+        {
+          "@path": ""
+        }
+      ],
+      "customKey": "n"
+    }
+  ],
+  "groupBy": [
+    "name"
+  ]
+}
+```
+
+#### `extensions.calls/sort`
+
+As a sort key: `requires` names it.
+
+```ts
+Booking.select((b) => b.name).orderBy((b) => b.during.measure() as any)
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    "name"
+  ],
+  "sortBy": [
+    {
+      "value": [
+        "span.measure",
+        {
+          "@path": "during"
+        }
+      ],
+      "direction": "ASC"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/minus`
+
+In `minus`.
+
+```ts
+Booking.select((b) => b.name).minus((b) => b.during.overlaps(new Span('1..5')))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    "name"
+  ],
+  "minusEntries": [
+    {
+      "where": [
+        "span.overlaps",
+        {
+          "@path": "during"
+        },
+        {
+          "@value": "1..5",
+          "@type": "https://example.org/field/span"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### `extensions.calls/match`
+
+In the condition of `match`, with an outer path.
+
+```ts
+Booking.select((b) => ({others: Booking.match((o) => o.during.overlaps(b.during)).select((o) => [o.name])}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "span"
+  ],
+  "fields": [
+    {
+      "match(Booking)": {
+        "customKey": "others",
+        "where": [
+          "span.overlaps",
+          {
+            "@path": "during"
+          },
+          {
+            "@path": "^.during"
+          }
+        ],
+        "whereIndex": 0,
+        "fields": [
+          "name"
+        ]
+      }
+    }
+  ]
+}
+```
+
+#### `extensions.calls/with-min`
+
+Beside `min`: after the names of core.
+
+```ts
+Booking.select((b) => ({first: b.name.min(), long: b.during.measure()}))
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "op": "select",
+  "requires": [
+    "min",
+    "span"
+  ],
+  "fields": [
+    {
+      "value": [
+        "min",
+        {
+          "@path": "name"
+        }
+      ],
+      "customKey": "first"
+    },
+    {
+      "value": [
+        "span.measure",
+        {
+          "@path": "during"
+        }
+      ],
+      "customKey": "long"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/value-only`
+
+A value of its datatype alone is a literal: nothing is required.
+
+```ts
+Booking.select((b) => [b.name, b.during])
+```
+
+```json
+{
+  "v": "1.11",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "fields": [
+    "name",
+    "during"
+  ]
+}
+```
+
+#### `extensions.calls/count`
+
+A count names nothing.
+
+```ts
+Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5'))).count()
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "count",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "where": [
+    "span.overlaps",
+    {
+      "@path": "during"
+    },
+    {
+      "@value": "1..5",
+      "@type": "https://example.org/field/span"
+    }
+  ]
+}
+```
+
+#### `extensions.calls/create`
+
+A value that is written.
+
+```ts
+Booking.create({name: 'Hall', during: new Span('1..5'), breaks: [new Span('2..3')]} as any)
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "create",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "data": {
+    "name": "Hall",
+    "during": {
+      "@value": "1..5",
+      "@type": "https://example.org/field/span"
+    },
+    "breaks": {
+      "@list": [
+        {
+          "@value": "2..3",
+          "@type": "https://example.org/field/span"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `extensions.calls/update`
+
+An update that computes.
+
+```ts
+Booking.update((b: any) => ({during: b.during.widen(1)})).for(entity('b1'))
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "update",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "mode": "for",
+  "data": {
+    "during": [
+      "span.widen",
+      {
+        "@path": "during"
+      },
+      1
+    ]
+  },
+  "targetId": "linked://tmp/entities/b1"
+}
+```
+
+#### `extensions.calls/delete`
+
+The filter of a delete.
+
+```ts
+Booking.deleteWhere((b) => b.during.measure().gt(3))
+```
+
+```json
+{
+  "v": "1.11",
+  "op": "delete",
+  "shape": "https://linked.cm/shape/field-notes/Booking",
+  "mode": "where",
+  "where": [
+    ">",
+    [
+      "span.measure",
+      {
+        "@path": "during"
+      }
+    ],
+    3
+  ]
+}
+```
+
+## extensions.register
+
+What an extension may be called.
+
+#### `extensions.register/name`
+
+A name that does not start with a lower-case letter.
+
+```ts
+registerQueryExtension({name: 'Span2'})
+```
+
+Refused (build): 
+
+```text
+Query extension name "Span2": letters and digits, a lower-case letter first.
+```
+
+#### `extensions.register/name-dash`
+
+Or has another character.
+
+```ts
+registerQueryExtension({name: 'time-span'})
+```
+
+Refused (build): 
+
+```text
+Query extension name "time-span": letters and digits, a lower-case letter first.
+```
+
+#### `extensions.register/name-of-core`
+
+The name of a feature of core.
+
+```ts
+registerQueryExtension({name: 'min'})
+```
+
+Refused (build): 
+
+```text
+Query extension name 'min' is a query feature of @_linked/core.
+```
+
+#### `extensions.register/member`
+
+A function whose name has a dot.
+
+```ts
+registerQueryExtension({name: 'other', functions: {'a.b': {iri: 'https://example.org/field/x'}}})
+```
+
+Refused (build): 
+
+```text
+Query extension 'other': "a.b" is not a function name.
+```
+
+#### `extensions.register/member-twice`
+
+A function and an aggregate of one name.
+
+```ts
+registerQueryExtension({name: 'other', functions: {x: {iri: 'https://example.org/field/x'}}, aggregates: {x: {iri: 'https://example.org/field/y'}}})
+```
+
+Refused (build): 
+
+```text
+Query extension 'other': 'x' is both a function and an aggregate.
+```
+
+#### `extensions.register/relative-iri`
+
+An IRI that is not absolute.
+
+```ts
+registerQueryExtension({name: 'other', functions: {x: {iri: 'x'}}})
+```
+
+Refused (build): 
+
+```text
+Query extension 'other.x': "x" is not an absolute IRI.
+```
+
+#### `extensions.register/datatype-taken`
+
+A datatype another extension has.
+
+```ts
+registerQueryExtension({name: 'other', datatypes: [{datatype: 'https://example.org/field/span', parse: (text) => new Span(text), expression: undefined}]})
+```
+
+Refused (build): 
+
+```text
+Query extension 'other': the datatype https://example.org/field/span belongs to the extension 'span'.
+```
+
 ## fixtures.queries
 
 The queries of core's own test suites.
@@ -28133,7 +32236,7 @@ Person.select((p) => p.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28151,7 +32254,7 @@ Person.select((p) => p.friends)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends"
@@ -28169,7 +32272,7 @@ Person.select((p) => p.birthDate)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "birthDate"
@@ -28187,7 +32290,7 @@ Person.select((p) => p.isRealPerson)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "isRealPerson"
@@ -28205,7 +32308,7 @@ Person.select((p) => p.name).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28225,7 +32328,7 @@ Person.select((p) => p.name).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28245,7 +32348,7 @@ Person.select((p) => p.name).for({id: 'https://does.not/exist'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28265,7 +32368,7 @@ Person.select((p) => [p.hobby, p.bestFriend]).for(entity('p3'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "hobby",
@@ -28286,7 +32389,7 @@ Person.select((p) => p.friends.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends.name"
@@ -28304,7 +32407,7 @@ Person.select((p) => p.friends.friends.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends.friends.name"
@@ -28322,7 +32425,7 @@ Person.select((p) => [p.name, p.friends, p.bestFriend.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -28342,7 +32445,7 @@ Person.select((p) => p.bestFriend.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend.name"
@@ -28360,7 +32463,7 @@ Person.select((p) => p.bestFriend)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend"
@@ -28378,7 +32481,7 @@ Person.select((p) => p.friends.bestFriend.bestFriend.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends.bestFriend.bestFriend.name"
@@ -28396,7 +32499,7 @@ Person.select((p) => p.friends.where((f) => f.name.equals('Moa')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -28421,7 +32524,7 @@ Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -28446,7 +32549,7 @@ Person.select().where((p) => p.bestFriend.equals(entity('p3')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
     "bestFriend": {
@@ -28466,7 +32569,7 @@ Person.select((p) => p.hobby.where((h) => h.equals('Jogging')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -28493,7 +32596,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -28521,7 +32624,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -28553,7 +32656,7 @@ Person.selectAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -28582,7 +32685,7 @@ Person.select()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person"
 }
 ```
@@ -28597,7 +32700,7 @@ Person.select().where((p) => p.name.equals('Semmy'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
     "name": "Semmy"
@@ -28619,7 +32722,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -28662,7 +32765,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -28695,7 +32798,7 @@ Person.select().where((p) => p.friends.name.equals('Moa'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
     "friends.name": "Moa"
@@ -28713,7 +32816,7 @@ Person.select().where((p) => p.friends.some((f) => f.name.equals('Moa')))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
     "friends.some": {
@@ -28735,7 +32838,7 @@ Person.select().where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
     "friends.every": {
@@ -28764,7 +32867,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28789,7 +32892,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28814,7 +32917,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28839,7 +32942,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28869,7 +32972,7 @@ Person.select((p) => p.name).where(((p: any) => p.name.neq('Alice')) as any)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28892,7 +32995,7 @@ Person.select((p) => p.name).where((p) => p.hobby.oneOf(['Chess', 'Go']))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28918,7 +33021,7 @@ Person.select((p) => p.name).where((p) => p.hobby.notOneOf(['Golf']))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28945,7 +33048,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -28975,7 +33078,7 @@ Person.select().where(((p: any) => p.hobby.defaultTo('none').equals('none')) as 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "where": [
     "=",
@@ -29002,7 +33105,7 @@ Person.select().where(((p: any) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "where": [
     "=",
@@ -29040,7 +33143,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -29068,7 +33171,7 @@ Person.select().where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
     "and": [
@@ -29095,7 +33198,7 @@ Person.select((p) => p.friends).where((p) => p.name.equals('Semmy'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends"
@@ -29118,7 +33221,7 @@ Person.select((p) => p.name).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -29146,7 +33249,7 @@ Person.select((p) => p.name).where((p) => {
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -29174,7 +33277,7 @@ Person.select((p) => p.friends.size())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29196,7 +33299,7 @@ Person.select((p) => p.friends.friends.size())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29220,7 +33323,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29247,7 +33350,7 @@ Person.select((p) => p.friends.bestFriend)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends.bestFriend"
@@ -29265,7 +33368,7 @@ Person.select((p) => p.friends.bestFriend)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "friends.bestFriend"
@@ -29283,7 +33386,7 @@ Person.select((p) => p.bestFriend.select((f) => ({name: f.name})))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29311,7 +33414,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29346,7 +33449,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29376,7 +33479,7 @@ Person.select((p) => p.friends.selectAll())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29409,7 +33512,7 @@ Person.select((p) => p.bestFriend.selectAll())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29444,7 +33547,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29468,7 +33571,7 @@ Person.select((p) => ({isBestFriend: p.bestFriend.equals(entity('p3'))}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29497,7 +33600,7 @@ Person.select((p) => ({numFriends: p.friends.size()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29520,7 +33623,7 @@ Person.select().where((p) => p.friends.size().equals(2))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "where": [
     "=",
@@ -29545,7 +33648,7 @@ Person.select((p) => p.friends.select((f) => [f.name, f.hobby]))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29568,7 +33671,7 @@ Person.select((p) => p.pets.as(Dog).guardDogLevel)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "pets.as(Dog).guardDogLevel"
@@ -29586,7 +33689,7 @@ Person.select((p) => [p.bestFriend, p.friends])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend",
@@ -29605,7 +33708,7 @@ Person.select((p) => p.firstPet.as(Dog).guardDogLevel)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "firstPet.as(Dog).guardDogLevel"
@@ -29623,7 +33726,7 @@ Person.select((p) => p.name).where((p) => p.equals(entity('p1'))).one()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -29653,7 +33756,7 @@ Person.select((p) => [
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29691,7 +33794,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29734,7 +33837,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -29778,7 +33881,7 @@ Person.select((p) => [
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "bestFriend.name",
@@ -29800,7 +33903,7 @@ Person.select((p) => p.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -29830,7 +33933,7 @@ Person.select((p) => [p.name, p.hobby])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -29859,7 +33962,7 @@ Person.select((p) => p.name).orderBy((p) => p.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -29882,7 +33985,7 @@ Person.select((p) => p.name).orderBy((p) => p.name, 'DESC')
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -29906,7 +34009,7 @@ Person.update(updateSimple).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -29927,7 +34030,7 @@ Person.create({name: 'Test Create', hobby: 'Chess'})
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -29950,7 +34053,7 @@ Person.create({
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -29983,7 +34086,7 @@ Person.create({
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/Person",
   "data": {
@@ -30006,7 +34109,7 @@ Person.delete(entity('to-delete'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -30026,7 +34129,7 @@ Person.delete(entity('to-delete'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -30046,7 +34149,7 @@ Person.delete([entity('to-delete-1'), entity('to-delete-2')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -30067,7 +34170,7 @@ Person.delete([entity('to-delete-1'), entity('to-delete-2')])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "ids",
@@ -30089,7 +34192,7 @@ Person.update(updateOverwriteSet).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30117,7 +34220,7 @@ Person.update(updateUnsetSingleUndefined).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30141,7 +34244,7 @@ Person.update(updateUnsetSingleNull).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30167,7 +34270,7 @@ Person.update(updateOverwriteNested).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30193,7 +34296,7 @@ Person.update(updatePassIdReferences).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30219,7 +34322,7 @@ Person.update(updateAddRemoveMulti).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30252,7 +34355,7 @@ Person.update(updateRemoveMulti).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30280,7 +34383,7 @@ Person.update(updateAddRemoveSame).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30311,7 +34414,7 @@ Person.update(updateUnsetMultiUndefined).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30337,7 +34440,7 @@ Person.update(updateNestedWithPredefinedId).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30364,7 +34467,7 @@ Person.update(updateBirthDate).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -30388,7 +34491,7 @@ Person.select((p) => p.bestFriend.preloadFor(componentLike))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30416,7 +34519,7 @@ Person.select((p) => p.bestFriend.preloadFor(componentLikeWithFieldSet))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30439,7 +34542,7 @@ QueryBuilder.from(Person).select((p) => [p.name]).preload('bestFriend', componen
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -30466,7 +34569,7 @@ Employee.selectAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Employee",
   "fields": [
     "name",
@@ -30502,7 +34605,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30545,7 +34648,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30584,7 +34687,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30621,7 +34724,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30647,7 +34750,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30676,7 +34779,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30711,7 +34814,7 @@ Person.select((p) => [
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -30746,7 +34849,7 @@ Person.select((p) => [
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30785,7 +34888,7 @@ Person.select((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30823,7 +34926,7 @@ Person.select((p) => p.friends.selectAll())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30856,7 +34959,7 @@ Person.select((p) => p.bestFriend.selectAll())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -30891,7 +34994,7 @@ Employee.select((e) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Employee",
   "fields": [
     {
@@ -30922,7 +35025,7 @@ Person.select((p) => p.name).minus(Employee)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -30945,7 +35048,7 @@ Person.select((p) => p.name).minus((p) => p.isBlank())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -30973,7 +35076,7 @@ Person.select((p) => p.name).where((p) => p.isIri())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -30997,7 +35100,7 @@ Person.select((p) => p.name).minus((p) => p.hobby.equals('Chess'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -31022,7 +35125,7 @@ Person.select((p) => p.name).minus(Employee).minus((p) => p.hobby.equals('Chess'
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -31050,7 +35153,7 @@ Person.select((p) => p.name).minus((p) => [p.hobby, p.nickNames])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -31080,7 +35183,7 @@ Person.select((p) => p.name).minus((p) => [p.bestFriend.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -31108,7 +35211,7 @@ Person.select((p) => p.name).minus((p) => [p.hobby, p.bestFriend.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -31139,7 +35242,7 @@ Person.select((p) => p.name).minus((p) => p.hobby)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name"
@@ -31166,7 +35269,7 @@ Person.deleteAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "all"
@@ -31183,7 +35286,7 @@ Person.deleteWhere((p) => p.hobby.equals('Chess'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -31203,7 +35306,7 @@ DeleteBuilder.from(Person).all()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "all"
@@ -31220,7 +35323,7 @@ DeleteBuilder.from(Person).where((p) => p.hobby.equals('Chess'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -31240,7 +35343,7 @@ Person.update({hobby: 'Chess'}).forAll()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "forAll",
@@ -31260,7 +35363,7 @@ Person.update({hobby: 'Archived'}).where((p) => p.hobby.equals('Chess'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -31283,7 +35386,7 @@ Person.select((p) => (p.name as any).strlen())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -31308,7 +35411,7 @@ Person.select((p) => ({nameLen: (p.name as any).strlen()}))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -31334,7 +35437,7 @@ Person.select((p) => (p.bestFriend.name as any).ucase())
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -31362,7 +35465,7 @@ Person.select((p) => [
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     "name",
@@ -31388,7 +35491,7 @@ Dog.update((p) => ({guardDogLevel: p.guardDogLevel.plus(1)})).for(entity('d1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Dog",
   "mode": "for",
@@ -31415,7 +35518,7 @@ return Person.update({birthDate: Expr.now()}).for(entity('p1'));
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -31438,7 +35541,7 @@ Person.update((p) => ({hobby: p.bestFriend.name.ucase()})).for(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -31467,7 +35570,7 @@ Person.update((p) => ({
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "for",
@@ -31499,7 +35602,7 @@ Person.select((p) => ({name: p.name})).where(((p: any) => p.name.strlen().gt(5))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -31531,7 +35634,7 @@ Person.select((p) => ({name: p.name})).where(((p: any) => p.name.strlen().plus(1
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -31569,7 +35672,7 @@ Person.select((p) => ({name: p.name})).where(((p: any) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -31617,7 +35720,7 @@ Person.select((p) => ({name: p.name})).where((p) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -31656,7 +35759,7 @@ Person.update({hobby: 'Archived'}).where(((p: any) => p.name.strlen().gt(3)) as 
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "update",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -31686,7 +35789,7 @@ DeleteBuilder.from(Person).where(((p: any) => p.name.strlen().gt(3)) as any)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/Person",
   "mode": "where",
@@ -31715,7 +35818,7 @@ Person.select((p) => ({name: p.name})).where(((p: any) =>
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -31750,7 +35853,7 @@ Person.select((p) => ({
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",
   "fields": [
     {
@@ -31795,7 +35898,7 @@ Person.count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person"
 }
@@ -31811,7 +35914,7 @@ Person.select().where((p) => p.name.equals('Semmy')).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -31830,7 +35933,7 @@ Person.select().for(entity('p1')).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "linked://tmp/entities/p1"
@@ -31847,7 +35950,7 @@ Person.select().minus(Employee).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "minusEntries": [
@@ -31871,7 +35974,7 @@ Person.select((p) => [p.name, p.friends.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -31894,7 +35997,7 @@ Person.select((p) => p.friends.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -31913,7 +36016,7 @@ Person.select().forAll([entity('p1'), entity('p2')]).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "subjects": [
@@ -31933,7 +36036,7 @@ Person.select().for(getQueryContext('user')).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "linked://tmp/entities/p3"
@@ -31952,7 +36055,7 @@ Person.select().where((p) => p.nickNames.equals('Sem')).count()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "count",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -31975,7 +36078,7 @@ Person.exists(entity('p1'))
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "linked://tmp/entities/p1"
@@ -31992,7 +36095,7 @@ Person.select().where((p) => p.name.equals('Semmy')).exists()
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "where": {
@@ -32014,7 +36117,7 @@ Person.select((p) => [p.name, p.friends.name])
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "linked://tmp/entities/p1"
@@ -32035,7 +36138,7 @@ Person.select((p) => p.friends.name)
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "ask",
   "shape": "https://linked.cm/shape/core/Person",
   "subject": "linked://tmp/entities/p1"

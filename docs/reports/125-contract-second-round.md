@@ -12,17 +12,17 @@ All of it is under `translations/contract`, made from core by `npm run contract:
 | Layer | SPEC | Features | Cases | Where the outcome comes from |
 | --- | --- | --- | --- | --- |
 | `ontologies` | 25 | 5 | 52 | core's registry and prefix map; the naming rule of the ontology generator |
-| `results` | 26 | 11 | 147 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
-| `routing` | 27 | 8 | 82 | core's `LinkedStorage` and `Transaction`, on recording stores |
+| `results` | 26 | 14 | 172 | core's `SparqlDataset` on an in-memory SPARQL engine; 20 are rules of the libraries, marked `authored` |
+| `routing` | 27 | 8 | 84 | core's `LinkedStorage` and `Transaction`, on recording stores |
 | `store` | 28 | 9 | 116 | `RemoteDataset` of the coming `@_linked/server` against a local server |
 | `config` | 29 | 4 | 52 | `parseDatasetsConfig`, `graphTargetOptionsFromEnv` |
 | `turtle` | 30 | 4 | 33 | core's Turtle reader |
 | `sync` | 31–32 | 14 | 80 | `syncOntologies`, `syncShapeGraphs` and their routed forms |
-| `catalogs` | 33 | 5 | 33 | `ShapeCatalog`, `withShapeCatalog` |
+| `catalogs` | 33 | 5 | 42 | `ShapeCatalog`, `withShapeCatalog` |
 
-Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1279 cases and `shapes` 180, with those of the revisions below.
+Also `ontologies.json`, `results-data.json`, `store.json`, `data/core.ttl`, and by hand `server/server.mjs`, SPEC sections 25 to 33 and a stricter schema. `dsl` has 1421 cases and `shapes` 182, with those of the revisions below.
 
-The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.10.9.
+The generator is in `src/test-helpers/wire-contract/`; nothing in core's runtime was changed. The contract version is 1.11.0.
 
 ## Decisions
 
@@ -98,6 +98,19 @@ From the open review comments on PR 443, checked one by one. Two cases of `resul
 ## Revision 1.10.9
 
 - **A sub-shape cannot disallow what a shape above requires**, nor state a `maxCount` below an inherited `minCount` (finding 108, fixed in `3ebe63e`): a shape that extends another may only narrow it, and no data conformed to both. SPEC said that the inherited `minCount` stays. Three cases of `shape.inheritance` are new.
+
+## Revision 1.11.0
+
+On core with 5.1 and 5.2 merged in, whose wire version is 1.11. It includes 1.10.9, which was never published. Beside `v`, nine cases changed, three are out and 183 are new.
+
+- **Written instead of refused**: paths of the nodes around (`where.quantifiers/outer-path`, `/outer-alone`, `/outer-prebuilt`, `select.inline-filter/outer-path`, `select.subselect/outer-path`, `/outer-computed`) and a filter before a later quantifier (`where.quantifiers/filtered-earlier`). `select.nested-paging/order-outer` stays refused, with another message.
+- **Another answer**: `results.labels/subselect`, under the name of the sub-select ("Changed result key" of 5.1).
+- **Out**, since no changelog or report explains the change: `where.logic/boolean-property-last`, `/boolean-property-last-or`, `results.labels/filtered` (findings 111 and 112). SPEC 19 and 26 call them open.
+- **New**: `match`, `sharedAs`, literals of any datatype, quantifiers without a condition, one relation in several sub-selects, query extensions, paths to nodes, more arguments, field sets that keep what differs.
+- **An extension made for the cases.** Core has the hook and no extension of its own; `@_linked/geo` is a package apart. `span` is small enough to register in every language, and `extension.json` describes it.
+- **Versions** (SPEC 34). The rule is `assertWireVersion`: a writer stamps its own, a reader takes its major. What a 1.10 reader makes of 1.11 was tried with a build of 1.10.
+- **The reference server** runs `match`, `sharedAs` and outer paths. It has no extension and answers 400 to those cases; five other new or changed ones it cannot lower.
+- **No answer holds a literal of another datatype**: the published code of the data server writes it in a form nobody reads (finding 115).
 
 ## Open
 

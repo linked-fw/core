@@ -166,7 +166,7 @@
             "priority"
           ],
           "then": null,
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
         },
         {
           "in": "draft",
@@ -176,7 +176,7 @@
             "priority"
           ],
           "then": "main",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
         },
         {
           "in": "draft",
@@ -186,7 +186,7 @@
             "priority": 1
           },
           "then": "main",
-          "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"priority\":1}}"
+          "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"priority\":1}}"
         },
         {
           "in": null,
@@ -196,7 +196,7 @@
             "hobby"
           ],
           "then": "main",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}"
         }
       ]
     },
@@ -364,21 +364,21 @@
             "title",
             "done"
           ],
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"done\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"done\"]}"
         },
         {
           "in": "draft",
           "do": "limit",
           "from": 0,
           "limit": 5,
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"done\"],\"limit\":5}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"done\"],\"limit\":5}"
         },
         {
           "in": null,
           "do": "limit",
           "from": 1,
           "limit": 6,
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"done\"],\"limit\":6}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"done\"],\"limit\":6}"
         }
       ]
     },
@@ -569,7 +569,7 @@
               "fields": [
                 "priority"
               ],
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
             },
             {
               "in": null,
@@ -578,7 +578,7 @@
               "fields": [
                 "hobby"
               ],
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}"
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}"
             }
           ]
         },
@@ -768,7 +768,7 @@
           "fields": [
             "done"
           ],
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"done\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"done\"]}"
         }
       ]
     }

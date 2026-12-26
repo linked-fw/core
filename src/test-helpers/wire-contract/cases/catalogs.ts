@@ -1,4 +1,5 @@
 /** The `catalogs` layer: one IRI with other properties in each catalog and in the registry. */
+import {WIRE_VERSION} from '../../../queries/wireVersion';
 import {NodeShape} from '../../../shapes/SHACL';
 import {Shape} from '../../../shapes/Shape';
 import type {NodeShapeWire} from '../../../shapes/nodeShapeWire';
@@ -51,7 +52,7 @@ const project = [
 
 const one = 'https://data.example.org/1';
 const select = (scope: string | null, iri: string, ...fields: string[]): CatalogStep => ({in: scope, do: 'select', shape: iri, fields});
-const decode = (scope: string | null, wire: object, given?: {with: string | null}): CatalogStep => ({in: scope, do: 'decode', wire: JSON.stringify({v: '1.10', ...wire}), ...given});
+const decode = (scope: string | null, wire: object, given?: {with: string | null}): CatalogStep => ({in: scope, do: 'decode', wire: JSON.stringify({v: WIRE_VERSION, ...wire}), ...given});
 const TITLE = {shape: TASK, fields: ['title']};
 const PRIORITY = {shape: TASK, fields: ['priority']};
 const send = (step: CatalogStep): CatalogStep => ({...step, send: true}) as CatalogStep;
@@ -164,6 +165,37 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
     catalogs('context-path-malformed', 'a `@path` beside `@ctx` that is no text is refused, not dropped', both,
       [null, 1, ['team']].map((path) => decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: one, data: {name: {'@ctx': 'user', '@path': path}}}, {with: 'main'})),
       {note: 'Read without it, the value would be the node of the context.'},
+    ),
+    catalogs('version', 'an envelope of an older minor version, of a newer one, or without a version is read', both,
+      [{...TITLE, v: '1.10'}, {...TITLE, v: '1.0'}, {...TITLE, v: '1.99'}, {v: undefined, op: 'count', shape: TASK}].map((wire) => decode(null, wire, {with: 'main'})),
+      {note: 'What is written again has the version of the writer.'},
+    ),
+    catalogs('other-major', 'one of another major version is refused', both, ['2.0', '0.9', ''].map((v) => decode(null, {...TITLE, v}, {with: 'main'}))),
+    catalogs('requires', 'a name in `requires` that the reader does not know', both, [
+      decode(null, {op: 'select', requires: ['geo'], ...TITLE}, {with: 'main'}),
+    ]),
+    catalogs('unknown-extension', 'a function of an extension that is not there, also where nothing is in `requires`', both, [
+      decode(null, {...TITLE, where: ['geo.within', {'@path': 'title'}, 'x']}, {with: 'main'}),
+      decode(null, {op: 'count', shape: TASK, where: ['geo.within', {'@path': 'title'}, 'x']}, {with: 'main'}),
+      decode(null, {...TITLE, where: ['span.nothing', {'@path': 'title'}]}, {with: 'main'}),
+    ]),
+    catalogs('outer-path', 'a `^` that leaves the outermost query', both, [
+      decode(null, {...TITLE, where: {'^.title': 'x'}}, {with: 'main'}),
+      decode(null, {...TITLE, where: {'blockedBy.some': {'^.title': 'x'}}}, {with: 'main'}),
+      decode(null, {...TITLE, where: {'blockedBy.some': {'^.^.title': 'x'}}}, {with: 'main'}),
+    ]),
+    catalogs('match', '`match` takes the shape from the catalog, by its label', both, [
+      decode(null, {...TITLE, where: {'match(Person).some': {name: {'@path': '^.title'}}}}, {with: 'main'}),
+      decode(null, {...TITLE, where: {'match(Project).some': {name: 'x'}}}, {with: 'main'}),
+    ]),
+    catalogs('match-ambiguous', 'a label two shapes have is refused', {twice: [...main, shape(`${EX}other/Person`, {name: {}})]}, [
+      decode(null, {...TITLE, where: {'match(Person).some': {name: 'x'}}}, {with: 'twice'}),
+    ]),
+    catalogs('typed-literal', 'a literal with its datatype', both, [
+      decode(null, {...TITLE, where: {title: {'@value': 'A', '@type': 'urn:code'}}}, {with: 'main'}),
+    ]),
+    catalogs('typed-literal-malformed', 'one that lacks a part, has another key, or holds no texts is refused', both,
+      [{'@value': 'A'}, {'@value': 5, '@type': 'urn:code'}, {'@value': 'A', '@type': 'urn:code', '@lang': 'en'}].map((title) => decode(null, {...TITLE, where: {title}}, {with: 'main'})),
     ),
   ]),
   dataFeature('catalogs.routing', 'The store of a query made in a catalog', [

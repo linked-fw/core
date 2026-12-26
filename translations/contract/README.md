@@ -12,6 +12,7 @@ What every translation of core agrees on: the same query gives the same JSON, th
 | `features.json` | The features, in order, with their case ids. The checklist |
 | `shapes.json` | The shapes the cases use: metadata, and the TypeScript declaration |
 | `shapes-layer.json` | What the `shapes` layer needs beside it: the rest of the built-in shapes, more fixtures, shapes given as data, the order of registration |
+| `extension.json` | The query extension `span`, which the cases of extensions use (SPEC 35). Test data, not a part of a library |
 | `ontologies.json` | The vocabularies core has constants for, the portable graph names, the reserved words |
 | `results-data.json` | The data behind the cases of `results`: creates to send, and their N-Triples |
 | `store.json` | Which build of the store of `@_linked/server` the cases of `store` were recorded from (package, commit, hash), what such a store lists in `supports`, and the headers the cases state |
@@ -25,7 +26,7 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 
 | Layer | SPEC | What it states | Builds on |
 | --- | --- | --- | --- |
-| `dsl` | 1–19 | The JSON of a query | |
+| `dsl` | 1–19, 34–35 | The JSON of a query | |
 | `shapes` | 20–24 | Registry, Turtle, hash, sync of shapes | `dsl` |
 | `ontologies` | 25 | Names of constants, registering, prefixes | |
 | `results` | 26 | The value of an answer | `dsl` |
@@ -39,7 +40,7 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 ## Version and digest
 
 ```json
-{"wireVersion": "1.10", "contractVersion": "1.10.6", "digest": "…"}
+{"wireVersion": "1.11", "contractVersion": "1.11.0", "digest": "…"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released corpus changes while the wire stays the same. `digest` names the exact files:
@@ -62,9 +63,28 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 ## What changes for a library since 1.10.8
 
-One rule and three refusals in `shape.inheritance`. No JSON of an existing case, no hash and no request changed.
+The wire is 1.11: every envelope has `"v":"1.11"`. Nothing else changed in the JSON of a query that could be written before. Seven refused queries are written now, one answer has another key, three cases are gone and 183 are new. No hash of an existing shape changed. The lists say in brackets the section of SPEC.
+
+**The new wire** (1.11)
+
+- [ ] **To write**: `v` (34). If your library decodes, take any `1.x` and a missing `v`, and refuse another major.
+- [ ] **To write**: paths of the nodes around, `^.name` (3), in quantifiers, filters and sub-selects. They were refused: `where.quantifiers/outer-path`, `/outer-alone`, `/outer-prebuilt`, `select.inline-filter/outer-path`, `select.subselect/outer-path`, `/outer-computed`. New: `where.outer`, `results.outer`, `results.nested/outer*`.
+- [ ] **To write**: a filter on a relation before the one of the quantifier (6), refused before: `where.quantifiers/filtered-earlier`, `where.quantifier-bare/earlier-*`.
+- [ ] **To write**: `some()` and `none()` without a condition (6). `where.quantifier-bare`.
+- [ ] **To write**: `match`, the nodes no relation reaches (3). `select.match`, `where.match`, `results.match`.
+- [ ] **To write**: names for paths that end at the same node, `sharedAs`, and `sharedNodes` in `requires` and `supports` (7, 8, 27). `select.shared-nodes`, `results.shared-nodes`, `routing.features/shared-nodes`.
+- [ ] **To write**: a type for literals of any datatype (4). `values.typed-literals`.
+- [ ] **To write**: query extensions (35), with `span` of `extension.json` in the tests. `extensions.calls`, `extensions.register`, `routing.features/extension`.
+- [ ] **To write**: a path to a node in `equals` (5), `where.node-path`; properties, relations and counts as arguments everywhere (5), `expr.functions/*-properties`, `/first-defined-size`, `/if-then-property`, `/not-property`, `/computed-argument*`, `/relation-argument`.
+- [ ] **To write**: `FieldSet.merge` and `.add` keep fields that differ in filter, name or computed value, and join sub-selects of one relation (8). `fieldset.compose`.
+- [ ] **To read**: a sub-select answers under its name, no longer under the label of the property (26). `results.labels/subselect` has another answer; `/subselect-twice*` are new.
+- [ ] **To refuse, if your library decodes**: the envelopes of `catalogs.decode`: `/other-major`, `/requires`, `/unknown-extension`, `/outer-path`, `/match*`, `/typed-literal-malformed`.
+- [ ] **Open, do nothing**: a boolean property, or a relation, as the second part of `and` and `or` (19) and the key of a filtered relation with a name (26). Their cases, `where.logic/boolean-property-last`, `/boolean-property-last-or` and `results.labels/filtered`, are taken out until the owner of core has decided. Go on refusing the first two.
+
+**Shapes**
 
 - [ ] **To refuse** when the shape is declared (2): a sub-shape with a `maxCount` below the `minCount` of any shape it extends, the parent or one further up. `shape.inheritance/max-below-min`; and disallowing a required property, which states `maxCount: 0`: `/disallow-required`, `/disallow-required-above`. A shape given as data gets a warning, as for the other rules.
+- [ ] **To write**: a required property that is `deactivated` can be disallowed; the copy is active and asks for no value (2). `turtle.shapes/Awake`, `shape-hash.shapes/Awake`.
 - [ ] **To check**: a shape of an app that disallows a required property is refused now. Make the property optional in the parent, or do not extend it.
 
 ## What changes for a library since 1.10.7
@@ -164,7 +184,7 @@ Any query a user can write falls under one rule: **the bytes core writes, or a r
   "title": "a string",
   "kind": "select",
   "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Semmy'))",
-  "wire": "{\"v\":\"1.10\", …}"
+  "wire": "{\"v\":\"1.11\", …}"
 }
 ```
 

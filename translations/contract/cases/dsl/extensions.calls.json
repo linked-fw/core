@@ -1,0 +1,135 @@
+{
+  "feature": "extensions.calls",
+  "title": "Functions and aggregates of a query extension",
+  "cases": [
+    {
+      "id": "extensions.calls/field",
+      "title": "a function as a field",
+      "kind": "select",
+      "ts": "Booking.select((b) => ({long: b.during.measure()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[{\"value\":[\"span.measure\",{\"@path\":\"during\"}],\"customKey\":\"long\"}]}"
+    },
+    {
+      "id": "extensions.calls/chain",
+      "title": "chained, and with a method of core after it",
+      "kind": "select",
+      "ts": "Booking.select((b) => ({long: b.during.widen(2).measure().round()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[{\"value\":[\"ROUND\",[\"span.measure\",[\"span.widen\",{\"@path\":\"during\"},2]]],\"customKey\":\"long\"}]}"
+    },
+    {
+      "id": "extensions.calls/condition",
+      "title": "as a condition",
+      "kind": "select",
+      "ts": "Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}"
+    },
+    {
+      "id": "extensions.calls/comparison",
+      "title": "compared",
+      "kind": "select",
+      "ts": "Booking.select((b) => b.name).where((b) => b.during.measure().gt(3))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}"
+    },
+    {
+      "id": "extensions.calls/equals",
+      "title": "`equals` may be a function of the extension",
+      "kind": "select",
+      "ts": "Booking.select((b) => b.name).where((b) => b.during.equals(new Span('1..5')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"where\":[\"span.same\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}"
+    },
+    {
+      "id": "extensions.calls/path-argument",
+      "title": "a path as an argument",
+      "kind": "select",
+      "ts": "Booking.select((b) => b.name).where((b) => b.during.overlaps(b.during))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@path\":\"during\"}]}"
+    },
+    {
+      "id": "extensions.calls/aggregate",
+      "title": "an aggregate",
+      "kind": "select",
+      "ts": "Booking.select((b) => ({all: b.breaks.hull()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[{\"value\":[\"span.hull\",{\"@path\":\"breaks\"}],\"customKey\":\"all\"}]}"
+    },
+    {
+      "id": "extensions.calls/set-method",
+      "title": "a set has the aggregates of the extension only",
+      "ts": "Booking.select((b) => ({x: (b.breaks as any).measure()}))",
+      "error": {
+        "name": "Error",
+        "message": ".measure() on 'breaks' would answer one value per member of a multi-valued path. Call it on each member, in .select((m) => …) or .some((m) => …) of the relation, or combine the values first (.hull()).",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "extensions.calls/grouped",
+      "title": "in a group",
+      "kind": "select",
+      "ts": "Booking.select((b) => ({name: b.name, all: b.during.hull(), n: Expr.count()})).groupBy('name')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"groupBy\",\"span\"],\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"value\":[\"span.hull\",{\"@path\":\"during\"}],\"customKey\":\"all\"},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"groupBy\":[\"name\"]}"
+    },
+    {
+      "id": "extensions.calls/sort",
+      "title": "as a sort key: `requires` names it",
+      "kind": "select",
+      "ts": "Booking.select((b) => b.name).orderBy((b) => b.during.measure() as any)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"span.measure\",{\"@path\":\"during\"}],\"direction\":\"ASC\"}]}"
+    },
+    {
+      "id": "extensions.calls/minus",
+      "title": "in `minus`",
+      "kind": "select",
+      "ts": "Booking.select((b) => b.name).minus((b) => b.during.overlaps(new Span('1..5')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"minusEntries\":[{\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}]}"
+    },
+    {
+      "id": "extensions.calls/match",
+      "title": "in the condition of `match`, with an outer path",
+      "kind": "select",
+      "ts": "Booking.select((b) => ({others: Booking.match((o) => o.during.overlaps(b.during)).select((o) => [o.name])}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[{\"match(Booking)\":{\"customKey\":\"others\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@path\":\"^.during\"}],\"whereIndex\":0,\"fields\":[\"name\"]}}]}"
+    },
+    {
+      "id": "extensions.calls/with-min",
+      "title": "beside `min`: after the names of core",
+      "kind": "select",
+      "ts": "Booking.select((b) => ({first: b.name.min(), long: b.during.measure()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"min\",\"span\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"name\"}],\"customKey\":\"first\"},{\"value\":[\"span.measure\",{\"@path\":\"during\"}],\"customKey\":\"long\"}]}"
+    },
+    {
+      "id": "extensions.calls/value-only",
+      "title": "a value of its datatype alone is a literal: nothing is required",
+      "kind": "select",
+      "ts": "Booking.select((b) => [b.name, b.during])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"fields\":[\"name\",\"during\"]}"
+    },
+    {
+      "id": "extensions.calls/count",
+      "title": "a count names nothing",
+      "kind": "count",
+      "ts": "Booking.select((b) => b.name).where((b) => b.during.overlaps(new Span('1..5'))).count()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}"
+    },
+    {
+      "id": "extensions.calls/create",
+      "title": "a value that is written",
+      "kind": "create",
+      "ts": "Booking.create({name: 'Hall', during: new Span('1..5'), breaks: [new Span('2..3')]} as any)",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"name\":\"Hall\",\"during\":{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"},\"breaks\":{\"@list\":[{\"@value\":\"2..3\",\"@type\":\"https://example.org/field/span\"}]}}}"
+    },
+    {
+      "id": "extensions.calls/update",
+      "title": "an update that computes",
+      "kind": "update",
+      "ts": "Booking.update((b: any) => ({during: b.during.widen(1)})).for(entity('b1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"during\":[\"span.widen\",{\"@path\":\"during\"},1]},\"targetId\":\"linked://tmp/entities/b1\"}"
+    },
+    {
+      "id": "extensions.calls/delete",
+      "title": "the filter of a delete",
+      "kind": "delete",
+      "ts": "Booking.deleteWhere((b) => b.during.measure().gt(3))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}"
+    }
+  ]
+}

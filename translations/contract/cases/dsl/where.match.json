@@ -1,0 +1,86 @@
+{
+  "feature": "where.match",
+  "title": "Conditions on the nodes of a shape that no relation reaches (`match`)",
+  "cases": [
+    {
+      "id": "where.match/some",
+      "title": "some node that fits",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).some())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"match(Article).some\":{\"and\":[{\"author\":{\"@path\":\"^\"}},[\"BOUND\",{\"@path\":\"\"}]]}}}"
+    },
+    {
+      "id": "where.match/some-condition",
+      "title": "and meets a condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).some((a) => a.title.equals('Dikes')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"match(Article).some\":{\"author\":{\"@path\":\"^\"},\"title\":\"Dikes\"}}}"
+    },
+    {
+      "id": "where.match/none",
+      "title": "no node that fits",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).none())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"match(Article).none\":{\"and\":[{\"author\":{\"@path\":\"^\"}},[\"BOUND\",{\"@path\":\"\"}]]}}}"
+    },
+    {
+      "id": "where.match/every",
+      "title": "every one that fits",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).every((a) => a.title.equals('Dikes')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"match(Article).none\":{\"and\":[{\"author\":{\"@path\":\"^\"}},{\"not\":{\"title\":\"Dikes\"}}]}}}"
+    },
+    {
+      "id": "where.match/every-node",
+      "title": "without a condition: all nodes of the shape",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => Article.match().some((a) => a.title.equals(p.name)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"match(Article).some\":{\"title\":{\"@path\":\"^.name\"}}}}"
+    },
+    {
+      "id": "where.match/size",
+      "title": "their number",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where(() => Article.match().size().gt(1))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\">\",[\"count\",{\"@path\":\"match(Article)\"}],1]}"
+    },
+    {
+      "id": "where.match/filtered-size",
+      "title": "the number of those that fit",
+      "ts": "Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).size().gt(1))",
+      "error": {
+        "name": "Error",
+        "message": "The inline filter on \"match(Article)\" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.match(Article).some((m) => …)` on a relation.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "where.match/then-relation",
+      "title": "a quantifier on a relation of theirs",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).author.friends.some((f: any) => f.name.equals('Moa')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"match(Article).some\":{\"and\":[{\"author.friends.some\":{\"name\":\"Moa\"}},{\"author\":{\"@path\":\"^\"}}]}}}"
+    },
+    {
+      "id": "where.match/nested",
+      "title": "inside a quantifier",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => Article.match((a) => a.author.equals(f).and(a.title.equals(p.name))).some()))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"match(Article).some\":{\"and\":[{\"author\":{\"@path\":\"^\"},\"title\":{\"@path\":\"^.^.name\"}},[\"BOUND\",{\"@path\":\"\"}]]}}}}"
+    },
+    {
+      "id": "where.match/minus",
+      "title": "in `minus`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).minus((p) => Article.match((a) => a.author.equals(p)).some())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"match(Article).some\":{\"and\":[{\"author\":{\"@path\":\"^\"}},[\"BOUND\",{\"@path\":\"\"}]]}}}]}"
+    },
+    {
+      "id": "where.match/delete",
+      "title": "in the filter of a delete",
+      "kind": "delete",
+      "ts": "Person.deleteWhere((p) => Article.match((a) => a.author.equals(p)).none())",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"match(Article).none\":{\"and\":[{\"author\":{\"@path\":\"^\"}},[\"BOUND\",{\"@path\":\"\"}]]}}}"
+    }
+  ]
+}

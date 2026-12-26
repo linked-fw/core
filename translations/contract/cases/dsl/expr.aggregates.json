@@ -7,70 +7,70 @@
       "title": "`countDistinct` on a single-valued path",
       "kind": "select",
       "ts": "Person.select((p) => ({x: p.hobby.countDistinct()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"count\",{\"@path\":\"hobby\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"count\",{\"@path\":\"hobby\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.aggregates/count-distinct-relation",
       "title": "on a relation",
       "kind": "select",
       "ts": "Person.select((p) => ({x: p.bestFriend.countDistinct()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"count\",{\"@path\":\"bestFriend\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"count\",{\"@path\":\"bestFriend\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.aggregates/min",
       "title": "`min` needs a feature, so the envelope names it",
       "kind": "select",
       "ts": "Person.select((p) => ({first: p.nickNames.min()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"min\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"nickNames\"}],\"customKey\":\"first\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"min\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"nickNames\"}],\"customKey\":\"first\"}]}"
     },
     {
       "id": "expr.aggregates/max",
       "title": "`max`",
       "kind": "select",
       "ts": "Metric.select((m) => ({best: m.scores.max()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"best\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"best\"}]}"
     },
     {
       "id": "expr.aggregates/min-max",
       "title": "both",
       "kind": "select",
       "ts": "Metric.select((m) => ({low: m.scores.min(), high: m.scores.max()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"scores\"}],\"customKey\":\"low\"},{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"high\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"scores\"}],\"customKey\":\"low\"},{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"high\"}]}"
     },
     {
       "id": "expr.aggregates/min-single",
       "title": "on a single-valued path",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.score.min()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.aggregates/subselect",
       "title": "in a sub-select",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => ({first: f.nickNames.min()})))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"min\"],\"fields\":[{\"friends\":[{\"value\":[\"min\",{\"@path\":\"nickNames\"}],\"customKey\":\"first\"}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"min\"],\"fields\":[{\"friends\":[{\"value\":[\"min\",{\"@path\":\"nickNames\"}],\"customKey\":\"first\"}]}]}"
     },
     {
       "id": "expr.aggregates/where",
       "title": "in a condition",
       "kind": "select",
       "ts": "Metric.select((m) => m.count).where((m) => m.scores.max().gt(10))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}"
     },
     {
       "id": "expr.aggregates/arithmetic",
       "title": "arithmetic on an aggregate",
       "kind": "select",
       "ts": "Metric.select((m) => ({spread: m.scores.max().minus(m.scores.min()).round()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"ROUND\",[\"-\",[\"max\",{\"@path\":\"scores\"}],[\"min\",{\"@path\":\"scores\"}]]],\"customKey\":\"spread\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"ROUND\",[\"-\",[\"max\",{\"@path\":\"scores\"}],[\"min\",{\"@path\":\"scores\"}]]],\"customKey\":\"spread\"}]}"
     },
     {
       "id": "expr.aggregates/arithmetic-all",
       "title": "every operation an aggregate offers",
       "kind": "select",
       "ts": "Metric.select((m) => ({\n  a: m.scores.max().plus(1),\n  b: m.scores.max().times(2),\n  c: m.scores.max().divide(2),\n  d: m.scores.max().abs(),\n  e: m.scores.max().ceil(),\n  f: m.scores.max().floor(),\n}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[{\"value\":[\"+\",[\"max\",{\"@path\":\"scores\"}],1],\"customKey\":\"a\"},{\"value\":[\"*\",[\"max\",{\"@path\":\"scores\"}],2],\"customKey\":\"b\"},{\"value\":[\"/\",[\"max\",{\"@path\":\"scores\"}],2],\"customKey\":\"c\"},{\"value\":[\"ABS\",[\"max\",{\"@path\":\"scores\"}]],\"customKey\":\"d\"},{\"value\":[\"CEIL\",[\"max\",{\"@path\":\"scores\"}]],\"customKey\":\"e\"},{\"value\":[\"FLOOR\",[\"max\",{\"@path\":\"scores\"}]],\"customKey\":\"f\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[{\"value\":[\"+\",[\"max\",{\"@path\":\"scores\"}],1],\"customKey\":\"a\"},{\"value\":[\"*\",[\"max\",{\"@path\":\"scores\"}],2],\"customKey\":\"b\"},{\"value\":[\"/\",[\"max\",{\"@path\":\"scores\"}],2],\"customKey\":\"c\"},{\"value\":[\"ABS\",[\"max\",{\"@path\":\"scores\"}]],\"customKey\":\"d\"},{\"value\":[\"CEIL\",[\"max\",{\"@path\":\"scores\"}]],\"customKey\":\"e\"},{\"value\":[\"FLOOR\",[\"max\",{\"@path\":\"scores\"}]],\"customKey\":\"f\"}]}"
     }
   ]
 }

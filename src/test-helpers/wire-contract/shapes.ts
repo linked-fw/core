@@ -10,6 +10,10 @@ import {shacl} from '../../ontologies/shacl';
 import {xsd} from '../../ontologies/xsd';
 import {Prefix} from '../../utils/Prefix';
 import {Person} from '../query-fixtures';
+import {TypedLiteral} from '../../extensions/TypedLiteral';
+import {CODE, SPAN, Span} from './extension';
+
+export {CODE, Span} from './extension';
 
 /** The prefix map the cases assume, loaded as an app loads its own. */
 export const CONTRACT_PREFIXES = {
@@ -436,4 +440,30 @@ export class Notice extends Shape {
   }
 }
 
-export const contractShapes = [Topic, Section, Entry, Article, PressReleaseShape, Route, Part, Notice];
+/** Values of a datatype the extension `span` brings, and of one nobody knows. */
+@linkedShape
+export class Booking extends Shape {
+  static targetClass = field('Booking');
+
+  @literalProperty({path: field('name'), maxCount: 1})
+  get name(): string {
+    return '';
+  }
+
+  @literalProperty({path: field('during'), datatype: {id: SPAN}, maxCount: 1})
+  get during(): Span {
+    return undefined as never;
+  }
+
+  @literalProperty({path: field('break'), datatype: {id: SPAN}})
+  get breaks(): Span[] {
+    return [];
+  }
+
+  @literalProperty({path: field('bookingCode'), datatype: {id: CODE}, maxCount: 1})
+  get code(): TypedLiteral {
+    return undefined as never;
+  }
+}
+
+export const contractShapes = [Topic, Section, Entry, Article, PressReleaseShape, Route, Part, Notice, Booking];

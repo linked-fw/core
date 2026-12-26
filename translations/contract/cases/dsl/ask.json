@@ -7,98 +7,98 @@
       "title": "`Person.exists(id)`",
       "kind": "ask",
       "ts": "Person.exists(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "ask/nobody",
       "title": "whether nobody exists: what `.for(null).exists()` would send",
       "kind": "ask",
       "ts": "AskBuilder.of({shapeClass: Person, nullSubject: true})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"nullSubject\":true}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"nullSubject\":true}"
     },
     {
       "id": "ask/nobody-shapeless",
       "title": "the same without a shape",
       "kind": "ask",
       "ts": "AskBuilder.forNode(null)",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"nullSubject\":true}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"nullSubject\":true}"
     },
     {
       "id": "ask/by-string",
       "title": "the id as a string",
       "kind": "ask",
       "ts": "Person.exists('ex:p1')",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"https://data.example.org/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"https://data.example.org/p1\"}"
     },
     {
       "id": "ask/context-where",
       "title": "a context in the condition",
       "kind": "ask",
       "ts": "Person.select().where((p) => p.bestFriend.equals(getQueryContext('user'))).exists()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}}}"
     },
     {
       "id": "ask/where",
       "title": "whether anything matches",
       "kind": "ask",
       "ts": "Person.select().where((p) => p.name.equals('Semmy')).exists()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
     },
     {
       "id": "ask/projection-dropped",
       "title": "fields, sorting and paging are dropped",
       "kind": "ask",
       "ts": "Person.select((p) => p.friends.name).orderBy((p) => p.name).for(entity('p1')).offset(10).limit(50).exists()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "ask/subjects",
       "title": "any of several nodes",
       "kind": "ask",
       "ts": "Person.select().forAll([entity('p1'), entity('p2')]).exists()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
     },
     {
       "id": "ask/minus",
       "title": "with exclusions",
       "kind": "ask",
       "ts": "Person.select().minus(Employee).minus((p) => p.name.equals('Moa')).exists()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"where\":{\"name\":\"Moa\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"where\":{\"name\":\"Moa\"}}]}"
     },
     {
       "id": "ask/graphs",
       "title": "in named graphs",
       "kind": "ask",
       "ts": "Person.select().from('urn:graph:a').where((p) => p.name.equals('Moa')).exists()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Moa\"},\"graphs\":[\"urn:graph:a\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Moa\"},\"graphs\":[\"urn:graph:a\"]}"
     },
     {
       "id": "ask/quantifier",
       "title": "with a quantifier",
       "kind": "ask",
       "ts": "Person.select().where((p) => p.friends.some((f) => f.name.equals('Moa'))).exists()",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}"
     },
     {
       "id": "ask/shapeless",
       "title": "under any type: no `shape`",
       "kind": "ask",
       "ts": "Shape.exists(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "ask/shapeless-builder",
       "title": "the same on the builder",
       "kind": "ask",
       "ts": "AskBuilder.forNode(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "ask/shapeless-graphs",
       "title": "in named graphs",
       "kind": "ask",
       "ts": "AskBuilder.forNode(entity('p1')).from(['urn:graph:a', 'urn:graph:b'])",
-      "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\",\"graphs\":[\"urn:graph:a\",\"urn:graph:b\"]}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\",\"graphs\":[\"urn:graph:a\",\"urn:graph:b\"]}"
     },
     {
       "id": "ask/no-graphs",

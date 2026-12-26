@@ -55,6 +55,8 @@ export interface CatalogCaseDefinition {
 type CatalogStepResult = CatalogStep & {
   value?: unknown;
   wire?: string;
+  /** What is written again, when that is not `wire`. */
+  reencoded?: string;
   store?: string;
   error?: {message: string};
 };
@@ -180,8 +182,7 @@ class CatalogRun {
     const result = await this.outcome(step)
       .catch((error: Error) => ({error: {message: error.message}}) as Partial<CatalogStepResult>)
       .finally(() => this.place++);
-    // A step has one `wire`: what is read, and what is written again.
-    if (step.do === 'decode' && 'wire' in result && result.wire !== step.wire) throw new Error(`Core writes ${step.wire} again as ${result.wire}.`);
+    if (step.do === 'decode' && 'wire' in result && result.wire !== step.wire) return {...step, reencoded: result.wire};
     return {...step, ...result} as CatalogStepResult;
   }
 }

@@ -75,7 +75,6 @@ const madeUp = (
   note?: string,
 ): ResultCaseDefinition => ({id, title, query, authored, note});
 
-const NAME_LOST = 'The name in the query is not in the answer: core names a relation by its property.';
 const LIBRARY_RULE = 'A rule of the libraries. Core hands the answer on as it is.';
 
 const row = (id: string, fields: object) => ({id: at(id), ...fields});
@@ -101,8 +100,9 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     result('unusual', 'spaces, quotes and letters of any script', 'select.object/unusual-keys', 'Of a name with a dot core keeps the part after the last one: `a.b` answers as `b`.'),
     result('relation', 'a name on a relation that is selected itself', 'select.object/relation'),
     result('path', 'a name on a path names its last step', 'select.object/nested'),
-    result('subselect', 'a name on a sub-select', 'select.subselect/named', NAME_LOST),
-    result('filtered', 'a name on a filtered relation', 'select.inline-filter/named', NAME_LOST),
+    result('subselect', 'a name on a sub-select', 'select.subselect/named'),
+    result('subselect-twice', 'one relation twice, each under its name', 'select.subselect/twice'),
+    result('subselect-twice-filtered', 'each with a filter', 'select.subselect/twice-filtered'),
     result('computed', 'a computed field without a name is `expr`', 'expr.fields/unnamed'),
     result('computed-named', 'a computed field with a name', 'expr.fields/named'),
     result('size', 'a number of values without a name has the label of the property', 'select.size/relation'),
@@ -124,6 +124,10 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     result('filtered-text', 'a filter on a text leaves `null`', 'select.inline-filter/literal'),
     result('cast', 'a cast adds the fields of the subclass', 'select.cast/subselect'),
     result('size', 'a number of values in a sub-select', 'select.size/subselect'),
+    result('outer', 'a property of the outer node in a nested row', 'select.subselect/outer-named'),
+    result('outer-two', 'from two nodes out', 'select.subselect/outer-two'),
+    result('outer-filter', 'members that share a value with the outer node', 'select.inline-filter/outer-subselect'),
+    result('outer-count', 'their number', 'select.inline-filter/outer-count'),
     result('list', 'a list property of a nested row', 'select.fields/list-nested'),
     result('computed', 'a computed field stands on its member', 'expr.fields/subselect'),
     result('computed-path', 'a computed field over a relation that is missing is `null`', 'expr.fields/nested-path'),
@@ -148,6 +152,32 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     result('size-argument', 'a property compared with a count', 'where.size/argument'),
     result('size-minus', 'left out by a count', 'select.minus/size'),
     result('where-twice', 'several `where` calls all hold', 'select.builder/where-quantifier'),
+  ]),
+  dataFeature('results.outer', 'Conditions with a path of the node around', [
+    result('property', 'a friend called like the best friend', 'where.quantifiers/outer-path'),
+    result('comparison', 'a friend with another name', 'where.outer/not-equals'),
+    result('one-of', 'a list with the node and its best friend', 'where.outer/one-of'),
+    result('every', '`every` holds without members', 'where.outer/every'),
+    result('filtered', 'in a filter and in the quantifier after it', 'where.outer/filtered'),
+    result('two-out', 'two nodes out', 'where.quantifier-bare/earlier-outer'),
+    result('set', 'a set compared with a node of the same node', 'where.outer/implicit-some'),
+    result('some', 'a node with some member', 'where.quantifier-bare/some'),
+    result('none', 'and without one', 'where.quantifier-bare/none'),
+    result('filtered-none', 'no member that passes a filter', 'where.quantifier-bare/filtered-none'),
+    result('filtered-earlier', 'a filter on an earlier relation and the quantifier look at one member', 'where.quantifier-bare/earlier-none'),
+  ]),
+  dataFeature('results.match', 'Nodes of a shape that no relation reaches', [
+    result('subselect', 'their fields, for each node', 'select.match/subselect'),
+    result('nodes', 'the nodes', 'select.match/nodes'),
+    result('size', 'their number', 'select.match/size'),
+    result('all', 'every node of the shape, for each row', 'select.match/all'),
+    result('some', 'as a condition', 'where.match/some'),
+    result('none', 'and as its opposite', 'where.match/none'),
+  ]),
+  dataFeature('results.shared-nodes', 'Paths that end at the same node', [
+    result('texts', 'only rows in which both have a value in common', 'select.shared-nodes/through-set'),
+    result('relations', 'relations', 'select.shared-nodes/relations'),
+    result('none', 'and none when no row has', 'select.shared-nodes/texts'),
   ]),
   dataFeature('results.rows', 'One row, some rows, none', [
     result('for', '`.for` gives a row and not a list', 'select.target/reference'),

@@ -1,0 +1,197 @@
+{
+  "feature": "results.match",
+  "title": "Nodes of a shape that no relation reaches",
+  "cases": [
+    {
+      "id": "results.match/subselect",
+      "title": "their fields, for each node",
+      "query": "select.match/subselect",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"articles\":[{\"id\":\"linked://tmp/entities/a1\",\"title\":\"Birds of the delta\"}]},{\"id\":\"linked://tmp/entities/p2\",\"articles\":[]},{\"id\":\"linked://tmp/entities/p3\",\"articles\":[]},{\"id\":\"linked://tmp/entities/p4\",\"articles\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "articles": [
+            {
+              "id": "linked://tmp/entities/a1",
+              "title": "Birds of the delta"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "articles": []
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "articles": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "articles": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.match/nodes",
+      "title": "the nodes",
+      "query": "select.match/nodes",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"articles\":[{\"id\":\"linked://tmp/entities/a1\"}]},{\"id\":\"linked://tmp/entities/p2\",\"articles\":[]},{\"id\":\"linked://tmp/entities/p3\",\"articles\":[]},{\"id\":\"linked://tmp/entities/p4\",\"articles\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "articles": [
+            {
+              "id": "linked://tmp/entities/a1"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "articles": []
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "articles": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "articles": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.match/size",
+      "title": "their number",
+      "query": "select.match/size",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"n\":1},{\"id\":\"linked://tmp/entities/p2\",\"n\":0},{\"id\":\"linked://tmp/entities/p3\",\"n\":0},{\"id\":\"linked://tmp/entities/p4\",\"n\":0}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.match/all",
+      "title": "every node of the shape, for each row",
+      "query": "select.match/all",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"articles\":[{\"id\":\"linked://tmp/entities/a1\",\"title\":\"Birds of the delta\"},{\"id\":\"linked://tmp/entities/a2\",\"title\":\"Dikes\"}]},{\"id\":\"linked://tmp/entities/p2\",\"articles\":[{\"id\":\"linked://tmp/entities/a1\",\"title\":\"Birds of the delta\"},{\"id\":\"linked://tmp/entities/a2\",\"title\":\"Dikes\"}]},{\"id\":\"linked://tmp/entities/p3\",\"articles\":[{\"id\":\"linked://tmp/entities/a1\",\"title\":\"Birds of the delta\"},{\"id\":\"linked://tmp/entities/a2\",\"title\":\"Dikes\"}]},{\"id\":\"linked://tmp/entities/p4\",\"articles\":[{\"id\":\"linked://tmp/entities/a1\",\"title\":\"Birds of the delta\"},{\"id\":\"linked://tmp/entities/a2\",\"title\":\"Dikes\"}]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "articles": [
+            {
+              "id": "linked://tmp/entities/a1",
+              "title": "Birds of the delta"
+            },
+            {
+              "id": "linked://tmp/entities/a2",
+              "title": "Dikes"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "articles": [
+            {
+              "id": "linked://tmp/entities/a1",
+              "title": "Birds of the delta"
+            },
+            {
+              "id": "linked://tmp/entities/a2",
+              "title": "Dikes"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "articles": [
+            {
+              "id": "linked://tmp/entities/a1",
+              "title": "Birds of the delta"
+            },
+            {
+              "id": "linked://tmp/entities/a2",
+              "title": "Dikes"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "articles": [
+            {
+              "id": "linked://tmp/entities/a1",
+              "title": "Birds of the delta"
+            },
+            {
+              "id": "linked://tmp/entities/a2",
+              "title": "Dikes"
+            }
+          ]
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.match/some",
+      "title": "as a condition",
+      "query": "where.match/some",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.match/none",
+      "title": "and as its opposite",
+      "query": "where.match/none",
+      "answer": "[{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    }
+  ]
+}

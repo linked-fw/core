@@ -7,203 +7,203 @@
       "title": "different properties merge into one object",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Jogging')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"Moa\",\"hobby\":\"Jogging\"}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"Moa\",\"hobby\":\"Jogging\"}}"
     },
     {
       "id": "where.logic/and-operators",
       "title": "operators merge too",
       "kind": "select",
       "ts": "Metric.select((m) => m.count).where((m) => m.count.gt(1).and(m.rating.lte(4.5)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\">\":1},\"rating\":{\"<=\":4.5}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"where\":{\"count\":{\">\":1},\"rating\":{\"<=\":4.5}}}"
     },
     {
       "id": "where.logic/and-same-key",
       "title": "the same property twice does not merge",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.name.neq('Jinx')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"name\":{\"!=\":\"Jinx\"}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"name\":{\"!=\":\"Jinx\"}}]}}"
     },
     {
       "id": "where.logic/and-three",
       "title": "three conditions chained: only the inner pair merges",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go')).and(p.isRealPerson.equals(true)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\",\"hobby\":\"Go\"},{\"isRealPerson\":true}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\",\"hobby\":\"Go\"},{\"isRealPerson\":true}]}}"
     },
     {
       "id": "where.logic/and-four",
       "title": "four conditions chained",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.name.equals('Moa').and(p.hobby.equals('Go')).and(p.isRealPerson.equals(true)).and(p.bestFriend.equals(entity('p1'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"and\":[{\"name\":\"Moa\",\"hobby\":\"Go\"},{\"isRealPerson\":true}]},{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p1\"}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"and\":[{\"name\":\"Moa\",\"hobby\":\"Go\"},{\"isRealPerson\":true}]},{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p1\"}}]}}"
     },
     {
       "id": "where.logic/and-right-nested",
       "title": "nested on the right",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go').and(p.isRealPerson.equals(true))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"hobby\":\"Go\",\"isRealPerson\":true}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"hobby\":\"Go\",\"isRealPerson\":true}]}}"
     },
     {
       "id": "where.logic/and-pairs",
       "title": "two merged pairs",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.name.equals('Moa').and(p.hobby.equals('Go')).and(p.bestFriend.name.equals('Jinx').and(p.isRealPerson.equals(true))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\",\"hobby\":\"Go\"},{\"bestFriend.name\":\"Jinx\",\"isRealPerson\":true}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\",\"hobby\":\"Go\"},{\"bestFriend.name\":\"Jinx\",\"isRealPerson\":true}]}}"
     },
     {
       "id": "where.logic/or",
       "title": "`or` is always a list",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.hobby.equals('Jogging')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"name\":\"Moa\"},{\"hobby\":\"Jogging\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"name\":\"Moa\"},{\"hobby\":\"Jogging\"}]}}"
     },
     {
       "id": "where.logic/or-three",
       "title": "three alternatives chained",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.name.equals('Jinx')).or(p.name.equals('Quinn')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"or\":[{\"name\":\"Moa\"},{\"name\":\"Jinx\"}]},{\"name\":\"Quinn\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"or\":[{\"name\":\"Moa\"},{\"name\":\"Jinx\"}]},{\"name\":\"Quinn\"}]}}"
     },
     {
       "id": "where.logic/or-then-and",
       "title": "and after or",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Jinx').or(p.hobby.equals('Go')).and(p.isRealPerson.equals(true)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Go\"}]},{\"isRealPerson\":true}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"or\":[{\"name\":\"Jinx\"},{\"hobby\":\"Go\"}]},{\"isRealPerson\":true}]}}"
     },
     {
       "id": "where.logic/or-of-ands",
       "title": "or of merged pairs",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.name.equals('Jinx').and(p.hobby.equals('Go')).or(p.name.equals('Moa').and(p.hobby.equals('Chess'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"name\":\"Jinx\",\"hobby\":\"Go\"},{\"name\":\"Moa\",\"hobby\":\"Chess\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"name\":\"Jinx\",\"hobby\":\"Go\"},{\"name\":\"Moa\",\"hobby\":\"Chess\"}]}}"
     },
     {
       "id": "where.logic/not",
       "title": "`.not()` wraps",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Moa\"}}}"
     },
     {
       "id": "where.logic/not-function",
       "title": "`Expr.not(…)` is the same",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => Expr.not(p.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Moa\"}}}"
     },
     {
       "id": "where.logic/not-and",
       "title": "not of a merged pair",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Moa\",\"hobby\":\"Go\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"name\":\"Moa\",\"hobby\":\"Go\"}}}"
     },
     {
       "id": "where.logic/not-or",
       "title": "not of an or",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.hobby.equals('Go')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"or\":[{\"name\":\"Moa\"},{\"hobby\":\"Go\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"or\":[{\"name\":\"Moa\"},{\"hobby\":\"Go\"}]}}}"
     },
     {
       "id": "where.logic/not-inside-and",
       "title": "a `not` does not merge",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go').not()))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"not\":{\"hobby\":\"Go\"}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"not\":{\"hobby\":\"Go\"}}]}}"
     },
     {
       "id": "where.logic/or-inside-and",
       "title": "nor does an `or`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.hobby.equals('Go').or(p.hobby.equals('Chess'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"or\":[{\"hobby\":\"Go\"},{\"hobby\":\"Chess\"}]}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},{\"or\":[{\"hobby\":\"Go\"},{\"hobby\":\"Chess\"}]}]}}"
     },
     {
       "id": "where.logic/several-not",
       "title": "negated, on a path with several values",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.name.equals('Moa').not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"friends.name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"friends.name\":\"Moa\"}}}"
     },
     {
       "id": "where.logic/several-some-neq",
       "title": "another question: one value is another",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.neq('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":{\"!=\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":{\"!=\":\"Moa\"}}}}"
     },
     {
       "id": "where.logic/several-literals-not",
       "title": "negated, on a property with several values",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"nickNames\":\"S\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"nickNames\":\"S\"}}}"
     },
     {
       "id": "where.logic/several-double-not",
       "title": "negated twice",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.nickNames.equals('S').not().not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"not\":{\"nickNames\":\"S\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"not\":{\"nickNames\":\"S\"}}}}"
     },
     {
       "id": "where.logic/several-not-or",
       "title": "an `or` of one and several values, negated",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.nickNames.equals('S').or(p.name.equals('Moa')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"or\":[{\"nickNames\":\"S\"},{\"name\":\"Moa\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"or\":[{\"nickNames\":\"S\"},{\"name\":\"Moa\"}]}}}"
     },
     {
       "id": "where.logic/several-not-field",
       "title": "with a field of the same path",
       "kind": "select",
       "ts": "Person.select((p) => p.nickNames).where((p) => p.nickNames.equals('X').not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"nickNames\"],\"where\":{\"not\":{\"nickNames\":\"X\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"nickNames\"],\"where\":{\"not\":{\"nickNames\":\"X\"}}}"
     },
     {
       "id": "where.logic/double-not",
       "title": "a double negation is kept",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').not().not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"not\":{\"name\":\"Moa\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":{\"not\":{\"name\":\"Moa\"}}}}"
     },
     {
       "id": "where.logic/boolean-property",
       "title": "a boolean property as a condition: the array form",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}"
     },
     {
       "id": "where.logic/boolean-property-not",
       "title": "negated",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"not\",{\"@path\":\"isRealPerson\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"not\",{\"@path\":\"isRealPerson\"}]}"
     },
     {
       "id": "where.logic/boolean-property-or",
       "title": "as an alternative",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.or(p.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"or\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"or\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}"
     },
     {
       "id": "where.logic/boolean-property-nested",
       "title": "only the `and`, `or` or `not` that holds it takes the array form",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.name.equals('Semmy')).or(p.hobby.equals('Chess').and(p.name.equals('Jinx'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Semmy\"]],{\"hobby\":\"Chess\",\"name\":\"Jinx\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Semmy\"]],{\"hobby\":\"Chess\",\"name\":\"Jinx\"}]}}"
     },
     {
       "id": "where.logic/boolean-property-not-and",
       "title": "its `not` beside another condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson.not()))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},[\"not\",{\"@path\":\"isRealPerson\"}]]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"name\":\"Moa\"},[\"not\",{\"@path\":\"isRealPerson\"}]]}}"
     },
     {
       "id": "where.logic/boolean-property-alone",
@@ -212,26 +212,6 @@
       "error": {
         "name": "Error",
         "message": "WHERE callback must return ExpressionNode or ExistsCondition",
-        "when": "serialize"
-      }
-    },
-    {
-      "id": "where.logic/boolean-property-last",
-      "title": "nor as the second part of an `and`",
-      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson as any))",
-      "error": {
-        "name": "Error",
-        "message": "Invalid expression input: [object Object]",
-        "when": "serialize"
-      }
-    },
-    {
-      "id": "where.logic/boolean-property-last-or",
-      "title": "nor of an `or`",
-      "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson as any))",
-      "error": {
-        "name": "Error",
-        "message": "Invalid expression input: [object Object]",
         "when": "serialize"
       }
     }
