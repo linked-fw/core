@@ -394,22 +394,22 @@ function aggregatedValues(
   expr: IREntityAggregateExpression, own: VariableRegistry, start: SparqlAlgebraNode | null,
 ): {values: SparqlAlgebraNode | null; expression: SparqlExpression} {
   let inner = start;
-  const filters: IRExpression[] = [];
+  const filters: {filter: IRExpression; beyond: IRTraversePattern[]; compares: boolean}[] = [];
   for (const pattern of expr.patterns) {
     own.set(pattern.from, pattern.property, pattern.to);
     inner = joinNodes(inner, {type: 'bgp', triples: [buildTraverseTriple(pattern)]});
-    if (pattern.filter) filters.push(pattern.filter);
+    if (!pattern.filter) continue;
+    // One that compares nodes joins what it cannot hold without, as `filterBlockOf` does.
+    const compares = [...freeAliases(pattern.filter)].some((alias) => alias !== pattern.to) || matchedShapeOf(pattern.property) !== undefined;
+    filters.push({filter: pattern.filter, beyond: pattern.filterPatterns ?? [], compares});
   }
   const triples: SparqlTriple[] = [];
   for (const arg of expr.aggregate.args) processExpressionForProperties(arg, own, triples);
   for (const triple of triples) inner = joinNodes(inner, propertyBlock(triple, own));
   // What a filter reads limits the members, not the values counted of them.
   const ofFilters = own.scope();
-  for (const filter of filters) {
-    const reads: SparqlTriple[] = [];
-    processExpressionForProperties(filter, ofFilters, reads);
-    for (const triple of reads) inner = wrapOptional(inner!, propertyBlock(triple, ofFilters));
-    inner = {type: 'filter', expression: convertCondition(filter, ofFilters), inner: inner!};
+  for (const {filter, beyond, compares} of filters) {
+    inner = filterOn(inner!, filter, beyond, ofFilters, compares ? undefined : new Set());
   }
   return {values: inner, expression: convertExpression(expr.aggregate, own, [])};
 }

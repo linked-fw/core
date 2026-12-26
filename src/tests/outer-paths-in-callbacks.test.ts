@@ -3,6 +3,8 @@ import {Dog, Employee, Person} from '../test-helpers/query-fixtures';
 import {OxigraphStore, type Value} from '../test-helpers/OxigraphStore';
 import {DeleteBuilder} from '../queries/DeleteBuilder';
 import {fromJSON} from '../queries/fromJSON';
+import {lower} from '../queries/lower';
+import {selectToSparql} from '../sparql/irToAlgebra';
 import {getQueryContext, setQueryContext} from '../queries/QueryContext';
 
 /**
@@ -179,5 +181,41 @@ describe('what the member callback may still use', () => {
   test('a callback that failed leaves nothing behind for the next query', () => {
     expect(() => where((p) => p.friends.some(() => { throw new Error('no'); }))).toThrow('no');
     expect(where((p) => p.friends.some((f: any) => f.name.equals('Moa')))).toEqual({'friends.some': {name: 'Moa'}});
+  });
+});
+
+describe('a filtered size that is computed apart from the rows', () => {
+  const beside = (filter: (g: any, p: any) => any) => selectToSparql(lower(P.select((p: any) => ({
+    n: p.friends.where((f: any) => filter(f, p)).size(), long: p.name.strlen(),
+  }))) as any).replace(/\s+/g, ' ');
+
+  test('joins what its filter compares, and leaves no row for each member behind', () => {
+    for (const filter of [
+      (f: any, p: any) => f.hobby.equals(p.hobby),
+      (f: any, p: any) => f.bestFriend.hobby.equals(p.hobby),
+      (f: any, p: any) => f.bestFriend.hobby.equals(p.bestFriend.hobby),
+    ]) {
+      const text = beside(filter);
+      expect(text.match(/hasFriend>/g)).toHaveLength(1);
+      const [, counted] = /WHERE \{ (.*?) \} GROUP BY/.exec(text.slice(text.indexOf('{ SELECT')))!;
+      expect(counted).not.toContain('OPTIONAL');
+      expect(counted).not.toContain('EXISTS');
+      expect(counted.match(/hobby>/g)).toHaveLength(2);
+    }
+  });
+
+  test('and is right', async () => {
+    const count = async (filter: (f: any, p: any) => any) => Object.fromEntries(short(await P.select((p: any) => ({
+      n: p.friends.where((f: any) => filter(f, p)).size(), long: p.name.strlen(),
+    })).exec(store)).map((row: any) => [row.id, row.n]));
+    const want = (holds: (f: string, p: string) => boolean) =>
+      Object.fromEntries(Object.keys(PEOPLE).map((p) => [p, friends(p).filter((f) => holds(f, p)).length]));
+    const hobbyOfBest = (id: string) => (best(id) ? of(best(id)!).hobby : undefined);
+    expect(await count((f, p) => f.hobby.equals(p.hobby))).toEqual(want((f, p) => same(of(f).hobby, of(p).hobby)));
+    expect(await count((f, p) => f.bestFriend.hobby.equals(p.hobby))).toEqual(want((f, p) => same(hobbyOfBest(f), of(p).hobby)));
+    expect(await count((f, p) => f.bestFriend.hobby.equals(p.bestFriend.hobby).not())).toEqual(want((f, p) => !same(hobbyOfBest(f), hobbyOfBest(p))));
+    expect(await count((f, p) => f.bestFriend.name.equals('Moa').or(f.name.equals(p.name))))
+      .toEqual(want((f, p) => bestName(f) === 'Moa' || same(name(f), name(p))));
+    expect(await count((f, p) => p.friends.some((g: any) => g.bestFriend.equals(f)))).toEqual(want((f, p) => friends(p).some((g) => best(g) === f)));
   });
 });

@@ -562,10 +562,10 @@ const countOf = (
   for (const step of steps) {
     const to = ctx.generateAlias();
     const traversal = traversalOf(step, from, to);
-    patterns.push(step.where ? {...traversal, filter: memberFilter(step.where, traversal, [entity, ...outerAliases], ctx)} : traversal);
+    patterns.push(step.where ? {...traversal, ...memberFilter(step.where, traversal, [entity, ...outerAliases], ctx)} : traversal);
     from = to;
   }
-  const filters = JSON.stringify(patterns.map((pattern) => pattern.filter));
+  const filters = JSON.stringify(patterns.map(({filter, filterPatterns}) => [filter, filterPatterns]));
   const around = outerAliases.filter((alias) => alias !== entity && filters.includes(`"${alias}"`));
   // The links from the furthest of them to the entity, which bind them beside it.
   const links = around.length > 0 ? ctx.traversalsUpTo(entity, around[around.length - 1]).reverse() : [];
@@ -583,15 +583,21 @@ const countOf = (
   };
 };
 
-/** A filter on the member a step reaches, as a condition on it alone: what it reads beyond the member is read inside it. */
+/**
+ * A filter on the member a step reaches, as a condition on it alone: what it reads beyond the member is
+ * read inside it. One that compares the member with a node around it reads that beside the member: a
+ * join of the two, which a store can answer from an index, instead of a condition on every pair.
+ */
 const memberFilter = (
   where: DesugaredWhere, step: IRTraversePattern, outerAliases: readonly string[], ctx: LoweringContext,
-): IRExpression => {
+): Pick<IRTraversePattern, 'filter' | 'filterPatterns'> => {
   const {resolve, patterns} = ownTraversals(ctx);
   const filter = lowerWhere(where, ctx, {rootAlias: step.to, resolveTraversal: resolve, outerAliases, root: step});
-  if (patterns.length === 0) return filter;
+  if (patterns.length === 0) return {filter};
+  const reads = JSON.stringify([filter, patterns]);
+  if (outerAliases.some((alias) => reads.includes(`"${alias}"`))) return {filter, filterPatterns: patterns};
   // The step again, though the member is bound: a store may lose the binding of an EXISTS that starts with OPTIONALs.
-  return {kind: 'exists_expr', pattern: {kind: 'join', patterns: [step, ...patterns]}, member: step.to, filter};
+  return {filter: {kind: 'exists_expr', pattern: {kind: 'join', patterns: [step, ...patterns]}, member: step.to, filter}};
 };
 
 /** Whether a part of the query reads the node `alias` names, or goes on from it. */
@@ -945,7 +951,9 @@ export const lowerSelectQuery = (
       for (const {item, entity, steps, outerAliases} of counts) item.expression = countOf(steps, entity, outerAliases, ctx);
       // The traversals only these counts read are theirs now.
       for (const {to} of counts.flatMap((count) => count.traversals)) {
-        if (!readsNode(to, [projection, where, orderBy, sharedEnds, ctx.getPatterns()])) ctx.dropTraversal(to);
+        // What its own filter reads of the node does not keep it.
+        const others = ctx.getPatterns().map((p) => (p.kind === 'traverse' && p.to === to ? {...p, filter: undefined, filterPatterns: undefined} : p));
+        if (!readsNode(to, [projection, where, orderBy, sharedEnds, others])) ctx.dropTraversal(to);
       }
     }
   }
