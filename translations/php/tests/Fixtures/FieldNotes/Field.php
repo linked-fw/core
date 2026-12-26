@@ -14,8 +14,11 @@ enum Field: string implements Term
 
     public const NS = 'https://example.org/field/';
 
+    case Awake = self::NS . 'Awake';
+    case Booking = self::NS . 'Booking';
     case CC0 = self::NS . 'CC0';
     case CC_BY = self::NS . 'CC-BY';
+    case Dormant = self::NS . 'Dormant';
     case FieldPress = self::NS . 'FieldPress';
     case Habitat = self::NS . 'Habitat';
     case Mark = self::NS . 'Mark';
@@ -29,6 +32,8 @@ enum Field: string implements Term
     case b = self::NS . 'b';
     case binary = self::NS . 'binary';
     case blank = self::NS . 'blank';
+    case bookingCode = self::NS . 'bookingCode';
+    case break = self::NS . 'break';
     case broader = self::NS . 'broader';
     case c = self::NS . 'c';
     case code = self::NS . 'code';
@@ -39,6 +44,7 @@ enum Field: string implements Term
     case day = self::NS . 'day';
     case defaults = self::NS . 'defaults';
     case digits = self::NS . 'digits';
+    case during = self::NS . 'during';
     case edge = self::NS . 'edge';
     case embargo = self::NS . 'embargo';
     case empty = self::NS . 'empty';
@@ -51,6 +57,8 @@ enum Field: string implements Term
     case habitat = self::NS . 'habitat';
     case has = self::NS . 'has';
     case heading = self::NS . 'heading';
+    case hull = self::NS . 'hull';
+    case idle = self::NS . 'idle';
     case iri = self::NS . 'iri';
     case keyword = self::NS . 'keyword';
     case legacyId = self::NS . 'legacyId';
@@ -65,10 +73,14 @@ enum Field: string implements Term
     case location = self::NS . 'location';
     case mainTopic = self::NS . 'mainTopic';
     case mark = self::NS . 'mark';
+    case measure = self::NS . 'measure';
     case moment = self::NS . 'moment';
+    case name = self::NS . 'name';
     case named = self::NS . 'named';
     case narrowed = self::NS . 'narrowed';
+    case note = self::NS . 'note';
     case opensAt = self::NS . 'opensAt';
+    case overlaps = self::NS . 'overlaps';
     case point = self::NS . 'point';
     case position = self::NS . 'position';
     case published = self::NS . 'published';
@@ -79,6 +91,7 @@ enum Field: string implements Term
     case related = self::NS . 'related';
     case remark = self::NS . 'remark';
     case remarks = self::NS . 'remarks';
+    case same = self::NS . 'same';
     case scope = self::NS . 'scope';
     case section = self::NS . 'section';
     case seenOn = self::NS . 'seenOn';
@@ -87,6 +100,7 @@ enum Field: string implements Term
     case slashEscaped = self::NS . 'slashEscaped';
     case slashInClass = self::NS . 'slashInClass';
     case source = self::NS . 'source';
+    case span = self::NS . 'span';
     case stage = self::NS . 'stage';
     case stated = self::NS . 'stated';
     case status = self::NS . 'status';
@@ -104,6 +118,7 @@ enum Field: string implements Term
     case updatedAt = self::NS . 'updatedAt';
     case whole = self::NS . 'whole';
     case wholes = self::NS . 'wholes';
+    case widen = self::NS . 'widen';
     case word = self::NS . 'word';
     case wordCount = self::NS . 'wordCount';
 }

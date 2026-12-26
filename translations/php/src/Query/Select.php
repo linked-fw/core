@@ -191,22 +191,26 @@ final class Select extends Query
         // @phpstan-ignore return.type (it is from here on that exec() answers with this)
         return $this->with(static function (SelectQuery $query) use ($subject): void {
             $query->subject = $subject;
-            $query->subjects = [];
+            $query->subjects = null;
             $query->isOne = true;
             $query->isForNobody = $subject === null;
         });
     }
 
     /**
-     * Several nodes. None, or an empty list, is every node of the shape.
+     * Several nodes; without a list, every node of the shape. An empty list is nobody: nothing is sent, and the answer
+     * is empty.
      *
      * @param iterable<NodeReference|ContextNode<covariant Shape>|string> $nodes
      *
      * @return self<TShape, list<Row<TShape>>>
      */
-    public function forAll(iterable $nodes = []): self
+    public function forAll(?iterable $nodes = null): self
     {
-        $subjects = Ids::each($nodes, 'forAll()');
+        if ($nodes === null && \func_num_args() > 0) {
+            throw new QueryException('forAll() got null. For every node, call it without an argument; for nobody, give an empty list.');
+        }
+        $subjects = $nodes === null ? null : Ids::each($nodes, 'forAll()');
 
         // @phpstan-ignore return.type (it is from here on that exec() answers with this)
         return $this->with(static function (SelectQuery $query) use ($subjects): void {
@@ -262,15 +266,19 @@ final class Select extends Query
     }
 
     /**
-     * The answer: a list of rows, or for one node its row or null. For null, or a context without a value, nothing is sent:
-     * the answer is null then, or an empty list.
+     * The answer: a list of rows, or for one node its row or null. For null, an empty list, or a context without a value,
+     * nothing is sent: the answer is null then, or an empty list.
      *
      * @return TResult
      */
     public function exec(Dataset|Transaction|null $to = null): Row|array|null
     {
         // @phpstan-ignore return.type (TResult says which of the three it is)
-        return $this->query->hasNoSubject() ? null : RowReader::select($this->query, $this->send($to));
+        return RowReader::select($this->query, match (true) {
+            !$this->query->hasNoSubject() => $this->send($to),
+            $this->query->isOne => null,
+            default => [],
+        });
     }
 
     /**

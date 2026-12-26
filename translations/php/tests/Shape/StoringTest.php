@@ -92,7 +92,7 @@ final class StoringTest extends TestCase
     {
         foreach ([
             ['integer' => 1],
-            ['tags' => ['a']],
+            ['mixedMany' => ['a']],
             ['integer' => Expr::firstDefined(1, 2)],
         ] as $data) {
             try {

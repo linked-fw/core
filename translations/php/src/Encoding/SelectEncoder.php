@@ -103,10 +103,10 @@ final class SelectEncoder
     {
         return [
             'subject' => $query->subject === null ? null : self::subject($query->subject),
-            'subjects' => $query->subjects === [] ? null : array_map(Ids::text(...), $query->subjects),
+            'subjects' => $query->subjects === null ? null : array_map(Ids::text(...), $query->subjects),
             'where' => $query->where === null ? null : ExpressionEncoder::condition($query->where, $query->shape),
             'minusEntries' => $query->minus === [] ? null : array_map(static fn(mixed $entry) => self::minus($entry, $query->shape), $query->minus),
-            'nullSubject' => $query->isForNobody ? true : null,
+            'nullSubject' => $query->isForNobody || $query->subjects === [] ? true : null,
             'graphs' => $query->graphs === [] ? null : $query->graphs,
         ];
     }

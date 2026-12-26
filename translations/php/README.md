@@ -109,7 +109,7 @@ echo $thick->toJson();
 
 ```text
 North by Ferry, 210 pages
-{"v":"1.10","shape":"https://linked.cm/shape/library/Book","fields":["title","pages"],"where":{"pages":{">=":200}}}
+{"v":"1.11","shape":"https://linked.cm/shape/library/Book","fields":["title","pages"],"where":{"pages":{">=":200}}}
 ```
 
 ## An application
@@ -205,7 +205,7 @@ echo Book::select(fn($b) => [$b->title, $b->author->name])->where(fn($b) => $b->
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/bookshop/Book",
   "fields": ["title", "author.name"],
   "where": {"price": {"<=": 20}}
@@ -294,8 +294,8 @@ Book::select(fn($b) => $b->title)->for('https://bookshop.example/data/book/1'); 
 Book::select(fn($b) => $b->title)->forAll(['https://bookshop.example/data/book/1']);   // these
 ```
 
-**An empty list of nodes reads all of them.** `forAll([])` is the same as `forAll()`, as in core. When the list
-comes from elsewhere, look first whether there is anything in it.
+**An empty list is nobody.** `forAll()` without a list reads every node; `forAll([])` sends nothing and answers `[]`, a
+count of it is 0. An update of everyone, `forAll()`, and `deleteAll()` take no list at all, and refuse one.
 
 ### Several paths, also through other nodes
 
@@ -760,7 +760,7 @@ echo Book::select(fn($b) => $b->title)->exec($dataset)[0]->title, "\n", $dataset
 
 ```text
 North by Ferry
-{"v":"1.10","shape":"https://linked.cm/shape/bookshop/Book","fields":["title"]}
+{"v":"1.11","shape":"https://linked.cm/shape/bookshop/Book","fields":["title"]}
 ```
 
 ## Contexts, field sets, names known at run time
@@ -842,7 +842,7 @@ echo Select::of($task)->select(fn($t) => $t->title)->toJson();
 ```
 
 ```json
-{"v": "1.10", "shape": "https://acme.example/shape/Task", "fields": ["title"]}
+{"v": "1.11", "shape": "https://acme.example/shape/Task", "fields": ["title"]}
 ```
 
 A query stays with the catalog of its shape: relations, superclasses and data are looked up there, and what the catalog

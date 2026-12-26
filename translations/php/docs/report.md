@@ -108,7 +108,7 @@ This is what the server of the books gets:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/bookshop/Book",
   "fields": ["title", "price", "published", "author.name", {"chapters": ["title"]}],
   "limit": 10,

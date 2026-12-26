@@ -102,7 +102,7 @@ final class GroupedSelect extends Query
      */
     public function exec(Dataset|Transaction|null $to = null): array
     {
-        return RowReader::groups($this->query, $this->send($to));
+        return $this->query->hasNoSubject() ? [] : RowReader::groups($this->query, $this->send($to));
     }
 
     public function shape(): NodeShape

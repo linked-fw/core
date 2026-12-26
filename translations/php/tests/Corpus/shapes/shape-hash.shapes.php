@@ -20,6 +20,7 @@ use function Linked\Tests\Corpus\extendedShape;
 use function Linked\Tests\Corpus\sparseShape;
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\FieldNotes\Awake;
 use Linked\Tests\Fixtures\FieldNotes\Blank;
 use Linked\Tests\Fixtures\FieldNotes\Entry;
 use Linked\Tests\Fixtures\FieldNotes\IndexCard;
@@ -68,6 +69,7 @@ return [
     'core-ComponentsGraph' => fn() => ComponentsGraph::class,
     'core-DraftGraph' => fn() => DraftGraph::class,
     'Resealed' => fn() => Resealed::class,
+    'Awake' => fn() => Awake::class,
     'Reopened' => fn() => Reopened::class,
     'Blank' => fn() => Blank::class,
     'Sparse' => fn() => sparseShape(),

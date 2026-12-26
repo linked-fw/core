@@ -77,9 +77,16 @@ class Delete extends Query
         return $next;
     }
 
-    /** Every node of the shape. */
-    public function all(): static
+    /**
+     * Every node of the shape. It takes no nodes: for some, use {@see nodes()}.
+     *
+     * @param never ...$nodes
+     */
+    public function all(mixed ...$nodes): static
     {
+        if ($nodes !== []) {
+            throw new QueryException('Deleting all takes no nodes: it deletes every node of the shape. To delete some: Person::delete($nodes).');
+        }
         $this->refuseWithoutShape('all()');
         $this->refuseBoth($this->where !== null);
         $this->refuseSecond();

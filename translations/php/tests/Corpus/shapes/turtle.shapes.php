@@ -8,6 +8,7 @@ use function Linked\Tests\Corpus\extendedShape;
 use function Linked\Tests\Corpus\sparseShape;
 
 use Linked\Tests\Fixtures\FieldNotes\Article;
+use Linked\Tests\Fixtures\FieldNotes\Awake;
 use Linked\Tests\Fixtures\FieldNotes\Blank;
 use Linked\Tests\Fixtures\FieldNotes\Entry;
 use Linked\Tests\Fixtures\FieldNotes\IndexCard;
@@ -51,6 +52,7 @@ return [
     'Sealed' => fn() => ShapeTurtle::of([Sealed::class], ['field' => 'https://example.org/field/']),
     'Extended' => fn() => ShapeTurtle::of([extendedShape()], ['field' => 'https://example.org/field/']),
     'Resealed' => fn() => ShapeTurtle::of([Resealed::class], ['field' => 'https://example.org/field/']),
+    'Awake' => fn() => ShapeTurtle::of([Awake::class], ['field' => 'https://example.org/field/']),
     'Reopened' => fn() => ShapeTurtle::of([Reopened::class], ['field' => 'https://example.org/field/']),
     'Blank' => fn() => ShapeTurtle::of([Blank::class], ['field' => 'https://example.org/field/']),
     'Sparse' => fn() => ShapeTurtle::of([sparseShape()], ['field' => 'https://example.org/field/']),

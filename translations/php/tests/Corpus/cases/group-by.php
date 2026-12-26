@@ -16,6 +16,7 @@ use Linked\Tests\Fixtures\People\Person;
 
 return [
     'count' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->groupBy('hobby'),
+    'nobody' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'n' => Expr::count()])->forAll([])->groupBy('hobby'),
     'two-keys' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby, 'real' => $p->isRealPerson, 'n' => Expr::count()])->groupBy('real', 'hobby'),
     'key-only' => fn() => Person::select(fn($p) => ['hobby' => $p->hobby])->groupBy('hobby'),
     'relation-key' => fn() => Person::select(fn($p) => ['friend' => $p->bestFriend, 'n' => Expr::count()])->groupBy('friend'),

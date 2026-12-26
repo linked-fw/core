@@ -21,7 +21,7 @@ final class RowReader
     public static function select(SelectQuery $query, mixed $answer): Row|array|null
     {
         $shape = RowShape::of($query->shape, [...($query->fields ?? []), ...$query->preloads]);
-        $asked = array_map(Ids::text(...), $query->subject instanceof NodeId ? [$query->subject] : $query->subjects);
+        $asked = array_map(Ids::text(...), $query->subject instanceof NodeId ? [$query->subject] : $query->subjects ?? []);
         $read = static function (mixed $row) use ($shape, $asked): Row {
             $row = $shape->read($row);
             $asked === [] || Values::asked($asked, $row, 'id');

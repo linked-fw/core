@@ -32,6 +32,7 @@ return [
     'shapeless-graphs' => fn() => AskQuery::forNode(entity('p1'))->from('urn:graph:a', 'urn:graph:b'),
     'context-where' => fn() => Person::select()->where(fn($p) => $p->bestFriend->equals(QueryContext::get('user')))->toAsk(),
     // What `->for(null)->exists()` would send, if it were sent.
+    'nobody-list' => fn() => Person::select()->forAll([])->toAsk(),
     'nobody' => fn() => Person::select()->for(null)->toAsk(),
     'nobody-shapeless' => fn() => AskQuery::forNode(null),
 ];

@@ -6,6 +6,7 @@ namespace Linked;
 
 use Linked\Exception\ShapeException;
 use Linked\Meta\NodeShape;
+use Linked\Meta\Overrides;
 use Linked\Meta\PropertyShape;
 use Linked\Meta\WireReader;
 
@@ -169,6 +170,10 @@ final class ShapeCatalog implements \Countable
         $shape = WireReader::read($wires[$iri], $parent ?? Shapes::of(Shape::class), $this);
         foreach ($shape->properties as $property) {
             $this->declaring[$property->id] ??= $shape;
+            $problem = $parent === null ? null : Overrides::problem($property, $parent);
+            if ($problem !== null) {
+                Warnings::say(\sprintf('The property %s of the catalog "%s" does not narrow what it inherits: %s. The shape is used as it is; correct it where it is stored.', $property->describe(), $this->name, $problem));
+            }
         }
 
         return $this->shapes[$iri] = $shape;

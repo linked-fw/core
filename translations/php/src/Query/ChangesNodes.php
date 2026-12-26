@@ -47,6 +47,18 @@ trait ChangesNodes
         Validator::check($data, isComplete: false);
     }
 
+    /**
+     * PHP drops an argument that a method does not take, and here everyone would be written then.
+     *
+     * @param array<mixed> $nodes
+     */
+    private static function refuseNodes(array $nodes): void
+    {
+        if ($nodes !== []) {
+            throw new QueryException('forAll() of an update takes no nodes: it changes every node of the shape. To change some, use for($node) for each, or where(fn ($p) => $p->oneOf($nodes)).');
+        }
+    }
+
     /** Core would forget the first without a word. */
     private function refuseSecond(bool $hasTarget): void
     {

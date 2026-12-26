@@ -121,13 +121,15 @@ abstract class Shape
     }
 
     /**
-     * Deletes every node of the shape.
+     * Deletes every node of the shape. It takes no nodes: for some, use {@see delete()}.
+     *
+     * @param never ...$nodes
      *
      * @return Delete<static, DeleteResult>
      */
-    public static function deleteAll(): Delete
+    public static function deleteAll(mixed ...$nodes): Delete
     {
-        return Delete::of(static::class)->all();
+        return Delete::of(static::class)->all(...$nodes);
     }
 
     /**

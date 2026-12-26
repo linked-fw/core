@@ -115,7 +115,7 @@ class NamedGraph extends Shape
         throw new QueryException('A graph is made or changed, not both: use create() or update().');
     }
 
-    final public static function deleteAll(): never
+    final public static function deleteAll(mixed ...$nodes): never
     {
         throw new QueryException('Graphs are deleted one at a time: DraftGraph::delete($graph).');
     }

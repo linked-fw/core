@@ -15,5 +15,10 @@ return [
     'not-owned' => fn() => Shapes::of(Refused\NotOwned::class),
     'list' => fn() => Shapes::of(Refused\NowAList::class),
     'deactivate' => fn() => Shapes::of(Refused\Deactivates::class),
+    'disallow-required' => fn() => Shapes::of(Refused\DisallowRequired::class),
+    'disallow-required-above' => fn() => Shapes::of(Refused\DisallowRequiredAbove::class),
+    'max-below-min' => fn() => Shapes::of(Refused\MaxBelowMin::class),
+    'min-above-max' => fn() => Shapes::of(Refused\MinAboveMax::class),
+    'require-disallowed' => fn() => Shapes::of(Refused\RequireDisallowed::class),
     'same-path' => fn() => Shapes::of(Refused\SamePath::class),
 ];

@@ -26,6 +26,7 @@ return [
     'minus' => fn() => Person::select()->minus(Employee::class)->minus(fn($p) => $p->hobby)->toCount(),
     'context' => fn() => Person::select()->for(QueryContext::get('user'))->toCount(),
     'nobody' => fn() => Person::select()->for(null)->toCount(),
+    'nobody-list' => fn() => Person::select()->forAll([])->toCount(),
     'one' => fn() => Person::select()->one()->toCount(),
     'graphs' => fn() => Person::select()->from('urn:graph:a')->toCount(),
     'graphs-on-count' => fn() => Person::select()->toCount()->from('urn:graph:a', Graphs::default),

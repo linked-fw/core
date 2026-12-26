@@ -66,9 +66,14 @@ class Update extends Query
         return $next;
     }
 
-    /** Every node of the shape. */
-    public function forAll(): static
+    /**
+     * Every node of the shape. It takes no nodes: for some, use {@see where()}.
+     *
+     * @param never ...$nodes
+     */
+    public function forAll(mixed ...$nodes): static
     {
+        self::refuseNodes($nodes);
         $this->refuseBoth($this->where !== null);
         $this->refuseSecond($this->target !== null || $this->isForAll);
         $next = clone $this;

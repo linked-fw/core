@@ -71,7 +71,7 @@ final class DeclarationTest extends TestCase
     {
         $maxCount = static fn(string $label) => Shapes::of(DeclaredClosed::class)->property($label)?->maxCount;
 
-        self::assertSame([0, 0, 0], [$maxCount('integer'), $maxCount('boolean'), $maxCount('tags')]);
+        self::assertSame([0, 0, 0], [$maxCount('integer'), $maxCount('boolean'), $maxCount('mixedMany')]);
     }
 
     #[Test]

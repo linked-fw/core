@@ -32,7 +32,7 @@ final class GraphDelete extends Delete
         return \is_array($nodes) ? self::refuse() : parent::nodes(\is_string($nodes) ? new Node($nodes) : $nodes);
     }
 
-    public function all(): never
+    public function all(mixed ...$nodes): never
     {
         self::refuse();
     }

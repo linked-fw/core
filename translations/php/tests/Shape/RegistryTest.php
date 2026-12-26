@@ -34,7 +34,7 @@ final class RegistryTest extends TestCase
         // Field.php is a class but no shape; that one is passed over.
         self::assertSame(
             [
-                'Article', 'Blank', 'Clash', 'Entry', 'HalfSealed', 'IndexCard', 'NativeTypes', 'Notice', 'Patterns', 'PressReleaseShape',
+                'Article', 'Awake', 'Blank', 'Booking', 'Clash', 'Dormant', 'Entry', 'HalfSealed', 'IndexCard', 'NativeTypes', 'Notice', 'Patterns', 'PressReleaseShape',
                 'Reopened', 'Resealed', 'Restated', 'Route', 'Sealed', 'Section', 'Specimen', 'SubTopic', 'Topic', 'Trail', 'Translated', 'Unsealed',
             ],
             array_map(static fn(string $class) => substr($class, \strlen('Linked\Tests\Fixtures\FieldNotes\\')), $found),

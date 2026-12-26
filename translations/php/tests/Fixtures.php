@@ -29,6 +29,7 @@ final class Fixtures
         FieldNotes\Route::class,
         Inventory\Part::class,
         FieldNotes\Notice::class,
+        FieldNotes\Booking::class,
     ];
 
     /** @var list<class-string<Shape>> those of the cases about shapes; the IRI of `PathNode` is that of the built-in shape there */
@@ -62,6 +63,8 @@ final class Fixtures
         FieldNotes\Restated::class,
         FieldNotes\Resealed::class,
         FieldNotes\Reopened::class,
+        FieldNotes\Dormant::class,
+        FieldNotes\Awake::class,
         FieldNotes\Blank::class,
         FieldNotes\Translated::class,
         FieldNotes\NativeTypes::class,

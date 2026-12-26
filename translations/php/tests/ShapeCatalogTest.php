@@ -58,7 +58,7 @@ final class ShapeCatalogTest extends TestCase
             ->where(static fn($t) => $t->next->title->equals('a'));
 
         self::assertSame(
-            '{"v":"1.10","shape":"https://acme.example/shape/Task","fields":["title",{"next":["title"]},"next.as(UrgentTask).deadline"],"where":{"next.title":"a"}}',
+            '{"v":"1.11","shape":"https://acme.example/shape/Task","fields":["title",{"next":["title"]},"next.as(UrgentTask).deadline"],"where":{"next.title":"a"}}',
             $query->toJson(),
         );
     }

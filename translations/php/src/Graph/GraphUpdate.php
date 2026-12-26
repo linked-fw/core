@@ -64,7 +64,7 @@ final class GraphUpdate extends Update
         ]);
     }
 
-    public function forAll(): never
+    public function forAll(mixed ...$nodes): never
     {
         self::refuse();
     }

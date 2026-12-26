@@ -20,8 +20,8 @@ final class SelectQuery
     public ?int $offset = null;
     public NodeId|ContextId|null $subject = null;
 
-    /** @var list<NodeId|ContextId> a context had no value when it was given */
-    public array $subjects = [];
+    /** @var list<NodeId|ContextId>|null null is everyone, an empty list nobody; a context had no value when it was given */
+    public ?array $subjects = null;
 
     public bool $isOne = false;
 
@@ -52,9 +52,12 @@ final class SelectQuery
 
     public function __construct(public readonly NodeShape $shape) {}
 
-    /** Whether there is no node to ask about: it was null, or is a context without a value. The answer is known then. */
+    /**
+     * Whether there is no node to ask about: it was null, the list was empty, or it is a context without a value. The
+     * answer is known then.
+     */
     public function hasNoSubject(): bool
     {
-        return $this->isForNobody || $this->subject instanceof ContextId && QueryContext::idOf($this->subject->name) === null;
+        return $this->isForNobody || $this->subjects === [] || $this->subject instanceof ContextId && QueryContext::idOf($this->subject->name) === null;
     }
 }

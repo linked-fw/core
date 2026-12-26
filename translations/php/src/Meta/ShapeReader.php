@@ -150,10 +150,15 @@ final class ShapeReader
             $property->name,
         ));
 
-        return self::with($inherited, [
+        $shape = self::with($inherited, [
             'id' => $shapeId . '.' . $inherited->label,
             'maxCount' => 0,
+            // That it takes no value holds. What it asked for while it was switched off would need one.
+            ...$inherited->deactivated === true ? ['deactivated' => false, 'minCount' => null, 'hasValue' => null, 'equals' => null] : [],
         ]);
+        Overrides::check($shape, $parent, $property->class . '::$' . $property->name);
+
+        return $shape;
     }
 
     private static function property(string $shapeId, \ReflectionProperty $property, PropertyOptions $given, NodeShape $parent): PropertyShape

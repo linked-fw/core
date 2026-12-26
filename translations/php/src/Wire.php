@@ -8,5 +8,5 @@ namespace Linked;
 final class Wire
 {
     /** Written as `v` in every query. */
-    public const VERSION = '1.10';
+    public const VERSION = '1.11';
 }
