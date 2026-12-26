@@ -1,4 +1,4 @@
-import {describe, expect, test} from '@jest/globals';
+import {afterAll, beforeAll, describe, expect, test} from '@jest/globals';
 import {literalProperty, objectProperty} from '../shapes/SHACL';
 import {Shape} from '../shapes/Shape';
 import {linkedShape} from '../package';
@@ -9,6 +9,7 @@ import {
 } from '../extensions/queryExtensions';
 import {TypedLiteral} from '../extensions/TypedLiteral';
 import {extensionCall, ExpressionNode, ValueExpression, type AggregateExpression, type ExpressionInput} from '../expressions/ExpressionNode';
+import {getQueryContext, setQueryContext, UnresolvedContextError} from '../queries/QueryContext';
 import {lower} from '../queries/lower';
 import {fromJSON} from '../queries/fromJSON';
 import {createToSparql, deleteWhereToSparql, selectToSparql, updateToSparql, updateWhereToSparql} from '../sparql/irToAlgebra';
@@ -247,6 +248,44 @@ describe('query extensions: the wire', () => {
     }
     const plain = [read('count', {name: 'x'}), read('ask', {name: 'x'}), wire(Booking.update({name: 'x'}).forAll()), wire(Booking.delete({id: `${NS}1`}))];
     for (const json of plain) expect(json).not.toHaveProperty('requires');
+  });
+
+  describe('the data of a write is searched for calls, whatever values it holds', () => {
+    const id = {id: `${NS}1`};
+    const other = {id: `${NS}2`};
+    const FORMS: [string, (value: any) => any][] = [
+      ['a value', (value) => Booking.update({room: value})],
+      ['a value beside a callback', (value) => Booking.update((b: any) => ({room: value, name: b.name.ucase()}) as any)],
+      ['a list', (value) => Room.update({bookings: [value, other]} as any)],
+      ['{add}', (value) => Room.update({bookings: {add: [value]}} as any)],
+      ['{remove}', (value) => Room.update({bookings: {remove: [value]}} as any)],
+      ['a nested create', (value) => Room.update({bookings: [{name: 'y', room: value}]} as any)],
+      ['a nested create in {add}', (value) => Room.update({bookings: {add: [{name: 'y', room: value}]}} as any)],
+      ['an upsert', (value) => (Booking as any).upsert({room: value})],
+      ['a value beside a typed literal', (value) => Booking.update({room: value, span, extras: [span]} as any)],
+    ];
+    describe.each<[string, () => unknown]>([
+      ['a context that is set', () => getQueryContext('ext-room')],
+      ['a context that is not set', () => getQueryContext('ext-unset')],
+      ['a node', () => other],
+    ])('%s', (value, make) => {
+      beforeAll(() => setQueryContext('ext-room', other, Room as any));
+      afterAll(() => setQueryContext('ext-room', null));
+      test.each(FORMS)('as %s', (form, build) => {
+        const query = build(make()).for(id);
+        expect(query.requiredFeatures()).toEqual([]);
+        // A set needs the ids it removes, so without the context it has no wire form.
+        if (form === '{remove}' && value === 'a context that is not set') expect(() => query.toJSON()).toThrow(UnresolvedContextError);
+        else expect(wire(query)).not.toHaveProperty('requires');
+      });
+    });
+    test('a call beside a context is found, and a path of a context too', () => {
+      setQueryContext('ext-room', other, Room as any);
+      const room = getQueryContext('ext-room') as any;
+      expect(wire(Booking.update((b: any) => ({room, span: b.span.widen(1)}) as any).for(id)).requires).toEqual(['demo']);
+      expect(Booking.update(() => ({span: room.open.widen(1)}) as any).for(id).requiredFeatures()).toEqual(['demo']);
+      setQueryContext('ext-room', null);
+    });
   });
 
   test('a name no extension has is refused, as is a malformed literal', () => {
