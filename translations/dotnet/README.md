@@ -758,14 +758,11 @@ var myName = "Moa";
 var right = Person.Select().Where(p => p.Knows.Any(f => f.Name == myName));
 ```
 
-**An empty list of ids.** `ForAll(ids)` with no ids reads *every* node, as in TypeScript. If the list can be empty, check it first:
+**An empty list of ids.** `ForAll(ids)` with no ids is nobody: the answer is an empty list, and nothing is sent. `ForAll()`, without a list, reads every node. (Up to version 1.10 of the JSON an empty list read every node too.)
 
 ```csharp
 var ids = new List<NodeId>();
-if (ids.Count > 0)
-{
-    var found = Person.SelectAll().ForAll(ids);
-}
+var nobody = await Person.SelectAll().ForAll(ids);
 ```
 
 **A property of a context, over a `RemoteDataset`.** `p.Name == QueryContext.Get<Person>("user").Name` is refused there, as a data server has contexts of its own. Compare nodes where you can, `i.Customer == QueryContext.Get("user")`, or read the value first.

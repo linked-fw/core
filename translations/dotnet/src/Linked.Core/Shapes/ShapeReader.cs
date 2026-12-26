@@ -57,7 +57,7 @@ internal static class ShapeReader
 
             var inherited = parent.Find(label);
             properties.Add((disallowed
-                ? Disallow(identity, label, inherited)
+                ? Disallow(identity, parent, label, inherited)
                 : new PropertyReader(identity, parent, member, option!, label, inherited).Read()) with
             {
                 Id = $"{identity.Id}.{label}",
@@ -110,10 +110,50 @@ internal static class ShapeReader
     /// <summary>An empty name, description or group is none. Only values can be empty (SPEC section 21).</summary>
     public static string? TextOrNull(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
-    private static PropertyMetadata Disallow(ShapeIdentity identity, string label, PropertyMetadata? inherited) =>
-        inherited is null
-            ? throw new ShapeException($"{identity.Type.Name}.{label} is [Disallowed], but no base shape declares it.")
+    /// <summary>
+    /// Why no data could conform to these counts and to those of a shape above; null when some can. Every shape above is asked, and
+    /// the furthest one that does not agree is named: those below it may only have inherited the count. What is not in use asks nothing.
+    /// </summary>
+    public static string? CountConflict(string label, int? min, int? max, ShapeMetadata parent)
+    {
+        string? conflict = null;
+        foreach (var shape in parent.SuperShapes.Prepend(parent))
+        {
+            if (shape.Properties.FirstOrDefault(p => p.Label == label) is not { Deactivated: not true } above)
+            {
+                continue;
+            }
+
+            var name = shape.Name;
+            conflict = above.MinCount > max
+                ? $"MaxCount {max} is below the MinCount {above.MinCount} of {name}, which requires the property. " +
+                    $"{(max == 0 ? "Make it optional" : "Lower its MinCount")} in {name}, or do not extend {name}."
+                : above.MaxCount < min
+                ? $"MinCount {min} is above the MaxCount {above.MaxCount} of {name}, which " +
+                    $"{(above.MaxCount == 0 ? "disallows the property. Allow it" : "allows no more. Raise its MaxCount")} in {name}, or do not extend {name}."
+                : conflict;
+        }
+
+        return conflict;
+    }
+
+    private static PropertyMetadata Disallow(ShapeIdentity identity, ShapeMetadata parent, string label, PropertyMetadata? inherited)
+    {
+        if (inherited is null)
+        {
+            throw new ShapeException($"{identity.Type.Name}.{label} is [Disallowed], but no base shape declares it.");
+        }
+
+        if (CountConflict(label, null, 0, parent) is { } conflict)
+        {
+            throw new ShapeException($"{identity.Type.Name}.{label} cannot override the inherited property: {conflict}");
+        }
+
+        // The prohibition is in use also when the property was not, and then nothing asks for a value.
+        return inherited.Deactivated == true
+            ? inherited with { MaxCount = 0, Deactivated = false, MinCount = null, HasValue = null, EqualTo = null }
             : inherited with { MaxCount = 0 };
+    }
 }
 
 /// <summary>Reads one property: what its C# type says, what its attribute says, and what it inherits.</summary>
@@ -275,6 +315,11 @@ internal sealed class PropertyReader(
         if (narrowed.MaxCount > from.MaxCount)
         {
             throw Invalid($"MaxCount cannot be raised ({from.MaxCount} -> {narrowed.MaxCount}).");
+        }
+
+        if (ShapeReader.CountConflict(label, narrowed.MinCount, narrowed.MaxCount, parent) is { } conflict)
+        {
+            throw Invalid(conflict);
         }
 
         if (narrowed.NodeKind != NodeKind.Any && !NodeKinds.Narrows(from.NodeKind, narrowed.NodeKind))

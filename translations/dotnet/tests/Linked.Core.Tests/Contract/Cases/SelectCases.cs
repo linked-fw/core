@@ -227,7 +227,7 @@ internal static class SelectCases
         ["null"] = () => Person.Select(p => p.Name).For(null),
         ["several"] = () => Person.Select(p => p.Name).ForAll(Entity("p1"), Entity("p2")),
         ["several-strings"] = () => Person.Select(p => p.Name).ForAll("ex:p1", Entity("p2")),
-        ["several-none"] = () => Person.Select(p => p.Name).ForAll(),
+        ["several-none"] = () => Person.Select(p => p.Name).ForAll(new List<NodeId>()),
         ["all-after-one"] = () => Person.Select(p => p.Name).For(Entity("p1")).ForAll(),
         ["one-after-several"] = () => Person.Select(p => p.Name).ForAll(Entity("p1")).For(Entity("p2")),
         ["after-null"] = () => Person.Select(p => p.Name).For(null).For(Entity("p1")),
@@ -246,6 +246,10 @@ internal static class SelectCases
         ["several-after-several"] = () => Person.Select(p => p.Name).ForAll(Entity("p1")).ForAll(Entity("p2")),
         ["all-after-several"] = () => Person.Select(p => p.Name).ForAll(Entity("p1")).ForAll(),
         ["none-after-one"] = () => Person.Select(p => p.Name).For(Entity("p1")).ForAll(Array.Empty<NodeId>()),
+        ["one-after-none"] = () => Person.Select(p => p.Name).ForAll(new List<string>()).For(Entity("p1")),
+        ["all-after-none"] = () => Person.Select(p => p.Name).ForAll(new List<string>()).ForAll(),
+        ["null-after-none"] = () => Person.Select(p => p.Name).ForAll(new List<string>()).For(null),
+        ["none-first"] = () => Person.Select(p => p.Name).ForAll(new List<string>()).One(),
         ["several-repeated"] = () => Person.Select(p => p.Name).ForAll(Entity("p1"), Entity("p1")),
         ["several-after-first"] = () => Person.Select(p => p.Name).One().ForAll(Entity("p1"), Entity("p2")),
         ["limit-after-one"] = () => Person.Select(p => p.Name).One().Take(5),
@@ -490,6 +494,7 @@ internal static class SelectCases
 
     public static readonly Feature CountCases = new("count")
     {
+        ["nobody-list"] = () => Person.Select().ForAll(Array.Empty<NodeId>()).Count(),
         ["shape"] = () => Person.Count(),
         ["where"] = () => Person.Select().Where(p => p.Name == "Semmy").Count(),
         ["to-count"] = () => Person.Select().Where(p => p.Name == "Semmy").Count(),
@@ -520,6 +525,7 @@ internal static class SelectCases
 
     public static readonly Feature AskCases = new("ask")
     {
+        ["nobody-list"] = () => Person.Select().ForAll(Array.Empty<NodeId>()).Exists(),
         ["by-id"] = () => Person.Exists(Entity("p1")),
         ["by-string"] = () => Person.Exists("ex:p1"),
         ["where"] = () => Person.Select().Where(p => p.Name == "Semmy").Exists(),

@@ -15,11 +15,14 @@ internal sealed record SelectModel(ShapeMetadata Shape)
     /// <summary>The one node to read: a reference or a context.</summary>
     public Term? Subject { get; init; }
 
-    /// <summary>The nodes to read: references, and contexts that had no value when they were named.</summary>
-    public ImmutableArray<Term> Subjects { get; init; } = [];
+    /// <summary>
+    /// The nodes to read: references, and contexts that had no value when they were named. Null without a list; an empty one names nobody.
+    /// </summary>
+    public ImmutableArray<Term>? Subjects { get; init; }
 
     public bool One { get; init; }
 
+    /// <summary>The target names nobody: <c>For(null)</c>, or an empty list.</summary>
     public bool NullSubject { get; init; }
 
     public Term? Where { get; init; }
@@ -34,14 +37,14 @@ internal sealed record SelectModel(ShapeMetadata Shape)
 
     public string? TransactionId { get; init; }
 
-    /// <summary>The query names no node: <c>For(null)</c>, or a context without a value. The answer is known without asking.</summary>
+    /// <summary>The query names no node: <c>For(null)</c>, an empty list, or a context without a value. The answer is known without asking.</summary>
     public bool IsAboutNobody => NullSubject || (Subject is ContextTerm context && QueryContext.Find(context.Name) is null);
 
     /// <summary>
     /// A select that has its answer already: it is about nobody, or about a list with a context that has no value. For that list there
     /// is no JSON, so only a select is answered this way, and a count or an ask of it is refused.
     /// </summary>
-    public bool IsNotReady => IsAboutNobody || Subjects.Any(node => node is ContextTerm context && QueryContext.Find(context.Name) is null);
+    public bool IsNotReady => IsAboutNobody || Subjects?.Any(node => node is ContextTerm context && QueryContext.Find(context.Name) is null) == true;
 }
 
 /// <summary>What a grouped select adds.</summary>

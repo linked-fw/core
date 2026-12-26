@@ -8,6 +8,9 @@ internal static class GroupCases
 {
     public static readonly Feature GroupByCases = new("group-by")
     {
+        ["nobody"] = () => from p in Person.Select().ForAll(Array.Empty<NodeId>())
+                           group p by p.Hobby into g
+                           select new { Hobby = g.Key, N = g.Count() },
         ["count"] = () => from p in Person.Select()
                           group p by p.Hobby into g
                           select new { Hobby = g.Key, N = g.Count() },

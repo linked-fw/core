@@ -27,6 +27,25 @@ public sealed class ShapeGraphSyncTests : IDisposable
     }
 
     [Fact]
+    public void A_shape_given_as_data_that_no_node_can_conform_to_gives_a_warning()
+    {
+        using var warnings = new Warnings();
+        ShapeCatalog.FromJson(
+            """
+            [{"id": "urn:Base", "label": "Base", "propertyShapes": [
+               {"label": "name", "path": {"id": "urn:name"}, "minCount": 1}, {"label": "old", "path": {"id": "urn:old"}, "minCount": 1, "deactivated": true}]},
+             {"id": "urn:Between", "label": "Between", "extends": {"id": "urn:Base"}, "propertyShapes": [{"label": "name", "path": {"id": "urn:name"}}]},
+             {"id": "urn:Sub", "label": "Sub", "extends": {"id": "urn:Between"}, "propertyShapes": [
+               {"label": "name", "path": {"id": "urn:name"}, "maxCount": 0}, {"label": "old", "path": {"id": "urn:old"}, "maxCount": 0}]}]
+            """,
+            "main");
+
+        Assert.Equal(
+            "No node can conform to the property 'name' of the shape <urn:Sub>: MaxCount 0 is below the MinCount 1 of Base, which requires the property. " +
+            "Make it optional in Base, or do not extend Base.", Assert.Single(warnings.Texts));
+    }
+
+    [Fact]
     public async Task Through_a_data_server_old_shapes_stay_with_a_warning()
     {
         var stored = Shapes.Get<Metric>().Id;

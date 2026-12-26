@@ -8,6 +8,7 @@ internal static class NotExpressible
 {
     private const string NoInto = "The library has no way to name the graph a write goes to, as the wire has none.";
     private const string NoUpsertOfMany = "An upsert has one target: the query has For(id) and nothing else.";
+    private const string NoListForAll = "A write to every instance has no parameter, so a list cannot be lost in it.";
     private const string DeletesByIdOnly = "Deleting nodes without a shape gives a finished query, which takes no conditions.";
 
     public static readonly IReadOnlyDictionary<string, Reason> Reasons = new Dictionary<string, Reason>
@@ -24,6 +25,10 @@ internal static class NotExpressible
         ["delete/into"] = new(NoInto, "Person.Delete(\"ex:p1\").Into(\"urn:graph:a\")", "CS1061"),
         ["delete/where-after-ids"] = new("A delete by ids is finished.", "Person.Delete(\"ex:p1\").Where(p => p.Name == \"Moa\")", "CS1061"),
         ["delete/all-after-where"] = new("A delete with a condition has no way back to all.", "Person.DeleteWhere(p => p.Name == \"Moa\").DeleteAll()", "CS0176"),
+        ["delete/all-list"] = new(NoListForAll, "Person.DeleteAll([\"ex:p1\"])", "CS1501"),
+        ["delete/all-builder-list"] = new(NoListForAll, "Person.DeleteAll(Array.Empty<NodeId>())", "CS1501"),
+        ["update.bulk/all-list"] = new(NoListForAll, "Person.Update(p => new Person { Hobby = \"Chess\" }).ForAll([\"ex:p1\"])", "CS1501"),
+        ["update.bulk/all-empty-list"] = new(NoListForAll, "Person.Update(p => new Person { Hobby = \"Chess\" }).ForAll(Array.Empty<NodeId>())", "CS1501"),
         ["update.bulk/where-after-one"] = new(
             "An update of one node takes no condition.", "Person.Update(p => new Person { Hobby = \"Chess\" }).For(\"ex:p1\").Where(p => p.Name == \"Moa\")", "CS1061"),
         ["select.paging/limit-fraction"] = new("Take takes a whole number.", "Person.Select(p => p.Name).Take(1.5)", "CS1503"),

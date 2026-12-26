@@ -84,7 +84,7 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
     public TSelf Take(int count)
     {
         // The limit of One is not a page to stay within: the answer is one node anyway.
-        var page = Model is { One: true, Subject: null, NullSubject: false } ? null : Model.Limit;
+        var page = Model.One && Model.Subject is null && (!Model.NullSubject || Model.Subjects is not null) ? null : Model.Limit;
         var (offset, limit) = Paging.Take(Model.Offset, page, Paging.Check(count));
         return With(Model with { Offset = offset, Limit = limit });
     }
@@ -104,20 +104,24 @@ public abstract class ShapeQuery<T, TRow, TResult, TSelf> : LinkedQuery<TResult>
     public OneQuery<T, TRow> For(NodeId? node)
     {
         var subject = node?.ToSubject(Iris.Resolve);
-        return new(Model with { Subject = subject, Subjects = [], One = true, NullSubject = subject is null }, Plan);
+        return new(Model with { Subject = subject, Subjects = null, One = true, NullSubject = subject is null }, Plan);
     }
 
-    /// <summary>Reads these nodes; without any, all instances.</summary>
+    /// <summary>Reads all instances, also after <c>For</c> or a list of nodes.</summary>
+    public SelectQuery<T, TRow> ForAll() => new(Model with { Subjects = null, Subject = null, One = false, NullSubject = false }, Plan);
+
+    /// <summary>Reads these nodes. An empty array is nobody: the answer is an empty list, and nothing is sent.</summary>
     public SelectQuery<T, TRow> ForAll(params NodeId[] nodes) => ForAll((IEnumerable<NodeId>)nodes);
 
-    /// <summary>Reads these nodes; without any, all instances.</summary>
+    /// <summary>Reads these nodes. An empty list is nobody: the answer is an empty list, and nothing is sent.</summary>
     public SelectQuery<T, TRow> ForAll(IEnumerable<NodeId> nodes)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        return new(Model with { Subjects = [.. nodes.Select(n => n.ToSubject(Iris.Resolve))], Subject = null, One = false, NullSubject = false }, Plan);
+        ImmutableArray<Term> subjects = [.. nodes.Select(n => n.ToSubject(Iris.Resolve))];
+        return new(Model with { Subjects = subjects, Subject = null, One = false, NullSubject = subjects.IsEmpty }, Plan);
     }
 
-    /// <summary>Reads these nodes; without any, all instances.</summary>
+    /// <summary>Reads these nodes. An empty list is nobody: the answer is an empty list, and nothing is sent.</summary>
     public SelectQuery<T, TRow> ForAll(IEnumerable<string> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
@@ -348,7 +352,7 @@ public sealed class AskQuery : LinkedQuery<bool>, ITransactional
     private readonly SelectModel _model;
 
     internal AskQuery(ShapeMetadata? shape, SelectModel model) =>
-        (_shape, _model) = (shape is { IsRoot: true } && (model.Subject is not null || model.NullSubject) ? null : shape, model);
+        (_shape, _model) = (shape is { IsRoot: true } && (model.Subject is not null || model is { NullSubject: true, Subjects: null }) ? null : shape, model);
 
     string? ITransactional.TransactionId => _model.TransactionId;
 

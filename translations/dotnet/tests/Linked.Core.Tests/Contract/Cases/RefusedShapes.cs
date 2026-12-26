@@ -126,6 +126,51 @@ internal sealed class SamePath : Person
 }
 
 [Shape(Package = Packages.Core)]
+internal sealed class DisallowRequired : Section
+{
+    [Disallowed]
+    public new string? Heading { get; set; }
+}
+
+[Shape(Package = Packages.Core)]
+internal class PlainSection : Section;
+
+[Shape(Package = Packages.Core)]
+internal sealed class DisallowRequiredAbove : PlainSection
+{
+    [Disallowed]
+    public new string? Heading { get; set; }
+}
+
+[Shape(Package = Packages.Core)]
+internal sealed class MaxBelowMin : Section
+{
+    [Property(Ns.Field + "heading", MaxCount = 0)]
+    public new string? Heading { get; set; }
+}
+
+[Shape(Package = Packages.Core)]
+internal sealed class MinAboveMax : Section
+{
+    [Property(Ns.Field + "position", MinCount = 2)]
+    public new int? Position { get; set; }
+}
+
+[Shape(Package = Packages.Core)]
+internal class WithoutPosition : Section
+{
+    [Disallowed]
+    public new int? Position { get; set; }
+}
+
+[Shape(Package = Packages.Core)]
+internal sealed class RequireDisallowed : WithoutPosition
+{
+    [Property(Ns.Field + "position", MinCount = 1)]
+    public new int? Position { get; set; }
+}
+
+[Shape(Package = Packages.Core)]
 internal sealed class DollarLabel : Shape
 {
     [Property(Ns.Field + "x5", Label = "$price")]

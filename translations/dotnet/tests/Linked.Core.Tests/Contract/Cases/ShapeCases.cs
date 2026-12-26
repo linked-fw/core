@@ -40,6 +40,11 @@ internal static class ShapeCases
         ["list"] = () => Shapes.Get<NowAList>(),
         ["deactivate"] = () => Shapes.Get<Deactivates>(),
         ["same-path"] = () => Shapes.Get<SamePath>(),
+        ["disallow-required"] = () => Shapes.Get<DisallowRequired>(),
+        ["disallow-required-above"] = () => Shapes.Get<DisallowRequiredAbove>(),
+        ["max-below-min"] = () => Shapes.Get<MaxBelowMin>(),
+        ["min-above-max"] = () => Shapes.Get<MinAboveMax>(),
+        ["require-disallowed"] = () => Shapes.Get<RequireDisallowed>(),
     };
 
     public static readonly Feature ShapeLabelsCases = new("shape.labels")

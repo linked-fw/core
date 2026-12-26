@@ -13,6 +13,25 @@ public class QueryTests
 {
     private const string Head = """{"v":"1.11","shape":"https://linked.cm/shape/core/Person",""";
 
+    [Fact]
+    public async Task An_empty_list_is_nobody_and_nothing_is_sent()
+    {
+        var dataset = new RecordingDataset();
+        var nobody = Person.Select(p => p.Name).ForAll(new List<string>());
+
+        Assert.Empty(await nobody.ExecAsync(dataset));
+        Assert.Null(await nobody.One().ExecAsync(dataset));
+        Assert.Equal(0, await nobody.Count().ExecAsync(dataset));
+        Assert.False(await nobody.Exists().ExecAsync(dataset));
+        Assert.Empty(await Person.Select().ForAll(Array.Empty<NodeId>()).GroupBy(p => p.Hobby).Select(g => new { g.Key, Count = g.Count() }).ExecAsync(dataset));
+        Assert.Empty(dataset.Envelopes);
+
+        Assert.Empty(await nobody.ForAll().ExecAsync(dataset));
+        Assert.Single(dataset.Envelopes);
+        Assert.Contains("\"limit\":5,\"subjects\":[],\"one\":true,\"nullSubject\":true", nobody.One().Take(5).ToJson(), StringComparison.Ordinal);
+        Assert.Contains("\"shape\":\"https://linked.cm/shape/core/Shape\"", Shape.Select().ForAll(new List<string>()).Exists().ToJson(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("Europe/Amsterdam", false)]
     [InlineData("America/Los_Angeles", true)]

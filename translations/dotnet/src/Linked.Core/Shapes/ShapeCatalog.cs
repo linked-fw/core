@@ -182,6 +182,15 @@ internal sealed class CatalogReader(ShapeCatalog catalog, IReadOnlyDictionary<st
             throw new ShapeException($"The shape <{id}> has two properties '{twice}'.");
         }
 
+        foreach (var property in properties)
+        {
+            // Somebody else's data: a query does not need it to be right.
+            if (ShapeReader.CountConflict(property.Label, property.MinCount, property.MaxCount, parent) is { } conflict)
+            {
+                Warning.Write($"No node can conform to the property '{property.Label}' of the shape <{id}>: {conflict}");
+            }
+        }
+
         _reading.Remove(id);
         return read[id] = new ShapeMetadata(catalog, id, parent, properties)
         {

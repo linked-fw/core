@@ -118,9 +118,9 @@ internal static class QueryEncoder
             Target(json, subject);
         }
 
-        if (!model.Subjects.IsEmpty)
+        if (model.Subjects is { } subjects)
         {
-            json.Key("subjects").Array(model.Subjects, (w, node) => w.String(Id(node)));
+            json.Key("subjects").Array(subjects, (w, node) => w.String(Id(node)));
         }
     }
 
