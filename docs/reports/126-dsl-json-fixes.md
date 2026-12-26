@@ -481,14 +481,14 @@ Seen while fixing; none of them gives a wrong answer that is new.
    (`update/plain-id`, the rest of 64). It should be refused where it is given.
 2. `expr.arithmetic/power-one` answers a list for one value (the rest of 64).
 3. An overwrite answers an array, not `updatedTo` (the rest of 65).
-4. A filtered relation with a name, `({chess: p.friends.where(…)})`, is answered under `friends`; without the filter the
-   name is used (67).
+4. Resolved by the merge with 5.1: a filtered relation with a name and no fields, `({chess: p.friends.where(…)})`, is answered under its
+   name.
 5. `({m: p.friends.friends.size()})` is one total on the root, but beside any other field it is a count per friend.
 6. A field named like a relation another field reads, and a filtered beside an unfiltered read of one relation, are
    refused; they could be answered under their own names.
-7. `p.name.equals('Moa').or(p.friends.some(…))` and `p.name.strlen().gt(p.friends.size())` throw "Invalid expression
-   input", as on `main`: a computed value takes no quantifier or count as its argument. The other order,
-   `p.friends.some(…).or(…)`, works, and so does a count as the argument of a property (`p.age.gt(p.friends.size())`).
+7. `p.name.equals('Moa').or(p.friends.some(…))` throws "Invalid expression input", as on `main`: an expression takes no quantifier as its
+   argument. The other order, `p.friends.some(…).or(…)`, works. A count as an argument works since 5.1, also of a computed value
+   (`p.name.strlen().gt(p.friends.size())`).
 8. A `where` with a count on a grouped select is refused, though the lowering could answer it now.
 9. A cast names a shape by its label; two registered shapes with one label resolve to the first.
 10. `p.nickNames.equals('n1').and(p.nickNames.equals('n2'))` asks a SPARQL store for one value that fits both, so it finds nothing;
@@ -499,21 +499,19 @@ Seen while fixing; none of them gives a wrong answer that is new.
 12. A count inside a quantifier is slow on an engine that evaluates each sub-select on its own (oxigraph). Such an engine needs the
     count joined once outside the EXISTS, which Jena needs the other way round.
 13. Resolved: a sub-shape cannot disallow what its parent requires (see "Disallowing a required property").
-14. `forAll([])` on a select, count or ask reads every instance, as on `main`, and the wire has no form for "none of them". An empty list
-    should read nobody.
+14. Resolved: `forAll([])` reads nobody (report 128).
 15. An `exists_expr` whose `member` is the outer node drops every `shape_scan` of that node when its filter needs a property of it. The
     lowering writes only the query's own type check there, which the query makes outside as well (a cast writes none). A type check of another
     shape, which only hand-written IR can hold, is lost.
 16. On a store with shape graphs, a linked node is read in one graph of its shape's read set, by the rule that a node's data stands in one
     graph. Core writes it that way. Where other software has spread one node over two of these graphs, a query that reads two of its properties
-    finds one. An update computed from both (`{hobby: p.bestFriend.name.concat(p.bestFriend.hobby)}`) then deletes the old value and writes
-    nothing; a select shows the missing one as `null`. The same holds for the written node's own properties outside the graph of its type.
+    finds one. An update computed from both (`{hobby: p.bestFriend.name.concat(p.bestFriend.hobby)}`) then keeps the old value
+    (report 128); a select shows the missing one as `null`. The same holds for the written node's own properties outside the graph of its type.
     Reading each property in every graph, as for a context, must be decided for reads and writes together: a delete by a condition would
     otherwise match more than the select shows.
 17. `{add: […]}` for a relation in a create, which only an envelope or an untyped call holds, is dropped without an error.
-18. A property is no argument of an already computed value: `p.name.ucase().concat(p.hobby)` throws "Invalid expression input", while
-    `p.name.concat(p.hobby)` works.
+18. Resolved by the merge with 5.2: a property is an argument of a computed value too (`p.name.ucase().concat(p.hobby)`), and of an `Expr`
+    function (report 128).
 19. A comparison inside a function still has no value when its property is missing: `.where((p) => Expr.ifThen(p.hobby.equals('Go').not(), 'y', 'n').equals('y'))`
    leaves out a node without a hobby, as on `main`.
-20. A cast to the shape a path already has loses the path: `p.bestFriend.as(Person).name.equals('x')` throws "Cannot read properties of undefined",
-    as on `main`. `as` returns the bare query shape there, not its proxy.
+20. Resolved: a cast to the shape a path already has keeps the path (report 128).

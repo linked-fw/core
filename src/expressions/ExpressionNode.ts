@@ -3,6 +3,8 @@ import type {
   IRExpression,
 } from '../queries/IntermediateRepresentation.js';
 import {PendingQueryContext} from '../queries/QueryContext.js';
+import {assertCondition} from './assertCondition.js';
+import type {BooleanExpressionMethods} from './ExpressionMethods.js';
 import {TO_EXPRESSION} from './toExpression.js';
 import {isTypedLiteral, type TypedLiteral} from '../extensions/TypedLiteral.js';
 import {assertExtensionCall, extensionAggregate} from '../extensions/queryExtensions.js';
@@ -25,6 +27,13 @@ export type TracedPath = {[TO_EXPRESSION](): ExpressionNode};
 function isTracedPath(input: unknown): input is TracedPath {
   return !!input && typeof input === 'object' && typeof (input as Partial<TracedPath>)[TO_EXPRESSION] === 'function';
 }
+
+/** What a part of `and` and `or` may be: of the paths, those of a boolean property. */
+export type ConditionInput =
+  | ExpressionNode
+  | boolean
+  | PendingQueryContext
+  | (TracedPath & Pick<BooleanExpressionMethods, 'and' | 'or'>);
 
 /** The expression of an argument that is one (an expression, or a path of the query), or undefined. */
 function expressionOf(input: unknown): ExpressionNode | undefined {
@@ -344,23 +353,23 @@ export class ExpressionNode {
   // Logical
   // ---------------------------------------------------------------------------
 
-  and(expr: ExpressionInput): ExpressionNode {
-    return this._derive({
-      kind: 'logical_expr',
-      operator: 'and',
-      expressions: [this.ir, toIRExpression(expr)],
-    }, expr);
+  and(expr: ConditionInput): ExpressionNode {
+    return this._logical('and', expr);
   }
 
-  or(expr: ExpressionInput): ExpressionNode {
-    return this._derive({
-      kind: 'logical_expr',
-      operator: 'or',
-      expressions: [this.ir, toIRExpression(expr)],
-    }, expr);
+  or(expr: ConditionInput): ExpressionNode {
+    return this._logical('or', expr);
   }
 
+  private _logical(operator: 'and' | 'or', expr: ConditionInput): ExpressionNode {
+    const expressions = [this.ir, toIRExpression(expr)];
+    expressions.forEach(assertCondition);
+    return this._derive({kind: 'logical_expr', operator, expressions}, expr);
+  }
+
+  /** A missing value is not true, so `.not()` of a boolean property holds for it. */
   not(): ExpressionNode {
+    assertCondition(this.ir);
     return this._wrap({kind: 'not_expr', expression: this.ir});
   }
 
@@ -686,16 +695,17 @@ export class ExistsCondition {
     );
   }
 
-  and(other: ExpressionInput | ExistsCondition): ExistsCondition {
+  and(other: ConditionInput | ExistsCondition): ExistsCondition {
     return this.chained('and', other);
   }
 
-  or(other: ExpressionInput | ExistsCondition): ExistsCondition {
+  or(other: ConditionInput | ExistsCondition): ExistsCondition {
     return this.chained('or', other);
   }
 
-  private chained(op: 'and' | 'or', other: ExpressionInput | ExistsCondition): ExistsCondition {
+  private chained(op: 'and' | 'or', other: ConditionInput | ExistsCondition): ExistsCondition {
     const condition = isLinkedInstance(other, ExistsCondition) ? other : toExpression(other);
+    if (!isLinkedInstance(condition, ExistsCondition)) assertCondition(condition.ir);
     return new ExistsCondition(this.pathSegmentIds, this.predicate, this.negated, [...this._chain, {op, condition}], this.memberShapeId);
   }
 

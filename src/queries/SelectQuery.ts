@@ -1,5 +1,5 @@
 import {Shape, createShapeTarget, type ShapeConstructor} from '../shapes/Shape.js';
-import {getPropertyShapes, getUniquePropertyShapes, matchPropertyShape, nodeShapeEquals, nodeTypePropertyShape} from '../shapes/nodeShapeData.js';
+import {getPropertyShapes, getUniquePropertyShapes, matchPropertyShape, nodeTypePropertyShape} from '../shapes/nodeShapeData.js';
 import type {NodeShapeData, PropertyShapeData} from '../shapes/SHACL.js';
 import type {RawSelectInput} from './IRDesugar.js';
 import {ShapeSet} from '../collections/ShapeSet.js';
@@ -19,7 +19,8 @@ import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {contextNameOf, FieldSet} from './FieldSet.js';
 import {PropertyPath} from './PropertyPath.js';
 import type {QueryBuilder, QueryBuilderJSON} from './QueryBuilder.js';
-import {AggregateExpression, ExpressionNode, type ValueExpression, ExistsCondition, isExpressionNode, isExistsCondition, tracedPropertyExpression, tracedAliasExpression} from '../expressions/ExpressionNode.js';
+import {assertCondition} from '../expressions/assertCondition.js';
+import {AggregateExpression, ExpressionNode, type ConditionInput, type ValueExpression, ExistsCondition, isExpressionNode, isExistsCondition, tracedPropertyExpression, tracedAliasExpression} from '../expressions/ExpressionNode.js';
 import {TO_EXPRESSION} from '../expressions/toExpression.js';
 import {PendingQueryContext} from './QueryContext.js';
 import type {
@@ -145,10 +146,13 @@ export type AccessorReturnValue =
   | JSPrimitive
   | NodeReferenceValue;
 
+/** What the callback of a condition answers: a condition, or the path of a boolean property. */
+export type ConditionResult = ExpressionNode | ExistsCondition | Exclude<ConditionInput, boolean | PendingQueryContext>;
+
 export type WhereClause<S extends Shape | AccessorReturnValue> =
   | ExpressionNode
   | ExistsCondition
-  | ((s: ToQueryBuilderObject<S>) => ExpressionNode | ExistsCondition);
+  | ((s: ToQueryBuilderObject<S>) => ConditionResult);
 
 /**
  * The inline `.where()` of a primitive (`p.hobby.where(h => h.equals('Jogging'))`): its callback
@@ -869,6 +873,16 @@ const convertQueryContext = (shape: QueryShape): ShapeReferenceValue => {
   } as ShapeReferenceValue;
 };
 
+/** The condition a callback answers; the path of a boolean property is one. */
+const conditionFrom = (result: unknown, otherwise: string): ExpressionNode | ExistsCondition => {
+  if (isExistsCondition(result)) return result;
+  const isPath = isLinkedInstance(result, QueryBuilderObject);
+  if (!isPath && !isExpressionNode(result)) throw new Error(otherwise);
+  const condition = isPath ? toExpressionNode(result as QueryBuilderObject) : (result as ExpressionNode);
+  assertCondition(condition.ir);
+  return condition;
+};
+
 export const processWhereClause = (
   validation: WhereClause<any>,
   shape?,
@@ -879,10 +893,8 @@ export const processWhereClause = (
     }
     const proxy = createProxiedPathBuilder(shape);
     return inScopeOf(proxy, (): WherePath => {
-      const result = validation(proxy);
-      if (isExpressionNode(result)) return {expressionNode: closeExpression(result)};
-      if (isExistsCondition(result)) return {existsCondition: closeCondition(result)};
-      throw new Error('WHERE callback must return ExpressionNode or ExistsCondition');
+      const condition = closeCondition(conditionFrom(validation(proxy), 'WHERE callback must return ExpressionNode or ExistsCondition'));
+      return isExistsCondition(condition) ? {existsCondition: condition} : {expressionNode: condition};
     });
   } else if (isExpressionNode(validation)) {
     return {expressionNode: validation};
@@ -1378,23 +1390,14 @@ export class QueryShapeSet<
     shape: ShapeClass | string,
   ): QShapeSet<InstanceType<ShapeClass>, Source, Property> | this {
     if (typeof shape === 'string') return sharing(this, shape);
-    //if the shape is not the same as the original value, then we need to create a new query shape
-    // `getLeastSpecificShape()` is `undefined` for an empty set; `?.` avoids a
-    // TypeError and `nodeShapeEquals(_, undefined)` is false, so we rebuild as needed.
-    if (!nodeShapeEquals(shape.shape, this.originalValue.getLeastSpecificShape()?.shape)) {
-      let newOriginal = new ShapeSet(
-        this.originalValue.map((existing) =>
-          createShapeTarget(shape as any, existing?.id),
-        ),
-      );
-      const cast = QueryShapeSet.create(newOriginal, this.property, this.subject as any);
-      // An inline filter before the cast (`p.friends.where(…).as(Employee)`) stays on the segment.
-      cast.wherePath = this.wherePath;
-      cast.sharedAs = this.sharedAs;
-      return cast;
-    }
-    // else return this
-    return this as any as QShapeSet<InstanceType<ShapeClass>, Source, Property>;
+    // A relation behind a set has no value of its own to start from.
+    const existing: {id?: string}[] = this.originalValue ? [...(this.originalValue as any)] : [undefined];
+    const newOriginal = new ShapeSet(existing.map((one) => createShapeTarget(shape as any, one?.id)));
+    const cast = QueryShapeSet.create(newOriginal, this.property, this.subject as any);
+    // An inline filter before the cast (`p.friends.where(…).as(Employee)`) stays on the segment.
+    cast.wherePath = this.wherePath;
+    cast.sharedAs = this.sharedAs;
+    return cast;
   }
 
   add(item) {
@@ -1566,11 +1569,9 @@ export class QueryShapeSet<
     if (validation instanceof Function) {
       const proxy = createProxiedPathBuilder(memberShapeClassOrBase(this)) as any;
       return inScopeOf(proxy, () => {
-        const result = validation(proxy);
         // A quantifier on the member's own path (`f.$type().equals(C)`, `f.friends.some(…)`) is an
         // EXISTS inside this one.
-        if (isExpressionNode(result) || isExistsCondition(result)) return closeCondition(result);
-        throw new Error('Validation callback must return an ExpressionNode or ExistsCondition');
+        return closeCondition(conditionFrom(validation(proxy), 'Validation callback must return an ExpressionNode or ExistsCondition'));
       });
     }
     if (isExpressionNode(validation) || isExistsCondition(validation)) {
@@ -1685,21 +1686,17 @@ export class QueryShape<
     shape: ShapeClass | string,
   ): QShape<InstanceType<ShapeClass>, Source, Property> | this {
     if (typeof shape === 'string') return sharing(this, shape);
-    //if the shape is not the same as the original value, then we need to create a new query shape
-    if (!nodeShapeEquals(shape.shape, this.originalValue.nodeShape)) {
-      const newOriginal = createShapeTarget(shape as any, this.originalValue.id);
-      // A cast query context is still that context.
-      const {__queryContextName, __queryContextId} = this.originalValue as any;
-      if (__queryContextName !== undefined) Object.assign(newOriginal, {__queryContextName, __queryContextId});
-      const cast = QueryShape.create(newOriginal, this.property, this.subject as any);
-      // An inline filter before the cast (`p.bestFriend.where(…).as(Employee)`) stays on the segment.
-      cast.wherePath = this.wherePath;
-      cast.sharedAs = this.sharedAs;
-      // A cast root starts the same paths as the root it was cast from.
-      if (!this.subject) (cast as {[SCOPE_ROOT]?: object})[SCOPE_ROOT] = rootOfPath(this);
-      return cast;
-    }
-    return this as any as QShape<InstanceType<ShapeClass>, Source, Property>;
+    const newOriginal = createShapeTarget(shape as any, this.originalValue.id);
+    // A cast query context is still that context.
+    const {__queryContextName, __queryContextId} = this.originalValue as any;
+    if (__queryContextName !== undefined) Object.assign(newOriginal, {__queryContextName, __queryContextId});
+    const cast = QueryShape.create(newOriginal, this.property, this.subject as any);
+    // An inline filter before the cast (`p.bestFriend.where(…).as(Employee)`) stays on the segment.
+    cast.wherePath = this.wherePath;
+    cast.sharedAs = this.sharedAs;
+    // A cast root starts the same paths as the root it was cast from.
+    if (!this.subject) (cast as {[SCOPE_ROOT]?: object})[SCOPE_ROOT] = rootOfPath(this);
+    return cast;
   }
 
   equals(otherValue: NodeReferenceValue | QShape<any> | PendingQueryContext): ExpressionNode {
