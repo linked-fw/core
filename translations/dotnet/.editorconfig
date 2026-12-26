@@ -40,5 +40,6 @@ dotnet_diagnostic.CA1852.severity = none
 dotnet_diagnostic.CA1822.severity = none
 # Written with strings where the contract has strings.
 dotnet_diagnostic.CA1847.severity = none
+dotnet_diagnostic.CA1860.severity = none
 dotnet_diagnostic.CA1862.severity = none
 dotnet_diagnostic.CA1865.severity = none
