@@ -22,6 +22,10 @@ const CONNECTION_CODE = /^(ECONN|ETIMEDOUT|ESOCKET|EPIPE|EHOST|ENET|ENOTFOUND|EA
  * - without one: a timeout, an abort, or a connection that failed.
  *
  * Any other error is a refusal.
+ *
+ * A transaction and the dispatch state it on the errors they pass on: a query that failed in a store
+ * transaction was rolled back, so its outcome is known, whatever broke the connection. The same holds
+ * for an error of the `fn` of `LinkedStorage.transaction`, unless it is that of a write outside it.
  */
 export function isOutcomeUnknown(err: unknown): boolean {
   const seen = new Set<unknown>();
@@ -37,6 +41,26 @@ export function isOutcomeUnknown(err: unknown): boolean {
     if (typeof code === 'string' && CONNECTION_CODE.test(code)) return true;
     // `fetch` rejects with a bare TypeError, in the words of each engine.
     if (name === 'TypeError' && /^(fetch failed|failed to fetch|load failed|networkerror|terminated)/i.test(String(message))) return true;
+  }
+  return false;
+}
+
+/**
+ * State on an error itself whether the outcome is unknown, for {@link isOutcomeUnknown}. A frozen
+ * error, or a value that is no object, stays as it is. @internal
+ */
+export function markOutcome(err: unknown, outcomeUnknown: boolean): void {
+  if (err && typeof err === 'object') {
+    Reflect.defineProperty(err, 'outcomeUnknown', {value: outcomeUnknown, writable: true, configurable: true});
+  }
+}
+
+/** Whether an error, or a `cause` below it, states its outcome. @internal */
+export function statesOutcome(err: unknown): boolean {
+  const seen = new Set<unknown>();
+  for (let e = err; e && typeof e === 'object' && !seen.has(e); e = (e as {cause?: unknown}).cause) {
+    seen.add(e);
+    if (typeof (e as {outcomeUnknown?: unknown}).outcomeUnknown === 'boolean') return true;
   }
   return false;
 }
