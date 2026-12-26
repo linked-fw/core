@@ -167,7 +167,7 @@ Road.create(length=Length("3 km"), parts=[Length("1 km")], code=TypedLiteral("A-
 Road.select(lambda r: r.length).where(lambda r: r.length.equals(Length("3 km")))
 assert_type(Road().length, Length | None)
 assert_type(Road().parts, Sequence[Length])
-Road.upsert(lambda r: {"code": r.code}).for_(EX("road"))
+Road.update(lambda r: {"code": r.code}).for_(EX("road"))
 
 # A query knows what it gives: the shape, or a row with the chosen names.
 people = Person.select(lambda p: [p.name, p.friends.name])

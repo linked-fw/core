@@ -53,6 +53,7 @@ Person.create(name="Moa").into("urn:graph:a")  # E: attr-defined
 Person.create(best_friend={"name": "Moa"})  # E: arg-type
 Person.update(name="Moa").into("urn:graph:a")  # E: attr-defined
 Person.update(friends=change(add=[node], other=[node]))  # E: call-arg
+Person.upsert(lambda p: {"age": p.age.plus(1)})  # E: call-arg
 Person.upsert(name="Moa").for_all()  # E: attr-defined
 Person.upsert(name="Moa").where(lambda p: p.age.gt(1))  # E: attr-defined
 Person.delete(node).into("urn:graph:a")  # E: attr-defined

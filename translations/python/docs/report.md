@@ -152,7 +152,7 @@ def write_ontologies() -> None:
 
 | Run | Tests |
 | --- | --- |
-| Contract 1.11.0 | 3166 passed |
+| Contract 1.11.0 | 3207 passed |
 
 | Cases of contract 1.11.0 | Count |
 | --- | --- |
@@ -229,6 +229,9 @@ def write_ontologies() -> None:
 
 ### Smaller decisions
 
+- **An override has a type that fits the one above it**: the same, one of a union, a shape for a node. `One[Any]` keeps the type of the shape above. An annotation that says something else is refused, as the rule of the parent would stay without a word.
+- **`upsert()` with a function is unknown to type checkers**, as in core. It has the JSON of the contract, and a data server refuses it.
+- **`!=` between literals of an unknown datatype** finds nobody in a SPARQL store. The JSON is core's; the README has the form that works.
 - **Turtle is read by `pyoxigraph`**, from version 0.4. It passes all Turtle cases; `rdflib` changes the order of triples, the spelling of numbers and the case of languages. Without the extra the sync stops before it sends anything, and says what to install.
 - **A trial in a store that goes wrong is a warning**, and the ontologies are written, as in core. `Dataset.data_root`, or `DATA_ROOT` of the environment, says where its two graphs are.
 - **`sync_ontologies(orphans="all")` with only the library's own ontologies registered is refused**, as it is for shapes. A name in `packages=` that has no ontologies is no error, as in core.
@@ -278,7 +281,7 @@ Core's builder refuses these. Its `fromJSON` reads the JSON of each and writes t
 - The server has to be upgraded before the programs that use it.
 - `.for_all([])` of a read is nobody, and sends nothing. It was everyone.
 - A named sub-select or filtered relation answers under its name, not under the label of the relation.
-- A subclass can no longer forbid a required property, require a forbidden one, or have a `max_count` below the `min_count` of a shape above it.
+- A subclass can no longer forbid a required property, require a forbidden one, or have a `max_count` below the `min_count` of a shape above it. It can no longer give a property another type either, such as `Many[str]` over `One[str]`; the annotation was ignored.
 - A computed value without a result keeps the old value in an update. It cleared it.
 - The state of a transaction is `"unknown"` too after a write without a clear answer in a store without transactions. A 501 is a refusal.
 

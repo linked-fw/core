@@ -194,7 +194,8 @@ class Colleague(Person, package="acme.office", target_class=staff("Colleague")):
 
 A property that is declared again keeps its counts, type and path, but not its `pattern`, lengths,
 ranges and `in_`: repeat those. What no node could meet is an error: to forbid what a shape above
-requires, to require what one forbids, or a `max_count` below the `min_count` of one.
+requires, to require what one forbids, or a `max_count` below the `min_count` of one. So is a type that
+does not fit the one above: `Many[str]` over `One[str]`, or `One[int]` over a text.
 
 `__linked_package__` in a module, or in the `__init__.py` of its package, says the package that the
 IRIs of the shapes have. Without it that is the top-level Python package. A script started by its
@@ -611,6 +612,9 @@ Member.upsert(name="Semmy").for_(semmy)
 
 An update is told once which nodes to write to: `for_()`, `for_all()` or `where()`.
 
+An `upsert` takes values only. A function in it can be written as JSON, but a data server refuses to run
+it, as core does: a node that is made has no values to compute from. Type checkers find it.
+
 A computed value that has no result, such as `p.age.plus(1)` of a member without an age, keeps the value
 that was there.
 
@@ -692,6 +696,16 @@ class Card(Shape, package="club", target_class=cards("Card")):
 
 Card.create(code=TypedLiteral("A-1", cards("Code")))
 Card.select(lambda c: c.code).where(lambda c: c.code.equals(TypedLiteral("A-1", cards("Code"))))
+```
+
+Ask for other values with care: `c.code.not_equals(...)`, `!=` and `not_one_of()` find nobody in a SPARQL
+store, since comparing two different literals of a datatype it does not know is an error there. The negation
+of `equals()` finds them, and also the cards without a code:
+
+```python
+Card.select(lambda c: c.code).where(
+    lambda c: c.code.is_defined() & ~c.code.equals(TypedLiteral("A-1", cards("Code")))
+)
 ```
 
 **An extension** gives a datatype a class of its own, and queries the functions of a store. The class of

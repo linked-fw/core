@@ -225,24 +225,20 @@ class ShapeMeta(type):
 
         return Update._with_values(cls, computed, values)
 
-    @overload
-    def upsert(  # type: ignore[misc]
-        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
-        values: Callable[[type[ShapeT]], Mapping[str, Any]],
-        /,
-    ) -> Upsert[ShapeT]: ...
-    @overload
     def upsert(
         cls: Callable[Params, ShapeT],
         /,
         *args: Params.args,
         **values: Params.kwargs,
-    ) -> Upsert[ShapeT]: ...
-    def upsert(cls: Any, /, *computed: Any, **values: Any) -> Any:
-        """Changes the node given with `.for_(...)`, or creates it. Takes what `update()` takes."""
+    ) -> Upsert[ShapeT]:
+        """Changes the node given with `.for_(...)`, or creates it.
+
+        A function, as `update()` takes, can be written, but core refuses to run it: a node that is
+        made has no values to compute from. So type checkers do not know it, as in core.
+        """
         from .mutations import Upsert
 
-        return Upsert._with_values(cls, computed, values)
+        return Upsert._with_values(cls, args, values)
 
     def delete(cls, nodes: Target | Iterable[Target]) -> Delete[Any]:
         """Deletes a node of this shape, or several; on `Shape`, nodes of any shape."""
@@ -633,7 +629,7 @@ def _read_properties(
         if name in annotations:
             declared = Declared.read(_evaluate(annotations[name], cls, name, anywhere))
         elif inherited is not None and declaration.options.disallowed:
-            declared = Declared(One, inherited.python_type)
+            declared = inherited.declared or Declared(One, inherited.python_type)
         if declared is None:
             raise ShapeError(
                 f"{cls.__name__}.{name} needs a type: One[...], Many[...] or Ordered[...]"

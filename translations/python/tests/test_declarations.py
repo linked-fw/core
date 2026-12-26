@@ -11,22 +11,28 @@ from typing import Any, Literal
 import pytest
 
 from fixtures import Terms
+from fixtures.field_notes import field
+from fixtures.span import Span
 from linked import (
     Many,
+    Node,
     One,
     Ordered,
     Package,
     Shape,
     ShapeError,
+    TypedLiteral,
     UnknownPropertyError,
     ValidationError,
     change,
     disallowed,
+    linked_property,
     literal_property,
     object_property,
     shape_by_iri,
     shapes,
 )
+from linked.metadata import PropertyInfo
 from linked.ontologies import xsd
 from linked.registry import package_of_module
 from linked.shape import TAKEN, ShapeMeta
@@ -364,3 +370,131 @@ def test_the_flags_of_a_pattern() -> None:
     for wrong in ("x", "ii"):
         with pytest.raises(ShapeError, match="flags of a pattern"):
             flags(wrong)
+
+
+# --- an override and the type of its annotation
+
+
+class Stock(Shape, target_class=ex.Stock):
+    code: One[str] = literal_property(path=ex.code)
+    typed: One[str] = literal_property(path=ex.typed, datatype=xsd.string)
+    amount: One[int] = literal_property(path=ex.amount)
+    weight: One[int | Decimal] = literal_property(path=ex.weight)
+    day: One[date] = literal_property(path=ex.day)
+    tags: Many[str] = literal_property(path=ex.tag)
+    first: Many[str] = literal_property(path=ex.first, max_count=1)
+    maker: One[Author] = object_property(path=ex.maker)
+    near: Many[Node] = object_property(path=ex.near)
+    about: One[Node | str] = linked_property(path=ex.about)
+    free: One[Any] = literal_property(path=ex.free)
+    long: One[Any] = literal_property(path=ex.long, datatype=xsd.integer)
+    span: One[Span] = literal_property(path=ex.span)
+    other: One[TypedLiteral] = literal_property(path=ex.other, datatype=field.span)
+
+
+def override(name: str, annotation: Any, **options: Any) -> PropertyInfo:
+    of = annotation.__args__[0]
+    is_node = isinstance(of, type) and issubclass(of, (Shape, Node))
+    declare = object_property if is_node else literal_property
+    if of == Node | str:
+        declare = linked_property
+    body = {
+        "__annotations__": {name: annotation},
+        "__module__": __name__,
+        name: declare(**options),
+    }
+    made = ShapeMeta("Copied", (Stock,), body, target_class=ex.Copied)
+    found = made.__shape__.find(name)
+    assert found is not None
+    return found
+
+
+@pytest.mark.parametrize(
+    ("name", "annotation", "problem"),
+    [
+        ("code", Many[str], "Many"),
+        ("amount", Many[int], "Many"),
+        ("maker", Many[Author], "Many"),
+        ("code", One[int], "int"),
+        ("code", One[bool], "bool"),
+        ("code", One[TypedLiteral], "TypedLiteral"),
+        ("code", One[Author], "Author"),
+        ("code", One[Node | str], "Node"),
+        ("typed", One[int], "int"),
+        ("amount", One[str], "str"),
+        ("amount", One[bool], "bool"),
+        ("amount", One[float], "float"),
+        ("amount", One[int | Decimal], "Decimal"),
+        ("weight", One[float], "float"),
+        ("day", One[datetime], "datetime"),
+        ("maker", One[str], "str"),
+        ("maker", One[Node], "Node"),
+        ("tags", One[int], "int"),
+        ("long", One[str], "str"),
+        ("long", One[Decimal], "Decimal"),
+        ("span", One[str], "str"),
+        ("span", One[TypedLiteral], "TypedLiteral"),
+        ("amount", One[Literal["a", "b"]], "str"),
+    ],
+)
+def test_an_override_of_another_type(name: str, annotation: Any, problem: str) -> None:
+    with pytest.raises(ShapeError, match=rf"Copied\.{name} overrides .*\b{problem}\b"):
+        override(name, annotation)
+
+
+def test_a_count_does_not_make_many_of_one() -> None:
+    with pytest.raises(ShapeError, match="is Many"):
+        override("code", Many[str], max_count=1)
+
+
+@pytest.mark.parametrize(
+    ("name", "annotation"),
+    [
+        ("code", One[str]),
+        ("code", One[Literal["a", "b"]]),
+        ("weight", One[int]),
+        ("tags", One[str]),
+        ("tags", Many[str]),
+        ("first", Many[str]),
+        ("maker", One[Author]),
+        ("near", Many[Author]),
+        ("near", One[Node]),
+        ("about", One[str]),
+        ("about", One[Author]),
+        ("free", One[int]),
+        ("long", One[int]),
+        ("other", One[Span]),
+    ],
+)
+def test_an_override_that_narrows_the_type(name: str, annotation: Any) -> None:
+    assert override(name, annotation).attribute == name
+
+
+def test_an_override_that_leaves_the_type_open() -> None:
+    assert override("amount", One[Any]).python_type is int
+    assert override("typed", One[Any]).python_type is str
+
+
+def test_a_type_is_kept_through_the_shapes_between() -> None:
+    class Between(Stock, target_class=ex.Between):
+        code: One[Any] = literal_property(required=True)
+        tags: One[str] = literal_property()  # type: ignore[assignment]
+
+    with pytest.raises(ShapeError, match=r"Wrong\.code overrides .* its type is str"):
+
+        class Wrong(Between, target_class=ex.Wrong):
+            code: One[int] = literal_property()
+
+    with pytest.raises(ShapeError, match=r"Widened\.tags overrides .* is One"):
+
+        class Widened(Between, target_class=ex.Widened):
+            tags: Many[str] = literal_property()  # type: ignore[assignment]
+
+
+def test_a_property_of_several_types_can_be_disallowed() -> None:
+    class Weightless(Stock, target_class=ex.Weightless):
+        weight = disallowed()
+
+    found = Weightless.__shape__.find("weight")
+    assert found is not None
+    assert found.max_count == 0

@@ -9,12 +9,15 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from functools import cached_property
-from typing import TypeAlias
+from typing import TYPE_CHECKING, TypeAlias
 
 from ._json import Json, date_text
 from .nodes import Node
 from .ontologies import rdf, shacl
 from .paths import Path, path_data
+
+if TYPE_CHECKING:
+    from .properties import Declared
 
 ROOT_SHAPE = "https://linked.cm/shape/core/Shape"
 LIST_SHAPE = "https://linked.cm/shape/core/List"
@@ -79,6 +82,8 @@ class PropertyInfo:
     #: The attribute of the class, and the Python type of one value. Not part of the metadata.
     attribute: str = field(default="", compare=False)
     python_type: type = field(default=object, compare=False)
+    #: What the annotation says, for shapes that declare it again; not there in data.
+    declared: Declared | None = field(default=None, compare=False, repr=False)
 
     @property
     def pattern_source(self) -> str | None:

@@ -423,6 +423,11 @@ class Declared:
         return tuple(member for member in members if member is not NoneType)
 
     @property
+    def is_open(self) -> bool:
+        """Whether the annotation says nothing of the type."""
+        return any(member in (Any, object) for member in self.value_types)
+
+    @property
     def value_type(self) -> type:
         of = self.value_types[0] if len(self.value_types) == 1 else None
         return of if isinstance(of, type) else object
@@ -476,6 +481,11 @@ def property_info(
     """The metadata of one declaration on the shape `owner`, which may narrow an inherited one."""
     label, options = property_.label, property_.options
     _check_label(owner, label)
+    if inherited is not None:
+        _refuse(owner, label, _other_type(declared, inherited))
+        if inherited.declared and declared.is_open:
+            # It leaves the type open, which is that of the shape above then.
+            declared = replace(inherited.declared, count=declared.count, choices=())
     if options.disallowed:
         if inherited is None:
             raise ShapeError(f"{owner.name}.{label} is disallowed but no parent shape has it")
@@ -484,7 +494,7 @@ def property_info(
         info = replace(
             inherited, id=f"{owner.id}.{label}", max_count=0, attribute=property_.attribute, **needs
         )
-        _refuse(owner, info, _conflict(owner, info))
+        _refuse(owner, label, _conflict(owner, info))
         return info
     unknown = [member for member in declared.value_types if not _is_value_type(member)]
     if unknown:
@@ -552,6 +562,7 @@ def property_info(
         label=label,
         path=path,
         attribute=property_.attribute,
+        declared=declared,
         python_type=_python_type(declared, given.get("datatype")),
         **{**given, **kind},
     )
@@ -604,15 +615,13 @@ def _narrowed(
     if info.is_list and info.list_member_kind is None:
         taken["list_member_kind"] = inherited.list_member_kind
     override = replace(info, **taken)
-    _refuse(owner, override, _widening(override, inherited) or _conflict(owner, override))
+    _refuse(owner, info.label, _widening(override, inherited) or _conflict(owner, override))
     return override
 
 
-def _refuse(owner: ShapeInfo, override: PropertyInfo, problem: str | None) -> None:
+def _refuse(owner: ShapeInfo, label: str, problem: str | None) -> None:
     if problem:
-        raise ShapeError(
-            f"{owner.name}.{override.label} overrides an inherited property: {problem}"
-        )
+        raise ShapeError(f"{owner.name}.{label} overrides an inherited property: {problem}")
 
 
 def problem_in_data(owner: ShapeInfo, prop: PropertyInfo, inherited: PropertyInfo) -> str | None:
@@ -662,6 +671,48 @@ _ATOMIC_KINDS: dict[Node | None, frozenset[Node | None]] = {
     **{single: frozenset({single}) for single in (shacl.BlankNode, shacl.IRI, shacl.Literal)},
     **{mixed: parts for parts, mixed in _MIXED_KINDS.items()},
 }
+
+
+def _other_type(declared: Declared, inherited: PropertyInfo) -> str | None:
+    """What the annotation of an override allows that the one above it does not."""
+    base = inherited.declared
+    if base is None or declared.is_open:
+        return _more_values(declared, base)
+    for of in declared.value_types:
+        if not any(_is_within(of, one) for one in base.value_types):
+            types = " | ".join(map(_name_of, base.value_types))
+            return f"its type is {types}, and {_name_of(of)} is another one"
+        # An open type can have a datatype beside it.
+        datatype = _datatype_of(of) if isinstance(of, type) else None
+        if (
+            base.is_open
+            and inherited.datatype in _DATATYPES.values()
+            and datatype != inherited.datatype
+        ):
+            return f"its datatype is {inherited.datatype}, and {_name_of(of)} is another type"
+    return _more_values(declared, base)
+
+
+def _more_values(declared: Declared, base: Declared | None) -> str | None:
+    if base and base.count is One and declared.count is Many:
+        return "it is One, and cannot become one that is Many"
+    return None
+
+
+def _is_within(of: Any, base: Any) -> bool:
+    from .shape import Shape
+
+    if base in (Any, object, of):
+        return True
+    if not (isinstance(of, type) and isinstance(base, type)):
+        return False
+    if issubclass(of, Shape):  # which shape it is, `_widening` compares
+        return issubclass(base, (Shape, Node))
+    return issubclass(base, TypedLiteral) and issubclass(of, base)
+
+
+def _name_of(value_type: Any) -> str:
+    return getattr(value_type, "__name__", str(value_type))
 
 
 def _widening(override: PropertyInfo, base: PropertyInfo) -> str | None:

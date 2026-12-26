@@ -1,6 +1,6 @@
 """Literals of any datatype, query extensions, and paths that end at the same node."""
 
-from typing import Any
+from typing import Any, cast
 
 from fixtures import entity
 from fixtures.field_notes import Article, Booking, Topic, field
@@ -82,7 +82,9 @@ cases(
         "create": lambda: Booking.create(name="Hall", during=ONE_TO_FIVE, breaks=[Span("2..3")]),
         "update": lambda: Booking.update(lambda b: {"during": b.during.widen(1)}).for_(entity.b1),
         "update-where": lambda: Booking.update(name="Hall").where(lambda b: b.during.measure() > 3),
-        "upsert": lambda: Booking.upsert(lambda b: {"during": b.during.widen(1)}).for_(entity.b1),
+        "upsert": lambda: (
+            cast("Any", Booking).upsert(lambda b: {"during": b.during.widen(1)}).for_(entity.b1)
+        ),
         "transaction": lambda: Booking.delete_where(
             lambda b: b.during.measure() > 3
         ).in_transaction("tx-1"),
