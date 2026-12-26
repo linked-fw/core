@@ -148,7 +148,7 @@ internal static partial class InferenceTrial
     {
         var node = change == "@add" ? $$"""{"@id":"{{Sd.NamedGraph}}"}""" : $"\"{Sd.NamedGraph}\"";
         return dataset.UpdateQueryAsync(
-            $$$"""{"v":"1.10","op":"update","shape":"https://linked.cm/shape/core/ClassAxioms","mode":"for","data":{"subClassOf":{"{{{change}}}":[{{{node}}}]}},"targetId":"{{{NameOf(token)}}}/Default"}""",
+            $$$"""{"v":"{{{Wire.Version}}}","op":"update","shape":"https://linked.cm/shape/core/ClassAxioms","mode":"for","data":{"subClassOf":{"{{{change}}}":[{{{node}}}]}},"targetId":"{{{NameOf(token)}}}/Default"}""",
             cancellationToken);
     }
 

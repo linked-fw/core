@@ -11,7 +11,7 @@ namespace Linked.Tests;
 /// <summary>What C# developers expect of a query library, where the contract has no say.</summary>
 public class QueryTests
 {
-    private const string Head = """{"v":"1.10","shape":"https://linked.cm/shape/core/Person",""";
+    private const string Head = """{"v":"1.11","shape":"https://linked.cm/shape/core/Person",""";
 
     [Theory]
     [InlineData("Europe/Amsterdam", false)]
@@ -177,7 +177,7 @@ public class QueryTests
     [Fact]
     public void Text_made_of_members_is_computed_by_the_store()
     {
-        const string Head = """{"v":"1.10","shape":"https://linked.cm/shape/core/Person","fields":[{"value":""";
+        const string Head = """{"v":"1.11","shape":"https://linked.cm/shape/core/Person","fields":[{"value":""";
         const string Tail = ",\"customKey\":\"x\"}]}";
         Assert.Equal(Head + """["CONCAT",{"@path":"name"}," (",{"@path":"hobby"},")"]""" + Tail, Person.Select(p => new { X = $"{p.Name} ({p.Hobby})" }).ToJson());
         Assert.Equal(Head + """["CONCAT","born ",["STR",{"@path":"birthDate"}]]""" + Tail, Person.Select(p => new { X = $"born {p.BirthDate}" }).ToJson());
@@ -428,7 +428,7 @@ public class QueryTests
     [Fact]
     public void A_property_for_nodes_and_literals_is_compared_with_either()
     {
-        const string Head = """{"v":"1.10","shape":"https://linked.cm/shape/field-notes/Article","where":""";
+        const string Head = """{"v":"1.11","shape":"https://linked.cm/shape/field-notes/Article","where":""";
         Assert.Equal(Head + """{"sources":"Archive"}}""", Article.Select().Where(a => a.Sources.Contains("Archive")).ToJson());
         Assert.Equal(
             Head + """{"sources.as(Shape).some":{"":{"@id":"https://example.org/field/Archive"}}}}""",

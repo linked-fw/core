@@ -224,6 +224,23 @@ public class Route : Shape
     public IReadOnlyList<string> Aliases { get; set; } = [];
 }
 
+/// <summary>Has datatypes that the library does not know.</summary>
+[Shape(Ns.Field + "Booking", Package = Packages.FieldNotes)]
+public class Booking : Shape
+{
+    [Property(Ns.Field + "name")]
+    public string? Name { get; set; }
+
+    [Property(Ns.Field + "during", Datatype = Ns.Field + "span")]
+    public string? During { get; set; }
+
+    [Property(Ns.Field + "break", Datatype = Ns.Field + "span")]
+    public IReadOnlyList<string> Breaks { get; set; } = [];
+
+    [Property(Ns.Field + "bookingCode", Datatype = Ns.Field + "code")]
+    public string? Code { get; set; }
+}
+
 [Shape(Package = Packages.Inventory)]
 public class Part : Shape
 {

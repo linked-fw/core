@@ -154,8 +154,8 @@ public class RoutingTests
             Assert.Equal(exchanges.Select(e => (e.GetProperty("store").GetString()!, e.GetProperty("method").GetString()!, Sent(e))), _sent);
             Assert.True((step.TryGetProperty("warnings", out var warnings) ? warnings.GetArrayLength() : 0) == _warnings.Texts.Count, string.Join('\n', _warnings.Texts));
 
-            // Core says "rolled back" also when a store without transactions keeps a write; a library says that it failed.
-            if ((Text("library") ?? Text("state")) is { } state)
+            Assert.Equal(step.TryGetProperty("outcomeUnknown", out var unknown) && unknown.GetBoolean(), error is DatasetException { MayHaveRun: true });
+            if (Text("state") is { } state)
             {
                 Assert.Equal(state, transaction!.State.ToString(), ignoreCase: true);
             }

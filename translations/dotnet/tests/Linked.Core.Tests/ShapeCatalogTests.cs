@@ -77,11 +77,11 @@ public class ShapeCatalogTests
     {
         var task = Main.Open(Task_);
         Assert.Equal(
-            """{"v":"1.10","shape":"https://example.org/shape/Task","fields":["title",{"owner":["name"]}],"where":{"state":"open"}}""",
+            """{"v":"1.11","shape":"https://example.org/shape/Task","fields":["title",{"owner":["name"]}],"where":{"state":"open"}}""",
             task.Select(t => new object?[] { t.Get<string>("title"), t.Get<Shape>("owner").Select(o => o.Get<string>("name")) })
                 .Where(t => t.Get<string>("state") == "open").ToJson());
         Assert.Equal(["title", "owner.name"], FieldSet.For(task.Metadata, "title", "owner.name").Paths);
-        Assert.Equal("""{"v":"1.10","shape":"https://example.org/shape/Task","fields":["lost"]}""", task.Select(["lost"]).ToJson());
+        Assert.Equal("""{"v":"1.11","shape":"https://example.org/shape/Task","fields":["lost"]}""", task.Select(["lost"]).ToJson());
         Assert.Contains("shape/Lost", Assert.Throws<QueryException>(() => task.Select(t => t.Get<Shape>("lost").Get<string>("name"))).Message, StringComparison.Ordinal);
         Assert.Contains("no class", Assert.Throws<QueryException>(() => task.Select(t => ((Person)t.Get<Shape>("owner")).Name)).Message, StringComparison.Ordinal);
     }
@@ -91,7 +91,7 @@ public class ShapeCatalogTests
     {
         var task = Main.Open(Task_);
         Assert.Equal(
-            """{"v":"1.10","op":"create","shape":"https://example.org/shape/Task","data":{"title":"abc","owner":{"name":"Moa"}}}""",
+            """{"v":"1.11","op":"create","shape":"https://example.org/shape/Task","data":{"title":"abc","owner":{"name":"Moa"}}}""",
             task.Create(new NodeData { { "title", "abc" }, { "owner", new NodeData { { "name", "Moa" } } } }).ToJson());
         foreach (var wrong in new NodeData[]
         {

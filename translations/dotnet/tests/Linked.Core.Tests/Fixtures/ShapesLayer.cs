@@ -194,6 +194,21 @@ public class Reopened : Sealed
     public new IReadOnlyList<string> Stated { get; set; } = [];
 }
 
+[Shape(Ns.Field + "Dormant", Package = Packages.FieldNotes)]
+public class Dormant : Shape
+{
+    [Property(Ns.Field + "idle", MinCount = 1, HasValue = "x", EqualTo = Ns.Field + "note", MaxLength = 9, Deactivated = true)]
+    public IReadOnlyList<string> Idle { get; set; } = [];
+}
+
+/// <summary>A required property that is not in use can be disallowed.</summary>
+[Shape(Ns.Field + "Awake", Package = Packages.FieldNotes)]
+public class Awake : Dormant
+{
+    [Disallowed]
+    public new IReadOnlyList<string> Idle { get; set; } = [];
+}
+
 [Shape(Ns.Field + "Blank", Package = Packages.FieldNotes, Description = "")]
 public class Blank : Shape
 {

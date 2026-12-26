@@ -102,6 +102,7 @@ internal static class ShapesLayerCases
         ["Patterns"] = _ => Turtle<Patterns>(),
         ["Translated"] = _ => Turtle<Translated>(),
         ["Sealed"] = _ => Turtle<Sealed>(),
+        ["Awake"] = _ => Turtle<Awake>(),
         ["Resealed"] = _ => Turtle<Resealed>(),
         ["Reopened"] = _ => Turtle<Reopened>(),
     };
@@ -198,6 +199,7 @@ internal static class ShapesLayerCases
         ["Patterns"] = _ => Shapes.Get<Patterns>(),
         ["Translated"] = _ => Shapes.Get<Translated>(),
         ["Sealed"] = _ => Shapes.Get<Sealed>(),
+        ["Awake"] = _ => Shapes.Get<Awake>(),
         ["Resealed"] = _ => Shapes.Get<Resealed>(),
         ["Reopened"] = _ => Shapes.Get<Reopened>(),
         ["core-Shape"] = _ => Shapes.Get<Shape>(),

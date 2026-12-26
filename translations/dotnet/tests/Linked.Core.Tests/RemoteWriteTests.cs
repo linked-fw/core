@@ -395,7 +395,7 @@ public sealed class RemoteWriteTests : IDisposable
         Assert.Equal(0, (await dataset.ReadQueryAsync(Person.Select().For(user).Count().ToJson())).GetInt32());
         Assert.False((await dataset.ReadQueryAsync(Person.Exists(user).ToJson())).GetBoolean());
         Assert.Null(await friends.One().ExecAsync(dataset));
-        Assert.Equal(JsonValueKind.Null, (await dataset.ReadQueryAsync("""{"v":"1.10","shape":"urn:s","subjects":["urn:a",null]}""")).ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await dataset.ReadQueryAsync("""{"v":"1.11","shape":"urn:s","subjects":["urn:a",null]}""")).ValueKind);
         foreach (var query in new LinkedQuery[]
         {
             friends.Count(), friends.Exists(), Person.Select().ForAll(user).Count(),
@@ -406,7 +406,7 @@ public sealed class RemoteWriteTests : IDisposable
             Assert.Equal("nobody", (await Assert.ThrowsAsync<UnresolvedContextException>(() => query.ExecAsync(dataset))).Name);
         }
 
-        await Assert.ThrowsAsync<UnresolvedContextException>(() => dataset.UpdateQueryAsync("""{"v":"1.10","op":"update","shape":"urn:s","data":{"friends":{"@remove":[null]}}}"""));
+        await Assert.ThrowsAsync<UnresolvedContextException>(() => dataset.UpdateQueryAsync("""{"v":"1.11","op":"update","shape":"urn:s","data":{"friends":{"@remove":[null]}}}"""));
         using (QueryContext.Set("nobody", "urn:u"))
         {
             Assert.True(QueryContext.HasValue("nobody"));

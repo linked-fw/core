@@ -4,5 +4,5 @@ namespace Linked;
 public static class Wire
 {
     /// <summary>The value of <c>v</c> in every envelope. It follows <c>wireVersion</c> of the contract in <c>contract.lock.json</c>.</summary>
-    public const string Version = "1.10";
+    public const string Version = "1.11";
 }

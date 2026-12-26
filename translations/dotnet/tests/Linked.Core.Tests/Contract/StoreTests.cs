@@ -37,19 +37,13 @@ public partial class StoreTests
                 ? QueryContext.Set("user", node.GetString()!) : null;
             var error = await Record.ExceptionAsync(async () => answer = await CallAsync(dataset, step));
 
-            // Where core is silent or says less, the contract has a rule for libraries.
-            var rule = step.TryGetProperty("library", out var library) ? library.GetString() : null;
-            Assert.Equal(rule == "unknown", error is DatasetException { MayHaveRun: true });
+            Assert.Equal(step.TryGetProperty("outcomeUnknown", out var unknown) && unknown.GetBoolean(), error is DatasetException { MayHaveRun: true });
             Assert.False(error?.InnerException is DatasetException { MayHaveRun: true });
 
             if (step.TryGetProperty("error", out var wrong))
             {
                 Assert.NotNull(error);
                 Same(wrong, error, server.Url, closed);
-            }
-            else if (rule is "unknown" or "error")
-            {
-                Assert.IsType<RemoteDatasetException>(error);
             }
             else
             {

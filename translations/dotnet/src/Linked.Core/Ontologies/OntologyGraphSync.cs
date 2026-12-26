@@ -222,7 +222,8 @@ public static class OntologyGraphSync
     /// <summary>Whether a sync of the TypeScript core has put ontologies in the default graph. It keeps their hash there.</summary>
     private static async Task<bool> HasDefaultGraphAsync(IDataset dataset, CancellationToken cancellationToken)
     {
-        var answer = await dataset.ReadQueryAsync("""{"v":"1.10","shape":"https://linked.cm/shape/core/OntologySync","fields":["ontologyHash"]}""", cancellationToken)
+        var answer = await dataset.ReadQueryAsync(
+            $$"""{"v":"{{Wire.Version}}","shape":"https://linked.cm/shape/core/OntologySync","fields":["ontologyHash"]}""", cancellationToken)
             .ConfigureAwait(false);
         return answer.ValueKind == JsonValueKind.Array && answer.EnumerateArray().Any(row =>
             row.ValueKind == JsonValueKind.Object && row.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && id.ValueEquals(InDefaultGraph));
