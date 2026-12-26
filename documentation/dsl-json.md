@@ -70,7 +70,8 @@ Two families, distinguished structurally:
   those features and reads envelopes through `fromJSON` has no `"select"` op and refuses the
   envelope instead of answering without them (one that calls `SelectBuilder.fromJSON` directly
   bypasses the `op` and would not notice); a current reader refuses a `requires` entry it does
-  not know.
+  not know. A count, an ask, an update, an upsert and a delete carry `requires` only for the query extensions
+  they call (`"requires": ["geo"]`).
 
 `limit`/`offset` page over the root subjects, not over result rows: a page is `limit`
 subjects after the first `offset`, each with all its values. On a grouped select they count
@@ -109,10 +110,10 @@ treating it as a select). Only `v` and `shape` are always present; everything el
   "limit": 10, "offset": 0,
   "sortBy": [ { "name": "ASC" } ],                  // array — element order is sort precedence
   "subject": "https://ex.org/p1",                   // .for(id) — id, {@ctx}, or omitted
-  "subjects": ["https://ex.org/p1"],                // .forAll([...])
+  "subjects": ["https://ex.org/p1"],                // .forAll([...]); .forAll([]) is [] with "nullSubject": nobody
   "one": true,                                      // .one()
   "minus": [ { "shape": "Employee" } ],             // .minus(...)
-  "nullSubject": true                               // .for(null) — resolves to no results
+  "nullSubject": true                               // .for(null), .forAll([]) — resolves to no results
 }
 ```
 

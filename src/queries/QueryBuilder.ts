@@ -28,6 +28,7 @@ import {
 } from './GroupedSelectBuilder.js';
 import type {IRExpression} from './IntermediateRepresentation.js';
 import {ExistsCondition, type ExpressionNode} from '../expressions/ExpressionNode.js';
+import {answerForNobody} from './readQuery.js';
 import {getQueryDispatch, assertQuerySupported, resolveRead} from './queryDispatch.js';
 import {AskBuilder} from './AskBuilder.js';
 import {CountBuilder} from './CountBuilder.js';
@@ -374,9 +375,9 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     return this.clone({subject, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: undefined}) as any;
   }
 
-  /** Whether the query is `.for(null)` (`answerForNobody`). */
-  _readsNobody(): boolean {
-    return !!this._nullSubject;
+  /** Whether the query is `.for(null)`, or `.forAll([])`, which answers a list (`answerForNobody`). */
+  _readsNobody(): boolean | 'several' {
+    return this._nullSubject ? (this._singleResult ? true : 'several') : false;
   }
 
   /**
@@ -387,13 +388,13 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     return !!(this._pendingContextName && !this._subject?.id);
   }
 
-  /** Target multiple entities by ID, or all if no ids given. */
+  /** Target several entities by ID, or all when no list is given. An empty list is nobody: the answer is `[]`. */
   forAll(ids?: (string | NodeReferenceValue)[]): SelectBuilder<S, R, Result> {
     if (!ids) {
       return this.clone({subject: undefined, subjects: undefined, singleResult: false, _nullSubject: false, _pendingContextName: undefined});
     }
     const subjects = ids.map((id) => typeof id === 'string' ? {id: resolveUriOrThrow(id)} : targetRef(id));
-    return this.clone({subject: undefined, subjects, singleResult: false, _nullSubject: false, _pendingContextName: undefined});
+    return this.clone({subject: undefined, subjects, singleResult: false, _nullSubject: subjects.length === 0, _pendingContextName: undefined});
   }
 
   /**
@@ -417,7 +418,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (catalog !== getActiveShapeCatalog()) {
       return withShapeCatalog(catalog, () => this.groupBy(...keys));
     }
-    if (this._singleResult || this._subject || this._nullSubject || this._pendingContextName) {
+    if (this._singleResult || this._subject || this._pendingContextName) {
       throw new Error('groupBy groups many rows: it cannot follow .for(id) or .one().');
     }
     if (this._sortByFn || this._sortBy) {
@@ -879,7 +880,8 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     } else if (this._subject && typeof this._subject === 'object' && 'id' in this._subject) {
       json.subject = (this._subject as NodeReferenceValue).id;
     }
-    if (this._subjects && this._subjects.length > 0) {
+    // An empty list goes with `nullSubject`, so that a reader that skips the list reads nobody too.
+    if (this._subjects) {
       json.subjects = this._subjects.map(resolvedId);
     }
     if (this._singleResult) {
@@ -936,7 +938,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (json.groupBy === undefined) return select;
     // What `groupBy` refuses on a builder, refused on an envelope too, rather than dropped.
     for (const key of ['sortBy', 'subject', 'one', 'nullSubject'] as const) {
-      if (json[key] !== undefined) {
+      if (json[key] !== undefined && !(key === 'nullSubject' && json.subjects?.length === 0)) {
         throw new Error(`DSL-JSON: a grouped select cannot carry "${key}" (groupBy refuses it: sort groups with "groupOrderBy").`);
       }
     }
@@ -974,10 +976,10 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
         : json.subject;
       builder = builder.for(subject) as SelectBuilder<S>;
     }
-    if (json.subjects && json.subjects.length > 0) {
+    if (json.subjects) {
       builder = builder.forAll(json.subjects) as SelectBuilder<S>;
     }
-    if (json.nullSubject && !json.subject) {
+    if (json.nullSubject && !json.subject && !json.subjects) {
       // As `.for(null)` built it: one result, no subject, no limit.
       builder = builder.for(null) as SelectBuilder<S>;
     } else if (json.one && !json.subject) {
@@ -1135,7 +1137,9 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     swallowUnresolvedContext: boolean,
   ): Promise<unknown> {
     // A context that is not set yet is "nobody" for the app that runs the query only; a store refuses it.
-    if (this._readsNobody() || this.hasPendingContext()) return null;
+    const nobody = answerForNobody(this);
+    if (nobody) return nobody.answer;
+    if (this.hasPendingContext()) return null;
     // Dispatch the live (closed) query; the dataset decides whether to lower it.
     // `async` ensures a missing global dispatch surfaces as a rejected promise, not a sync throw.
     const dispatch = target ?? getQueryDispatch();

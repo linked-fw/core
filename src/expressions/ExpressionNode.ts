@@ -3,6 +3,8 @@ import type {
   IRExpression,
 } from '../queries/IntermediateRepresentation.js';
 import {PendingQueryContext} from '../queries/QueryContext.js';
+import {assertCondition} from './assertCondition.js';
+import type {BaseExpressionMethods} from './ExpressionMethods.js';
 import {TO_EXPRESSION} from './toExpression.js';
 import {isTypedLiteral, type TypedLiteral} from '../extensions/TypedLiteral.js';
 import {assertExtensionCall, extensionAggregate} from '../extensions/queryExtensions.js';
@@ -25,6 +27,13 @@ export type TracedPath = {[TO_EXPRESSION](): ExpressionNode};
 function isTracedPath(input: unknown): input is TracedPath {
   return !!input && typeof input === 'object' && typeof (input as Partial<TracedPath>)[TO_EXPRESSION] === 'function';
 }
+
+/** What a part of `and` and `or` may be: of the paths, those of a literal property, not a relation. */
+export type ConditionInput =
+  | ExpressionNode
+  | boolean
+  | PendingQueryContext
+  | (TracedPath & Pick<BaseExpressionMethods, 'defaultTo'>);
 
 /** The expression of an argument that is one (an expression, or a path of the query), or undefined. */
 function expressionOf(input: unknown): ExpressionNode | undefined {
@@ -76,6 +85,21 @@ export function toIRExpression(input: ExpressionInput): IRExpression {
   throw new Error(`Invalid expression input: ${input}`);
 }
 
+/** An argument as an expression of its own, with the paths it reads. */
+export function toExpression(input: ExpressionInput): ExpressionNode {
+  return expressionOf(input) ?? new ExpressionNode(toIRExpression(input));
+}
+
+/**
+ * The property references of all arguments, for an expression built from them: without these a path
+ * among them (`p.name`) stays tied to no node.
+ */
+export function mergedRefs(inputs: readonly ExpressionInput[]): PropertyRefMap {
+  const merged = new Map<string, readonly string[]>();
+  for (const input of inputs) for (const [k, v] of expressionOf(input)?._refs ?? []) merged.set(k, v);
+  return merged;
+}
+
 function binary(
   op: IRBinaryOperator,
   left: IRExpression,
@@ -101,12 +125,7 @@ export class ExpressionNode {
 
   /** Create a derived node that merges refs from this and other inputs. */
   private _derive(ir: IRExpression, ...others: ExpressionInput[]): ExpressionNode {
-    const merged = new Map(this._refs);
-    for (const other of others) {
-      const expression = expressionOf(other);
-      if (expression) for (const [k, v] of expression._refs) merged.set(k, v);
-    }
-    return new ExpressionNode(ir, merged);
+    return new ExpressionNode(ir, new Map([...this._refs, ...mergedRefs(others)]));
   }
 
   /** Create a derived node with no additional inputs. */
@@ -334,23 +353,23 @@ export class ExpressionNode {
   // Logical
   // ---------------------------------------------------------------------------
 
-  and(expr: ExpressionInput): ExpressionNode {
-    return this._derive({
-      kind: 'logical_expr',
-      operator: 'and',
-      expressions: [this.ir, toIRExpression(expr)],
-    }, expr);
+  and(expr: ConditionInput): ExpressionNode {
+    return this._logical('and', expr);
   }
 
-  or(expr: ExpressionInput): ExpressionNode {
-    return this._derive({
-      kind: 'logical_expr',
-      operator: 'or',
-      expressions: [this.ir, toIRExpression(expr)],
-    }, expr);
+  or(expr: ConditionInput): ExpressionNode {
+    return this._logical('or', expr);
   }
 
+  private _logical(operator: 'and' | 'or', expr: ConditionInput): ExpressionNode {
+    const expressions = [this.ir, toIRExpression(expr)];
+    expressions.forEach((e) => assertCondition(e));
+    return this._derive({kind: 'logical_expr', operator, expressions}, expr);
+  }
+
+  /** A missing value is not true, so `.not()` of a boolean property holds for it. */
   not(): ExpressionNode {
+    assertCondition(this.ir);
     return this._wrap({kind: 'not_expr', expression: this.ir});
   }
 
@@ -453,8 +472,7 @@ export function extensionCall<E extends ExpressionNode>(
   ...args: ExpressionInput[]
 ): E {
   assertExtensionCall(name);
-  const refs = new Map<string, readonly string[]>();
-  for (const arg of args) for (const [k, v] of expressionOf(arg)?._refs ?? []) refs.set(k, v);
+  const refs = mergedRefs(args);
   const irArgs = args.map(toIRExpression);
   return new Expression(
     extensionAggregate(name)
@@ -677,18 +695,17 @@ export class ExistsCondition {
     );
   }
 
-  and(other: ExpressionInput | ExistsCondition): ExistsCondition {
+  and(other: ConditionInput | ExistsCondition): ExistsCondition {
     return this.chained('and', other);
   }
 
-  or(other: ExpressionInput | ExistsCondition): ExistsCondition {
+  or(other: ConditionInput | ExistsCondition): ExistsCondition {
     return this.chained('or', other);
   }
 
-  private chained(op: 'and' | 'or', other: ExpressionInput | ExistsCondition): ExistsCondition {
-    const condition = isLinkedInstance(other, ExistsCondition) || isLinkedInstance(other, ExpressionNode)
-      ? other
-      : new ExpressionNode(toIRExpression(other));
+  private chained(op: 'and' | 'or', other: ConditionInput | ExistsCondition): ExistsCondition {
+    const condition = isLinkedInstance(other, ExistsCondition) ? other : toExpression(other);
+    if (!isLinkedInstance(condition, ExistsCondition)) assertCondition(condition.ir);
     return new ExistsCondition(this.pathSegmentIds, this.predicate, this.negated, [...this._chain, {op, condition}], this.memberShapeId);
   }
 
