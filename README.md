@@ -1101,6 +1101,70 @@ const every = await Person.select().where((p) =>
 );
 ```
 
+#### Comparing with the row around a filter
+
+A filter, a nested select or a quantifier may use the parameters of the callbacks around it:
+
+```typescript
+// Friends who share a hobby with the person whose friends they are
+const alike = await Person.select((p) => ({
+  name: p.name,
+  alike: p.knows.where((f) => f.hobby.equals(p.hobby)).select((f) => [f.name]),
+}));
+```
+
+#### Comparing two shapes that no property links (`match`)
+
+`Shape.match(condition)` is, inside another query, the set of that shape's nodes that fit the row.
+It is used like a relation: select from it, count it, or test it with `.some()`, `.every()` and
+`.none()`.
+
+```typescript
+// Every event with the people born on its day; an event without any has an empty array
+const days = await Event.select((e) => ({
+  title: e.title,
+  born: Person.match((p) => p.birthDate.equals(e.date)).select((p) => [p.name]),
+  count: Person.match((p) => p.birthDate.equals(e.date)).size(),
+}));
+
+// People born on the day of some event
+const people = await Person.select((p) => p.name).where((p) =>
+  Event.match((e) => e.date.equals(p.birthDate)).some(),
+);
+```
+
+A store compares every pair of the two, unless it has an index for the condition, so narrow both
+sides where you can.
+
+#### Paths that end at the same node (`.as('name')`)
+
+Selected paths with the same name end at the same node. In SPARQL they share a variable, a join a
+store answers from its indexes, where a condition with `.equals()` compares every combination.
+
+```typescript
+// People who have their best friend's hobby, with that hobby
+const same = await Person.select((p) => [p.name, p.bestFriend.hobby.as('hobby'), p.hobby.as('hobby')]);
+
+// The same: `.matches()` reads better on the path that follows
+await Person.select((p) => {
+  const hobby = p.bestFriend.hobby.as('hobby');
+  return [p.name, hobby, p.hobby.matches(hobby)];
+});
+
+// By path, in a field list; names are kept when field sets are merged
+await Person.select(['name', {path: 'bestFriend.hobby', as: 'hobby'}, {path: 'hobby', as: 'hobby'}]);
+```
+
+- Both paths become required: a person without the shared node is left out. A name only one path
+  has shares nothing; the query runs, and warns.
+- Names belong to the whole select, its nested selects included. Core does not check that the two
+  paths can meet: if they never do, the result is empty.
+- Only the end of a path has a name. To read a named relation's fields, select from it:
+  `p.knows.as('friend').select((f) => [f.name])`.
+- `.matches('text')` on a string property is still the pattern test, so there use `.as()`, or
+  give `.matches()` the path.
+- A path through a filtered or paginated relation cannot be named; compare in its `.where()`.
+
 #### Outer where chaining
 ```typescript
 const outer = await Person.select((p) => p.knows).where((p) =>
@@ -1751,6 +1815,58 @@ Override behavior:
 - An override that omits `minCount`, `maxCount`, `nodeKind`, `datatype`, `class`, value `shape` or
   `contains` keeps the inherited value.
 - `pattern` and the other value constraints are not compared.
+
+## Extending the query language
+
+A package can add functions, aggregates and value types to queries, active once the package is
+imported (`@_linked/geo` adds geometry). An extension registers itself:
+
+```typescript
+import {registerQueryExtension} from '@_linked/core/extensions/queryExtensions';
+import {extensionCall, ValueExpression} from '@_linked/core/expressions/ExpressionNode';
+import {TypedLiteral} from '@_linked/core/extensions/TypedLiteral';
+
+class Colour extends TypedLiteral {
+  constructor(hex: string) {
+    super(hex, ex.colour.id);
+  }
+}
+
+class ColourExpression extends ValueExpression<Colour> {
+  /** 0 (the same) to 1. */
+  distanceTo(other: Colour | ColourExpression) {
+    return extensionCall(ValueExpression<number>, 'colour.distance', this, other);
+  }
+}
+
+registerQueryExtension({
+  name: 'colour',
+  functions: {distance: {iri: 'https://example.org/fn/colourDistance'}},
+  datatypes: [{datatype: ex.colour.id, parse: (hex) => new Colour(hex), expression: ColourExpression}],
+});
+
+declare module '@_linked/core/extensions/queryExtensions' {
+  interface LinkedExtensions {
+    colour: {value: Colour; methods: Pick<ColourExpression, 'distanceTo'>};
+  }
+}
+```
+
+A property with that datatype then has the methods, and reads and writes the value:
+`Paint.select((p) => p.name).where((p) => p.colour.distanceTo(new Colour('#fff')).lt(0.1))`.
+A literal of a datatype no extension has registered is written and compared as a `TypedLiteral`, and
+read as its text.
+
+A dataset must declare the extension, or a query that uses it is refused before it is sent:
+
+```typescript
+class MyDataset extends SparqlDataset {
+  override readonly supports = [...ALL_QUERY_FEATURES, 'colour'] as const;
+}
+```
+
+In the IR and DSL-JSON a function is named `colour.distance`; its IRI is added when the SPARQL is
+written. A process that reads a DSL-JSON query needs the package imported too.
 
 ## Dynamic Query Building
 

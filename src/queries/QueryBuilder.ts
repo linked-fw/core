@@ -13,9 +13,10 @@ import {
 } from './SelectQuery.js';
 import type {SortByPath, WherePath} from './SelectQuery.js';
 import type {PropertyPathSegment, RawMinusEntry, RawSelectInput} from './IRDesugar.js';
+import {inScopeOf} from './queryScopes.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {featuresOfExpressions, parseRequires, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, parseRequires, sharedNodeNames, sharesNodes, type QueryFeature} from './queryFeatures.js';
 import {
   GroupedSelectBuilder,
   assertGroupable,
@@ -238,9 +239,10 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
 
   /** Set the select projection via a callback, labels, or FieldSet. */
   select<NewR>(fn: QueryBuildFn<S, NewR>): SelectBuilder<S, NewR, QueryResponseToResultType<NewR, S>[]>;
-  select(labels: string[]): SelectBuilder<S>;
+  /** By label. `{path, as}` names a path (dots allowed) whose end shares its node with the others named alike. */
+  select(labels: (string | {path: string; as: string})[]): SelectBuilder<S>;
   select<NewR>(fieldSet: FieldSet<NewR>): SelectBuilder<S, NewR, QueryResponseToResultType<NewR, S>[]>;
-  select<NewR = R>(fnOrLabelsOrFieldSet: QueryBuildFn<S, NewR> | string[] | FieldSet<any>): SelectBuilder<S, NewR, any> {
+  select<NewR = R>(fnOrLabelsOrFieldSet: QueryBuildFn<S, NewR> | (string | {path: string; as: string})[] | FieldSet<any>): SelectBuilder<S, NewR, any> {
     if (isLinkedInstance(fnOrLabelsOrFieldSet, FieldSet)) {
       const labels = fnOrLabelsOrFieldSet.labels();
       const selectFn = ((p: any) =>
@@ -250,8 +252,11 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (Array.isArray(fnOrLabelsOrFieldSet)) {
       const labels = fnOrLabelsOrFieldSet;
       // `$type` is a method on the proxy (the node's types), not a property label.
+      const step = (path: any, label: string) => (label === NODE_TYPE_LABEL ? path.$type() : path[label]);
       const selectFn = ((p: any) =>
-        labels.map((label) => (label === NODE_TYPE_LABEL ? p.$type() : p[label]))) as unknown as QueryBuildFn<S, any>;
+        labels.map((label) =>
+          typeof label === 'object' ? label.path.split('.').reduce(step, p).as(label.as) : step(p, label),
+        )) as unknown as QueryBuildFn<S, any>;
       return this.clone<NewR, any>({selectFn, selectAllLabels: undefined, fieldSet: undefined});
     }
     return this.clone<NewR, any>({selectFn: fnOrLabelsOrFieldSet as any, selectAllLabels: undefined, fieldSet: undefined});
@@ -476,7 +481,8 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     } catch {
       return [];
     }
-    return featuresOfExpressions(trees);
+    const features = mergeFeatures(featuresOfExpressions(trees), extensionFeaturesOfRead(() => this.toRawInput()));
+    return sharesNodes(this._fieldsWithPreloads()?.entries) ? mergeFeatures(features, ['sharedNodes']) : features;
   }
 
   /** Limit to one result. Unwraps array Result type to single element. */
@@ -638,6 +644,14 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (catalog !== getActiveShapeCatalog()) {
       return withShapeCatalog(catalog, () => this._patternSpec());
     }
+    // Fields are left out of a count and an ask, but fields that share a node decide the rows.
+    const shared = sharedNodeNames(this._fieldsWithPreloads()?.entries);
+    if (shared.length > 0) {
+      throw new Error(
+        `This select has paths that end at one node (.as('${shared[0]}')), which a count or an existence test cannot ` +
+          'hold. Compare them in its `.where(…)` instead.',
+      );
+    }
     let where: WherePath | undefined;
     if (this._whereFn) {
       where = processWhereClause(this._whereFn, this._shape);
@@ -781,7 +795,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
         return {shapeId: entry.shapeId};
       }
       if (entry.whereFn) {
-        const result = (entry.whereFn as Function)(proxy);
+        const result = inScopeOf(proxy, () => (entry.whereFn as Function)(proxy));
 
         if (Array.isArray(result)) {
           const propertyPaths = result.map((item: any) => {

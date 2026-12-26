@@ -1,21 +1,17 @@
-import type {DesugaredSelectionPath, DesugaredWhere} from './IRDesugar.js';
+import type {DesugaredPropertyStep, DesugaredSelectionPath} from './IRDesugar.js';
 import {IRAliasScope} from './IRAliasScope.js';
-import type {IRExpression, IRProjectionItem, IRResultMapEntry} from './IntermediateRepresentation.js';
+import type {IRExpression, IRProjectionItem, IRPropertyExpression, IRResultMapEntry} from './IntermediateRepresentation.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
-
-/**
- * Callback invoked when a property step with an inline `.where()` is encountered
- * during path lowering. The callback receives the traversal alias (target entity)
- * and the desugared where predicate so the caller can canonicalize and lower it.
- */
-export type InlineFilterCallback = (
-  traverseAlias: string,
-  where: DesugaredWhere,
-) => void;
 
 export type ProjectionPathLoweringOptions = {
   rootAlias: string;
   resolveTraversal: (fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number) => string;
+  /**
+   * The traversal of step `index` of a path, given the aliases of the steps before it (the path's
+   * start first). A select passes one, which tells apart the traversals of one relation that carry
+   * a filter or a key of their own; without it `resolveTraversal` makes every traversal.
+   */
+  enterStep?: (step: DesugaredPropertyStep, index: number, aliases: readonly string[]) => string;
 };
 
 export type CanonicalProjectionResult = {
@@ -44,73 +40,58 @@ export const projectionKeyFromPath = (path: DesugaredSelectionPath): string => {
  * Lowers a single desugared selection path into an IR expression,
  * creating traversal aliases for intermediate property steps.
  *
- * When `onInlineFilter` is provided, property steps with `.where()` will
- * force a traversal creation and invoke the callback with the traversal
- * alias and the where predicate. For last steps with `.where()`, an
- * `alias_expr` is returned instead of a `property_expr`.
+ * A step with a `.where()`, or one the select named, is a traversal also at the end of the path:
+ * its result is the node reached (an `alias_expr`), not a value read (a `property_expr`).
  */
 export const lowerSelectionPathExpression = (
   path: DesugaredSelectionPath,
   options: ProjectionPathLoweringOptions,
-  onInlineFilter?: InlineFilterCallback,
 ): IRExpression => {
-  if (path.steps.length === 0) {
-    return {kind: 'alias_expr', alias: options.rootAlias};
-  }
-
-  let currentAlias = options.rootAlias;
+  const aliases = [options.rootAlias];
+  const enter = (step: DesugaredPropertyStep, index: number): void => {
+    aliases[index + 1] = options.enterStep
+      ? options.enterStep(step, index, aliases)
+      : options.resolveTraversal(aliases[index], step.propertyShapeId, step.pathExpr, step.maxCount);
+  };
 
   for (let i = 0; i < path.steps.length; i++) {
     const step = path.steps[i];
-    const isLast = i === path.steps.length - 1;
+    const currentAlias = aliases[i];
 
     if (step.kind === 'property_step') {
-      if (step.where && onInlineFilter) {
-        // Force traversal creation for step with inline where
-        currentAlias = options.resolveTraversal(currentAlias, step.propertyShapeId, step.pathExpr, step.maxCount);
-        onInlineFilter(currentAlias, step.where);
-        if (isLast) {
-          return {kind: 'alias_expr', alias: currentAlias};
-        }
+      if (i < path.steps.length - 1 || (options.enterStep && (step.where || step.resultKey))) {
+        enter(step, i);
         continue;
       }
-
-      if (isLast) {
-        const expr: IRExpression = {
-          kind: 'property_expr',
-          sourceAlias: currentAlias,
-          property: step.propertyShapeId,
-        };
-        if (step.pathExpr) {
-          (expr as import('./IntermediateRepresentation.js').IRPropertyExpression).pathExpr = step.pathExpr;
-        }
-        if (typeof step.maxCount === 'number') {
-          (expr as import('./IntermediateRepresentation.js').IRPropertyExpression).maxCount = step.maxCount;
-        }
-        if (step.list) {
-          (expr as import('./IntermediateRepresentation.js').IRPropertyExpression).list = true;
-        }
-        return expr;
-      }
-
-      currentAlias = options.resolveTraversal(currentAlias, step.propertyShapeId, step.pathExpr, step.maxCount);
-      continue;
+      const expr: IRPropertyExpression = {
+        kind: 'property_expr',
+        sourceAlias: currentAlias,
+        property: step.propertyShapeId,
+      };
+      if (step.pathExpr) expr.pathExpr = step.pathExpr;
+      if (typeof step.maxCount === 'number') expr.maxCount = step.maxCount;
+      if (step.list) expr.list = true;
+      return expr;
     }
 
     if (step.kind === 'count_step') {
       return {
         kind: 'aggregate_expr',
         name: 'count',
-        args: step.path.map((propertyStep) => ({
-          kind: 'property_expr',
-          sourceAlias: currentAlias,
-          property: propertyStep.propertyShapeId,
-        })),
+        // No path: the count of the nodes the steps before it reach (a filtered set's members).
+        args: step.path.length === 0
+          ? [{kind: 'alias_expr', alias: currentAlias}]
+          : step.path.map((propertyStep) => ({
+              kind: 'property_expr' as const,
+              sourceAlias: currentAlias,
+              property: propertyStep.propertyShapeId,
+            })),
       };
     }
+    aliases[i + 1] = currentAlias;
   }
 
-  return {kind: 'alias_expr', alias: currentAlias};
+  return {kind: 'alias_expr', alias: aliases[path.steps.length]};
 };
 
 /**

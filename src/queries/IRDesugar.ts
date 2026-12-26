@@ -54,6 +54,8 @@ export type DesugaredPropertyStep = {
   maxCount?: number;
   /** The property is a list (`list: true`), read as its members in order. */
   list?: true;
+  /** The key the select gave the members reached by this step; set while lowering. */
+  resultKey?: string;
 };
 
 export type DesugaredCountStep = {
@@ -72,6 +74,8 @@ export type DesugaredStep = DesugaredPropertyStep | DesugaredCountStep | Desugar
 export type DesugaredSelectionPath = {
   kind: 'selection_path';
   steps: DesugaredStep[];
+  /** The name the node at its end shares with other paths (`.as('x')`). */
+  sharedAs?: string;
 };
 
 export type DesugaredInnerOrderBy = {
@@ -87,6 +91,8 @@ export type DesugaredSubSelect = {
   innerLimit?: number;
   innerOffset?: number;
   innerOrderBy?: DesugaredInnerOrderBy[];
+  /** The name its members share with the ends of other paths (`p.friends.as('x').select(…)`). */
+  sharedAs?: string;
 };
 
 export type DesugaredCustomObjectSelect = {
@@ -193,6 +199,13 @@ const segmentsToSteps = (segments: PropertyShapeData[]): DesugaredPropertyStep[]
  * Convert a FieldSetEntry directly to a DesugaredSelection.
  */
 const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
+  if (entry.sharedAs !== undefined) {
+    const selection = desugarEntry({...entry, sharedAs: undefined});
+    if ((selection.kind !== 'selection_path' && selection.kind !== 'sub_select') || entry.aggregation) {
+      throw new Error(`.as('${entry.sharedAs}') names the node at the end of a path; a computed value has none.`);
+    }
+    return {...selection, sharedAs: entry.sharedAs};
+  }
   const segments = entry.path.segments;
 
   // ExpressionNode → expression-as-selection (e.g. p.age.times(12))
@@ -201,6 +214,14 @@ const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
       kind: 'expression_select',
       expressionNode: entry.expressionNode,
     };
+  }
+
+  // A filtered set's size counts the members the filter keeps: the filtered path, then the count
+  // of its end.
+  if (entry.aggregation === 'count' && entry.scopedFilter) {
+    const {steps} = desugarEntry({...entry, aggregation: undefined, customKey: undefined}) as DesugaredSelectionPath;
+    const label = entry.customKey || segments[segments.length - 1].label;
+    return {kind: 'selection_path', steps: [...steps, {kind: 'count_step', path: [], label}]};
   }
 
   // Count aggregation → DesugaredCountStep

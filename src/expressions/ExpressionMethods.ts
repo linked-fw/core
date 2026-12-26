@@ -1,6 +1,8 @@
 import {type ExpressionInput, ExpressionNode, type AggregateExpression} from './ExpressionNode.js';
 import {Shape} from '../shapes/Shape.js';
 import {ShapeSet} from '../collections/ShapeSet.js';
+import type {TypedLiteral} from '../extensions/TypedLiteral.js';
+import type {ExtensionMethods} from '../extensions/queryExtensions.js';
 
 // Shared base — methods available on ALL expression types
 export interface BaseExpressionMethods {
@@ -115,6 +117,7 @@ type ToExpressionProxy<T> =
   T extends string ? string & StringExpressionMethods :
   T extends Date ? Date & DateExpressionMethods :
   T extends boolean ? boolean & BooleanExpressionMethods :
+  T extends TypedLiteral ? T & BaseExpressionMethods & ([ExtensionMethods<T>] extends [never] ? unknown : ExtensionMethods<T>) :
   T extends Shape ? ExpressionUpdateProxy<T> :
   T;
 

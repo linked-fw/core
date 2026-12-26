@@ -28,7 +28,7 @@ import type {
 } from './SelectQuery.js';
 import type {IRExpression} from './IntermediateRepresentation.js';
 import {containsAggregate} from './irExpressions.js';
-import {featuresOfExpressions, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
 import {assertQuerySupported, getQueryDispatch, resolveRead} from './queryDispatch.js';
 import {UnresolvedContextError} from './QueryContext.js';
 import {
@@ -369,10 +369,10 @@ export class GroupedSelectBuilder<S extends Shape = Shape, Row = any>
 
   /** The features this query needs: `groupBy`, plus `min`/`max` when it uses them. */
   requiredFeatures(): QueryFeature[] {
-    return featuresOfExpressions(
+    return mergeFeatures(this._base.requiredFeatures().filter((f) => f === 'sharedNodes'), mergeFeatures(featuresOfExpressions(
       [...this._base.expressionTrees(), this._having && 'expressionNode' in this._having ? this._having.expressionNode.ir : undefined],
       true,
-    );
+    ), extensionFeaturesOfRead(() => this._base.toRawInput())));
   }
 
   /** The raw pipeline input: the select's, plus its grouping. */

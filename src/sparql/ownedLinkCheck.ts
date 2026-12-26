@@ -44,6 +44,7 @@ import {assertSafeIri} from './sparqlUtils.js';
 import {isBareNodeReference} from './irToAlgebra.js';
 import {getSimplePathId} from '../paths/normalizePropertyPath.js';
 import {isSparqlSelectResults, type SparqlQueryResults} from './resultMapping.js';
+import {isLiteralObject} from '../extensions/TypedLiteral.js';
 
 /** One bare `{id}` linked into a `contains` field that declares a value shape. */
 export type OwnedLink = {
@@ -91,7 +92,7 @@ function writtenValues(value: IRFieldValue): unknown[] {
   if (
     value &&
     typeof value === 'object' &&
-    !(value instanceof Date) &&
+    !isLiteralObject(value) &&
     !('id' in value) &&
     !('shape' in value) &&
     ('add' in value || 'remove' in value)

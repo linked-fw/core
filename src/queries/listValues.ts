@@ -9,6 +9,7 @@ import {getNodeShape} from '../utils/ShapeClass.js';
 import {childIri} from '../utils/childIri.js';
 import {rdf} from '../ontologies/rdf.js';
 import {shacl} from '../ontologies/shacl.js';
+import {isLiteralObject} from '../extensions/TypedLiteral.js';
 
 /** Whether a value is a nested create (`IRNodeData`), not a literal or an `{id}` reference. */
 const isNodeData = (value: unknown): value is IRNodeData =>
@@ -25,7 +26,7 @@ const describe = (ps: PropertyShapeData): string => `"${ps.label}" (${ps.id})`;
 export function listMemberProblem(ps: PropertyShapeData, member: unknown): string | undefined {
   const isReference = !!member && typeof member === 'object' && !Array.isArray(member) && !isNodeData(member) &&
     'id' in member && Object.keys(member).length === 1;
-  const isLiteral = ['string', 'number', 'boolean'].includes(typeof member) || member instanceof Date;
+  const isLiteral = ['string', 'number', 'boolean'].includes(typeof member) || isLiteralObject(member);
   const got = `got ${JSON.stringify(member)}`;
   if (!isReference && !isLiteral) return `must be a literal or an {id} reference, ${got}`;
   if (ps.listMemberKind?.id === shacl.Literal.id && !isLiteral) return `must be a literal, ${got}`;

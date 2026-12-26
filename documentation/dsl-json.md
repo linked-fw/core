@@ -51,7 +51,9 @@ Every envelope carries a wire-format version under `v`:
 
 `fromJSON` checks it with `assertWireVersion`: a mismatched **major** is rejected; a missing
 `v` is tolerated (treated as the current major). Bump the major only for breaking wire changes.
-The current version is 1.10 (a terms read is `kind: "triples_terms"`, and every read goes to
+The current version is 1.11: paths of the scopes around one (`^.name`), the `match(Shape)` segment,
+`sharedAs` (feature `sharedNodes`), literals with their datatype (`@value`/`@type`), and the
+functions of query extensions. 1.10 gave the terms read its own kind (a terms read is `kind: "triples_terms"`, and every read goes to
 `readQuery`; see [Triples reads](#triples-reads)); 1.9 let a triples read list `objects` or
 `predicates` (the terms read, now its own kind); 1.8 carried a quantifier key's relation cast, `pets.as(Dog).some`,
 `as(X)` casts in condition and `sortBy` paths as fields carry them, and a `sortBy` filter on any
@@ -193,6 +195,30 @@ projection key — `{ "pets.as(Dog)": ["guardDogLevel"] }` — and, since 1.8, i
 paths and at the end of a quantifier's relation, `{ "pets.as(Dog).some": { "guardDogLevel": 2 } }`.)
 An unknown shape label is refused.
 
+**A path of a scope around this one** starts with `^`, one per scope out (version 1.11). A scope is
+the select, a nested select, a relation's `where` or a quantifier's condition; `^` alone is that
+scope's node.
+
+```jsonc
+// p.friends.where((f) => f.hobby.equals(p.hobby))
+{ "friends": { "where": { "hobby": { "@path": "^.hobby" } } } }
+// p.friends.where((f) => f.bestFriend.equals(p))
+{ "friends": { "where": { "bestFriend": { "@path": "^" } } } }
+```
+
+In a condition key it is written the same: `{ "^.name": "Moa" }`. A `^` past the outermost select
+is refused.
+
+**`match(<ShapeLabel>)`** is every node of a shape, a set in the place of a relation (version 1.11;
+`Shape.match(…)` in the DSL). It follows no property; its `where` says which nodes fit the row:
+
+```jsonc
+{ "match(Event)": { "as": "events", "where": { "date": { "@path": "^.birthDate" } }, "fields": ["title"] } }
+"where": { "match(Event).some": { "date": { "@path": "^.birthDate" } } }
+```
+
+An unknown shape label is refused, and so is one that two registered shapes have.
+
 ## Projection (`fields`)
 
 `fields` is an array; an **omitted** `fields` is the `select()` default. Each array entry is one
@@ -216,7 +242,17 @@ of exactly three shapes — a **string** leaf path, a **relation-keyed** object,
 Rule of thumb: **aliasing/optioning a real path** is relation-keyed (`{ "<path>": { "as": … } }`);
 a **computed expression** uses `{ "as": …, "value": <expr> }`. An aggregate or function without
 an alias projects under its dotted call string as the key (`"friends.size()"`) — alias it for a
-clean result key. Because `fields` is an array, the **same relation may be projected more than
+clean result key.
+
+`sharedAs` names the node a field ends at: fields with one name, at any depth of the select, end at
+the same node (`.as('hobby')` in the DSL; `as` is the result key). Such a query has
+`"op": "select", "requires": ["sharedNodes"]`:
+
+```jsonc
+"fields": ["name", { "bestFriend.hobby": { "sharedAs": "hobby" } }, { "hobby": { "sharedAs": "hobby" } }]
+```
+
+Because `fields` is an array, the **same relation may be projected more than
 once** (different filters/aliases) without a key collision.
 
 ## Conditions (`where`) — the path-keyed object tier
@@ -323,6 +359,18 @@ Use this tier when the path-keyed tier can't express the shape (a receiver that 
 expression, or a chain whose intermediate steps take arguments). For the common single-step
 case, prefer the path-keyed object — it reads like the DSL.
 
+### Functions of a query extension
+
+A package can add functions and aggregates (`registerQueryExtension`). They are operators named
+`<extension>.<name>`, and the query's `requires` lists the extension:
+
+```jsonc
+"requires": ["geo"],
+"where": ["<=", ["geo.distance", { "@path": "location" }, { "@value": "POINT(4.9 52.37)", "@type": "…/geosparql#wktLiteral" }], 500]
+```
+
+A reader that does not have the extension refuses the query.
+
 ## Values
 
 `JSON.stringify` is lossy for some values, so value slots use these forms. Every non-native tag is
@@ -338,12 +386,13 @@ scalar is always a **literal** (there is no property-vs-literal ambiguity — a 
 | `{ "@id": "<iri>" }` | a node reference |
 | `{ "@ctx": "user" }` / `{ "@ctx": "user", "@path": "name" }` | a context reference (see below) |
 | `{ "@date": "<ISO-8601>" }` | a `Date` (marked — an ISO string ≈ a literal string) |
+| `{ "@value": "<lexical form>", "@type": "<datatype iri>" }` | a literal of any other datatype (1.11), such as an extension's |
 | `{ "@list": [ <value>, … ] }` | a list (marked — a bare array ≈ an S-expr) |
 | `{ "@add"?: [<value>], "@remove"?: ["<iri>"] }` | add/remove on a set relation |
 | `{ "@unset": true }` | clear the property (`undefined`/`null`) |
 | `{ "name": "…", … }` | a nested node description (a create) |
 
-The eight tags — `@path`, `@id`, `@ctx`, `@date`, `@list`, `@add`, `@remove`, `@unset` — appear
+The tags — `@path`, `@id`, `@ctx`, `@date`, `@value` with `@type`, `@list`, `@add`, `@remove`, `@unset` — appear
 **only in value position**. A nested node description uses plain property labels plus the
 structural keys `__id` / `__shape` (below), which stay `__`-prefixed, not `@`-prefixed.
 
@@ -576,8 +625,8 @@ envelopes carry no `txId`.
 
 ## Reserved words
 
-The **value-tags** are all `@`-sigiled — `@path`, `@id`, `@ctx`, `@date`, `@list`, `@add`,
-`@remove`, `@unset` — and so are in a namespace no user property label can reach. This is the whole
+The **value-tags** are all `@`-sigiled — `@path`, `@id`, `@ctx`, `@date`, `@value`,
+`@type`, `@list`, `@add`, `@remove`, `@unset` — and so are in a namespace no user property label can reach. This is the whole
 point of the sigil: a property literally named `path`, `id`, `date`, `list`, `add`, `remove`,
 `unset`, or `ctx` round-trips as its own bare key without any escape.
 

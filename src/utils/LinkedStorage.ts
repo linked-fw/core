@@ -22,7 +22,8 @@ import {
   resolveRead,
 } from '../queries/queryDispatch.js';
 import {readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
-import {ALL_QUERY_FEATURES} from '../queries/queryFeatures.js';
+import {ALL_QUERY_FEATURES, type QueryFeature} from '../queries/queryFeatures.js';
+import {queryExtensionNames} from '../extensions/queryExtensions.js';
 import {
   catalogOf,
   getActiveShapeCatalog,
@@ -123,8 +124,11 @@ export abstract class LinkedStorage {
       updateQuery: (q) => this.updateQuery(q),
       deleteQuery: (q) => this.deleteQuery(q),
       graphQuery: (q) => this.graphQuery(q),
-      // Every feature: `readQuery` checks the dataset each read is routed to.
-      supports: ALL_QUERY_FEATURES,
+      // Every feature, those of extensions imported later too: each query is checked against the
+      // dataset it is routed to.
+      get supports() {
+        return [...ALL_QUERY_FEATURES, ...(queryExtensionNames() as QueryFeature[])];
+      },
     });
     notifyRoutingChanged();
   }

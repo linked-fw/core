@@ -11,7 +11,9 @@ import {
 } from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
 import type {WherePath} from './SelectQuery.js';
+import {closeExpression, inScopeOf, outerDistanceOf, rootOfPath, SCOPE_ROOT} from './queryScopes.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
+import {TO_EXPRESSION} from '../expressions/toExpression.js';
 import {isExpressionNode, ExpressionNode} from '../expressions/ExpressionNode.js';
 import {encodeValueExpr, decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
 import {
@@ -20,7 +22,7 @@ import {
   filteredSegmentShape,
   type WherePathJSON,
 } from './QueryBuilderSerialization.js';
-import {pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
+import {inInnerScope, pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
 import {topLevelDetails, unresolvedShapeError, unresolvedValueShapeError} from '../utils/unresolvedShape.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 
@@ -71,6 +73,8 @@ export type FieldSetEntry = {
   subSelect?: FieldSet;
   aggregation?: 'count';
   customKey?: string;
+  /** The name the node at the end of the path shares with other fields of the select (`.as('x')`). */
+  sharedAs?: string;
   /** Component preload composition — the FieldSet comes from a linked component's own query,
    *  merged in via `preloadFor()`. Distinct from subSelect which is a user-authored nested query. */
   preloadSubSelect?: FieldSet;
@@ -97,10 +101,12 @@ export type FieldSetInnerOrderBy = {
  * - `string` — resolved via walkPropertyPath (dot-separated)
  * - `PropertyPath` — used directly
  * - `FieldSet` — merged in
+ * - `{path, as}` — a path whose end shares a node with the other paths named alike
  * - `Record<string, string[] | FieldSet>` — nested fields
  */
 export type FieldSetInput =
   | string
+  | {path: string; as: string}
   | PropertyPath
   | FieldSet
   | Record<string, string[] | FieldSet>;
@@ -123,6 +129,8 @@ export type FieldSetRelationOptionsJSON = {
   whereIndex?: number;
   aggregation?: string;
   customKey?: string;
+  /** The name its node shares with other fields (`.as('x')`); needs the `sharedNodes` feature. */
+  sharedAs?: string;
   /** Nested-select pagination (`p.friends.select(...).limit(5).offset(2).orderBy(...)`). */
   limit?: number;
   offset?: number;
@@ -164,6 +172,7 @@ const RELATION_OPTION_KEYS = new Set([
   'whereIndex',
   'aggregation',
   'customKey',
+  'sharedAs',
   'limit',
   'offset',
   'orderBy',
@@ -210,6 +219,11 @@ export class FieldSet<R = any, Source = any> {
    */
   readonly parentWherePath?: WherePath;
   readonly parentWherePathIndex?: number;
+  /** For sub-selects: the name the members share with other paths (`p.friends.as('x').select(…)`). */
+  readonly sharedAs?: string;
+
+  /** For sub-select FieldSets: the callback the parent path starts in (see `queryScopes`). */
+  readonly [SCOPE_ROOT]?: object;
 
   /**
    * For sub-select FieldSets: inner LIMIT/OFFSET/ORDER BY carried from
@@ -306,14 +320,19 @@ export class FieldSet<R = any, Source = any> {
     const nodeShape = shapeClass.shape || shapeClass;
     // Trace once: get both the raw response (for type carriers) and the entries
     const proxy = createProxiedPathBuilder(shapeClass);
-    const traceResponse = fn(proxy as any);
-    const entries = FieldSet.extractSubSelectEntries(nodeShape, traceResponse);
+    const {traceResponse, entries} = inScopeOf(proxy, () => {
+      const traceResponse = fn(proxy as any);
+      return {traceResponse, entries: FieldSet.extractSubSelectEntries(nodeShape, traceResponse)};
+    });
     const fs = new FieldSet(nodeShape, entries) as FieldSet<R, Source>;
     // Writable cast — these readonly fields are initialised once here at construction time
-    const w = fs as {-readonly [K in 'traceResponse' | 'parentSegments' | 'shapeType' | 'parentWherePath' | 'parentWherePathIndex']: FieldSet<R, Source>[K]};
+    const w = fs as {-readonly [K in 'traceResponse' | 'parentSegments' | 'shapeType' | 'parentWherePath' | 'parentWherePathIndex' | 'sharedAs' | typeof SCOPE_ROOT]: FieldSet<R, Source>[K]};
+    if (source) w[SCOPE_ROOT] = rootOfPath(source);
     w.traceResponse = traceResponse;
     w.parentSegments = parentSegments;
     w.shapeType = shapeClass;
+    const named = FieldSet.sharedNameOf(source);
+    if (named) w.sharedAs = named;
     // Carry an inline `.where()` from the parent traversal chain (walked
     // leaf→root, same convention as convertTraceResult for plain paths).
     let current = source;
@@ -413,9 +432,7 @@ export class FieldSet<R = any, Source = any> {
     for (const set of sets) {
       for (const entry of set.entries) {
         // Include aggregation in the dedup key so that 'friends' and 'friends(count)' are distinct
-        const key = entry.aggregation
-          ? `${entry.path.toString()}:${entry.aggregation}`
-          : entry.path.toString();
+        const key = `${entry.path.toString()}:${entry.aggregation ?? ''}:${entry.sharedAs ?? ''}`;
         if (!seen.has(key)) {
           seen.add(key);
           merged.push(entry);
@@ -458,6 +475,8 @@ export class FieldSet<R = any, Source = any> {
       shapeType: this.shapeType,
       parentWherePath: this.parentWherePath,
       parentWherePathIndex: this.parentWherePathIndex,
+      sharedAs: this.sharedAs,
+      [SCOPE_ROOT]: this[SCOPE_ROOT],
       innerLimit: this.innerLimit,
       innerOffset: this.innerOffset,
       innerOrderBy: this.innerOrderBy,
@@ -519,7 +538,16 @@ export class FieldSet<R = any, Source = any> {
         'orderBy(callback) is only available on a nested select(); pass a property-name string otherwise',
       );
     }
-    const response = fn(createProxiedPathBuilder(this.shapeType));
+    const proxy = createProxiedPathBuilder(this.shapeType);
+    const response = inScopeOf(proxy, () => {
+      const response = fn(proxy);
+      for (const key of Array.isArray(response) ? response : [response]) {
+        if (isQueryBuilderObject(key) && outerDistanceOf(key) > 0) {
+          throw new Error('orderBy: a nested select is sorted by properties of its members, not of the select around it');
+        }
+      }
+      return response;
+    });
     const results = Array.isArray(response) ? response : [response];
     return results.map((result) => {
       const segments = FieldSet.collectPropertySegments(result as QueryBuilderObjectLike);
@@ -539,10 +567,11 @@ export class FieldSet<R = any, Source = any> {
     }
     const newEntries = FieldSet.resolveInputs(this.shape, fields);
     // Deduplicate
-    const existing = new Set(this.entries.map((e) => e.path.toString()));
+    const keyOf = (e: FieldSetEntry) => `${e.path.toString()}:${e.sharedAs ?? ''}`;
+    const existing = new Set((this.entries as FieldSetEntry[]).map(keyOf));
     const combined = [...this.entries];
     for (const entry of newEntries) {
-      if (!existing.has(entry.path.toString())) {
+      if (!existing.has(keyOf(entry))) {
         combined.push(entry);
       }
     }
@@ -614,7 +643,7 @@ export class FieldSet<R = any, Source = any> {
     // Computed projection — no path; carry the DSL-JSON value.
     if (entry.expressionNode) {
       const out: FieldSetComputedJSON = {
-        value: encodeValueExpr(entry.expressionNode.ir, entry.expressionNode._refs),
+        value: encodeValueExpr(entry.expressionNode.ir, entry.expressionNode._refs, this.shape),
       };
       if (entry.alias) out.as = entry.alias;
       if (entry.customKey) out.customKey = entry.customKey;
@@ -622,16 +651,17 @@ export class FieldSet<R = any, Source = any> {
     }
     const pathStr = pathToStringWithCasts(this.shape, entry.path.segments);
     const sub = entry.subSelect ?? entry.preloadSubSelect;
-    const subFields = sub ? sub.toFieldsJSON() : undefined;
+    const subFields = sub ? inInnerScope(this.shape, () => sub.toFieldsJSON()) : undefined;
     const opts: FieldSetRelationOptionsJSON = {};
     const naturalSubShape = FieldSet.nestedShapeOf(entry.path);
     if (sub && sub.shape.id !== naturalSubShape?.id) opts.shape = sub.shape.id;
     if (entry.alias) opts.as = entry.alias;
     if (entry.aggregation) opts.aggregation = entry.aggregation;
     if (entry.customKey) opts.customKey = entry.customKey;
+    if (entry.sharedAs) opts.sharedAs = entry.sharedAs;
     if (entry.scopedFilter) {
       const idx = entry.scopedFilterIndex ?? entry.path.segments.length - 1;
-      opts.where = serializeWherePath(entry.scopedFilter, this.scopedShapeAt(entry, idx));
+      opts.where = inInnerScope(this.shape, () => serializeWherePath(entry.scopedFilter!, this.scopedShapeAt(entry, idx)));
       opts.whereIndex = idx;
     }
     // Nested-select pagination (G10) — was previously dropped on the wire.
@@ -707,6 +737,7 @@ export class FieldSet<R = any, Source = any> {
     const opts = Array.isArray(spec) ? ({} as FieldSetRelationOptionsJSON) : spec;
     if (opts.as) entry.alias = opts.as;
     if (opts.customKey) entry.customKey = opts.customKey;
+    if (opts.sharedAs) entry.sharedAs = opts.sharedAs;
     if (opts.aggregation) {
       // `count` (`.size()`) is the only aggregation a relation field carries; min/max and the
       // rest travel as computed fields. Anything else would be read as the bare path.
@@ -717,7 +748,8 @@ export class FieldSet<R = any, Source = any> {
     }
     if (opts.where) {
       const idx = opts.whereIndex ?? path.segments.length - 1;
-      entry.scopedFilter = deserializeWherePath(filteredSegmentShape(path, idx, pathKey), opts.where);
+      const filtered = filteredSegmentShape(path, idx, pathKey);
+      entry.scopedFilter = inInnerScope(shape, () => deserializeWherePath(filtered, opts.where!));
       entry.scopedFilterIndex = idx;
     }
     // Nested-select pagination (G10).
@@ -735,7 +767,7 @@ export class FieldSet<R = any, Source = any> {
       const nested = opts.shape
         ? FieldSet.resolveShape(opts.shape)
         : FieldSet.requireNestedShapeOf(path, shape);
-      entry.subSelect = FieldSet.fromFields(nested, subFields);
+      entry.subSelect = inInnerScope(shape, () => FieldSet.fromFields(nested, subFields));
     }
     return entry;
   }
@@ -833,6 +865,8 @@ export class FieldSet<R = any, Source = any> {
         entries.push({path: input});
       } else if (isLinkedInstance(input, FieldSet)) {
         entries.push(...(input.entries as FieldSetEntry[]));
+      } else if (typeof input === 'object' && typeof input.path === 'string' && typeof input.as === 'string') {
+        entries.push({path: walkPropertyPath(shape, input.path), sharedAs: input.as});
       } else if (typeof input === 'object') {
         // Nested object form: { friends: ['name', 'hobby'] }
         for (const [key, value] of Object.entries(input)) {
@@ -844,7 +878,12 @@ export class FieldSet<R = any, Source = any> {
                 ...basePath.segments,
                 ...entry.path.segments,
               ]);
-              entries.push({path: combined, alias: entry.alias, scopedFilter: entry.scopedFilter});
+              entries.push({
+                path: combined,
+                alias: entry.alias,
+                scopedFilter: entry.scopedFilter,
+                ...(entry.sharedAs ? {sharedAs: entry.sharedAs} : {}),
+              });
             }
           } else if (Array.isArray(value)) {
             // Resolve nested string fields
@@ -886,7 +925,10 @@ export class FieldSet<R = any, Source = any> {
     fn: (p: any) => any,
   ): FieldSetEntry[] {
     const proxy = createProxiedPathBuilder(shapeClass);
-    const result = fn(proxy);
+    return inScopeOf(proxy, () => FieldSet.entriesOfTrace(nodeShape, fn(proxy)));
+  }
+
+  private static entriesOfTrace(nodeShape: NodeShapeData, result: any): FieldSetEntry[] {
 
     // Normalize result: could be a single value, array, or custom object
     if (Array.isArray(result)) {
@@ -925,16 +967,67 @@ export class FieldSet<R = any, Source = any> {
   }
 
   /**
+   * A path of a callback around this one, as a field here: a literal is computed for each row
+   * (`d.shops.select((s) => ({shop: s.name, district: d.name}))`). A relation or a nested select
+   * would have to repeat the outer node's members in every row, so it is refused.
+   */
+  private static outerValue(rootShape: NodeShapeData, obj: any): FieldSetEntry | undefined {
+    const path = isLinkedInstance(obj, FieldSet) ? obj : isBoundComponent(obj) ? obj.source : obj;
+    if (!path || typeof path !== 'object' || (!path[SCOPE_ROOT] && !isQueryBuilderObject(path))) return undefined;
+    if (outerDistanceOf(path) === 0) return undefined;
+    const property: PropertyShapeData | undefined = isQueryBuilderObject(obj) ? obj.property : undefined;
+    if (!property || isSetSize(obj) || isBoundComponent(obj) || property.valueShape || property.maxCount !== 1 || obj.wherePath) {
+      throw new Error(
+        `A nested select cannot take ${property ? `'${property.label}'` : 'a relation'} of the select around it as a ` +
+          'field. Select it there, next to the nested select; single-valued literals and expressions can be used here.',
+      );
+    }
+    return {
+      path: new PropertyPath(rootShape, []),
+      expressionNode: closeExpression((obj as {[TO_EXPRESSION](): ExpressionNode})[TO_EXPRESSION]()),
+    };
+  }
+
+  /**
    * Convert a single proxy trace result (QueryBuilderObject, SetSize, or FieldSet sub-select)
    * into a FieldSetEntry.
    */
   private static convertTraceResult(rootShape: NodeShapeData, obj: any): FieldSetEntry {
+    if (obj !== null && typeof obj === 'object' && !isExpressionNode(obj)) {
+      const outer = FieldSet.outerValue(rootShape, obj);
+      if (outer) return outer;
+    }
+
+    const sharedAs = FieldSet.sharedNameOf(obj);
+    if (sharedAs !== undefined) return {...FieldSet.convertUnnamed(rootShape, obj), sharedAs};
+    return FieldSet.convertUnnamed(rootShape, obj);
+  }
+
+  /** The name a selected path was given with `.as('x')`. It names the end of the path, so only that may have one. */
+  private static sharedNameOf(obj: any): string | undefined {
+    const nested = isLinkedInstance(obj, FieldSet) ? obj.sharedAs : undefined;
+    if (nested || !obj || typeof obj !== 'object' || isExpressionNode(obj) || isLinkedInstance(obj, FieldSet)) return nested;
+    const direct = isQueryBuilderObject(obj) && !isSetSize(obj) && !isBoundComponent(obj);
+    const end = isBoundComponent(obj) ? obj.source : direct ? obj : undefined;
+    for (let current = end ? end.subject : obj.subject; current; current = current.subject) {
+      if (current.sharedAs) {
+        throw new Error(
+          `.as('${current.sharedAs}') names the end of a path, and this field goes on from it. Select the named path ` +
+            "itself, with .select() for its fields: `p.friends.as('x').select((f) => f.name)`.",
+        );
+      }
+    }
+    return end?.sharedAs ?? undefined;
+  }
+
+  private static convertUnnamed(rootShape: NodeShapeData, obj: any): FieldSetEntry {
     // SetSize → aggregation: 'count'
     if (isSetSize(obj)) {
       const segments = FieldSet.collectPropertySegments(obj.subject);
       return {
         path: new PropertyPath(rootShape, segments),
         aggregation: 'count',
+        ...FieldSet.filterOf(obj.subject, segments),
       };
     }
 
@@ -952,23 +1045,7 @@ export class FieldSet<R = any, Source = any> {
     // QueryBuilderObject → walk the chain to collect PropertyPath segments
     if (isQueryBuilderObject(obj)) {
       const segments = FieldSet.collectPropertySegments(obj);
-      const entry: FieldSetEntry = {
-        path: new PropertyPath(rootShape, segments),
-      };
-      // Walk from leaf to root to find wherePath on any object in the chain.
-      // Track which segment it belongs to so desugarEntry attaches the filter correctly.
-      let current: QueryBuilderObjectLike | undefined = obj;
-      let leafDistance = 0;
-      while (current) {
-        if (current.wherePath) {
-          entry.scopedFilter = current.wherePath as WherePath;
-          entry.scopedFilterIndex = segments.length - 1 - leafDistance;
-          break;
-        }
-        current = current.subject;
-        leafDistance++;
-      }
-      return entry;
+      return {path: new PropertyPath(rootShape, segments), ...FieldSet.filterOf(obj, segments)};
     }
 
     // The FieldSet and ExpressionNode checks come after the QueryBuilderObject branch: most
@@ -999,7 +1076,7 @@ export class FieldSet<R = any, Source = any> {
     if (isExpressionNode(obj)) {
       return {
         path: new PropertyPath(rootShape, []),
-        expressionNode: obj,
+        expressionNode: closeExpression(obj),
       };
     }
 
@@ -1009,6 +1086,21 @@ export class FieldSet<R = any, Source = any> {
     }
 
     throw new Error(`Unknown trace result type: ${obj}`);
+  }
+
+  /**
+   * The inline filter on a path (`p.friends.where(…).hobby`), found walking leaf to root, and the
+   * segment it belongs to, so desugaring attaches it there.
+   */
+  private static filterOf(
+    obj: QueryBuilderObjectLike,
+    segments: readonly PropertyShapeData[],
+  ): Pick<FieldSetEntry, 'scopedFilter' | 'scopedFilterIndex'> {
+    let index = segments.length - 1;
+    for (let current: QueryBuilderObjectLike | undefined = obj; current; current = current.subject, index--) {
+      if (current.wherePath) return {scopedFilter: current.wherePath as WherePath, scopedFilterIndex: index};
+    }
+    return {};
   }
 
   /**
