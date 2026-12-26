@@ -273,7 +273,7 @@ internal static partial class AnswerReader
         (JsonElement, JsonElement)? Pair(string text, string datatype) => value.ValueKind == JsonValueKind.Object
             && value.TryGetProperty(text, out var given) && given.ValueKind == JsonValueKind.String
             && value.TryGetProperty(datatype, out var type) && type.ValueKind == JsonValueKind.String
-            && value.GetPropertyCount() == 2 ? (given, type) : null;
+            && value.EnumerateObject().Count() == 2 ? (given, type) : null;
     }
 
     private static TypedLiteral Literal(string text, string datatype, Type target, Place place) =>
