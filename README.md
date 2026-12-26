@@ -1889,7 +1889,8 @@ Override behavior:
   already declares is refused too (redeclare it under the inherited label).
 - A value the parent requires cannot be taken away: `@disallowProperty`, or a `maxCount` below the `minCount`
   of any shape it extends, throws too, since no data would conform to both. Make the property optional in
-  the parent, or do not extend that shape. An optional property can be disallowed (`maxCount: 0`). So can one that is
+  the parent, or do not extend that shape. The reverse throws as well: a `minCount` (or `required: true`) above the
+  `maxCount` of a shape it extends. An optional property can be disallowed (`maxCount: 0`). So can one that is
   deactivated in the parent: the prohibition is active, and what the parent's property asks for stays inactive.
 - A narrower `class` needs the class hierarchy, so the shape check (`checkShapeHierarchy`, run by
   `linked build`) reports an override whose `class` is not the inherited class or a subclass of it
