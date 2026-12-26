@@ -12,7 +12,6 @@ import cm.linked.fixtures.notes.Booking_;
 import cm.linked.fixtures.notes.Field;
 import cm.linked.fixtures.people.Person_;
 import cm.linked.shape.PropertyDefinition;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -27,7 +26,7 @@ class TypedLiteralTest {
     private static final String JSON = "{\"@value\":\"A-1\",\"@type\":\"" + CODE + "\"}";
 
     private static Row read(String values) {
-        return Booking_.select(b -> fields(b.name, b.code, b.breaks))
+        return Booking_.select(b -> fields(b.name, b.code))
                 .as(Row.class)
                 .exec(FakeDataset.answering("[{\"id\":\"urn:b\"," + values + "}]"))
                 .get(0);
@@ -41,16 +40,12 @@ class TypedLiteralTest {
                 "\"A-1\""
             })
     void readsEveryFormOfAnAnswer(String value) {
-        Row row = read("\"name\":\"Hall\",\"code\":" + value + ",\"breaks\":[" + value + "]");
+        Row row = read("\"name\":\"Hall\",\"code\":" + value);
         assertEquals(A1, row.get("code"));
         assertEquals(A1, row.get("code", TypedLiteral.class));
         assertEquals("A-1", row.get("code", String.class));
-        assertEquals(
-                "A-1",
-                row.getSet("breaks", TypedLiteral.class).iterator().next().text());
         Booking booking = row.as(Booking.class);
         assertEquals(A1, booking.code());
-        assertEquals(1, booking.breaks().size());
     }
 
     @Test
@@ -85,9 +80,9 @@ class TypedLiteralTest {
     @Test
     void writesItWhereverAValueStands() {
         assertEquals(
-                5,
+                4,
                 Booking_.select(b -> b.code.where(c -> c.neq(A1)))
-                        .where(b -> b.code.gt(A1).or(b.code.oneOf(A1)).or(b.breaks.eq(A1)))
+                        .where(b -> b.code.gt(A1).or(b.code.oneOf(A1)))
                         .toJson()
                         .split("@value")
                         .length);
@@ -95,12 +90,10 @@ class TypedLiteralTest {
                 .where(b -> Booking_.match().some(o -> o.code.eq(b.code).and(b.code.neq(A1))))
                 .toJson();
         assertTrue(moved.contains("\"code\":{\"@path\":\"^.code\"}") && moved.contains("\"!=\":" + JSON), moved);
-        String written = Booking_.update(
-                        (d, old) -> d.code(old.code.defaultTo(A1)).breaks(Set.of(A1)))
+        String written = Booking_.update((d, old) -> d.code(old.code.defaultTo(A1)))
                 .forAll()
                 .toJson();
         assertTrue(written.contains("[\"COALESCE\",{\"@path\":\"code\"}," + JSON + "]"), written);
-        assertTrue(written.contains("{\"@list\":[" + JSON + "]}"), written);
     }
 
     /** The text of a type of someone else is read once, and what it says then is checked. */

@@ -5,9 +5,30 @@ import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /** An expression: something with a value, or a condition. */
 public sealed interface Term {
+
+    /** The terms this one is made of. */
+    default Stream<Term> parts() {
+        if (this instanceof Term.Binary binary) {
+            return Stream.of(binary.left(), binary.right());
+        } else if (this instanceof Term.In in) {
+            return Stream.concat(Stream.of(in.value()), in.members().stream());
+        } else if (this instanceof Term.Not not) {
+            return Stream.of(not.condition());
+        } else if (this instanceof Term.Call call) {
+            return call.arguments().stream();
+        } else if (this instanceof Term.Aggregate aggregate) {
+            return Stream.of(aggregate.argument());
+        } else if (this instanceof Term.Quantifier quantifier) {
+            return Stream.of(quantifier.predicate());
+        } else if (this instanceof Term.Chain chain) {
+            return Stream.of(chain.left(), chain.right());
+        }
+        return Stream.empty();
+    }
 
     /**
      * A plain value.

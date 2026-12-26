@@ -12,5 +12,6 @@ module cm.linked.core {
 
     uses cm.linked.ontology.OntologyProvider;
     uses cm.linked.ontology.TurtleReader;
+    uses cm.linked.query.QueryExtensionProvider;
     uses cm.linked.shape.ShapeProvider;
 }

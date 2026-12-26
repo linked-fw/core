@@ -262,7 +262,9 @@ final class Answers {
                 }
                 throw misfit(field, value, "a text");
             default:
-                return value instanceof String text && isOther(datatype) ? TypedLiteral.of(text, datatype) : value;
+                return value instanceof String text && isOther(datatype)
+                        ? QueryExtension.literal(text, datatype)
+                        : value;
         }
     }
 
@@ -277,7 +279,7 @@ final class Answers {
         if (value.get(marked ? "@value" : "lexical") instanceof String text
                 && value.get(marked ? "@type" : "datatype") instanceof String datatype
                 && !datatype.isEmpty()) {
-            return TypedLiteral.of(text, datatype);
+            return QueryExtension.literal(text, datatype);
         }
         throw new AnswerException(field, "a literal has a text and the IRI of its datatype.");
     }

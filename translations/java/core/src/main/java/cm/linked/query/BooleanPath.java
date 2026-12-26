@@ -26,7 +26,7 @@ public final class BooleanPath extends BooleanValue implements Condition {
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public BooleanPath sameAs(Selection.Item named) {
-        return new BooleanPath(route.sameAs(named));
+    public BooleanPath sharedWith(Selection.Item named) {
+        return new BooleanPath(route.sharedWith(named));
     }
 }

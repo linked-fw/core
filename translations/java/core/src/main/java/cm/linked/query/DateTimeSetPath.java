@@ -29,7 +29,7 @@ public final class DateTimeSetPath<T extends Temporal>
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public DateTimeSetPath<T> sameAs(Selection.Item named) {
-        return new DateTimeSetPath<>(route.sameAs(named));
+    public DateTimeSetPath<T> sharedWith(Selection.Item named) {
+        return new DateTimeSetPath<>(route.sharedWith(named));
     }
 }

@@ -25,7 +25,7 @@ public final class StringPath extends StringExpression {
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public StringPath sameAs(Selection.Item named) {
-        return new StringPath(route.sameAs(named));
+    public StringPath sharedWith(Selection.Item named) {
+        return new StringPath(route.sharedWith(named));
     }
 }

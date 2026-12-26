@@ -1,5 +1,6 @@
 package cm.linked.query;
 
+import cm.linked.ontology.Xsd;
 import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.Term;
 import java.util.List;
@@ -101,6 +102,20 @@ public abstract class Expression extends Selection.Item {
             return route.field();
         }
         return Field.computed(term());
+    }
+
+    /** The comparison that {@code eq} stands for. An extension may have one of its own for the datatype of a property. */
+    final BooleanExpression equalTo(Term other) {
+        String own = equality();
+        return new BooleanExpression(own == null ? binary("=", other) : call(own, other));
+    }
+
+    /** The function of an extension that compares values as this one, or {@code null}. */
+    String equality() {
+        String datatype = route == null || route.path.last() == null
+                ? null
+                : route.path.last().datatype();
+        return datatype == null || datatype.startsWith(Xsd.NAMESPACE) ? null : QueryExtension.equality(datatype);
     }
 
     final Term call(String name, Term... arguments) {

@@ -11,12 +11,26 @@ import cm.linked.wire.Term;
 public class TypedExpression<T extends TypedLiteral>
         extends ComparableExpression<T, Operand<TypedExpression<T>>, TypedExpression<T>> {
 
+    /** The function of an extension that compares what it computed, or {@code null}. */
+    private final String equality;
+
     TypedExpression(Term term) {
+        this(term, null);
+    }
+
+    TypedExpression(Term term, String equality) {
         super(term);
+        this.equality = equality;
     }
 
     TypedExpression(Route route) {
         super(route);
+        this.equality = null;
+    }
+
+    @Override
+    final String equality() {
+        return equality == null ? super.equality() : equality;
     }
 
     @Override

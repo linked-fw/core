@@ -27,12 +27,12 @@ public abstract class LiteralExpression<V, O extends Operand<?>, E extends Liter
 
     /** Whether the value is this one. */
     public final BooleanExpression eq(V value) {
-        return new BooleanExpression(binary("=", Terms.of(value)));
+        return equalTo(Terms.of(value));
     }
 
     /** Whether the value is that of another expression. */
     public final BooleanExpression eq(O other) {
-        return new BooleanExpression(binary("=", Terms.of(other)));
+        return equalTo(Terms.of(other));
     }
 
     /** Whether the value is another than this one. */

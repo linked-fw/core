@@ -25,7 +25,7 @@ public final class NumberSetPath extends ValueSetPath<Number, Operand<NumberExpr
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public NumberSetPath sameAs(Selection.Item named) {
-        return new NumberSetPath(route.sameAs(named));
+    public NumberSetPath sharedWith(Selection.Item named) {
+        return new NumberSetPath(route.sharedWith(named));
     }
 }

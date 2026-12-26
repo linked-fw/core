@@ -37,7 +37,7 @@ final class SharedCases {
                         of(p -> fields(p.name, p.bestFriend().hobby.sharedAs("hobby"), p.hobby.sharedAs("hobby"))))
                 .query("matches", of(p -> {
                     var hobby = p.bestFriend().hobby.sharedAs("hobby");
-                    return fields(p.name, hobby, p.hobby.sameAs(hobby));
+                    return fields(p.name, hobby, p.hobby.sharedWith(hobby));
                 }))
                 .query(
                         "through-set",
@@ -73,7 +73,7 @@ final class SharedCases {
                                 p.nickNames.sharedAs("nick"), p.friends().name.sharedAs("nick"))))
                 .query("set-matches", of(p -> {
                     var nick = p.name.sharedAs("nick");
-                    return fields(nick, p.nickNames.sameAs(nick));
+                    return fields(nick, p.nickNames.sharedWith(nick));
                 }))
                 .query("one", of(p -> fields(p.name, p.hobby.sharedAs("hobby"))))
                 .query(
@@ -96,7 +96,7 @@ final class SharedCases {
                                 p.bestFriend().sharedAs("mate"))))
                 .refused("subject", of(p -> fields(p.sharedAs("me"), p.name)))
                 .refused("empty-name", of(p -> p.hobby.sharedAs("")))
-                .refused("matches-unnamed", of(p -> fields(p.hobby, p.hobby.sameAs(p.bestFriend().hobby))))
+                .refused("matches-unnamed", of(p -> fields(p.hobby, p.hobby.sharedWith(p.bestFriend().hobby))))
                 .refused("count", () -> Person_.select(SharedCases::hobbies).count())
                 .refused("exists", () -> Person_.select(SharedCases::hobbies).exists());
     }

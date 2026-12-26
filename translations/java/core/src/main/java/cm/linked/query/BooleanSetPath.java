@@ -25,7 +25,7 @@ public final class BooleanSetPath extends ValueSetPath<Boolean, BooleanValue, Bo
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public BooleanSetPath sameAs(Selection.Item named) {
-        return new BooleanSetPath(route.sameAs(named));
+    public BooleanSetPath sharedWith(Selection.Item named) {
+        return new BooleanSetPath(route.sharedWith(named));
     }
 }

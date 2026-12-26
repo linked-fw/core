@@ -16,7 +16,6 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 /** Turns Java values into terms. */
 final class Terms {
@@ -127,26 +126,6 @@ final class Terms {
             return path.path().last();
         }
         return term instanceof Term.Context context ? context.property() : null;
-    }
-
-    /** The terms a term is made of. */
-    static Stream<Term> parts(Term term) {
-        if (term instanceof Term.Binary binary) {
-            return Stream.of(binary.left(), binary.right());
-        } else if (term instanceof Term.In in) {
-            return Stream.concat(Stream.of(in.value()), in.members().stream());
-        } else if (term instanceof Term.Not not) {
-            return Stream.of(not.condition());
-        } else if (term instanceof Term.Call call) {
-            return call.arguments().stream();
-        } else if (term instanceof Term.Aggregate aggregate) {
-            return Stream.of(aggregate.argument());
-        } else if (term instanceof Term.Quantifier quantifier) {
-            return Stream.of(quantifier.predicate());
-        } else if (term instanceof Term.Chain chain) {
-            return Stream.of(chain.left(), chain.right());
-        }
-        return Stream.empty();
     }
 
     /** Both conditions, as {@code first.and(second)} gives them: one on a set goes first. The first may be missing. */

@@ -29,7 +29,7 @@ public final class Count extends Query<Long> {
 
     @Override
     public Set<QueryFeature> requires() {
-        return Features.of(query, super.requires());
+        return Features.ofNodes(query, super.requires());
     }
 
     @Override

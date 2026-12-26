@@ -76,11 +76,11 @@ final class GroupRules {
     }
 
     private static boolean hasAggregate(Term term) {
-        return term instanceof Term.Aggregate || Terms.parts(term).anyMatch(GroupRules::hasAggregate);
+        return term instanceof Term.Aggregate || term.parts().anyMatch(GroupRules::hasAggregate);
     }
 
     private static boolean readsOutsideAggregate(Term term) {
         return term instanceof Term.Path
-                || (!(term instanceof Term.Aggregate) && Terms.parts(term).anyMatch(GroupRules::readsOutsideAggregate));
+                || (!(term instanceof Term.Aggregate) && term.parts().anyMatch(GroupRules::readsOutsideAggregate));
     }
 }

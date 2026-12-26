@@ -28,7 +28,7 @@ public final class DateTimePath<T extends Temporal> extends DateTimeExpression<T
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public DateTimePath<T> sameAs(Selection.Item named) {
-        return new DateTimePath<>(route.sameAs(named));
+    public DateTimePath<T> sharedWith(Selection.Item named) {
+        return new DateTimePath<>(route.sharedWith(named));
     }
 }

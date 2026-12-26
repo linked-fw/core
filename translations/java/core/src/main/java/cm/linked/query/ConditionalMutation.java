@@ -2,10 +2,12 @@ package cm.linked.query;
 
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.storage.Dataset;
+import cm.linked.storage.QueryFeature;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.MutationModel;
 import cm.linked.wire.PropertyPath;
 import cm.linked.wire.Term;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -73,6 +75,11 @@ public final class ConditionalMutation<N extends NodePath<N>, R> extends Query<R
     @Override
     public ShapeDefinition shape() {
         return mutation.shape();
+    }
+
+    @Override
+    public Set<QueryFeature> requires() {
+        return Features.of(mutation, super.requires());
     }
 
     @Override

@@ -25,7 +25,7 @@ public final class StringSetPath extends ValueSetPath<String, Operand<StringExpr
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public StringSetPath sameAs(Selection.Item named) {
-        return new StringSetPath(route.sameAs(named));
+    public StringSetPath sharedWith(Selection.Item named) {
+        return new StringSetPath(route.sharedWith(named));
     }
 }

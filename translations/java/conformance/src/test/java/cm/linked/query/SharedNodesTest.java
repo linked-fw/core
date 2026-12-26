@@ -40,13 +40,13 @@ class SharedNodesTest {
                     var x = p.hobby.sharedAs("x");
                     return fields(
                             x,
-                            p.isRealPerson.sameAs(x),
-                            p.birthDate.sameAs(x),
-                            p.friends().isRealPerson.sameAs(x),
-                            p.friends().birthDate.sameAs(x),
-                            Article_.match().sameAs(x),
-                            Article_.match().title.sameAs(x),
-                            p.pets().as(Dog_.SHAPE).sameAs(x),
+                            p.isRealPerson.sharedWith(x),
+                            p.birthDate.sharedWith(x),
+                            p.friends().isRealPerson.sharedWith(x),
+                            p.friends().birthDate.sharedWith(x),
+                            Article_.match().sharedWith(x),
+                            Article_.match().title.sharedWith(x),
+                            p.pets().as(Dog_.SHAPE).sharedWith(x),
                             p.friends().sharedAs("x").as(Employee_.SHAPE));
                 })));
         assertEquals(
@@ -107,8 +107,8 @@ class SharedNodesTest {
                 p -> p.friends().sharedAs("m").where(f -> f.name.eq("x")).name,
                 p -> p.friends().sharedAs("m").friends().select(f -> f.name),
                 p -> p.friends().select(f -> p.hobby.sharedAs("m")),
-                p -> p.hobby.sameAs(p.friends().sharedAs("m").name),
-                p -> p.hobby.sameAs(p.name.ucase()),
+                p -> p.hobby.sharedWith(p.friends().sharedAs("m").name),
+                p -> p.hobby.sharedWith(p.name.ucase()),
                 p -> p.hobby.sharedAs(null))) {
             assertThrows(
                     IllegalArgumentException.class, () -> Person_.select(lost).toJson());

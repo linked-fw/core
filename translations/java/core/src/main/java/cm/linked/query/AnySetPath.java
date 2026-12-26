@@ -46,7 +46,7 @@ public final class AnySetPath extends Selection.Item implements Operand<AnyExpre
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public AnySetPath sameAs(Selection.Item named) {
-        return new AnySetPath(route.sameAs(named));
+    public AnySetPath sharedWith(Selection.Item named) {
+        return new AnySetPath(route.sharedWith(named));
     }
 }

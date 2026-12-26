@@ -41,6 +41,8 @@ public final class Encoder {
 
     private static final ThreadLocal<Filling> FILLING = new ThreadLocal<>();
 
+    private static final List<String> EXTREMES = List.of("min", "max");
+
     private Encoder() {}
 
     /** What was found out while contexts were filled in: the names of those without a value. */
@@ -117,6 +119,7 @@ public final class Encoder {
         List<String> requires = new ArrayList<>(List.of("groupBy"));
         requires.addAll(extremes(query.select(), query.having()));
         sharedName(query.select()).ifPresent(name -> requires.add(0, "sharedNodes"));
+        requires.addAll(Calls.in(query.select(), query.having()));
         json.put("op", "select");
         json.put("requires", requires);
         json.put("groupBy", query.keys());
@@ -142,6 +145,12 @@ public final class Encoder {
     private static Map<String, Object> mutation(MutationModel mutation) {
         Scope scope = new Scope(mutation.node(), mutation.shape(), null);
         Map<String, Object> json = object("v", Contract.WIRE_VERSION, "op", mutation.operation());
+        Set<String> extensions = Calls.in(mutation);
+        if (mutation.operation().equals("create") && !extensions.isEmpty()) {
+            throw new IllegalArgumentException("A create cannot call a function of the extension "
+                    + String.join(", ", extensions) + ": it has no form there. Update the node when it is there.");
+        }
+        putExtensions(json, extensions);
         if (mutation.shape() != null) {
             json.put("shape", mutation.shape().id());
         }
@@ -194,6 +203,7 @@ public final class Encoder {
         Scope scope = scope(query);
         Map<String, Object> json = object("v", Contract.WIRE_VERSION, "shape", shape.id());
         List<String> requires = new ArrayList<>(extremes(query, null));
+        requires.addAll(Calls.in(query, null));
         sharedName(query).ifPresent(name -> requires.add("sharedNodes"));
         if (!requires.isEmpty()) {
             json.put("op", "select");
@@ -226,6 +236,7 @@ public final class Encoder {
 
     private static Map<String, Object> aboutNodes(String operation, SelectModel query) {
         Map<String, Object> json = object("v", Contract.WIRE_VERSION, "op", operation);
+        putExtensions(json, Calls.inNodes(query));
         if (query.shape() != null) {
             json.put("shape", query.shape().id());
         }
@@ -238,6 +249,12 @@ public final class Encoder {
         putGraphs(json, query);
         putTransaction(json, query.transactionId());
         return json;
+    }
+
+    private static void putExtensions(Map<String, Object> json, Set<String> extensions) {
+        if (!extensions.isEmpty()) {
+            json.put("requires", List.copyOf(extensions));
+        }
     }
 
     private static void putTarget(Map<String, Object> json, Target target) {
@@ -586,7 +603,7 @@ public final class Encoder {
         }
         collectExtremes(query.where(), found);
         collectExtremes(having, found);
-        return Stream.of("min", "max").filter(found::contains).toList();
+        return EXTREMES.stream().filter(found::contains).toList();
     }
 
     /** A name that paths of a select share, wherever it is. */
@@ -614,7 +631,7 @@ public final class Encoder {
 
     private static void collectExtremes(Term term, Set<String> found) {
         if (term instanceof Term.Aggregate aggregate) {
-            if (!aggregate.name().equals("count")) {
+            if (EXTREMES.contains(aggregate.name())) {
                 found.add(aggregate.name());
             }
             collectExtremes(aggregate.argument(), found);

@@ -29,7 +29,7 @@ public final class TypedSetPath<T extends TypedLiteral>
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public TypedSetPath<T> sameAs(Selection.Item named) {
-        return new TypedSetPath<>(route.sameAs(named));
+    public TypedSetPath<T> sharedWith(Selection.Item named) {
+        return new TypedSetPath<>(route.sharedWith(named));
     }
 }

@@ -25,7 +25,7 @@ public final class NumberPath extends NumberExpression {
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public NumberPath sameAs(Selection.Item named) {
-        return new NumberPath(route.sameAs(named));
+    public NumberPath sharedWith(Selection.Item named) {
+        return new NumberPath(route.sharedWith(named));
     }
 }

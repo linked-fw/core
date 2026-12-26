@@ -28,7 +28,7 @@ public final class TypedPath<T extends TypedLiteral> extends TypedExpression<T> 
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public TypedPath<T> sameAs(Selection.Item named) {
-        return new TypedPath<>(route.sameAs(named));
+    public TypedPath<T> sharedWith(Selection.Item named) {
+        return new TypedPath<>(route.sharedWith(named));
     }
 }

@@ -20,7 +20,7 @@ public class AnyExpression extends Expression implements Operand<AnyExpression> 
 
     /** Whether the value is this one. */
     public final BooleanExpression eq(Object value) {
-        return new BooleanExpression(binary("=", Terms.of(value)));
+        return equalTo(Terms.of(value));
     }
 
     /** Whether the value is another than this one. */
@@ -89,8 +89,7 @@ public class AnyExpression extends Expression implements Operand<AnyExpression> 
 
     /** The same expression, known to be a literal of a datatype of its own. */
     public final <T extends TypedLiteral> TypedExpression<T> asLiteral(Class<T> type) {
-        Checks.given(type, "The type");
-        return new TypedExpression<>(term());
+        return new TypedExpression<>(term(), QueryExtension.equality(Checks.given(type, "The type")));
     }
 
     /** The same expression, known to be a date with a time. */

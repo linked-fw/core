@@ -139,7 +139,7 @@ public final class Mutation<R> extends Query<R> {
 
     @Override
     public Set<QueryFeature> requires() {
-        return shape() == null ? Features.with(QueryFeature.SHAPELESS_DELETE, super.requires()) : super.requires();
+        return Features.of(mutation, super.requires());
     }
 
     @Override

@@ -23,7 +23,7 @@ public final class AnyPath extends AnyExpression {
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public AnyPath sameAs(Selection.Item named) {
-        return new AnyPath(route.sameAs(named));
+    public AnyPath sharedWith(Selection.Item named) {
+        return new AnyPath(route.sharedWith(named));
     }
 }

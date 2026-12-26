@@ -6,6 +6,7 @@ import cm.linked.fixtures.FakeDataset;
 import cm.linked.query.AnswerException;
 import cm.linked.query.FieldSet;
 import cm.linked.query.Query;
+import cm.linked.query.QueryExtension;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -78,6 +79,11 @@ final class Cases {
     Cases refused(String name, Supplier<? extends Query<?>> query) {
         queries.put(feature + "/" + name, query);
         return put(name, new Refused(() -> query.get().toJson()));
+    }
+
+    /** An extension that cannot be registered. */
+    Cases unregistered(String name, Supplier<QueryExtension.Builder> extension) {
+        return put(name, new Refused(() -> extension.get().register().name()));
     }
 
     Cases fieldsRefused(String name, Supplier<FieldSet> fields) {

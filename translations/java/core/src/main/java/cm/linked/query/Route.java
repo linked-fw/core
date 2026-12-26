@@ -159,11 +159,11 @@ public final class Route {
     }
 
     /** The same place, with the name that another path has. */
-    Route sameAs(Selection.Item other) {
+    Route sharedWith(Selection.Item other) {
         Route named = SortKeys.route(Checks.given(other, "The other path"));
         if (named == null || named.shared == null || named.sharedAt != named.path.length()) {
-            throw new IllegalArgumentException("sameAs takes a path that has a name: "
-                    + "var hobby = p.bestFriend().hobby.sharedAs(\"hobby\"), and then p.hobby.sameAs(hobby).");
+            throw new IllegalArgumentException("sharedWith takes a path that has a name: "
+                    + "var hobby = p.bestFriend().hobby.sharedAs(\"hobby\"), and then p.hobby.sharedWith(hobby).");
         }
         return sharedAs(named.shared);
     }

@@ -165,8 +165,8 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
     }
 
     /** The same path, which ends where a named one ends: {@link #sharedAs} with the name of that path. */
-    public final S sameAs(Selection.Item named) {
-        return self(route.sameAs(named));
+    public final S sharedWith(Selection.Item named) {
+        return self(route.sharedWith(named));
     }
 
     @Override

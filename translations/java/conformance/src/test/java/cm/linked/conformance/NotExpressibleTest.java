@@ -28,6 +28,7 @@ class NotExpressibleTest {
             import cm.linked.*;
             import cm.linked.fixtures.notes.*;
             import cm.linked.fixtures.people.*;
+            import cm.linked.fixtures.span.*;
             import cm.linked.graph.*;
             import cm.linked.ontology.*;
             import cm.linked.query.*;
