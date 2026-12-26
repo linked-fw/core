@@ -206,8 +206,6 @@ PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Tu
 - **It refuses where core loses something without a word**: a node in a place where core writes `{}`, two fields with one name, a text compared with a number. All of them are listed under "Refused here only".
 - **It writes a few queries that core's builder cannot.** They are listed under "Beyond core"; core reads each of them and writes the same JSON again.
 - **`exec()` waits for the answer**, as PHP does. There are no live queries.
-- **After a rollback, a transaction that already wrote to a store without transactions has `failed`**, where core says that it was rolled back.
-- **A write that may have been carried out says so**: every exception for one, also of a commit, has `$outcomeUnknown` and a sentence in its message. Core leaves it to the caller to know which statuses mean that.
 - **A shape catalog is a value**, where core makes one active for as long as a function runs. So one cannot leak into another request of the same process.
 
 ### Not in this package yet
@@ -219,7 +217,7 @@ PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Tu
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (2977 tests, 10537 assertions)`, with `1226 cases produce the same JSON, 231 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `182 cases give the same`. No test is skipped.
+- PHPUnit: `OK (2977 tests, 10538 assertions)`, with `1226 cases produce the same JSON, 231 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `182 cases give the same`. No test is skipped.
 
 Against the contract's reference server, which runs core's SPARQL store:
 
