@@ -10,6 +10,7 @@ use Linked\Model\Count;
 use Linked\Model\Operation;
 use Linked\Model\Path;
 use Linked\Model\Quantifier;
+use Linked\Model\Scope;
 use Linked\Node;
 use Linked\NodeReference;
 use Linked\Shape;
@@ -23,8 +24,8 @@ use Linked\Shape;
  */
 final class Many extends NodePath
 {
-    /** @param \Closure(One<TShape>): Condition $condition */
-    public function some(\Closure $condition): QuantifierCondition
+    /** @param \Closure(One<TShape>): Condition|null $condition without one, whether there is any */
+    public function some(?\Closure $condition = null): QuantifierCondition
     {
         return $this->quantifier('some', $condition, false);
     }
@@ -35,8 +36,8 @@ final class Many extends NodePath
         return $this->quantifier('every', $condition, true);
     }
 
-    /** @param \Closure(One<TShape>): Condition $condition */
-    public function none(\Closure $condition): QuantifierCondition
+    /** @param \Closure(One<TShape>): Condition|null $condition without one, whether there is no node at all */
+    public function none(?\Closure $condition = null): QuantifierCondition
     {
         return $this->quantifier('none', $condition, true);
     }
@@ -50,11 +51,8 @@ final class Many extends NodePath
     {
         $method = $this->method('equals');
 
-        $member = Path::ofMember();
-        $met = new Operation('=', [$member, Values::node($node, $method, $this->queryPath->last())]);
-        OuterPaths::refuseIn($met, $member, $method);
 
-        return $this->someMeet($met, $method);
+        return $this->someMeet(new Operation('=', [new Path(), Values::node($node, $method, $this->queryPath->last())]), new Scope());
     }
 
     /**
@@ -71,11 +69,10 @@ final class Many extends NodePath
             throw new QueryException(\sprintf('%s: a path can be filtered once. Put the other condition inside it, with some().', $method));
         }
 
-        $member = Path::ofMember();
-        $met = Callbacks::condition($condition, new One($member, $this->queryShape), $method);
-        OuterPaths::refuseIn($met, $member, $method);
+        $scope = new Scope();
+        $met = Callbacks::condition($condition, new One(new Path(scope: $scope), $this->queryShape), $method);
 
-        return new self($this->queryPath->filtered($met), $this->queryShape);
+        return new self($this->queryPath->filtered($met, $scope, $this->queryShape), $this->queryShape);
     }
 
     /** How many there are. */
@@ -84,26 +81,38 @@ final class Many extends NodePath
         return new NumberExpression(new Count($this->queryPath));
     }
 
-    private function quantifier(string $name, \Closure $condition, bool $negated): QuantifierCondition
+    private function quantifier(string $name, ?\Closure $condition, bool $negated): QuantifierCondition
     {
-        $method = $this->method($name);
-        $member = Path::ofMember();
-        $met = Callbacks::condition($condition, new One($member, $this->queryShape), $method);
-        OuterPaths::refuseIn($met, $member, $method);
+        $scope = new Scope();
+        $member = new Path(scope: $scope);
+        $met = $condition === null
+            ? new Operation('BOUND', [$member])
+            : Callbacks::condition($condition, new One($member, $this->queryShape), $this->method($name));
 
-        return $this->someMeet($name === 'every' ? Conditions::not($met) : $met, $method, $negated);
+        return $this->someMeet($name === 'every' ? Conditions::not($met) : $met, $scope, $negated);
     }
 
-    /** A filter right before it is a part of what the nodes have to meet; an earlier one has no place. */
-    private function someMeet(\Linked\Model\Condition $condition, string $method, bool $isNegated = false): QuantifierCondition
+    /**
+     * A filter right before it is a part of what the nodes have to meet. An earlier one makes two of it: some node that
+     * passes the filter has some node that meets the condition.
+     */
+    private function someMeet(\Linked\Model\Condition $condition, Scope $scope, bool $isNegated = false): QuantifierCondition
     {
         $path = $this->queryPath;
-        if ($path->filter?->index === \count($path->segments) - 1) {
-            $condition = Conditions::and($path->filter->condition, $condition);
-            $path = $path->unfiltered();
+        $filter = $path->filter;
+        if ($filter === null) {
+            return new QuantifierCondition(new Quantifier($path, $this->queryShape, $condition, [$scope], $isNegated));
         }
-        Values::usable($path, $method);
+        $filtered = new Path(\array_slice($path->segments, 0, $filter->index + 1), scope: $path->scope);
+        $rest = \array_slice($path->segments, $filter->index + 1);
+        $next = $rest === [] ? $condition : new Quantifier(new Path($rest, scope: $filter->scope), $this->queryShape, $condition, [$scope]);
 
-        return new QuantifierCondition(new Quantifier($path, $this->queryShape, $condition, $isNegated));
+        return new QuantifierCondition(new Quantifier(
+            $filtered,
+            $filter->member ?? $this->queryShape,
+            Conditions::and($filter->condition, $next),
+            $rest === [] ? [$filter->scope, $scope] : [$filter->scope],
+            $isNegated,
+        ));
     }
 }

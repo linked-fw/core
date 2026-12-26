@@ -44,8 +44,10 @@ final class GroupNode implements Operand
 
     protected function operand(mixed $value, string $method): Value
     {
-        Values::node($value, $method, $this->path->last());
+        if ($value instanceof NodePath) {
+            throw new QueryException(\sprintf('%s: a group has no nodes but those it is grouped by. Compare it with a node or a context.', $method));
+        }
 
-        return Values::besideComputed($value, $method);
+        return Values::node($value, $method, $this->path->last());
     }
 }

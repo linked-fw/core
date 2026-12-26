@@ -14,6 +14,7 @@ use Linked\Model\Conditions;
 use Linked\Model\ContextId;
 use Linked\Model\NodeId;
 use Linked\Model\Path;
+use Linked\Model\Scope;
 use Linked\Node;
 use Linked\NodeReference;
 use Linked\QueryFeature;
@@ -44,7 +45,10 @@ class Delete extends Query
      *
      * @param NodeShape<TShape> $shape
      */
-    final public function __construct(protected readonly NodeShape $shape) {}
+    final public function __construct(
+        protected readonly NodeShape $shape,
+        private readonly Scope $scope = new Scope(),
+    ) {}
 
     /**
      * @template T of Shape
@@ -108,7 +112,7 @@ class Delete extends Query
         $this->refuseBoth($this->ids !== []);
         $next = clone $this;
         $next->isAll = false;
-        $next->where = Conditions::and($this->where, Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()'));
+        $next->where = Conditions::and($this->where, Callbacks::condition($condition, new One(new Path(scope: $this->scope), $this->shape), 'where()'));
 
         return $next;
     }
@@ -159,7 +163,7 @@ class Delete extends Query
     protected function encode(): JsonObject
     {
         return match (true) {
-            $this->where !== null => MutationEncoder::deleteWhere($this->shape, $this->where),
+            $this->where !== null => MutationEncoder::deleteWhere($this->shape, $this->where, $this->scope),
             $this->isAll => MutationEncoder::deleteAll($this->shape),
             $this->ids !== [] => MutationEncoder::deleteIds($this->shape, $this->ids, $this->keepsIncoming),
             default => throw new QueryException('A delete needs to know which nodes: delete($node), deleteWhere(…) or deleteAll().'),

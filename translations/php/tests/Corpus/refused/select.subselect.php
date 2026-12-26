@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Linked\Tests\Fixtures\People\Person;
 
 return [
-    'outer-path' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => [$f->name, $p->name])),
-    'outer-computed' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => ['both' => $f->name->concat($p->name)])),
+    'outer-relation' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => [$f->name, $p->bestFriend])),
+    'outer-set' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => [$f->name, $p->nickNames])),
+    'outer-node' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => ['name' => $f->name, 'of' => $p])),
+    'outer-size' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => ['name' => $f->name, 'n' => $p->friends->size()])),
 ];

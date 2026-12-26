@@ -24,4 +24,28 @@ return [
     ]),
     'in-select' => fn() => Select::of(Person::class)->select(FieldSet::for(Person::class, ['name'])->add(['hobby']))->limit(3),
     'empty' => fn() => FieldSet::for(Person::class, ['name'])->remove(['name']),
+    'merge-computed' => fn() => FieldSet::merge([
+        FieldSet::for(Person::class, fn($p) => ['upper' => $p->name->ucase()]),
+        FieldSet::for(Person::class, fn($p) => ['lower' => $p->name->lcase()]),
+    ]),
+    'merge-computed-same' => fn() => FieldSet::merge([
+        FieldSet::for(Person::class, fn($p) => ['upper' => $p->name->ucase()]),
+        FieldSet::for(Person::class, fn($p) => ['upper' => $p->name->ucase()]),
+    ]),
+    'merge-filtered' => fn() => FieldSet::merge([
+        FieldSet::for(Person::class, fn($p) => $p->friends->where(fn($f) => $f->name->equals('Moa'))->name),
+        FieldSet::for(Person::class, ['friends.name']),
+    ]),
+    'merge-named' => fn() => FieldSet::merge([
+        FieldSet::for(Person::class, fn($p) => ['title' => $p->name]),
+        FieldSet::for(Person::class, ['name']),
+    ]),
+    'merge-nested' => fn() => FieldSet::merge([
+        FieldSet::for(Person::class, fn($p) => $p->friends->select(fn($f) => $f->name)),
+        FieldSet::for(Person::class, fn($p) => $p->friends->select(fn($f) => [$f->name, $f->hobby])),
+    ]),
+    'add-computed' => fn() => FieldSet::for(Person::class, fn($p) => ['upper' => $p->name->ucase()])
+        ->add(fn($p) => ['lower' => $p->name->lcase()]),
+    'add-filtered' => fn() => FieldSet::for(Person::class, ['friends.name'])
+        ->add([FieldSet::for(Person::class, fn($p) => $p->friends->where(fn($f) => $f->name->equals('Moa'))->name)]),
 ];

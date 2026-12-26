@@ -8,6 +8,7 @@ use Linked\Exception\QueryException;
 use Linked\Model\Field;
 use Linked\Model\Path;
 use Linked\Model\PathField;
+use Linked\Model\Scope;
 use Linked\Model\Selection;
 use Linked\Shape;
 
@@ -53,11 +54,10 @@ final class SubSelect implements Selectable
     {
         $direction = Direction::of($direction);
         $keys = [];
-        $member = Path::ofMember();
-        foreach (Fields::sortKeys($properties, $this->selection->shape, $member) as $key) {
-            OuterPaths::refuseIn($key, $member, 'orderBy() on ' . $this->describe());
-            if (!$key instanceof Path || \count($key->segments) !== 1 || $key->filter !== null) {
-                throw new QueryException('orderBy() on a sub-select sorts by properties of its own nodes: not by those of nodes further on, a filtered one, a computed value or the node itself.');
+        $scope = new Scope();
+        foreach (Fields::sortKeys($properties(new One(new Path(scope: $scope), $this->selection->shape))) as $key) {
+            if (!$key instanceof Path || $key->scope !== $scope || \count($key->segments) !== 1 || $key->filter !== null) {
+                throw new QueryException('orderBy() on a sub-select sorts by properties of its own nodes: not by those of nodes further on or around it, a filtered one, a computed value or the node itself.');
             }
             $keys[] = [$key->segments[0]->label, $direction];
         }

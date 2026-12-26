@@ -57,4 +57,7 @@ return [
     'not-twice' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->friends->some(fn($f) => $f->name->equals('Jinx'))->and($p->name->equals('Semmy'))->not()->not(),
     ),
+    'and-boolean-property' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->some(fn($f) => $f->name->equals('Jinx'))->and($p->isRealPerson),
+    ),
 ];

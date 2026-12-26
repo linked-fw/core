@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Exception\QueryException;
-use Linked\Model\Path;
 
 /**
  * Runs the closures of a query.
@@ -29,9 +28,7 @@ final class Callbacks
             ));
         }
         $condition = $result->toCondition();
-        if ($condition instanceof Path) {
-            throw new QueryException(\sprintf('%s: "%s" alone is no condition. Write ->equals(true).', $method, $condition->labels()));
-        }
+        Values::refuseNoCondition($condition, $method);
 
         return $condition;
     }

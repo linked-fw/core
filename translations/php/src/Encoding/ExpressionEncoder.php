@@ -6,7 +6,6 @@ namespace Linked\Encoding;
 
 use Linked\Json\JsonObject;
 use Linked\Json\JsonWriter;
-use Linked\Meta\NodeShape;
 use Linked\Model\Chain;
 use Linked\Model\Condition;
 use Linked\Model\Conditions;
@@ -31,14 +30,14 @@ final class ExpressionEncoder
     private const MEMBERSHIPS = ['in' => 'oneOf', 'not-in' => 'notOneOf'];
 
     /**
-     * A path as it reads from a shape. A cast is only visible where the path takes a property that the
+     * A path as it reads from a place in a query. A cast is only visible where the path takes a property that the
      * shape it has reached does not have, and then under the name of the shape that declares it.
      */
-    public static function path(Path $path, NodeShape $from): string
+    public static function path(Path $path, Scopes $at): string
     {
-        $labels = [];
-        $current = $from;
+        [$labels, $current] = $at->start($path);
         foreach ($path->segments as $segment) {
+            $current ??= $segment->declaringShape();
             if ($current->property($segment->label)?->id !== $segment->id) {
                 $current = $segment->declaringShape();
                 $labels[] = 'as(' . $current->name . ')';
@@ -52,16 +51,15 @@ final class ExpressionEncoder
         return implode('.', $labels);
     }
 
-    /** @param NodeShape $from the shape that paths start at */
-    public static function value(Value $value, NodeShape $from): mixed
+    public static function value(Value $value, Scopes $at): mixed
     {
         return match (true) {
             $value instanceof Literal => self::literal($value->value),
             $value instanceof NodeId => new JsonObject(['@id' => $value->id]),
-            $value instanceof ContextId => JsonObject::ofPresent(['@ctx' => $value->name, '@path' => $value->property === null ? null : self::path(new Path([$value->property]), $from)]),
-            $value instanceof Path => new JsonObject(['@path' => self::path($value, $from)]),
-            $value instanceof Count => ['count', self::value($value->path, $from)],
-            $value instanceof Operation => [$value->name, ...self::values($value->arguments, $from)],
+            $value instanceof ContextId => JsonObject::ofPresent(['@ctx' => $value->name, '@path' => $value->property === null ? null : self::path(new Path([$value->property]), $at)]),
+            $value instanceof Path => new JsonObject(['@path' => self::path($value, $at)]),
+            $value instanceof Count => ['count', self::value($value->path, $at)],
+            $value instanceof Operation => [$value->name, ...self::values($value->arguments, $at)],
             default => throw new \LogicException('Unknown value ' . $value::class),
         };
     }
@@ -71,11 +69,11 @@ final class ExpressionEncoder
      *
      * @return list<mixed>
      */
-    private static function values(array $values, NodeShape $from): array
+    private static function values(array $values, Scopes $at): array
     {
         $result = [];
         foreach ($values as $value) {
-            $result[] = self::value($value, $from);
+            $result[] = self::value($value, $at);
         }
 
         return $result;
@@ -86,38 +84,38 @@ final class ExpressionEncoder
         return $value instanceof \DateTimeInterface ? new JsonObject(['@date' => JsonWriter::date($value)]) : $value;
     }
 
-    public static function condition(Condition $condition, NodeShape $from): mixed
+    public static function condition(Condition $condition, Scopes $at): mixed
     {
         return match (true) {
-            $condition instanceof Operation => self::operation($condition, $from),
+            $condition instanceof Operation => self::operation($condition, $at),
             // A boolean property alone: a whole condition only where `not` was taken off it.
-            $condition instanceof Value => self::isAlone($condition) ? ['and', self::value($condition, $from)] : self::value($condition, $from),
-            $condition instanceof Quantifier => self::quantifier($condition, $from),
-            $condition instanceof Chain => self::chain($condition, $from),
+            $condition instanceof Value => self::isAlone($condition) ? ['and', self::value($condition, $at)] : self::value($condition, $at),
+            $condition instanceof Quantifier => self::quantifier($condition, $at),
+            $condition instanceof Chain => self::chain($condition, $at),
             default => throw new \LogicException('Unknown condition ' . $condition::class),
         };
     }
 
     /** An operation in object form where there is one, else in the array form of a value. */
-    private static function operation(Operation $operation, NodeShape $from): mixed
+    private static function operation(Operation $operation, Scopes $at): mixed
     {
         $name = $operation->name;
         $arguments = $operation->arguments;
-        $path = ($arguments[0] ?? null) instanceof Path ? self::path($arguments[0], $from) : null;
-        $values = static fn(): array => self::values(\array_slice($arguments, 1), $from);
+        $path = ($arguments[0] ?? null) instanceof Path ? self::path($arguments[0], $at) : null;
+        $values = static fn(): array => self::values(\array_slice($arguments, 1), $at);
         if (\in_array($name, ['and', 'or', 'not'], true) && array_filter($arguments, self::isAlone(...)) !== []) {
             // A boolean property has no object form, and makes what it is a part of take the other.
-            return self::value($operation, $from);
+            return self::value($operation, $at);
         }
 
         return match (true) {
-            $name === 'and' => self::both(self::condition($arguments[0], $from), self::condition($arguments[1], $from)),
-            $name === 'or' => new JsonObject(['or' => [self::condition($arguments[0], $from), self::condition($arguments[1], $from)]]),
-            $name === 'not' => new JsonObject(['not' => self::condition($arguments[0], $from)]),
+            $name === 'and' => self::both(self::condition($arguments[0], $at), self::condition($arguments[1], $at)),
+            $name === 'or' => new JsonObject(['or' => [self::condition($arguments[0], $at), self::condition($arguments[1], $at)]]),
+            $name === 'not' => new JsonObject(['not' => self::condition($arguments[0], $at)]),
             $path !== null && isset(self::MEMBERSHIPS[$name]) => new JsonObject([$path => new JsonObject([self::MEMBERSHIPS[$name] => $values()])]),
             $path !== null && $name === '=' => new JsonObject([$path => $values()[0]]),
             $path !== null && \in_array($name, self::COMPARISONS, true) => new JsonObject([$path => new JsonObject([$name => $values()[0]])]),
-            default => self::value($operation, $from),
+            default => self::value($operation, $at),
         };
     }
 
@@ -147,17 +145,17 @@ final class ExpressionEncoder
         return \in_array($key, ['and', 'or', 'not'], true) ? null : $key;
     }
 
-    private static function chain(Chain $chain, NodeShape $from): mixed
+    private static function chain(Chain $chain, Scopes $at): mixed
     {
-        $result = self::quantifier($chain->first, $from);
+        $result = self::quantifier($chain->first, $at);
         foreach ($chain->links as $link) {
-            $result = new JsonObject([$link->operator => [$result, self::condition($link->condition, $from)]]);
+            $result = new JsonObject([$link->operator => [$result, self::condition($link->condition, $at)]]);
         }
 
         return $result;
     }
 
-    private static function quantifier(Quantifier $quantifier, NodeShape $from): JsonObject
+    private static function quantifier(Quantifier $quantifier, Scopes $at): JsonObject
     {
         $condition = $quantifier->condition;
         $kind = $quantifier->negated ? 'none' : 'some';
@@ -166,13 +164,13 @@ final class ExpressionEncoder
             $kind = 'every';
             $condition = $negated;
         }
-        $path = self::path($quantifier->path, $from);
+        $path = self::path($quantifier->path, $at);
         // What a reader takes them for when the query does not say. Reading a relation that only names a `class`
         // through the root shape is therefore written as a cast to `Shape`.
         if ($quantifier->member->id !== $quantifier->path->last()?->describedShape()?->id) {
             $path .= '.as(' . $quantifier->member->name . ')';
         }
 
-        return new JsonObject([$path . '.' . $kind => self::condition($condition, $quantifier->member)]);
+        return new JsonObject([$path . '.' . $kind => self::condition($condition, $at->inside($quantifier->member, $quantifier->scopes))]);
     }
 }

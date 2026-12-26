@@ -33,12 +33,13 @@ final class SelectEncoder
         ]), 'value');
         $operation = ['op' => 'select', 'requires' => $query->groupBy === null ? $computed : [QueryFeature::GroupBy->value, ...$computed]];
         $where = self::target($query);
+        $at = self::start($query);
 
         return JsonObject::ofPresent([
             'v' => Wire::VERSION,
             'shape' => $query->shape->id,
             ...($computed === [] ? [] : $operation),
-            'fields' => $query->fields === null && $fields === [] ? null : SelectionEncoder::fields($fields, $query->shape),
+            'fields' => $query->fields === null && $fields === [] ? null : SelectionEncoder::fields($fields, $at),
             'limit' => $query->limit,
             'offset' => $query->offset,
             'subject' => $where['subject'],
@@ -51,7 +52,7 @@ final class SelectEncoder
             'graphs' => $where['graphs'],
             ...($query->groupBy !== null && $computed === [] ? $operation : []),
             'groupBy' => $query->groupBy,
-            'having' => $query->having === null ? null : ExpressionEncoder::condition($query->having, $query->shape),
+            'having' => $query->having === null ? null : ExpressionEncoder::condition($query->having, $at),
             'groupOrderBy' => $query->groupOrderBy === [] ? null : array_map(
                 static fn(array $key) => new JsonObject(['field' => $key[0], 'direction' => $key[1]]),
                 $query->groupOrderBy,
@@ -101,14 +102,21 @@ final class SelectEncoder
      */
     private static function target(SelectQuery $query): array
     {
+        $at = self::start($query);
+
         return [
             'subject' => $query->subject === null ? null : self::subject($query->subject),
             'subjects' => $query->subjects === null ? null : array_map(Ids::text(...), $query->subjects),
-            'where' => $query->where === null ? null : ExpressionEncoder::condition($query->where, $query->shape),
-            'minusEntries' => $query->minus === [] ? null : array_map(static fn(mixed $entry) => self::minus($entry, $query->shape), $query->minus),
+            'where' => $query->where === null ? null : ExpressionEncoder::condition($query->where, $at),
+            'minusEntries' => $query->minus === [] ? null : array_map(static fn(mixed $entry) => self::minus($entry, $at), $query->minus),
             'nullSubject' => $query->isForNobody || $query->subjects === [] ? true : null,
             'graphs' => $query->graphs === [] ? null : $query->graphs,
         ];
+    }
+
+    private static function start(SelectQuery $query): Scopes
+    {
+        return Scopes::of($query->shape, $query->scopes);
     }
 
     public static function subject(NodeId|ContextId $subject): string|JsonObject
@@ -123,26 +131,28 @@ final class SelectEncoder
      */
     private static function sortKeys(array $keys, SelectQuery $query): array
     {
-        return array_map(static function (Value $key) use ($query): JsonObject {
+        $at = self::start($query);
+
+        return array_map(static function (Value $key) use ($query, $at): JsonObject {
             if (!$key instanceof Path) {
-                return new JsonObject(['value' => ExpressionEncoder::value($key, $query->shape), 'direction' => $query->direction]);
+                return new JsonObject(['value' => ExpressionEncoder::value($key, $at), 'direction' => $query->direction]);
             }
-            $filter = SelectionEncoder::filter($key, $query->shape, isOrder: true);
+            $filter = SelectionEncoder::filter($key, $at, isOrder: true);
 
             return new JsonObject([
-                ExpressionEncoder::path($key, $query->shape) => $filter === [] ? $query->direction : new JsonObject(['direction' => $query->direction, ...$filter]),
+                ExpressionEncoder::path($key, $at) => $filter === [] ? $query->direction : new JsonObject(['direction' => $query->direction, ...$filter]),
             ]);
         }, $keys);
     }
 
     /** @param NodeShape|Condition|list<Path> $entry */
-    private static function minus(NodeShape|Condition|array $entry, NodeShape $shape): JsonObject
+    private static function minus(NodeShape|Condition|array $entry, Scopes $at): JsonObject
     {
         return match (true) {
             $entry instanceof NodeShape => new JsonObject(['shapeId' => $entry->id]),
-            $entry instanceof Condition => new JsonObject(['where' => ExpressionEncoder::condition($entry, $shape)]),
+            $entry instanceof Condition => new JsonObject(['where' => ExpressionEncoder::condition($entry, $at)]),
             default => new JsonObject(['propertyPaths' => array_map(
-                static fn(Path $path) => array_map(static fn($segment) => $segment->id, $path->segments),
+                static fn(Path $path) => [...$at->start($path)[0], ...array_map(static fn($segment) => $segment->id, $path->segments)],
                 $entry,
             )]),
         };

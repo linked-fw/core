@@ -50,7 +50,13 @@ final class SelectQuery
     /** @var list<array{string, 'ASC'|'DESC'}> field and direction */
     public array $groupOrderBy = [];
 
-    public function __construct(public readonly NodeShape $shape) {}
+    /** @var list<Scope> those that mean the node of the query: its own is the first, others come with field sets */
+    public array $scopes;
+
+    public function __construct(public readonly NodeShape $shape)
+    {
+        $this->scopes = [new Scope()];
+    }
 
     /**
      * Whether there is no node to ask about: it was null, the list was empty, or it is a context without a value. The

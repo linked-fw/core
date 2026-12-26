@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace Linked\Query;
 
+use Linked\Encoding\Scopes;
 use Linked\Encoding\SelectionEncoder;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Json\JsonWriter;
 use Linked\Meta\NodeShape;
 use Linked\Meta\PropertyShape;
+use Linked\Model\ComputedField;
 use Linked\Model\ContextId;
 use Linked\Model\Field;
 use Linked\Model\Path;
 use Linked\Model\PathField;
+use Linked\Model\Scope;
 use Linked\Model\Selection;
 use Linked\Model\Value;
 use Linked\Shape;
@@ -26,17 +29,77 @@ use Linked\Shape;
 final class Fields
 {
     /**
-     * @param \Closure|FieldSet<covariant Shape>|array<mixed> $given a closure, a field set, or names
+     * @template T of Shape
      *
-     * @return list<Field>
+     * @param NodeShape<T>                                    $shape
+     * @param \Closure|FieldSet<covariant Shape>|array<mixed> $given a closure, a field set, or names
+     * @param Scope                                           $scope what the closure is given starts there
+     *
+     * @return Selection<T>
      */
-    public static function from(\Closure|FieldSet|array $given, NodeShape $shape): array
+    public static function from(\Closure|FieldSet|array $given, NodeShape $shape, Scope $scope = new Scope()): Selection
     {
-        return self::refuseSameNames(match (true) {
-            $given instanceof \Closure => self::ofResult($given(new One(new Path(), $shape))),
-            $given instanceof FieldSet => $given->fields(),
-            default => self::ofNames($given, $shape),
-        }, $shape);
+        if ($given instanceof \Closure) {
+            $given = $given(new One(new Path(scope: $scope), $shape));
+            $fields = self::ofResult($given);
+        } else {
+            $fields = $given instanceof FieldSet ? $given->fields() : self::ofNames($given, $shape);
+        }
+
+        return self::selection($shape, $fields, Scope::union([$scope], ...self::scopesIn($given)));
+    }
+
+    /**
+     * Fields that are checked to go together in one row.
+     *
+     * @template T of Shape
+     *
+     * @param NodeShape<T> $shape
+     * @param list<Field>  $fields
+     * @param list<Scope>  $scopes
+     * @param Scopes|null  $at     where it stands, when that is known
+     *
+     * @return Selection<T>
+     */
+    public static function selection(NodeShape $shape, array $fields, array $scopes, ?Scopes $at = null): Selection
+    {
+        $fields = array_map(static fn(Field $field) => self::placed($field, $scopes), $fields);
+        self::refuseSameNames($fields, $at ?? Scopes::loose($shape, $scopes));
+
+        return new Selection($shape, $fields, scopes: $scopes);
+    }
+
+    /** @return list<list<Scope>> those of the field sets in what was given */
+    private static function scopesIn(mixed $given): array
+    {
+        return match (true) {
+            $given instanceof FieldSet => [$given->selection()->scopes],
+            \is_array($given) => array_merge(...array_map(self::scopesIn(...), array_values($given))),
+            default => [],
+        };
+    }
+
+    /**
+     * A property of a node around the selection is a computed value there. Only one that is a single literal can be: the
+     * wire has no place for others.
+     *
+     * @param list<Scope> $scopes
+     */
+    private static function placed(Field $field, array $scopes): Field
+    {
+        if (!$field instanceof PathField || $field->path->scope === null || \in_array($field->path->scope, $scopes, true)) {
+            return $field;
+        }
+        $path = $field->path;
+        $last = $path->last();
+        if ($last === null || $last->isRelation() || $last->list !== null || $path->isMany() || $path->filter !== null || $field->isCount || $field->selection !== null) {
+            throw new QueryException(\sprintf(
+                'What is selected of related nodes cannot have %s of the node around them: only a single literal, or what is computed. Select it there, beside the related nodes.',
+                $path->segments === [] ? 'the IRI' : ($field->isCount ? 'the count of ' : '') . '"' . $path->labels() . '"',
+            ));
+        }
+
+        return new ComputedField($path, $last->literalType, $field->name);
     }
 
     /**
@@ -44,10 +107,8 @@ final class Fields
      * there twice, and the number of values beside the values.
      *
      * @param list<Field> $fields
-     *
-     * @return list<Field> the same
      */
-    public static function refuseSameNames(array $fields, NodeShape $shape): array
+    private static function refuseSameNames(array $fields, Scopes $at): void
     {
         $known = [];
         foreach ($fields as $field) {
@@ -57,7 +118,7 @@ final class Fields
             }
             $key = substr($name, (int) strrpos('.' . $name, '.'));
             if ($key === 'id' && !($field instanceof PathField && $field->path->segments === [])) {
-                throw new QueryException(\sprintf('A field of %s cannot be called "id": each row has the IRI of its node there. Give it another name.', $shape->name));
+                throw new QueryException(\sprintf('A field of %s cannot be called "id": each row has the IRI of its node there. Give it another name.', $at->shape->name));
             }
             $other = $known[$name] ??= $field;
             if ($field->name === null && $other->name === null) {
@@ -65,13 +126,17 @@ final class Fields
             }
             // One with a name of its own is what the next ones have to be compared with.
             $known[$name] = $other->name === null ? $field : $other;
-            [$a, $b] = array_map(static fn(Field $one) => JsonWriter::write(SelectionEncoder::fields([$one->named($name)], $shape)), [$other, $field]);
+            [$a, $b] = array_map(static fn(Field $one) => self::text($one->named($name), $at), [$other, $field]);
             if ($a !== $b) {
-                throw new QueryException(\sprintf('Two fields of this selection of %s are called "%s": %s and %s. A row has room for one; give one of them another name.', $shape->name, $name, $a, $b));
+                throw new QueryException(\sprintf('Two fields of this selection of %s are called "%s": %s and %s. A row has room for one; give one of them another name.', $at->shape->name, $name, ...preg_replace('/\^\d+/', '^', [$a, $b])));
             }
         }
+    }
 
-        return $fields;
+    /** A field as JSON, to compare it with others. */
+    public static function text(Field $field, Scopes $at): string
+    {
+        return JsonWriter::write(SelectionEncoder::fields([$field], $at));
     }
 
     /** @return list<Field> */
@@ -183,32 +248,12 @@ final class Fields
     }
 
     /**
-     * What a closure selects of related nodes.
+     * @param mixed $keys what the closure of `orderBy()` returned
      *
-     * @param \Closure|FieldSet<covariant Shape> $given
-     *
-     * @return list<Field>
+     * @return list<Value> paths and computed values
      */
-    public static function ofRelated(\Closure|FieldSet $given, NodeShape $shape, string $method): array
+    public static function sortKeys(mixed $keys): array
     {
-        if ($given instanceof FieldSet) {
-            return self::from($given, $shape);
-        }
-        $member = Path::ofMember();
-        $selected = $given(new One($member, $shape));
-        $fields = self::refuseSameNames(self::ofResult($selected), $shape);
-        foreach ($selected instanceof FieldSet ? [] : $fields as $field) {
-            OuterPaths::refuseIn($field, $member, $method);
-        }
-
-        return $fields;
-    }
-
-    /** @return list<Value> paths and computed values */
-    public static function sortKeys(\Closure $given, NodeShape $shape, Path $start = new Path()): array
-    {
-        $keys = $given(new One($start, $shape));
-
         return array_map(static function (mixed $key): Value {
             $value = $key instanceof Operand && $key instanceof Selectable ? $key->toValue() : null;
 

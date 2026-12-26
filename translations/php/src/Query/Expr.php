@@ -42,7 +42,7 @@ final class Expr
         string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand $then,
         string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand $else,
     ): AnyExpression {
-        Values::refuseBareProperty($condition, 'Expr::ifThen()');
+        Values::refuseNoCondition($condition, 'Expr::ifThen()', isPart: true);
 
         return new AnyExpression(new Operation('IF', Days::together(self::values([$condition, $then, $else], 'Expr::ifThen()'))));
     }
@@ -58,7 +58,7 @@ final class Expr
      */
     public static function not(BooleanExpression|QuantifierCondition $condition): BooleanExpression|QuantifierCondition
     {
-        Values::refuseBareProperty($condition, 'Expr::not()');
+        Values::refuseNoCondition($condition, 'Expr::not()', isPart: true);
 
         // @phpstan-ignore return.type (each kind gives its own)
         return $condition->not();
@@ -81,6 +81,6 @@ final class Expr
      */
     private static function values(array $values, string $method): array
     {
-        return array_map(static fn(mixed $value) => Values::besideComputed($value, $method), $values);
+        return array_map(static fn(mixed $value) => Values::of($value, $method), $values);
     }
 }

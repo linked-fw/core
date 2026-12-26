@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Linked\Query;
 
-use Linked\Model\Count;
 use Linked\Model\Operation;
 use Linked\Model\Value;
 use Linked\Node;
@@ -88,10 +87,7 @@ trait ComparesTerms
             if (\in_array($operation, self::COMPARISONS, true)) {
                 $this->refuseOtherKind($argument, $method);
             }
-            // Of one that starts from a count, core has only the comparisons; what follows it is written as it is meant.
-            $operands[] = Values::startsFromCount($value) && $argument instanceof Operand && $argument->toValue() instanceof Count
-                ? Values::besideProperty($argument, $method)
-                : $this->operand($argument, $method);
+            $operands[] = $this->operand($argument, $method);
         }
 
         return new Operation($operation, Days::together($operands));

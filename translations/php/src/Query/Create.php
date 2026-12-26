@@ -93,7 +93,7 @@ class Create extends Query
     /** @internal */
     protected function encode(): JsonObject
     {
-        return MutationEncoder::create($this->requireData());
+        return MutationEncoder::create($this->requireData(), $this->scope);
     }
 
     /** @internal */

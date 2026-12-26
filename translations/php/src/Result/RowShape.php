@@ -135,11 +135,15 @@ final class RowShape
             $row = $row->rowOf($segment);
         }
         if ($field->selection instanceof Selection || $field->path->filter?->index === \count($segments) && $last->isRelation()) {
-            // Core names a selection of related nodes by the property, whatever the query calls it.
-            $row->rowOf($last, $field->selection?->shape)->addAll($field->selection->fields ?? []);
-            if ($field->name !== null && $field->name !== $last->label) {
-                $row->names[$field->name] = $last->label;
+            $key = $row->nameOf($field);
+            if ($key === null) {
+                $below = $row->rowOf($last, $field->selection?->shape);
+            } else {
+                // One relation can be there several times, each under a name of its own.
+                $below = new self($field->selection->shape ?? $last->valueNodeShape());
+                $row->rows[$key] = [$below, $last->isMany()];
             }
+            $below->addAll($field->selection->fields ?? []);
 
             return;
         }

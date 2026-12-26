@@ -29,4 +29,19 @@ return [
     'member-itself' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => ['friend' => $f, 'name' => $f->name])),
     'across-packages' => fn() => Article::select(fn($a) => $a->author->select(fn($p) => [$p->name, $p->bestFriend->name])),
     'subclass' => fn() => Employee::select(fn($e) => $e->bestFriend->select(fn($b) => ['name' => $b->name, 'dept' => $b->department])),
+    'outer-path' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => [$f->name, $p->name])),
+    'outer-computed' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => ['both' => $f->name->concat($p->name)])),
+    'outer-named' => fn() => Person::select(fn($p) => $p->friends->select(fn($f) => ['name' => $f->name, 'of' => $p->name])),
+    'outer-through' => fn() => Person::select(fn($p) => $p->friends->select(fn() => ['mate' => $p->bestFriend->name])),
+    'outer-two' => fn() => Person::select(
+        fn($p) => $p->friends->select(fn($f) => $f->friends->select(fn($g) => ['a' => $p->name, 'b' => $f->name, 'c' => $g->name])),
+    ),
+    'twice' => fn() => Person::select(fn($p) => [
+        'names' => $p->friends->select(fn($f) => [$f->name]),
+        'hobbies' => $p->friends->select(fn($f) => [$f->hobby]),
+    ]),
+    'twice-filtered' => fn() => Person::select(fn($p) => [
+        'players' => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->select(fn($f) => [$f->name]),
+        'others' => $p->friends->where(fn($f) => $f->hobby->equals('Jogging'))->select(fn($f) => [$f->name]),
+    ]),
 ];

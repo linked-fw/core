@@ -6,6 +6,7 @@ use Linked\Query\Expr;
 
 use function Linked\Tests\Corpus\entity;
 
+use Linked\Tests\Fixtures\FieldNotes\Article;
 use Linked\Tests\Fixtures\People\Metric;
 use Linked\Tests\Fixtures\People\Person;
 
@@ -58,4 +59,22 @@ return [
     'several-double-not' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->nickNames->equals('S')->not()->not()),
     'several-not-or' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->nickNames->equals('S')->or($p->name->equals('Moa'))->not()),
     'several-not-field' => fn() => Person::select(fn($p) => $p->nickNames)->where(fn($p) => $p->nickNames->equals('X')->not()),
+    'boolean-property-alone' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->isRealPerson,
+    ),
+    'boolean-property-last' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->name->equals('Moa')->and($p->isRealPerson),
+    ),
+    'boolean-property-last-or' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->name->equals('Moa')->or($p->isRealPerson),
+    ),
+    'boolean-property-path' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->bestFriend->isRealPerson,
+    ),
+    'boolean-property-outer' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->some(fn($f) => $f->name->equals('Moa')->and($p->isRealPerson)),
+    ),
+    'boolean-property-both' => fn() => Article::select(fn($a) => $a->title)->where(fn($a) => $a->published->and($a->published->not())),
+    'untyped-property' => fn() => Article::select(fn($a) => $a->title)->where(fn($a) => $a->title->equals('Dikes')->and($a->legacyId)),
+    'untyped-property-not' => fn() => Article::select(fn($a) => $a->title)->where(fn($a) => $a->legacyId->not()),
 ];

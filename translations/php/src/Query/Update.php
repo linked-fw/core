@@ -93,7 +93,7 @@ class Update extends Query
         $this->refuseBoth($this->target !== null);
         $next = clone $this;
         $next->isForAll = false;
-        $next->where = Conditions::and($this->where, Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()'));
+        $next->where = Conditions::and($this->where, Callbacks::condition($condition, new One(new Path(scope: $this->scope), $this->shape), 'where()'));
 
         return $next;
     }
@@ -135,9 +135,9 @@ class Update extends Query
         $data = $this->requireData();
 
         return match (true) {
-            $this->target !== null => MutationEncoder::updateOne('update', $data, $this->target),
-            $this->where !== null => MutationEncoder::updateWhere($data, $this->where),
-            $this->isForAll => MutationEncoder::updateAll($data),
+            $this->target !== null => MutationEncoder::updateOne('update', $data, $this->target, $this->scope),
+            $this->where !== null => MutationEncoder::updateWhere($data, $this->where, $this->scope),
+            $this->isForAll => MutationEncoder::updateAll($data, $this->scope),
             default => throw new QueryException('An update needs to know which nodes: for($node), where(…) or forAll().'),
         };
     }

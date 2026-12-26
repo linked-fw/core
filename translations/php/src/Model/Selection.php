@@ -21,6 +21,7 @@ final readonly class Selection
      * @param list<Field>                       $fields
      * @param list<array{string, 'ASC'|'DESC'}> $orderBy       label and direction
      * @param bool                              $isOfComponent whether a component says so, with preloadFor()
+     * @param list<Scope>                       $scopes        those of the fields
      */
     public function __construct(
         public NodeShape $shape,
@@ -29,6 +30,7 @@ final readonly class Selection
         public ?int $offset = null,
         public array $orderBy = [],
         public bool $isOfComponent = false,
+        public array $scopes = [],
     ) {
         $this->depth = Depth::above(...$fields);
     }
@@ -49,6 +51,7 @@ final readonly class Selection
             $offset ?? $this->offset,
             $orderBy ?? $this->orderBy,
             $isOfComponent || $this->isOfComponent,
+            $this->scopes,
         );
     }
 }

@@ -34,6 +34,6 @@ class Entry extends Shape
     #[LiteralProperty(path: Field::remark, deactivated: true)]
     public array $remarks;
 
-    #[LiteralProperty(path: Field::legacyId)]
-    public ?string $legacyId;
+    #[LiteralProperty(path: Field::legacyId, maxCount: 1)]
+    public mixed $legacyId;
 }

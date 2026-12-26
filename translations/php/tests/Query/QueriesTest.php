@@ -99,9 +99,7 @@ final class QueriesTest extends TestCase
         $upper = FieldSet::for(Person::class, static fn($p) => ['b' => $p->name->ucase()]);
 
         self::assertSame($length->toJson(), FieldSet::merge([$length, $length])->toJson());
-        $this->expectException(QueryException::class);
-        $this->expectExceptionMessage('Select them in one closure');
-        FieldSet::merge([$length, $upper]);
+        self::assertStringEndsWith('"fields":[{"value":["STRLEN",{"@path":"name"}],"customKey":"a"},{"value":["UCASE",{"@path":"name"}],"customKey":"b"}]}', FieldSet::merge([$length, $upper])->toJson());
     }
 
     #[Test]
@@ -415,49 +413,57 @@ final class QueriesTest extends TestCase
         return $times === 0 ? $person->name : $person->friends->select(static fn($friend) => self::selectOf($friend, $times - 1));
     }
 
-    #[Test]
-    public function a_property_of_the_outer_node_is_refused_in_every_condition(): void
+    /** @return iterable<string, array{\Closure(One<Person>): Condition, string}> */
+    public static function outerPaths(): iterable
     {
-        $conditions = self::conditions(
-            static fn($p) => $p->friends->some(static fn($f) => $f->name->equals($p->bestFriend->name)),
-            static fn($p) => $p->friends->none(static fn($f) => $p->hobby->isDefined())->not()->and($p->name->equals('Moa')),
-            static fn($p) => $p->friends->some(static fn($f) => $p->friends->some(static fn($g) => $g->name->equals('Moa'))),
-            static fn($p) => $p->friends->some(static fn($f) => $f->friends->every(static fn($g) => $g->name->equals($f->name))),
-            static fn($p) => $p->name->equals('Moa')->or($p->friends->some(static fn($f) => $p->friends->size()->gt(2))),
+        yield 'a filter inside a filter' => self::condition(
+            static fn($p) => $p->friends->where(static fn($f) => $f->friends->where(static fn($g) => $g->name->equals($f->name))->some())->some(),
+            '{"friends.some":{"and":[{"friends.some":{"and":[{"name":{"@path":"^.name"}},["BOUND",{"@path":""}]]}},["BOUND",{"@path":""}]]}}',
         );
-        foreach ($conditions as $condition) {
-            foreach ([Person::select(fn($p) => $p->name)->where(...), Person::select(fn($p) => $p->name)->minus(...), Person::deleteWhere(...), Person::update(['name' => 'Moa'])->where(...)] as $change) {
-                try {
-                    $change($condition);
-                    self::fail('Nothing was thrown.');
-                } catch (QueryException $error) {
-                    self::assertStringContainsString('of the node outside it', $error->getMessage());
-                }
-            }
-        }
-        self::assertStringEndsWith(
-            '"where":{"friends.some":{"friends.some":{"name":{"@path":"hobby"}}}}}',
-            Person::deleteWhere(static fn($p) => $p->friends->some(static fn($f) => $f->friends->some(static fn($g) => $g->name->equals($g->hobby))))->toJson(),
+        yield 'a filter on the way to a quantifier' => self::condition(
+            static fn($p) => $p->friends->where(static fn($f) => $f->hobby->equals($p->hobby))->friends->equals($p),
+            '{"friends.some":{"and":[{"friends.some":{"":{"@path":"^.^"}}},{"hobby":{"@path":"^.hobby"}}]}}',
+        );
+        yield 'two that are joined' => self::condition(
+            static fn($p) => $p->friends->some(static fn($f) => $p->friends->some(static fn($g) => $g->equals($f))->and($f->name->equals($p->name))),
+            '{"friends.some":{"and":[{"^.friends.some":{"":{"@path":"^"}}},{"name":{"@path":"^.name"}}]}}',
+        );
+        yield 'at two depths' => self::condition(
+            static fn($p) => $p->friends->some(static fn($f) => $f->name->equals($p->name)->and($f->friends->some(static fn($g) => $g->name->equals($p->name)))),
+            '{"friends.some":{"and":[{"friends.some":{"name":{"@path":"^.^.name"}}},{"name":{"@path":"^.name"}}]}}',
         );
     }
 
-    #[Test]
-    public function the_outer_node_is_no_value_in_a_condition_on_related_nodes(): void
+    /**
+     * @param \Closure(One<Person>): Condition $condition
+     *
+     * @return array{\Closure(One<Person>): Condition, string}
+     */
+    private static function condition(\Closure $condition, string $json): array
     {
-        $selections = self::selections(
-            static fn($p) => $p->friends->some(static fn($f) => $f->equals($p)),
-            static fn($p) => $p->friends->some(static fn($f) => $f->bestFriend->equals($p->bestFriend)),
-            static fn($p) => $p->friends->equals($p->bestFriend),
-            static fn($p) => $p->friends->where(static fn($f) => $f->bestFriend->equals($p)),
-        );
-        foreach ($selections as $select) {
-            try {
-                Person::select($select);
-                self::fail('Nothing was thrown.');
-            } catch (QueryException $error) {
-                self::assertStringContainsString('of Person) cannot compare with', $error->getMessage());
-            }
+        return [$condition, $json];
+    }
+
+    /** @param \Closure(One<Person>): Condition $condition */
+    #[Test]
+    #[DataProvider('outerPaths')]
+    public function a_condition_reaches_the_nodes_around_it(\Closure $condition, string $json): void
+    {
+        foreach ([Person::select(static fn($p) => $p->name)->where($condition), Person::deleteWhere($condition), Person::update(['name' => 'Moa'])->where($condition)] as $query) {
+            self::assertStringContainsString('"where":' . $json, $query->toJson());
         }
+        self::assertStringContainsString('"minusEntries":[{"where":' . $json, Person::select()->minus($condition)->toJson());
+    }
+
+    #[Test]
+    public function field_sets_that_are_put_together_keep_their_conditions(): void
+    {
+        $namesakes = static fn(int $limit) => FieldSet::for(Person::class, static fn($p) => $p->friends->where(static fn($f) => $f->name->equals($p->name))->select(static fn($f) => $limit === 1 ? $f->name : [$f->hobby, $p->name]));
+
+        self::assertStringEndsWith(
+            '"fields":[{"friends":{"where":{"name":{"@path":"^.name"}},"whereIndex":0,"fields":["name","hobby",{"value":{"@path":"^.name"}}]}}]}',
+            Person::select(FieldSet::merge([$namesakes(1), $namesakes(2), $namesakes(2)]))->toJson(),
+        );
     }
 
     #[Test]
@@ -478,26 +484,6 @@ final class QueriesTest extends TestCase
             }
         }
         self::assertStringEndsWith('"fields":["name","name"]}', Person::select(fn($p) => [$p->name, $p->name])->toJson());
-    }
-
-    /**
-     * @param \Closure(One<Person>): Condition ...$conditions
-     *
-     * @return array<\Closure(One<Person>): Condition>
-     */
-    private static function conditions(\Closure ...$conditions): array
-    {
-        return $conditions;
-    }
-
-    /**
-     * @param \Closure(One<Person>): mixed ...$selections
-     *
-     * @return array<\Closure(One<Person>): mixed>
-     */
-    private static function selections(\Closure ...$selections): array
-    {
-        return $selections;
     }
 
     #[Test]

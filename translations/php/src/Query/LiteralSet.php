@@ -42,7 +42,7 @@ final class LiteralSet implements Operand, Selectable
         $method = 'equals() on ' . $this->describe();
         Values::refuseOtherKind($this->type, $value, $method);
 
-        return new BooleanExpression(new Operation('=', Days::together([Values::usable($this->path, $method), Values::besideProperty($value, $method)])));
+        return new BooleanExpression(new Operation('=', Days::together([Values::usable($this->path, $method), Values::of($value, $method)])));
     }
 
     /** How many there are. */

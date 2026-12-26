@@ -12,6 +12,7 @@ use Linked\Model\ContextId;
 use Linked\Model\ListValue;
 use Linked\Model\NodeData;
 use Linked\Model\NodeId;
+use Linked\Model\Scope;
 use Linked\Model\SetChange;
 use Linked\Model\Value;
 use Linked\Query\Ids;
@@ -24,25 +25,25 @@ use Linked\Wire;
  */
 final class MutationEncoder
 {
-    public static function create(NodeData $data): JsonObject
+    public static function create(NodeData $data, Scope $scope): JsonObject
     {
-        return self::envelope('create', $data->shape, ['data' => self::node($data, $data->shape)]);
+        return self::envelope('create', $data->shape, ['data' => self::data($data, $scope)]);
     }
 
     /** @param 'update'|'upsert' $operation */
-    public static function updateOne(string $operation, NodeData $data, NodeId|ContextId $target): JsonObject
+    public static function updateOne(string $operation, NodeData $data, NodeId|ContextId $target, Scope $scope): JsonObject
     {
-        return self::envelope($operation, $data->shape, ['mode' => 'for', 'data' => self::node($data, $data->shape), 'targetId' => SelectEncoder::subject($target)]);
+        return self::envelope($operation, $data->shape, ['mode' => 'for', 'data' => self::data($data, $scope), 'targetId' => SelectEncoder::subject($target)]);
     }
 
-    public static function updateWhere(NodeData $data, Condition $where): JsonObject
+    public static function updateWhere(NodeData $data, Condition $where, Scope $scope): JsonObject
     {
-        return self::envelope('update', $data->shape, ['mode' => 'where', 'data' => self::node($data, $data->shape), 'where' => ExpressionEncoder::condition($where, $data->shape)]);
+        return self::envelope('update', $data->shape, ['mode' => 'where', 'data' => self::data($data, $scope), 'where' => ExpressionEncoder::condition($where, Scopes::of($data->shape, [$scope]))]);
     }
 
-    public static function updateAll(NodeData $data): JsonObject
+    public static function updateAll(NodeData $data, Scope $scope): JsonObject
     {
-        return self::envelope('update', $data->shape, ['mode' => 'forAll', 'data' => self::node($data, $data->shape)]);
+        return self::envelope('update', $data->shape, ['mode' => 'forAll', 'data' => self::data($data, $scope)]);
     }
 
     /** @param list<NodeId|ContextId> $ids */
@@ -51,14 +52,14 @@ final class MutationEncoder
         // On the root shape: nodes of whatever type.
         return self::envelope('delete', $shape->isRoot() ? null : $shape, [
             'mode' => $shape->isRoot() ? 'shapeless' : 'ids',
-            'ids' => array_map(static fn(NodeId|ContextId $id) => $id instanceof NodeId ? $id->id : ExpressionEncoder::value($id, $shape), $ids),
+            'ids' => array_map(static fn(NodeId|ContextId $id) => $id instanceof NodeId ? $id->id : ExpressionEncoder::value($id, Scopes::of($shape)), $ids),
             'keepIncoming' => $keepsIncoming ?: null,
         ]);
     }
 
-    public static function deleteWhere(NodeShape $shape, Condition $where): JsonObject
+    public static function deleteWhere(NodeShape $shape, Condition $where, Scope $scope): JsonObject
     {
-        return self::envelope('delete', $shape, ['mode' => 'where', 'where' => ExpressionEncoder::condition($where, $shape)]);
+        return self::envelope('delete', $shape, ['mode' => 'where', 'where' => ExpressionEncoder::condition($where, Scopes::of($shape, [$scope]))]);
     }
 
     public static function deleteAll(NodeShape $shape): JsonObject
@@ -72,8 +73,13 @@ final class MutationEncoder
         return JsonObject::ofPresent(['v' => Wire::VERSION, 'op' => $operation, 'shape' => $shape?->id, ...$rest]);
     }
 
-    /** @param NodeShape $start the shape of the node that is changed, where the paths start */
-    private static function node(NodeData $node, NodeShape $start): JsonObject
+    private static function data(NodeData $data, Scope $scope): JsonObject
+    {
+        return self::node($data, Scopes::of($data->shape, [$scope]));
+    }
+
+    /** @param Scopes $at the node that is changed, where the paths start */
+    private static function node(NodeData $node, Scopes $at): JsonObject
     {
         $members = [];
         if ($node->id !== null) {
@@ -83,7 +89,7 @@ final class MutationEncoder
             $members['__shape'] = $node->shape->id;
         }
         foreach ($node->values as [$property, $value]) {
-            $members[$property->label] = self::value($value, $start);
+            $members[$property->label] = self::value($value, $at);
         }
 
         return new JsonObject($members);
@@ -94,27 +100,27 @@ final class MutationEncoder
      *
      * @return list<mixed>
      */
-    private static function values(array $values, NodeShape $start): array
+    private static function values(array $values, Scopes $at): array
     {
         $result = [];
         foreach ($values as $value) {
-            $result[] = self::value($value, $start);
+            $result[] = self::value($value, $at);
         }
 
         return $result;
     }
 
-    private static function value(Value|NodeData|ListValue|SetChange|Cleared $value, NodeShape $start): mixed
+    private static function value(Value|NodeData|ListValue|SetChange|Cleared $value, Scopes $at): mixed
     {
         return match (true) {
-            $value instanceof NodeData => self::node($value, $start),
-            $value instanceof ListValue => new JsonObject(['@list' => self::values($value->items, $start)]),
+            $value instanceof NodeData => self::node($value, $at),
+            $value instanceof ListValue => new JsonObject(['@list' => self::values($value->items, $at)]),
             $value instanceof Cleared => new JsonObject(['@unset' => true]),
             $value instanceof SetChange => JsonObject::ofPresent([
-                '@add' => $value->add === null ? null : self::values($value->add, $start),
+                '@add' => $value->add === null ? null : self::values($value->add, $at),
                 '@remove' => $value->remove === null ? null : array_map(Ids::text(...), $value->remove),
             ]),
-            default => ExpressionEncoder::value($value, $start),
+            default => ExpressionEncoder::value($value, $at),
         };
     }
 }

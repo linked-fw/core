@@ -29,4 +29,8 @@ return [
     'declaring-shape' => fn() => Notice::select(fn($n) => $n->entries->as(PressReleaseShape::class)->status),
     'subselect-empty' => fn() => Person::select(fn($p) => $p->pets->as(Dog::class)->select(fn() => [])),
     'subselect-empty-limit' => fn() => Person::select(fn($p) => $p->pets->as(Dog::class)->select(fn() => [])->limit(2)),
+    'same-shape' => fn() => Person::select(fn($p) => $p->name)->where(fn($p) => $p->bestFriend->as(Person::class)->name->equals('Moa')),
+    'behind-set' => fn() => Article::select(fn($a) => $a->title)->where(
+        fn($a) => $a->related->topics->as(Topic::class)->some(fn($t) => $t->name->equals('Birds')),
+    ),
 ];

@@ -138,7 +138,7 @@ final class ExampleTest extends TestCase
     /** @return list<string> the shapes of the queries it got */
     private static function shapes(Server $server): array
     {
-        $shapes = array_map(static fn(array $request) => preg_match('~^\{"args":\[\{"v":"1\.10",(?:"op":"\w+",)?"shape":"https://linked\.cm/shape/bookshop/(\w+)"~', $request['body'], $match) === 1 ? $match[1] : $request['body'], $server->requests());
+        $shapes = array_map(static fn(array $request) => preg_match('~^\{"args":\[\{"v":"1\.11",(?:"op":"\w+",)?"shape":"https://linked\.cm/shape/bookshop/(\w+)"~', $request['body'], $match) === 1 ? $match[1] : $request['body'], $server->requests());
 
         return array_values(array_unique($shapes));
     }

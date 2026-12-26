@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Linked\Encoding;
 
 use Linked\Json\JsonObject;
-use Linked\Meta\NodeShape;
 use Linked\Model\ComputedField;
 use Linked\Model\Conditions;
 use Linked\Model\Field;
@@ -26,31 +25,31 @@ final class SelectionEncoder
      *
      * @return list<mixed>
      */
-    public static function fields(array $fields, NodeShape $shape): array
+    public static function fields(array $fields, Scopes $at): array
     {
         $result = [];
         foreach ($fields as $field) {
-            $result[] = self::field($field, $shape);
+            $result[] = self::field($field, $at);
         }
 
         return $result;
     }
 
-    private static function field(Field $field, NodeShape $shape): mixed
+    private static function field(Field $field, Scopes $at): mixed
     {
         if ($field instanceof ComputedField) {
-            return JsonObject::ofPresent(['value' => ExpressionEncoder::value($field->value, $shape), 'customKey' => $field->name]);
+            return JsonObject::ofPresent(['value' => ExpressionEncoder::value($field->value, $at), 'customKey' => $field->name]);
         }
         \assert($field instanceof PathField);
-        $path = ExpressionEncoder::path($field->path, $shape);
+        $path = ExpressionEncoder::path($field->path, $at);
         $selection = $field->selection;
-        $fields = $selection === null || $selection->fields === [] ? null : self::fields($selection->fields, $selection->shape);
+        $fields = $selection === null || $selection->fields === [] ? null : self::fields($selection->fields, $at->inside($selection->shape, $selection->scopes));
         $orderBy = array_map(static fn(array $key) => new JsonObject([$key[0] => $key[1]]), $selection->orderBy ?? []);
         $options = JsonObject::ofPresent([
             'shape' => $fields === null ? null : self::shapeToName($field->path, $selection),
             'aggregation' => $field->isCount ? 'count' : null,
             'customKey' => $field->name,
-            ...self::filter($field->path, $shape),
+            ...self::filter($field->path, $at),
             'limit' => $selection?->limit,
             'offset' => $selection?->offset,
             'orderBy' => $orderBy === [] ? null : $orderBy,
@@ -71,12 +70,12 @@ final class SelectionEncoder
     }
 
     /**
-     * @param NodeShape $shape   the shape that the condition starts at when the relation names none
-     * @param bool      $isOrder whether it is of a sort key; there the shape for the relation's class comes first
+     * @param Scopes $at      where the path stands; the condition starts at that shape when the relation names none
+     * @param bool   $isOrder whether it is of a sort key; there the shape for the relation's class comes first
      *
      * @return array{where?: mixed, whereIndex?: int}
      */
-    public static function filter(Path $path, NodeShape $shape, bool $isOrder = false): array
+    public static function filter(Path $path, Scopes $at, bool $isOrder = false): array
     {
         if (!$path->filter instanceof Filter) {
             return [];
@@ -85,7 +84,7 @@ final class SelectionEncoder
         $start = $property->valueShape !== null || $isOrder ? $property->describedShape() : null;
 
         return [
-            'where' => ExpressionEncoder::condition($path->filter->condition, $start ?? $shape),
+            'where' => ExpressionEncoder::condition($path->filter->condition, $at->inside($start ?? $at->shape, [$path->filter->scope])),
             'whereIndex' => $path->filter->index,
         ];
     }

@@ -16,10 +16,8 @@ trait BooleanMethods
      */
     public function and(bool|BooleanExpression|AnyExpression|QuantifierCondition $condition): BooleanExpression|QuantifierCondition
     {
-        // Core writes two properties alone, joined, but not one that is joined to something computed.
-        if (!$this->isProperty()) {
-            Values::refuseBareProperty($condition, $this->method('and'));
-        }
+        Values::refuseNoCondition($this, $this->method('and'), isPart: true);
+        Values::refuseNoCondition($condition, $this->method('and'), isPart: true);
 
         return $condition instanceof QuantifierCondition ? $condition->and(new BooleanExpression($this->toValue())) : new BooleanExpression($this->operation('and', 'and', $condition));
     }
@@ -31,20 +29,18 @@ trait BooleanMethods
      */
     public function or(bool|BooleanExpression|AnyExpression|QuantifierCondition $condition): BooleanExpression|QuantifierCondition
     {
-        // Core writes two properties alone, joined, but not one that is joined to something computed.
-        if (!$this->isProperty()) {
-            Values::refuseBareProperty($condition, $this->method('or'));
-        }
+        Values::refuseNoCondition($this, $this->method('or'), isPart: true);
+        Values::refuseNoCondition($condition, $this->method('or'), isPart: true);
 
         return $condition instanceof QuantifierCondition ? $condition->or(new BooleanExpression($this->toValue())) : new BooleanExpression($this->operation('or', 'or', $condition));
     }
 
     public function not(): BooleanExpression
     {
+        Values::refuseNoCondition($this, $this->method('not'), isPart: true);
+
         return new BooleanExpression($this->operation('not', 'not'));
     }
-
-    abstract protected function isProperty(): bool;
 
     abstract protected function method(string $name): string;
 

@@ -17,6 +17,7 @@ use Linked\Model\Literal;
 use Linked\Model\NodeData;
 use Linked\Model\NodeId;
 use Linked\Model\Path;
+use Linked\Model\Scope;
 use Linked\Model\SetChange;
 use Linked\Model\Value;
 use Linked\NodeDescription;
@@ -37,10 +38,10 @@ final class MutationData
     private const CHANGES = ['add' => true, 'remove' => true];
 
     /** @param array<array-key, mixed>|\Closure $data */
-    public static function read(array|\Closure $data, NodeShape $shape): NodeData
+    public static function read(array|\Closure $data, NodeShape $shape, Scope $scope = new Scope()): NodeData
     {
         if ($data instanceof \Closure) {
-            $data = $data(new One(new Path(), $shape));
+            $data = $data(new One(new Path(scope: $scope), $shape));
         }
         if (!\is_array($data) || $data !== [] && array_is_list($data)) {
             throw new QueryException(\sprintf('The data of a %s is an array of its properties: [\'%s\' => …].', $shape->name, $shape->allProperties()[0]->member));

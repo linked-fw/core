@@ -64,7 +64,7 @@ final class ContextTest extends TestCase
         yield 'data' => [static fn(ContextNode $user) => Person::create(['bestFriend' => $user]), '"bestFriend":' . $name, '"bestFriend":' . $name];
         yield 'condition' => [static fn(ContextNode $user) => $select->where(fn($p) => $p->bestFriend->equals($user)), '{"bestFriend":' . $name . '}', '{"bestFriend":' . $name . '}'];
         yield 'its property' => [static fn(ContextNode $user) => $select->where(fn($p) => $p->name->equals(QueryContext::get('user', Person::class)->name)), '{"name":{"@ctx":"user","@path":"name"}}', '{"name":{"@ctx":"user","@path":"name"}}'];
-        yield 'argument' => [static fn(ContextNode $user) => Person::select(static fn($p) => ['x' => Expr::concat($user, 'x')]), '["CONCAT",{"@id":"urn:first"},"x"]', '["CONCAT",' . $name . ',"x"]'];
+        yield 'argument' => [static fn(ContextNode $user) => Person::select(static fn($p) => ['x' => Expr::concat($user, 'x')]), '["CONCAT",' . $name . ',"x"]', '["CONCAT",' . $name . ',"x"]'];
     }
 
     #[Test]

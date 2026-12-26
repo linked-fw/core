@@ -50,25 +50,4 @@ final class UnsentTest extends TestCase
     {
         return $orElse === null ? $target->{$property} : $target->{$property} ?? $orElse;
     }
-
-    #[Test]
-    public function the_outer_node_has_no_place_in_what_is_asked_of_related_nodes(): void
-    {
-        foreach ([
-            static fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->name->equals($p->name))),
-            static fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->friends->some(fn($g) => $g->name->equals($f->name)))),
-            static fn() => Person::select(fn($p) => $p->friends->select(fn($f) => $p->name)),
-            static fn() => Person::select(fn($p) => $p->friends->select(fn($f) => [$f->name, $p->bestFriend->select(fn($b) => $b->name)])),
-            static fn() => Person::select(fn($p) => $p->friends->select(fn($f) => ['x' => $f->name->concat($p->name)])),
-            static fn() => Person::select(fn($p) => $p->friends->select(fn($f) => $f->friends->select(fn($g) => $f->name))),
-            static fn() => Person::select(fn($p) => $p->friends->select(fn($f) => $f->name)->orderBy(fn($f) => $p->name)),
-        ] as $number => $build) {
-            try {
-                $build();
-                self::fail("Number $number was made.");
-            } catch (QueryException $error) {
-                self::assertStringContainsString('of the node outside it', $error->getMessage());
-            }
-        }
-    }
 }

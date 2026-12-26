@@ -7,11 +7,11 @@ namespace Linked\Query;
 use Linked\Exception\QueryException;
 use Linked\Meta\LiteralType;
 use Linked\Model\ComputedField;
-use Linked\Model\ContextId;
 use Linked\Model\Count;
 use Linked\Model\Field;
 use Linked\Model\Path;
 use Linked\Model\PathField;
+use Linked\Model\Scope;
 use Linked\Model\Value;
 use Linked\NodeReference;
 use Linked\Ontology\Xsd;
@@ -140,9 +140,10 @@ abstract class LiteralExpression implements Operand, Selectable
             throw new QueryException(\sprintf('%s: a path can be filtered once.', $method));
         }
 
-        $met = Callbacks::condition($condition, $this->replacedBy(new Path()), $method);
+        $scope = new Scope();
+        $met = Callbacks::condition($condition, $this->replacedBy(new Path(scope: $scope)), $method);
 
-        return $this->replacedBy($this->value->filtered($this->value->last()?->datatype === Xsd::date->value ? Days::filter($met) : $met));
+        return $this->replacedBy($this->value->filtered($this->value->last()?->datatype === Xsd::date->value ? Days::filter($met) : $met, $scope));
     }
 
     /** @internal */
@@ -183,12 +184,6 @@ abstract class LiteralExpression implements Operand, Selectable
         return \sprintf('%s() on %s', $name, $this->describe());
     }
 
-    /** Whether this is a property as it is, of the nodes or of a context. */
-    protected function isProperty(): bool
-    {
-        return !$this->isComputed && ($this->value instanceof ContextId || $this->value instanceof Path && $this->value->segments !== []);
-    }
-
     protected function refuseOtherKind(mixed $value, string $method): void
     {
         Values::refuseOtherKind($this->type(), $value, $method);
@@ -196,7 +191,7 @@ abstract class LiteralExpression implements Operand, Selectable
 
     protected function operand(mixed $value, string $method): Value
     {
-        return $this->isProperty() ? Values::besideProperty($value, $method) : Values::besideComputed($value, $method);
+        return Values::of($value, $method);
     }
 
     /** Another value of the same type. */

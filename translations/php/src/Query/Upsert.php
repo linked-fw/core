@@ -83,6 +83,7 @@ final class Upsert extends Query
             'upsert',
             $this->requireData(),
             $this->target ?? throw new QueryException('An upsert needs to know which node: for($node).'),
+            $this->scope,
         );
     }
 }

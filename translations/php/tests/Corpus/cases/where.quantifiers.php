@@ -66,4 +66,24 @@ return [
     'filtered-cast' => fn() => Person::select(fn($p) => $p->name)->where(
         fn($p) => $p->pets->as(Dog::class)->where(fn($d) => $d->guardDogLevel->gt(1))->some(fn($d) => $d->bestFriend->isDefined()),
     ),
+    'outer-path' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->some(fn($f) => $f->name->equals($p->bestFriend->name)),
+    ),
+    'filtered-earlier' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->where(fn($f) => $f->hobby->equals('Chess'))->friends->some(fn($f) => $f->name->equals('Moa')),
+    ),
+    'outer-alone' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->every(fn() => $p->name->equals('Moa')),
+    ),
+    'boolean-property-alone' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->some(fn($f) => $f->isRealPerson),
+    ),
+    'boolean-property-every-one' => fn() => Person::select(fn($p) => $p->name)->where(
+        fn($p) => $p->friends->every(fn($f) => $f->isRealPerson),
+    ),
+    'outer-prebuilt' => fn() => Person::select(fn($p) => $p->name)->where(function ($p) {
+        $isMoa = $p->name->equals('Moa');
+
+        return $p->friends->some(fn($f) => $f->friends->some(fn($g) => $g->hobby->equals('Chess')->and($isMoa)));
+    }),
 ];

@@ -11,11 +11,11 @@ use Linked\Model\ContextId;
 use Linked\Model\Count;
 use Linked\Model\Literal;
 use Linked\Model\NodeId;
-use Linked\Model\Operation;
 use Linked\Model\Path;
 use Linked\Model\Value;
 use Linked\Node;
 use Linked\NodeReference;
+use Linked\Ontology\Xsd;
 
 /**
  * Turns what a developer writes into values of the query model.
@@ -27,7 +27,7 @@ final class Values
     public static function of(mixed $value, string $method): Value
     {
         return match (true) {
-            $value instanceof Operand => self::argument($value->toValue(), $method),
+            $value instanceof Operand => self::usable($value->toValue(), $method),
             $value instanceof NodeReference => new NodeId($value->iri()),
             $value instanceof \BackedEnum => new Literal($value->value),
             \is_float($value) && !is_finite($value) => throw new QueryException(\sprintf('%s: %s is no number that can be written.', $method, var_export($value, true))),
@@ -68,50 +68,31 @@ final class Values
         }
     }
 
-    /** Whether a value is computed from how many values a property has. */
-    public static function startsFromCount(Value $value): bool
-    {
-        return $value instanceof Count || $value instanceof Operation && $value->arguments !== [] && self::startsFromCount($value->arguments[0]);
-    }
-
-    /** A count goes beside a property or another count only: {@see besideProperty()}. */
-    private static function argument(Value $value, string $method): Value
-    {
-        return $value instanceof Count ? throw new QueryException(\sprintf(
-            '%s does not take a count: a property or another count does, alone or as the first of a computation. Start from one of those, such as $p->%s->size() with its own methods.',
-            $method,
-            $value->path instanceof Path ? $value->path->labels() : $value->path->property?->label,
-        )) : self::usable($value, $method);
-    }
-
-    /** What a property or a count is computed or compared with. */
-    public static function besideProperty(mixed $value, string $method): Value
-    {
-        $count = $value instanceof Operand ? $value->toValue() : null;
-
-        return $count instanceof Count ? self::usable($count, $method) : self::of($value, $method);
-    }
-
     /**
-     * What a computed value is computed or compared with. There core knows no node by its path, and reads the
-     * id of a context that has one.
+     * A property as it is, where a condition is meant, says whether it is true. So it has to be able to be: alone it is
+     * of the datatype `xsd:boolean`; joined to others, or negated, it may be one that states no datatype.
+     *
+     * @param mixed $condition what the user gave, or what it is in the model
+     * @param bool  $isPart    whether it is joined to others, or negated
      */
-    public static function besideComputed(mixed $value, string $method): Value
+    public static function refuseNoCondition(mixed $condition, string $method, bool $isPart = false): void
     {
-        if ($value instanceof NodePath || $value instanceof ContextNodes || $value instanceof ContextNode && $value->toContext()->property !== null) {
-            throw new QueryException(\sprintf('%s takes no node of a query as it is. For its IRI, write ->str().', $method));
+        $value = $condition instanceof Operand ? $condition->toValue() : $condition;
+        if (!$value instanceof Path && !$value instanceof ContextId) {
+            return;
         }
-        $id = $value instanceof ContextNode ? $value->toContext()->id : null;
-
-        return $id === null ? self::of($value, $method) : new NodeId($id);
-    }
-
-    /** What is joined or chosen by is a condition; a boolean property alone is none to core. */
-    public static function refuseBareProperty(mixed $condition, string $method): void
-    {
-        $value = $condition instanceof Operand ? $condition->toValue() : null;
-        if ($value instanceof Path || $value instanceof ContextId) {
-            throw new QueryException(\sprintf('%s: "%s" alone is no condition. Write ->equals(true).', $method, $value instanceof Path ? $value->labels() : $value->property->label ?? $value->name));
+        $property = $value instanceof Path ? $value->last() : $value->property;
+        if ($property === null || $property->datatype !== Xsd::boolean->value && ($property->datatype !== null || $property->isRelation() || !$isPart)) {
+            throw new QueryException(\sprintf(
+                '%s: "%s" is no condition: %s. Compare it, or ask whether it isDefined().',
+                $method,
+                $property->label ?? 'a node',
+                match (true) {
+                    $property === null, $property->isRelation() => 'it leads to nodes',
+                    $property->datatype === null => 'its shape does not state that it is an xsd:boolean',
+                    default => 'its datatype is ' . $property->datatype,
+                },
+            ));
         }
     }
 

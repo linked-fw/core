@@ -42,4 +42,10 @@ return [
         fn($p) => $p->friends->select(fn($f) => ['name' => $f->name, 'moas' => $f->friends->where(fn($g) => $g->name->equals('Moa'))->size()]),
     ),
     'boolean-property' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->isRealPerson->and($f->name->equals('Moa')))->name),
+    'outer-path' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->name->equals($p->name))->name),
+    'outer-subselect' => fn() => Person::select(fn($p) => $p->friends->where(fn($f) => $f->hobby->equals($p->hobby))->select(fn($f) => [$f->name])),
+    'outer-nested' => fn() => Person::select(
+        fn($p) => $p->friends->select(fn($f) => [$f->friends->where(fn($g) => $g->name->equals($p->name)->or($g->name->equals($f->name)))->name]),
+    ),
+    'outer-count' => fn() => Person::select(fn($p) => ['n' => $p->friends->where(fn($f) => $f->hobby->equals($p->hobby))->size()]),
 ];

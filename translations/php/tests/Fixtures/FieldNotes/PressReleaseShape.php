@@ -20,5 +20,5 @@ final class PressReleaseShape extends Article
     public array $contacts;
 
     #[DisallowProperty]
-    public ?string $legacyId;
+    public mixed $legacyId;
 }

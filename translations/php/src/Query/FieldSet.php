@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Query;
 
+use Linked\Encoding\Scopes;
 use Linked\Encoding\SelectionEncoder;
 use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
@@ -13,6 +14,7 @@ use Linked\Meta\PropertyShape;
 use Linked\Model\Field;
 use Linked\Model\Path;
 use Linked\Model\PathField;
+use Linked\Model\Scope;
 use Linked\Model\Selection;
 use Linked\Shape;
 use Linked\Shapes;
@@ -26,13 +28,9 @@ use Linked\Shapes;
 final class FieldSet
 {
     /**
-     * @param NodeShape<TShape> $shape
-     * @param list<Field>       $fields
+     * @param Selection<TShape> $selection
      */
-    private function __construct(
-        private readonly NodeShape $shape,
-        private readonly array $fields,
-    ) {}
+    private function __construct(private readonly Selection $selection) {}
 
     /**
      * @template T of Shape
@@ -47,7 +45,7 @@ final class FieldSet
     {
         $shape = Members::shape($shape);
 
-        return new self($shape, Fields::from($fields, $shape));
+        return new self(Fields::from($fields, $shape));
     }
 
     /**
@@ -68,11 +66,12 @@ final class FieldSet
         $shape = Members::shape($shape);
         $opened = [$shape->id => true];
 
-        return new self($shape, self::open($shape, $depth, $opened));
+        return new self(new Selection($shape, self::open($shape, $depth, $opened)));
     }
 
     /**
-     * The fields of several sets, each once.
+     * The fields of several sets, each once. Two are the same when all of it is: the path, a filter, the name, what is
+     * computed. Of two selections of the same related nodes comes one, with the fields of both.
      *
      * @template T of Shape
      *
@@ -82,20 +81,14 @@ final class FieldSet
      */
     public static function merge(array $sets): self
     {
-        $first = array_shift($sets) ?? throw new QueryException('FieldSet::merge() needs at least one set.');
-        $fields = [];
-        foreach ([$first, ...$sets] as $set) {
-            if ($set->shape->id !== $first->shape->id) {
-                throw new QueryException(\sprintf('Field sets of different shapes cannot be merged: %s and %s.', $first->shape->name, $set->shape->name));
-            }
-            foreach ($set->fields as $field) {
-                $key = self::key($field) . ($field instanceof PathField && $field->isCount ? ':count' : '');
-                self::refuseLoss($fields[$key] ?? null, $field, $first->shape);
-                $fields[$key] ??= $field;
+        $shape = ($sets[0] ?? throw new QueryException('FieldSet::merge() needs at least one set.'))->selection->shape;
+        foreach ($sets as $set) {
+            if ($set->selection->shape->id !== $shape->id) {
+                throw new QueryException(\sprintf('Field sets of different shapes cannot be merged: %s and %s.', $shape->name, $set->selection->shape->name));
             }
         }
 
-        return new self($first->shape, Fields::refuseSameNames(array_values($fields), $first->shape));
+        return new self(self::union($shape, array_map(static fn(self $set) => $set->selection, $sets)));
     }
 
     /**
@@ -107,11 +100,11 @@ final class FieldSet
      */
     public function select(\Closure|array $fields): self
     {
-        return new self($this->shape, Fields::from($fields, $this->shape));
+        return new self(Fields::from($fields, $this->selection->shape));
     }
 
     /**
-     * These fields and others, except those whose path is here already.
+     * These fields and others, except those that are here already; see {@see merge()}.
      *
      * @param \Closure(One<TShape>): mixed|array<mixed> $fields
      *
@@ -119,20 +112,7 @@ final class FieldSet
      */
     public function add(\Closure|array $fields): self
     {
-        $known = [];
-        foreach ($this->fields as $field) {
-            $known[self::key($field)] ??= $field;
-        }
-        $added = [];
-        foreach (Fields::from($fields, $this->shape) as $field) {
-            $same = $known[self::key($field)] ?? null;
-            self::refuseLoss($same, $field, $this->shape);
-            if ($same === null) {
-                $added[] = $field;
-            }
-        }
-
-        return new self($this->shape, Fields::refuseSameNames([...$this->fields, ...$added], $this->shape));
+        return new self(self::union($this->selection->shape, [$this->selection, Fields::from($fields, $this->selection->shape)]));
     }
 
     /**
@@ -164,7 +144,7 @@ final class FieldSet
     {
         return array_values(array_map(
             static fn(PathField $field) => $field->path->labels(),
-            array_filter($this->fields, static fn(Field $field) => $field instanceof PathField),
+            array_filter($this->selection->fields, static fn(Field $field) => $field instanceof PathField),
         ));
     }
 
@@ -172,8 +152,8 @@ final class FieldSet
     public function toJson(): string
     {
         return JsonWriter::write(new JsonObject([
-            'shape' => $this->shape->id,
-            'fields' => SelectionEncoder::fields($this->fields, $this->shape),
+            'shape' => $this->selection->shape->id,
+            'fields' => SelectionEncoder::fields($this->selection->fields, Scopes::of($this->selection->shape, $this->selection->scopes)),
         ]));
     }
 
@@ -184,7 +164,7 @@ final class FieldSet
      */
     public function fields(): array
     {
-        return $this->fields;
+        return $this->selection->fields;
     }
 
     /**
@@ -194,7 +174,7 @@ final class FieldSet
      */
     public function selection(): Selection
     {
-        return new Selection($this->shape, $this->fields);
+        return $this->selection;
     }
 
     /**
@@ -204,34 +184,54 @@ final class FieldSet
      */
     private function filter(\Closure $keep): self
     {
-        return new self($this->shape, array_values(array_filter(
-            $this->fields,
+        return new self(new Selection($this->selection->shape, array_values(array_filter(
+            $this->selection->fields,
             static fn(Field $field) => $keep($field instanceof PathField ? $field->path->last() : null),
-        )));
-    }
-
-    /** By what a field is known to be here already. */
-    private static function key(Field $field): string
-    {
-        return $field instanceof PathField ? $field->path->labels() : '';
+        )), scopes: $this->selection->scopes));
     }
 
     /**
-     * Core knows fields by their path, which says nothing of a filter, and computed ones have none: of two, it
-     * keeps the first without a word. Here that is an error.
+     * @template T of Shape
+     *
+     * @param NodeShape<T>    $shape
+     * @param list<Selection> $selections
+     * @param Scopes|null     $around     where related nodes are
+     *
+     * @return Selection<T>
      */
-    private static function refuseLoss(?Field $kept, Field $dropped, NodeShape $shape): void
+    private static function union(NodeShape $shape, array $selections, ?Scopes $around = null): Selection
     {
-        $isFiltered = static fn(Field $field) => $field instanceof PathField && $field->path->filter !== null;
-        if ($kept === null || $kept instanceof PathField && $dropped instanceof PathField && !$isFiltered($kept) && !$isFiltered($dropped)) {
-            return;
+        $scopes = Scope::union(...array_column($selections, 'scopes'));
+        $at = $around?->inside($shape, $scopes) ?? Scopes::loose($shape, $scopes);
+        $fields = [];
+        foreach (array_merge(...array_column($selections, 'fields')) as $field) {
+            if (!$field instanceof PathField) {
+                $fields[Fields::text($field, $at)] ??= $field;
+                continue;
+            }
+            // What is selected of the related nodes does not count: they are the same nodes.
+            $key = Fields::text($field->selecting(null), $at) . ' ' . ($field->selection->shape ?? $field->path->last()?->valueNodeShape())?->id;
+            $same = $fields[$key] ?? null;
+            $fields[$key] = $same instanceof PathField ? $same->selecting(self::both($same->selection, $field->selection, $field, $at)) : $field;
         }
-        if (JsonWriter::write(SelectionEncoder::fields([$kept], $shape)) !== JsonWriter::write(SelectionEncoder::fields([$dropped], $shape))) {
-            throw new QueryException(\sprintf(
-                'These field sets of %s cannot be put together: of two computed fields, or two fields with one path of which one has a where(), only the first would be kept. Select them in one closure: fn ($p) => [\'a\' => …, \'b\' => …].',
-                $shape->name,
-            ));
+
+        return Fields::selection($shape, array_values($fields), $scopes, $at);
+    }
+
+    /**
+     *
+     */
+    private static function both(?Selection $a, ?Selection $b, PathField $field, Scopes $at): ?Selection
+    {
+        if ($a === null || $b === null) {
+            return $a ?? $b;
         }
+        if ([$a->limit, $a->offset, $a->orderBy, $a->isOfComponent] !== [$b->limit, $b->offset, $b->orderBy, $b->isOfComponent]) {
+            throw new QueryException(\sprintf('These field sets cannot be put together: both select of "%s", with another order, limit or offset. Give the two a name each.', $field->path->labels()));
+        }
+        $union = self::union($a->shape, [$a, $b], $at);
+
+        return new Selection($a->shape, $union->fields, $a->limit, $a->offset, $a->orderBy, $a->isOfComponent, $union->scopes);
     }
 
     /**

@@ -8,6 +8,7 @@ use Linked\Exception\LinkedException;
 use Linked\Exception\QueryException;
 use Linked\Meta\NodeShape;
 use Linked\Model\NodeData;
+use Linked\Model\Scope;
 use Linked\Shape;
 
 /**
@@ -29,7 +30,10 @@ trait GivenData
      *
      * @param NodeShape<TShape> $shape
      */
-    final public function __construct(protected readonly NodeShape $shape) {}
+    final public function __construct(
+        protected readonly NodeShape $shape,
+        protected readonly Scope $scope = new Scope(),
+    ) {}
 
     /** @param array<string, mixed>|\Closure(One<TShape>): array<string, mixed> $data */
     private function given(array|\Closure $data): static
@@ -37,7 +41,7 @@ trait GivenData
         $next = clone $this;
         $next->data = $next->mistake = null;
         try {
-            $read = MutationData::read($data, $this->shape);
+            $read = MutationData::read($data, $this->shape, $this->scope);
             $this->check($read);
             $next->data = $read;
         } catch (LinkedException $mistake) {

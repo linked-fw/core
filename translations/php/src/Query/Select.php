@@ -13,6 +13,7 @@ use Linked\Meta\NodeShape;
 use Linked\Model\Conditions;
 use Linked\Model\Path;
 use Linked\Model\PathField;
+use Linked\Model\Scope;
 use Linked\Model\Selection;
 use Linked\Model\SelectQuery;
 use Linked\Node;
@@ -66,10 +67,11 @@ final class Select extends Query
      */
     public function select(\Closure|FieldSet|null $fields = null): self
     {
-        $selected = $fields === null ? null : Fields::from($fields, $this->shape);
+        $selected = $fields === null ? null : Fields::from($fields, $this->shape, $this->query->scopes[0]);
 
         return $this->with(static function (SelectQuery $query) use ($selected): void {
-            $query->fields = $selected;
+            $query->fields = $selected?->fields;
+            $query->scopes = Scope::union($query->scopes, $selected->scopes ?? []);
         });
     }
 
@@ -114,7 +116,7 @@ final class Select extends Query
      */
     public function where(\Closure $condition): self
     {
-        $where = Callbacks::condition($condition, new One(new Path(), $this->shape), 'where()');
+        $where = Callbacks::condition($condition, $this->node(), 'where()');
 
         return $this->with(static function (SelectQuery $query) use ($where): void {
             $query->where = Conditions::and($query->where, $where);
@@ -131,7 +133,7 @@ final class Select extends Query
      */
     public function minus(string|NodeShape|\Closure $what): self
     {
-        $entry = $what instanceof \Closure ? $this->minusEntry($what(new One(new Path(), $this->shape))) : Members::beside($this->shape, $what);
+        $entry = $what instanceof \Closure ? $this->minusEntry($what($this->node())) : Members::beside($this->shape, $what);
 
         return $this->with(static function (SelectQuery $query) use ($entry): void {
             $query->minus[] = $entry;
@@ -148,7 +150,7 @@ final class Select extends Query
     public function orderBy(\Closure $keys, string $direction = 'ASC'): self
     {
         $direction = Direction::of($direction);
-        $values = Fields::sortKeys($keys, $this->shape);
+        $values = Fields::sortKeys($keys($this->node()));
         foreach ($values as $value) {
             if (Conditions::aggregates($value) !== []) {
                 throw new QueryException('A select cannot be sorted by a count, min or max. Group it and sort the groups: ->groupBy(\'node\')->orderBy(\'n\', \'DESC\').');
@@ -306,7 +308,7 @@ final class Select extends Query
      */
     public function selection(): Selection
     {
-        return new Selection($this->shape, $this->query->fields ?? []);
+        return new Selection($this->shape, $this->query->fields ?? [], scopes: $this->query->scopes);
     }
 
     public function shape(): NodeShape
@@ -335,6 +337,12 @@ final class Select extends Query
     protected function encode(): JsonObject
     {
         return SelectEncoder::select($this->query);
+    }
+
+    /** @return One<TShape> the node that the closures are given */
+    private function node(): One
+    {
+        return new One(new Path(scope: $this->query->scopes[0]), $this->shape);
     }
 
     /** @return \Linked\Model\Condition|list<Path> */

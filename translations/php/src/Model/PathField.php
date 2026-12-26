@@ -21,4 +21,9 @@ final readonly class PathField extends Field
     {
         return new self($this->path, $name, $this->isCount, $this->selection);
     }
+
+    public function selecting(?Selection $selection): self
+    {
+        return new self($this->path, $this->name, $this->isCount, $selection);
+    }
 }
