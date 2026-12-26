@@ -21,7 +21,9 @@ import {PendingQueryContext, asContextRef} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON, targetRef} from './ContextRef.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
-import {targetWithFilterError} from './targetWithFilter.js';
+import {assertNoArgument, DELETE_SOME, targetWithFilterError} from './targetWithFilter.js';
+import {extensionFeaturesOf, extensionRequires, parseRequires} from './queryFeatures.js';
+import {queryExtensionNames} from '../extensions/queryExtensions.js';
 
 type DeleteMode = 'ids' | 'all' | 'where' | 'shapeless';
 
@@ -141,6 +143,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   static fromJSON(json: DeleteMutationJSON, options?: InboundMutationOptions): DeleteBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'DeleteBuilder');
+    parseRequires((json as {requires?: unknown}).requires);
     assertMutationOp(json, 'delete');
     assertMutationTarget(json);
     if (json.mode === 'shapeless') {
@@ -179,8 +182,12 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   // Fluent API
   // ---------------------------------------------------------------------------
 
-  /** Delete all instances of this shape type. Returns void. Refused after `.where()`. */
-  all(): DeleteBuilder<S, void> {
+  /**
+   * Delete all instances of this shape type. Returns void. Refused after `.where()`, and with any
+   * argument: it takes no list of nodes.
+   */
+  all(...none: []): DeleteBuilder<S, void> {
+    assertNoArgument('all', none, DELETE_SOME);
     this.refuseOnShapeless('.all()');
     if (this._mode === 'where') throw targetWithFilterError('delete', '.all()', '.where()');
     return this.clone({mode: 'all', ids: undefined}) as DeleteBuilder<S, void>;
@@ -218,11 +225,15 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   }
 
   /**
-   * The features beyond the baseline this delete needs (`'shapelessDelete'` for a shapeless one):
-   * checked against the dataset before it is sent.
+    * The features beyond the baseline this delete needs (`'shapelessDelete'` for a shapeless one)
+   * and the query extensions its where calls: checked against the dataset before it is sent.
    */
   requiredFeatures(): QueryFeature[] {
-    return this._mode === 'shapeless' ? ['shapelessDelete'] : [];
+    if (this._mode === 'shapeless') return ['shapelessDelete'];
+    if (queryExtensionNames().length === 0) return [];
+    const catalog = this._catalog;
+    if (catalog !== getActiveShapeCatalog()) return withShapeCatalog(catalog, () => this.requiredFeatures());
+    return extensionFeaturesOf(processWhereClauses(this._where, this._whereFns, this._shape));
   }
 
   /** The whole filter: the one restored from JSON and every `.where()` since. */
@@ -334,6 +345,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
       return {
         v: WIRE_VERSION,
         op: 'delete',
+        ...extensionRequires(this.requiredFeatures()),
         shape,
         mode: 'where',
         where: serializeWherePath(this.wherePath(shapeClass), shapeClass.shape),

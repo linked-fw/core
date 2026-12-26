@@ -7,112 +7,129 @@
       "title": "a quantifier, and a plain condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
+    },
+    {
+      "id": "where.quantifier-logic/and-boolean-property",
+      "title": "a quantifier, and a boolean property",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.isRealPerson))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},[\"and\",{\"@path\":\"isRealPerson\"}]]}}"
+    },
+    {
+      "id": "where.quantifier-logic/and-relation",
+      "title": "and a relation, which is no condition",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.bestFriend as any))",
+      "error": {
+        "name": "Error",
+        "message": "Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.",
+        "when": "serialize"
+      }
     },
     {
       "id": "where.quantifier-logic/or-condition",
       "title": "a quantifier, or a plain condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).or(p.name.equals('Semmy')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
     },
     {
       "id": "where.quantifier-logic/and-quantifier",
       "title": "two quantifiers",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.pets.none((x) => x.isBlank())))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"pets.none\":[\"isBlank\",{\"@path\":\"\"}]}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"pets.none\":[\"isBlank\",{\"@path\":\"\"}]}]}}"
     },
     {
       "id": "where.quantifier-logic/and-same-relation",
       "title": "two quantifiers on one relation do not merge",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.some((f) => f.name.equals('Jinx')).and(p.friends.some((f) => f.name.equals('Moa'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"friends.some\":{\"name\":\"Moa\"}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"friends.some\":{\"name\":\"Moa\"}}]}}"
     },
     {
       "id": "where.quantifier-logic/or-quantifier",
       "title": "either of two quantifiers",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).or(p.friends.every((f) => f.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"friends.every\":{\"name\":\"Moa\"}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"friends.every\":{\"name\":\"Moa\"}}]}}"
     },
     {
       "id": "where.quantifier-logic/chain-and",
       "title": "a chain of three nests to the left",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy')).and(p.hobby.equals('Go')),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]},{\"hobby\":\"Go\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]},{\"hobby\":\"Go\"}]}}"
     },
     {
       "id": "where.quantifier-logic/chain-mixed",
       "title": "and, then or, then and",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends\n    .some((f) => f.name.equals('Jinx'))\n    .and(p.name.equals('Semmy'))\n    .or(p.hobby.equals('Go'))\n    .and(p.pets.some((x) => x.isIri())),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"or\":[{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]},{\"hobby\":\"Go\"}]},{\"pets.some\":[\"isIRI\",{\"@path\":\"\"}]}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"or\":[{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]},{\"hobby\":\"Go\"}]},{\"pets.some\":[\"isIRI\",{\"@path\":\"\"}]}]}}"
     },
     {
       "id": "where.quantifier-logic/and-pair",
       "title": "and a merged pair",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy').and(p.hobby.equals('Go'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\",\"hobby\":\"Go\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\",\"hobby\":\"Go\"}]}}"
     },
     {
       "id": "where.quantifier-logic/and-chain",
       "title": "and another chain",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.some((f) => f.name.equals('Jinx')).and(p.pets.some((x) => x.isIri()).or(p.name.equals('Semmy'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"or\":[{\"pets.some\":[\"isIRI\",{\"@path\":\"\"}]},{\"name\":\"Semmy\"}]}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"or\":[{\"pets.some\":[\"isIRI\",{\"@path\":\"\"}]},{\"name\":\"Semmy\"}]}]}}"
     },
     {
       "id": "where.quantifier-logic/and-computed",
       "title": "and a computed condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.strlen().gt(3)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]]}}"
     },
     {
       "id": "where.quantifier-logic/not-and",
       "title": "the negation of a chain turns every part around",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.none\":{\"name\":\"Jinx\"}},{\"not\":{\"name\":\"Semmy\"}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.none\":{\"name\":\"Jinx\"}},{\"not\":{\"name\":\"Semmy\"}}]}}"
     },
     {
       "id": "where.quantifier-logic/not-or",
       "title": "the negation of an `or` chain",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.name.equals('Jinx')).or(p.name.equals('Semmy')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"not\":{\"name\":\"Semmy\"}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"not\":{\"name\":\"Semmy\"}}]}}"
     },
     {
       "id": "where.quantifier-logic/not-chain-quantifiers",
       "title": "the negation of a chain of quantifiers",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.some((f) => f.name.equals('Jinx')).and(p.pets.every((x) => x.isIri())).not(),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.none\":{\"name\":\"Jinx\"}},{\"pets.some\":{\"not\":[\"isIRI\",{\"@path\":\"\"}]}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.none\":{\"name\":\"Jinx\"}},{\"pets.some\":{\"not\":[\"isIRI\",{\"@path\":\"\"}]}}]}}"
     },
     {
       "id": "where.quantifier-logic/not-unwraps",
       "title": "a negated condition in the chain loses its `not`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy').not()).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.none\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"friends.none\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
     },
     {
       "id": "where.quantifier-logic/not-chain-three",
       "title": "the negation of three",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy')).or(p.hobby.equals('Go')).not(),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"or\":[{\"friends.none\":{\"name\":\"Jinx\"}},{\"not\":{\"name\":\"Semmy\"}}]},{\"not\":{\"hobby\":\"Go\"}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"or\":[{\"friends.none\":{\"name\":\"Jinx\"}},{\"not\":{\"name\":\"Semmy\"}}]},{\"not\":{\"hobby\":\"Go\"}}]}}"
     },
     {
       "id": "where.quantifier-logic/not-twice",
       "title": "negated twice",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy')).not().not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"friends.some\":{\"name\":\"Jinx\"}},{\"name\":\"Semmy\"}]}}"
     },
     {
       "id": "where.quantifier-logic/condition-first",

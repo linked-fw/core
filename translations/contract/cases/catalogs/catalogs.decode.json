@@ -161,13 +161,13 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}",
           "with": "draft"
         },
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}",
           "with": "main",
           "error": {
             "message": "Property 'priority' not found on shape 'Task' while resolving path 'priority'"
@@ -176,13 +176,13 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
           "with": "main"
         },
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
           "with": "draft"
         }
       ]
@@ -346,7 +346,7 @@
         {
           "in": "main",
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
           "with": null,
           "error": {
             "message": "Cannot resolve shape for 'https://example.org/catalog/shape/Task'"
@@ -355,7 +355,7 @@
         {
           "in": "main",
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}",
           "with": null
         }
       ]
@@ -519,12 +519,12 @@
         {
           "in": "draft",
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
         },
         {
           "in": "main",
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}",
           "error": {
             "message": "Property 'priority' not found on shape 'Task' while resolving path 'priority'"
           }
@@ -532,7 +532,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}",
           "error": {
             "message": "Cannot resolve shape for 'https://example.org/catalog/shape/Task'"
           }
@@ -698,7 +698,7 @@
         {
           "in": "main",
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Pet\",\"fields\":[\"bestFriend\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Pet\",\"fields\":[\"bestFriend\"]}",
           "error": {
             "message": "Cannot resolve shape for 'https://linked.cm/shape/core/Pet' (not among the shapes in scope 'main')"
           }
@@ -706,7 +706,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Pet\",\"fields\":[\"bestFriend\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Pet\",\"fields\":[\"bestFriend\"]}",
           "with": "draft",
           "error": {
             "message": "Cannot resolve shape for 'https://linked.cm/shape/core/Pet' (not among the shapes in scope 'draft')"
@@ -873,13 +873,13 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"priority\":1}}",
+          "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"priority\":1}}",
           "with": "draft"
         },
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"priority\":1}}",
+          "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"priority\":1}}",
           "with": "main",
           "error": {
             "message": "Invalid property key: priority. The shape Task does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator."
@@ -888,8 +888,363 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/1\"]}",
+          "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/1\"]}",
           "with": "draft"
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/empty-subjects",
+      "title": "an empty `subjects` is nobody, with or without `nullSubject`",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"subjects\":[]}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"subjects\":[],\"nullSubject\":true}"
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://example.org/catalog/shape/Task\",\"subjects\":[]}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://example.org/catalog/shape/Task\",\"subjects\":[],\"nullSubject\":true}"
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://example.org/catalog/shape/Task\",\"subjects\":[]}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://example.org/catalog/shape/Task\",\"subjects\":[],\"nullSubject\":true}"
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/not-a-condition",
+      "title": "a path that is no condition is refused as a part of `and` and `not`",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":[\"and\",{\"@path\":\"blockedBy\"}]}",
+          "with": "main",
+          "error": {
+            "message": "Not a condition: `blockedBy` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":[\"not\",{\"@path\":\"blockedBy\"}]}",
+          "with": "main",
+          "error": {
+            "message": "Not a condition: `blockedBy` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`."
+          }
         }
       ]
     },
@@ -1052,7 +1407,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"where\":{\"title\":\"x\"}}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"where\":{\"title\":\"x\"}}",
           "with": "main",
           "error": {
             "message": "delete DSL-JSON: mode \"all\" does not use \"where\", and a write that dropped it could reach other nodes than meant."
@@ -1061,7 +1416,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"ids\":[\"https://data.example.org/1\"]}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"ids\":[\"https://data.example.org/1\"]}",
           "with": "main",
           "error": {
             "message": "delete DSL-JSON: mode \"all\" does not use \"ids\", and a write that dropped it could reach other nodes than meant."
@@ -1070,7 +1425,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"ids\"}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"ids\"}",
           "with": "main",
           "error": {
             "message": "delete DSL-JSON: mode \"ids\" requires \"ids\"."
@@ -1079,7 +1434,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/1\"],\"where\":{\"title\":\"x\"}}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/1\"],\"where\":{\"title\":\"x\"}}",
           "with": "main",
           "error": {
             "message": "delete DSL-JSON: mode \"ids\" does not use \"where\", and a write that dropped it could reach other nodes than meant."
@@ -1088,7 +1443,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"where\"}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"where\"}",
           "with": "main",
           "error": {
             "message": "delete DSL-JSON: mode \"where\" requires \"where\"."
@@ -1097,7 +1452,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\"}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\"}",
           "with": "main",
           "error": {
             "message": "delete mode undefined is invalid: it is one of ids, shapeless, all, where."
@@ -1106,7 +1461,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"where\":{\"title\":\"x\"}}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"where\":{\"title\":\"x\"}}",
           "with": "main",
           "error": {
             "message": "update DSL-JSON: mode \"forAll\" does not use \"where\", and a write that dropped it could reach other nodes than meant."
@@ -1115,7 +1470,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"targetId\":\"https://data.example.org/1\"}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"targetId\":\"https://data.example.org/1\"}",
           "with": "main",
           "error": {
             "message": "update DSL-JSON: mode \"forAll\" does not use \"targetId\", and a write that dropped it could reach other nodes than meant."
@@ -1124,7 +1479,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"for\",\"data\":{\"title\":\"y\"}}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"for\",\"data\":{\"title\":\"y\"}}",
           "with": "main",
           "error": {
             "message": "update DSL-JSON: mode \"for\" requires \"targetId\"."
@@ -1133,7 +1488,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":\"https://data.example.org/1\",\"where\":{\"title\":\"x\"}}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":\"https://data.example.org/1\",\"where\":{\"title\":\"x\"}}",
           "with": "main",
           "error": {
             "message": "update DSL-JSON: mode \"for\" does not use \"where\", and a write that dropped it could reach other nodes than meant."
@@ -1142,7 +1497,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"where\",\"data\":{\"title\":\"y\"}}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"where\",\"data\":{\"title\":\"y\"}}",
           "with": "main",
           "error": {
             "message": "update DSL-JSON: mode \"where\" requires \"where\"."
@@ -1151,7 +1506,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"some\",\"data\":{\"title\":\"y\"}}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"some\",\"data\":{\"title\":\"y\"}}",
           "with": "main",
           "error": {
             "message": "update mode \"some\" is invalid: it is one of for, forAll, where."
@@ -1160,7 +1515,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"upsert\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"}}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"upsert\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"}}",
           "with": "main",
           "error": {
             "message": "upsert mode \"forAll\" is invalid: it is one of for."
@@ -1168,6 +1523,264 @@
         }
       ],
       "note": "Read by the mode alone, the first would delete every node."
+    },
+    {
+      "id": "catalogs.decode/write-subjects",
+      "title": "`subjects` is for a read: on a write it is refused in every mode",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"subjects\":[]}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"subjects\":null}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":\"https://data.example.org/1\",\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"where\",\"data\":{\"title\":\"y\"},\"where\":{\"title\":\"x\"},\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "update DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\" (one update for each), or match them in \"where\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"upsert\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":\"https://data.example.org/1\",\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "upsert DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"targetId\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"subjects\":[]}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"subjects\":null}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/1\"],\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"title\":\"x\"},\"subjects\":[\"https://data.example.org/1\"]}",
+          "with": "main",
+          "error": {
+            "message": "delete DSL-JSON: \"subjects\" is for a read. Name the nodes of this write in \"ids\"."
+          }
+        }
+      ],
+      "note": "Ignored, it would write to every instance."
     },
     {
       "id": "catalogs.decode/null-members",
@@ -1328,7 +1941,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"where\":null}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"where\":null}",
           "with": "main",
           "error": {
             "message": "delete DSL-JSON: mode \"all\" does not use \"where\", and a write that dropped it could reach other nodes than meant."
@@ -1337,7 +1950,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"ids\":null}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"all\",\"ids\":null}",
           "with": "main",
           "error": {
             "message": "delete DSL-JSON: mode \"all\" does not use \"ids\", and a write that dropped it could reach other nodes than meant."
@@ -1346,7 +1959,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"where\",\"where\":null}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"where\",\"where\":null}",
           "with": "main",
           "error": {
             "message": "delete DSL-JSON: mode \"where\" requires \"where\"."
@@ -1355,7 +1968,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":null}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":null}",
           "with": "main",
           "error": {
             "message": "delete DSL-JSON: mode \"ids\" requires \"ids\"."
@@ -1364,7 +1977,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"where\":null}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"where\":null}",
           "with": "main",
           "error": {
             "message": "update DSL-JSON: mode \"forAll\" does not use \"where\", and a write that dropped it could reach other nodes than meant."
@@ -1373,7 +1986,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"targetId\":null}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"forAll\",\"data\":{\"title\":\"y\"},\"targetId\":null}",
           "with": "main",
           "error": {
             "message": "update DSL-JSON: mode \"forAll\" does not use \"targetId\", and a write that dropped it could reach other nodes than meant."
@@ -1382,7 +1995,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":null}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"update\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":null}",
           "with": "main",
           "error": {
             "message": "update DSL-JSON: mode \"for\" requires \"targetId\"."
@@ -1391,7 +2004,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"upsert\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":null}",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"op\":\"upsert\",\"mode\":\"for\",\"data\":{\"title\":\"y\"},\"targetId\":null}",
           "with": "main",
           "error": {
             "message": "upsert DSL-JSON: mode \"for\" requires \"targetId\"."
@@ -1559,7 +2172,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"op\":\"remove\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"all\"}",
+          "wire": "{\"v\":\"1.11\",\"op\":\"remove\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"all\"}",
           "with": "main",
           "error": {
             "message": "Unknown query op \"remove\" in DSL-JSON envelope."
@@ -1726,13 +2339,13 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"team\"}},\"targetId\":\"https://data.example.org/1\"}",
+          "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"team\"}},\"targetId\":\"https://data.example.org/1\"}",
           "with": "main"
         },
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"for\",\"data\":{\"assignee\":{\"@ctx\":\"user\"}},\"targetId\":\"https://data.example.org/1\"}",
+          "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"for\",\"data\":{\"assignee\":{\"@ctx\":\"user\"}},\"targetId\":\"https://data.example.org/1\"}",
           "with": "main"
         }
       ]
@@ -1896,7 +2509,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@ctx\":\"user\",\"@path\":null}}}",
+          "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@ctx\":\"user\",\"@path\":null}}}",
           "with": "main",
           "error": {
             "message": "Invalid \"@path\" null beside \"@ctx\": it names one property of the context."
@@ -1905,7 +2518,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@ctx\":\"user\",\"@path\":1}}}",
+          "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@ctx\":\"user\",\"@path\":1}}}",
           "with": "main",
           "error": {
             "message": "Invalid \"@path\" 1 beside \"@ctx\": it names one property of the context."
@@ -1914,7 +2527,7 @@
         {
           "in": null,
           "do": "decode",
-          "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@ctx\":\"user\",\"@path\":[\"team\"]}}}",
+          "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@ctx\":\"user\",\"@path\":[\"team\"]}}}",
           "with": "main",
           "error": {
             "message": "Invalid \"@path\" [\"team\"] beside \"@ctx\": it names one property of the context."
@@ -1922,6 +2535,1559 @@
         }
       ],
       "note": "Read without it, the value would be the node of the context."
+    },
+    {
+      "id": "catalogs.decode/version",
+      "title": "an envelope of an older minor version, of a newer one, or without a version is read",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}"
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.0\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}"
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.99\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}"
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"op\":\"count\",\"shape\":\"https://example.org/catalog/shape/Task\"}",
+          "with": "main",
+          "reencoded": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://example.org/catalog/shape/Task\"}"
+        }
+      ],
+      "note": "What is written again has the version of the writer."
+    },
+    {
+      "id": "catalogs.decode/other-major",
+      "title": "one of another major version is refused",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"2.0\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "with": "main",
+          "error": {
+            "message": "Unsupported DSL-JSON wire version \"2.0\". This build speaks 1.11."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"0.9\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "with": "main",
+          "error": {
+            "message": "Unsupported DSL-JSON wire version \"0.9\". This build speaks 1.11."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "with": "main",
+          "error": {
+            "message": "Unsupported DSL-JSON wire version \"\". This build speaks 1.11."
+          }
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/requires",
+      "title": "a name in `requires` that the reader does not know",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"op\":\"select\",\"requires\":[\"geo\"],\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}",
+          "with": "main",
+          "error": {
+            "message": "DSL-JSON query requires the feature \"geo\", which this build of @_linked/core does not know (it knows: groupBy, min, max, shapelessDelete, triplesPattern, ask, triples, triplesTerms, sharedNodes, span). It was written by a newer version, or needs a query extension this process did not import; answering it here would drop that part of the query."
+          }
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/unknown-extension",
+      "title": "a function of an extension that is not there, also where nothing is in `requires`",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":[\"geo.within\",{\"@path\":\"title\"},\"x\"]}",
+          "with": "main",
+          "error": {
+            "message": "The query uses 'geo.within', of the query extension 'geo', which is not loaded: import the package that provides it (for geo: `import '@_linked/geo'`)."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://example.org/catalog/shape/Task\",\"where\":[\"geo.within\",{\"@path\":\"title\"},\"x\"]}",
+          "with": "main",
+          "error": {
+            "message": "The query uses 'geo.within', of the query extension 'geo', which is not loaded: import the package that provides it (for geo: `import '@_linked/geo'`)."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":[\"span.nothing\",{\"@path\":\"title\"}]}",
+          "with": "main",
+          "error": {
+            "message": "The query extension 'span' has no function 'span.nothing'."
+          }
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/outer-path",
+      "title": "a `^` that leaves the outermost query",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"^.title\":\"x\"}}",
+          "with": "main",
+          "error": {
+            "message": "The path '^.title' leaves 1 scope(s), but only 0 surround(s) it: each '^' leaves one quantifier, relation filter or nested select."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"blockedBy.some\":{\"^.title\":\"x\"}}}",
+          "with": "main"
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"blockedBy.some\":{\"^.^.title\":\"x\"}}}",
+          "with": "main",
+          "error": {
+            "message": "The path '^.^.title' leaves 2 scope(s), but only 1 surround(s) it: each '^' leaves one quantifier, relation filter or nested select."
+          }
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/match",
+      "title": "`match` takes the shape from the catalog, by its label",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"match(Person).some\":{\"name\":{\"@path\":\"^.title\"}}}}",
+          "with": "main"
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"match(Project).some\":{\"name\":\"x\"}}}",
+          "with": "main",
+          "error": {
+            "message": "Unknown shape 'Project' in the path segment match(Project)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/match-ambiguous",
+      "title": "a label two shapes have is refused",
+      "catalogs": {
+        "twice": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/other/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/other/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"match(Person).some\":{\"name\":\"x\"}}}",
+          "with": "twice",
+          "error": {
+            "message": "The path segment match(Person) is ambiguous: <https://linked.cm/shape/core/Person> and <https://example.org/catalog/other/Person> are both named 'Person'."
+          }
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/typed-literal",
+      "title": "a literal with its datatype",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"title\":{\"@value\":\"A\",\"@type\":\"urn:code\"}}}",
+          "with": "main"
+        }
+      ]
+    },
+    {
+      "id": "catalogs.decode/typed-literal-malformed",
+      "title": "one that lacks a part, has another key, or holds no texts is refused",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"title\":{\"@value\":\"A\"}}}",
+          "with": "main",
+          "error": {
+            "message": "A typed literal is {\"@value\": lexical form, \"@type\": datatype IRI}, both strings."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"title\":{\"@value\":5,\"@type\":\"urn:code\"}}}",
+          "with": "main",
+          "error": {
+            "message": "A typed literal is {\"@value\": lexical form, \"@type\": datatype IRI}, both strings."
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"title\":{\"@value\":\"A\",\"@type\":\"urn:code\",\"@lang\":\"en\"}}}",
+          "with": "main",
+          "error": {
+            "message": "A typed literal is {\"@value\": lexical form, \"@type\": datatype IRI}, both strings."
+          }
+        }
+      ]
     }
   ]
 }

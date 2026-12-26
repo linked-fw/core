@@ -26,7 +26,10 @@ import {serializeWherePath, deserializeWherePath} from './QueryBuilderSerializat
 import type {UpdateLowerSpec} from './mutationLowerSpec.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
-import {targetWithFilterError} from './targetWithFilter.js';
+import {assertNoArgument, targetWithFilterError, UPDATE_SOME} from './targetWithFilter.js';
+import {extensionFeaturesOf, extensionRequires, parseRequires, type QueryFeature} from './queryFeatures.js';
+import {queryExtensionNames} from '../extensions/queryExtensions.js';
+import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 
 type UpdateMode = 'for' | 'forAll' | 'where';
 
@@ -134,6 +137,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
   static fromJSON(json: UpdateMutationJSON | UpsertMutationJSON): UpdateBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'UpdateBuilder');
+    parseRequires(json.requires);
     assertMutationOp(json, 'update', 'upsert');
     assertMutationTarget(json);
     const resolved = resolveShape(json.shape);
@@ -180,8 +184,12 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
     return this.clone({targetId: resolvedId, targetContextName: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
   }
 
-  /** Update all instances of this shape type. Returns void. Refused after `.where()`. */
-  forAll(): UpdateBuilder<S, U, void> {
+  /**
+   * Update all instances of this shape type. Returns void. Refused after `.where()`, and with any
+   * argument: it takes no list of nodes.
+   */
+  forAll(...none: []): UpdateBuilder<S, U, void> {
+    assertNoArgument('forAll', none, UPDATE_SOME);
     this._assertNotUpsert('forAll()');
     this._refuseLosingFilter('.forAll()');
     return this.clone({mode: 'forAll', targetId: undefined, targetContextName: undefined}) as unknown as UpdateBuilder<S, U, void>;
@@ -233,6 +241,21 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
 
   // ---------------------------------------------------------------------------
   // Build & execute
+  // ---------------------------------------------------------------------------
+
+  /** The query extensions this update calls (`geo`): checked against the dataset before it is sent. */
+  requiredFeatures(): QueryFeature[] {
+    if (queryExtensionNames().length === 0) return [];
+    const catalog = this._catalog;
+    if (catalog !== getActiveShapeCatalog()) return withShapeCatalog(catalog, () => this.requiredFeatures());
+    const data = this._data as unknown;
+    return extensionFeaturesOf(
+      processWhereClauses(this._where, this._whereFns, this._shape),
+      typeof data === 'function' ? data(createProxiedPathBuilder(this._shape)) : data,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // ---------------------------------------------------------------------------
 
   /** Discriminator for the free `lower()` function and dataset routing. */
@@ -372,6 +395,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
     const json = {
       v: WIRE_VERSION,
       op: this._upsert ? 'upsert' : 'update',
+      ...extensionRequires(this.requiredFeatures()),
       shape: this._shape.shape.id,
       mode,
       data: encodeNodeData(fields, this._shape.shape),

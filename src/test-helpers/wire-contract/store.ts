@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createServer, type IncomingMessage, type Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import {setQueryContext} from '../../queries/QueryContext';
+import {isOutcomeUnknown} from '../../utils/outcomeUnknown';
 import {assertQuerySupported} from '../../queries/queryDispatch';
 import {Person} from '../query-fixtures';
 import {type Corpus, decode, methodOf, wireOf} from './decode';
@@ -46,11 +47,6 @@ export interface StoreStep {
   together?: number;
   /** The request comes on the connection of the step before. */
   reused?: true;
-  /**
-   * A rule for libraries: the call fails, though core gives a value (`error`); after a commit, what the transaction
-   * says of the store (`rolledBack`, or `unknown` where core says otherwise).
-   */
-  library?: 'error' | 'rolledBack' | 'unknown';
   answers: Answer[];
 }
 
@@ -82,6 +78,8 @@ interface StoreStepResult extends Omit<StoreStep, 'answers'> {
   /** The call succeeds and gives nothing, not even `null`. */
   nothing?: true;
   error?: Record<string, unknown>;
+  /** Of a write or a commit that failed: whether it may have been carried out (`isOutcomeUnknown`). */
+  outcomeUnknown?: boolean;
   /** After the step. */
   supports: string[];
 }
@@ -241,6 +239,7 @@ export async function runStoreCase(id: string, definition: StoreCaseDefinition, 
         else result.value = given(value);
       } catch (error) {
         result.error = describeError(error);
+        if (step.call === 'commit' || (step.call === 'query' && methodOf(wireOf(corpus, step.query)) !== 'readQuery')) result.outcomeUnknown = isOutcomeUnknown(error);
       }
       if (server.answers.length > 0) throw new Error(`${id} sent fewer requests than it has answers.`);
       if (server.exchanges.length !== answers.length) throw new Error(`${id} sent more requests than it has answers.`);

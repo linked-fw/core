@@ -7,14 +7,14 @@
       "title": "true",
       "kind": "create",
       "ts": "Person.create({isRealPerson: true})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"isRealPerson\":true}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"isRealPerson\":true}}"
     },
     {
       "id": "values.booleans/false",
       "title": "false is a value, not an absent one",
       "kind": "create",
       "ts": "Person.create({isRealPerson: false})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"isRealPerson\":false}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"isRealPerson\":false}}"
     }
   ]
 }

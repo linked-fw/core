@@ -166,7 +166,7 @@
             "title",
             "done"
           ],
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"done\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"done\"]}"
         },
         {
           "in": "draft",
@@ -176,7 +176,7 @@
             "title",
             "priority"
           ],
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"priority\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\",\"priority\"]}"
         },
         {
           "in": "draft",
@@ -366,7 +366,7 @@
             "assignee.team",
             "blockedBy.title"
           ],
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"assignee.team\",\"blockedBy.title\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"assignee.team\",\"blockedBy.title\"]}"
         },
         {
           "in": "main",
@@ -546,7 +546,7 @@
             "deadline",
             "label"
           ],
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/UrgentTask\",\"fields\":[\"title\",\"deadline\",\"label\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/UrgentTask\",\"fields\":[\"title\",\"deadline\",\"label\"]}"
         }
       ]
     },
@@ -724,7 +724,7 @@
           "fields": [
             "bestFriend"
           ],
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Pet\",\"fields\":[\"bestFriend\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Pet\",\"fields\":[\"bestFriend\"]}"
         }
       ]
     },
@@ -1061,7 +1061,7 @@
             "name",
             "team"
           ],
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"team\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"team\"]}"
         },
         {
           "in": null,
@@ -1071,7 +1071,7 @@
             "name",
             "hobby"
           ],
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\"]}"
         },
         {
           "in": "main",
@@ -1264,7 +1264,7 @@
             "path": "assignee.name",
             "equals": "Moa"
           },
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"assignee.name\":\"Moa\"}}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"],\"where\":{\"assignee.name\":\"Moa\"}}"
         },
         {
           "in": "main",
@@ -1274,7 +1274,7 @@
             "path": "title",
             "equals": "x"
           },
-          "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://example.org/catalog/shape/Task\",\"where\":{\"title\":\"x\"}}"
+          "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://example.org/catalog/shape/Task\",\"where\":{\"title\":\"x\"}}"
         },
         {
           "in": "draft",
@@ -1513,7 +1513,7 @@
               "id": "https://data.example.org/1"
             }
           },
-          "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"title\":\"a\",\"done\":true,\"assignee\":{\"@id\":\"https://data.example.org/1\"}}}"
+          "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"title\":\"a\",\"done\":true,\"assignee\":{\"@id\":\"https://data.example.org/1\"}}}"
         },
         {
           "in": "draft",
@@ -1523,7 +1523,7 @@
             "title": "a",
             "priority": 1
           },
-          "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"title\":\"a\",\"priority\":1}}"
+          "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"title\":\"a\",\"priority\":1}}"
         },
         {
           "in": "draft",
@@ -1552,7 +1552,7 @@
               }
             ]
           },
-          "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Project\",\"data\":{\"name\":\"p\",\"tasks\":{\"@list\":[{\"title\":\"a\"},{\"@id\":\"https://data.example.org/1\"}]}}}"
+          "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Project\",\"data\":{\"name\":\"p\",\"tasks\":{\"@list\":[{\"title\":\"a\"},{\"@id\":\"https://data.example.org/1\"}]}}}"
         }
       ]
     },
@@ -1720,7 +1720,7 @@
             "priority": 2
           },
           "for": "https://data.example.org/1",
-          "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"for\",\"data\":{\"priority\":2},\"targetId\":\"https://data.example.org/1\"}"
+          "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"for\",\"data\":{\"priority\":2},\"targetId\":\"https://data.example.org/1\"}"
         },
         {
           "in": "main",
@@ -1741,7 +1741,7 @@
           "ids": [
             "https://data.example.org/1"
           ],
-          "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/1\"]}"
+          "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://example.org/catalog/shape/Task\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/1\"]}"
         }
       ]
     }

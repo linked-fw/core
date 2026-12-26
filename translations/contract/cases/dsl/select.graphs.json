@@ -7,42 +7,42 @@
       "title": "one graph",
       "kind": "select",
       "ts": "Person.select((p) => p.name).from('https://data.example.org/graph/a')",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"https://data.example.org/graph/a\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"https://data.example.org/graph/a\"]}"
     },
     {
       "id": "select.graphs/several",
       "title": "several, without repeats, in the order given",
       "kind": "select",
       "ts": "Person.select((p) => p.name).from(['https://data.example.org/graph/b', 'https://data.example.org/graph/a', 'https://data.example.org/graph/b'])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"https://data.example.org/graph/b\",\"https://data.example.org/graph/a\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"https://data.example.org/graph/b\",\"https://data.example.org/graph/a\"]}"
     },
     {
       "id": "select.graphs/portable",
       "title": "the portable graph names",
       "kind": "select",
       "ts": "Person.select((p) => p.name).from([graphs.default, graphs.union, graphs.allOntologies, graphs.allShapes, graphs.registry])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\",\"https://linked.cm/pkg/core/graph/union\",\"https://linked.cm/pkg/core/graph/all-ontologies\",\"https://linked.cm/pkg/core/graph/all-shapes\",\"https://linked.cm/pkg/core/graph/registry\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\",\"https://linked.cm/pkg/core/graph/union\",\"https://linked.cm/pkg/core/graph/all-ontologies\",\"https://linked.cm/pkg/core/graph/all-shapes\",\"https://linked.cm/pkg/core/graph/registry\"]}"
     },
     {
       "id": "select.graphs/urn",
       "title": "any absolute IRI",
       "kind": "select",
       "ts": "Person.select((p) => p.name).from('urn:graph:a')",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"urn:graph:a\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"urn:graph:a\"]}"
     },
     {
       "id": "select.graphs/last",
       "title": "`graphs` is the last key of a select",
       "kind": "select",
       "ts": "Person.select((p) => p.name).from('urn:graph:a').where((p) => p.name.equals('Moa')).orderBy((p) => p.name).limit(1)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"where\":{\"name\":\"Moa\"},\"sortBy\":[{\"name\":\"ASC\"}],\"graphs\":[\"urn:graph:a\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"where\":{\"name\":\"Moa\"},\"sortBy\":[{\"name\":\"ASC\"}],\"graphs\":[\"urn:graph:a\"]}"
     },
     {
       "id": "select.graphs/replaced",
       "title": "a second call replaces the first",
       "kind": "select",
       "ts": "Person.select((p) => p.name).from('urn:graph:a').from('urn:graph:b')",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"urn:graph:b\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"urn:graph:b\"]}"
     },
     {
       "id": "select.graphs/empty",

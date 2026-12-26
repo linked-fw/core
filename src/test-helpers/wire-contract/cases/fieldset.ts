@@ -45,6 +45,30 @@ export const fieldSetFeatures = [
     wire('merge-aggregate', 'a count and its path are different fields', () =>
       FieldSet.merge([FieldSet.for(Person, ['friends']), FieldSet.for(Person, (p) => [p.friends.size()])]),
     ),
+    wire('merge-computed', 'two computed fields of one path', () =>
+      FieldSet.merge([FieldSet.for(Person, (p) => ({upper: p.name.ucase()})), FieldSet.for(Person, (p) => ({lower: p.name.lcase()}))]),
+    ),
+    wire('merge-computed-same', 'the same computed field once', () =>
+      FieldSet.merge([FieldSet.for(Person, (p) => ({upper: p.name.ucase()})), FieldSet.for(Person, (p) => ({upper: p.name.ucase()}))]),
+    ),
+    wire('merge-filtered', 'a path with a filter and without', () =>
+      FieldSet.merge([FieldSet.for(Person, (p) => [p.friends.where((f) => f.name.equals('Moa')).name]), FieldSet.for(Person, ['friends.name'])]),
+    ),
+    wire('merge-named', 'a field with a name and without', () =>
+      FieldSet.merge([FieldSet.for(Person, (p) => ({title: p.name})), FieldSet.for(Person, ['name'])]),
+    ),
+    wire('merge-nested', 'the fields of one relation come together', () =>
+      FieldSet.merge([FieldSet.for(Person, (p) => [p.friends.select((f) => [f.name])]), FieldSet.for(Person, (p) => [p.friends.select((f) => [f.name, f.hobby])])]),
+    ),
+    wire('add-computed', '`add` keeps a computed field beside another', () =>
+      FieldSet.for(Person, (p) => ({upper: p.name.ucase()})).add([FieldSet.for(Person, (p) => ({lower: p.name.lcase()})) as any]),
+    ),
+    wire('add-filtered', 'and a path with another filter', () =>
+      FieldSet.for(Person, ['friends.name']).add([FieldSet.for(Person, (p) => [p.friends.where((f) => f.name.equals('Moa')).name]) as any]),
+    ),
+    wire('shared-nodes', 'paths that end at the same node', () =>
+      FieldSet.for(Person, [{path: 'bestFriend.hobby', as: 'hobby'}, {path: 'hobby', as: 'hobby'}] as any),
+    ),
     wire('in-select', 'used in a select', () =>
       SelectBuilder.from(Person).select(FieldSet.for(Person, ['name']).add(['hobby'])).limit(3),
     ),

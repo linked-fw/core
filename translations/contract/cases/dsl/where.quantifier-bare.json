@@ -1,0 +1,86 @@
+{
+  "feature": "where.quantifier-bare",
+  "title": "Quantifiers without a condition, and filters before a later quantifier",
+  "cases": [
+    {
+      "id": "where.quantifier-bare/some",
+      "title": "some member at all",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\"BOUND\",{\"@path\":\"\"}]}}"
+    },
+    {
+      "id": "where.quantifier-bare/none",
+      "title": "no member at all",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.none())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":[\"BOUND\",{\"@path\":\"\"}]}}"
+    },
+    {
+      "id": "where.quantifier-bare/filtered-some",
+      "title": "a member that passes the filter",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).some())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"hobby\":\"Chess\"},[\"BOUND\",{\"@path\":\"\"}]]}}}"
+    },
+    {
+      "id": "where.quantifier-bare/filtered-none",
+      "title": "no member that passes it",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).none())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"hobby\":\"Chess\"},[\"BOUND\",{\"@path\":\"\"}]]}}}"
+    },
+    {
+      "id": "where.quantifier-bare/nested",
+      "title": "inside another quantifier",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.pets.none()))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"pets.none\":[\"BOUND\",{\"@path\":\"\"}]}}}"
+    },
+    {
+      "id": "where.quantifier-bare/earlier-none",
+      "title": "`none` after a filter on an earlier relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.none((f) => f.name.equals('Moa')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"friends.some\":{\"name\":\"Moa\"}},{\"hobby\":\"Chess\"}]}}}"
+    },
+    {
+      "id": "where.quantifier-bare/earlier-every",
+      "title": "`every` after one",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.every((f) => f.name.equals('Moa')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"friends.some\":{\"not\":{\"name\":\"Moa\"}}},{\"hobby\":\"Chess\"}]}}}"
+    },
+    {
+      "id": "where.quantifier-bare/earlier-equals",
+      "title": "`equals` after one",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.equals(entity('p2')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p2\"}}},{\"hobby\":\"Chess\"}]}}}"
+    },
+    {
+      "id": "where.quantifier-bare/earlier-far",
+      "title": "with a relation between the filter and the quantifier",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.where((f) => f.hobby.equals('Chess')).bestFriend.friends.some((f) => f.name.equals('Moa')),\n)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"bestFriend.friends.some\":{\"name\":\"Moa\"}},{\"hobby\":\"Chess\"}]}}}"
+    },
+    {
+      "id": "where.quantifier-bare/earlier-outer",
+      "title": "the condition stands one node further in than it is written, which its outer paths count",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.where((f) => f.hobby.neq(p.hobby)).friends.some((g) => g.name.neq(p.name)),\n)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"friends.some\":{\"name\":{\"!=\":{\"@path\":\"^.^.name\"}}}},{\"hobby\":{\"!=\":{\"@path\":\"^.hobby\"}}}]}}}"
+    },
+    {
+      "id": "where.quantifier-bare/earlier-size",
+      "title": "a count after a filter",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.size().gt(1))",
+      "error": {
+        "name": "Error",
+        "message": "The inline filter on \"friends\" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
+        "when": "serialize"
+      }
+    }
+  ]
+}

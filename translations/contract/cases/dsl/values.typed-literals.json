@@ -1,0 +1,96 @@
+{
+  "feature": "values.typed-literals",
+  "title": "Literals of any other datatype",
+  "cases": [
+    {
+      "id": "values.typed-literals/equals",
+      "title": "compared",
+      "kind": "select",
+      "ts": "Topic.select((t) => t.name).where((t) => t.name.equals(new TypedLiteral('A-1', CODE) as any))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Topic\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"}}}"
+    },
+    {
+      "id": "values.typed-literals/not-equals",
+      "title": "with an operator",
+      "kind": "select",
+      "ts": "Topic.select((t) => t.name).where((t) => t.name.neq(new TypedLiteral('A-1', CODE) as any))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Topic\",\"fields\":[\"name\"],\"where\":{\"name\":{\"!=\":{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"}}}}"
+    },
+    {
+      "id": "values.typed-literals/one-of",
+      "title": "in a list",
+      "kind": "select",
+      "ts": "Topic.select((t) => t.name).where((t) => t.name.oneOf([new TypedLiteral('A-1', CODE), 'x'] as any))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Topic\",\"fields\":[\"name\"],\"where\":{\"name\":{\"oneOf\":[{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"},\"x\"]}}}"
+    },
+    {
+      "id": "values.typed-literals/argument",
+      "title": "as an argument",
+      "kind": "select",
+      "ts": "Topic.select((t) => ({x: t.name.defaultTo(new TypedLiteral('A-1', CODE) as any)}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Topic\",\"fields\":[{\"value\":[\"COALESCE\",{\"@path\":\"name\"},{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "values.typed-literals/empty",
+      "title": "without text",
+      "kind": "select",
+      "ts": "Booking.select((b) => b.name).where((b) => b.code.equals(new TypedLiteral('', CODE)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"fields\":[\"name\"],\"where\":{\"code\":{\"@value\":\"\",\"@type\":\"https://example.org/field/code\"}}}"
+    },
+    {
+      "id": "values.typed-literals/create",
+      "title": "written",
+      "kind": "create",
+      "ts": "Booking.create({name: 'Hall', code: new TypedLiteral('A-1', CODE)} as any)",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"name\":\"Hall\",\"code\":{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"}}}"
+    },
+    {
+      "id": "values.typed-literals/create-with-id",
+      "title": "with an id",
+      "kind": "create",
+      "ts": "Booking.create({id: entity('b2').id, code: new TypedLiteral('A-1', CODE)} as any)",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"__id\":\"linked://tmp/entities/b2\",\"code\":{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"}}}"
+    },
+    {
+      "id": "values.typed-literals/fields",
+      "title": "read",
+      "kind": "select",
+      "ts": "Booking.select((b) => [b.name, b.code])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"fields\":[\"name\",\"code\"]}"
+    },
+    {
+      "id": "values.typed-literals/update",
+      "title": "in an update",
+      "kind": "update",
+      "ts": "Booking.update({code: new TypedLiteral('A-1', CODE)} as any).for(entity('b1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"code\":{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"}},\"targetId\":\"linked://tmp/entities/b1\"}"
+    },
+    {
+      "id": "values.typed-literals/list",
+      "title": "in a list property",
+      "kind": "update",
+      "ts": "Article.update({keywords: [new TypedLiteral('A-1', CODE), 'b']} as any).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"keywords\":{\"@list\":[{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"},\"b\"]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "values.typed-literals/no-datatype",
+      "title": "a literal without a datatype",
+      "ts": "Booking.select((b) => b.name).where((b) => b.code.equals(new TypedLiteral('A-1', '')))",
+      "error": {
+        "name": "Error",
+        "message": "A typed literal needs its datatype as an IRI string.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "values.typed-literals/other-datatype",
+      "title": "a value of another datatype than the property states",
+      "ts": "Article.update({title: new TypedLiteral('A-1', CODE)} as any).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'title' expects xsd:string (a string), but was given a https://example.org/field/code literal.",
+        "when": "serialize"
+      }
+    }
+  ]
+}

@@ -7,140 +7,140 @@
       "title": "literals, in the order they are written",
       "kind": "create",
       "ts": "Person.create({name: 'Test Create', hobby: 'Chess'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}"
     },
     {
       "id": "create/order",
       "title": "the payload order is kept, not the shape order",
       "kind": "create",
       "ts": "Person.create({hobby: 'Chess', name: 'Test Create'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Test Create\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Test Create\"}}"
     },
     {
       "id": "create/every-kind",
       "title": "every kind of literal",
       "kind": "create",
       "ts": "Person.create({name: 'Moa', birthDate: new Date('1990-05-17T00:00:00Z'), isRealPerson: true, nickNames: ['Mo', 'M']})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"birthDate\":{\"@date\":\"1990-05-17T00:00:00.000Z\"},\"isRealPerson\":true,\"nickNames\":{\"@list\":[\"Mo\",\"M\"]}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"birthDate\":{\"@date\":\"1990-05-17T00:00:00.000Z\"},\"isRealPerson\":true,\"nickNames\":{\"@list\":[\"Mo\",\"M\"]}}}"
     },
     {
       "id": "create/reference",
       "title": "a reference to an existing node",
       "kind": "create",
       "ts": "Person.create({name: 'Moa', bestFriend: entity('p2')})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"@id\":\"linked://tmp/entities/p2\"}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"@id\":\"linked://tmp/entities/p2\"}}}"
     },
     {
       "id": "create/references",
       "title": "a list of references",
       "kind": "create",
       "ts": "Person.create({friends: [entity('p2'), entity('p3')]})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"friends\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"@id\":\"linked://tmp/entities/p3\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"friends\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"@id\":\"linked://tmp/entities/p3\"}]}}}"
     },
     {
       "id": "create/single-in-list",
       "title": "one value for a multi-valued property is written as given",
       "kind": "create",
       "ts": "CreateBuilder.from(Person).set({nickNames: 'Mo' as never})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"nickNames\":\"Mo\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"nickNames\":\"Mo\"}}"
     },
     {
       "id": "create/empty-list",
       "title": "an empty list",
       "kind": "create",
       "ts": "Person.create({name: 'Moa', friends: []})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"friends\":{\"@list\":[]}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"friends\":{\"@list\":[]}}}"
     },
     {
       "id": "create/nothing",
       "title": "no properties",
       "kind": "create",
       "ts": "Person.create({})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{}}"
     },
     {
       "id": "create/id",
       "title": "an id chosen by the caller: `__id` comes first",
       "kind": "create",
       "ts": "Person.create({name: 'Moa', id: 'https://data.example.org/moa'} as any)",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}"
     },
     {
       "id": "create/id-reserved-key",
       "title": "the same with the reserved key",
       "kind": "create",
       "ts": "Person.create({name: 'Moa', __id: 'https://data.example.org/moa'} as any)",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}"
     },
     {
       "id": "create/with-id",
       "title": "the same with `.withId`",
       "kind": "create",
       "ts": "CreateBuilder.from(Person).set({name: 'Moa'}).withId('https://data.example.org/moa')",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}"
     },
     {
       "id": "create/prefixed-ids",
       "title": "ids in data are written as given: a prefix is not expanded",
       "kind": "create",
       "ts": "Person.create({id: 'ex:moa', name: 'Moa', bestFriend: {id: 'ex:jinx'}, friends: [{id: 'ex:quinn', name: 'Quinn'}]})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"ex:moa\",\"name\":\"Moa\",\"bestFriend\":{\"@id\":\"ex:jinx\"},\"friends\":{\"@list\":[{\"__id\":\"ex:quinn\",\"name\":\"Quinn\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"ex:moa\",\"name\":\"Moa\",\"bestFriend\":{\"@id\":\"ex:jinx\"},\"friends\":{\"@list\":[{\"__id\":\"ex:quinn\",\"name\":\"Quinn\"}]}}}"
     },
     {
       "id": "create/with-prefixed-id",
       "title": "so is the id of `.withId`",
       "kind": "create",
       "ts": "CreateBuilder.from(Person).set({name: 'Moa'}).withId('ex:moa')",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"ex:moa\",\"name\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"ex:moa\",\"name\":\"Moa\"}}"
     },
     {
       "id": "create/undefined",
       "title": "an undefined value is an unset marker",
       "kind": "create",
       "ts": "Person.create({name: 'Moa', hobby: undefined})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"hobby\":{\"@unset\":true}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"hobby\":{\"@unset\":true}}}"
     },
     {
       "id": "create/null",
       "title": "so is null",
       "kind": "create",
       "ts": "Person.create({name: 'Moa', hobby: null})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"hobby\":{\"@unset\":true}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"hobby\":{\"@unset\":true}}}"
     },
     {
       "id": "create/expression",
       "title": "a computed value",
       "kind": "create",
       "ts": "Person.create({name: 'Moa', birthDate: Expr.now() as any})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"birthDate\":[\"NOW\"]}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"birthDate\":[\"NOW\"]}}"
     },
     {
       "id": "create/inherited",
       "title": "inherited properties",
       "kind": "create",
       "ts": "Employee.create({name: 'Moa', department: 'Sales'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"data\":{\"name\":\"Moa\",\"department\":\"Sales\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"data\":{\"name\":\"Moa\",\"department\":\"Sales\"}}"
     },
     {
       "id": "create/constrained",
       "title": "a shape with many constraints",
       "kind": "create",
       "ts": "Article.create({\n  code: 'NL-12',\n  title: 'Birds of the delta',\n  status: 'draft',\n  rating: 4.5,\n  wordCount: 1200,\n  tags: ['birds', 'delta'],\n  published: false,\n  publishedOn: new Date('2024-03-01'),\n  topics: [field('Topic1')] as any,\n  license: field('CC0') as any,\n  sources: ['field notes', entity('s1')],\n})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"data\":{\"code\":\"NL-12\",\"title\":\"Birds of the delta\",\"status\":\"draft\",\"rating\":4.5,\"wordCount\":1200,\"tags\":{\"@list\":[\"birds\",\"delta\"]},\"published\":false,\"publishedOn\":{\"@date\":\"2024-03-01T00:00:00.000Z\"},\"topics\":{\"@list\":[{\"@id\":\"https://example.org/field/Topic1\"}]},\"license\":{\"@id\":\"https://example.org/field/CC0\"},\"sources\":{\"@list\":[\"field notes\",{\"@id\":\"linked://tmp/entities/s1\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"data\":{\"code\":\"NL-12\",\"title\":\"Birds of the delta\",\"status\":\"draft\",\"rating\":4.5,\"wordCount\":1200,\"tags\":{\"@list\":[\"birds\",\"delta\"]},\"published\":false,\"publishedOn\":{\"@date\":\"2024-03-01T00:00:00.000Z\"},\"topics\":{\"@list\":[{\"@id\":\"https://example.org/field/Topic1\"}]},\"license\":{\"@id\":\"https://example.org/field/CC0\"},\"sources\":{\"@list\":[\"field notes\",{\"@id\":\"linked://tmp/entities/s1\"}]}}}"
     },
     {
       "id": "create/builder-iri",
       "title": "the shape by IRI",
       "kind": "create",
       "ts": "CreateBuilder.from<Person>('https://linked.cm/shape/core/Person').set({name: 'Moa'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\"}}"
     },
     {
       "id": "create/last-set-wins",
       "title": "a second `set` replaces the first",
       "kind": "create",
       "ts": "CreateBuilder.from(Person).set({name: 'Moa'}).set({hobby: 'Go'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"hobby\":\"Go\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"hobby\":\"Go\"}}"
     },
     {
       "id": "create/no-data",

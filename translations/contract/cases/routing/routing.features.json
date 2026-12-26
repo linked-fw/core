@@ -40,7 +40,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
               "answer": []
             }
           ],
@@ -106,7 +106,7 @@
             {
               "store": "c",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
               "answer": []
             }
           ],
@@ -151,7 +151,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
               "answer": []
             }
           ],
@@ -164,7 +164,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
               "answer": []
             }
           ],
@@ -177,7 +177,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"scores\"}],\"customKey\":\"low\"},{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"high\"}]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"scores\"}],\"customKey\":\"low\"},{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"high\"}]}",
               "answer": []
             }
           ],
@@ -190,13 +190,265 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}",
               "answer": []
             }
           ],
           "value": []
         }
       ]
+    },
+    {
+      "id": "routing.features/shared-nodes",
+      "title": "`sharedNodes`",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max"
+          ]
+        },
+        "b": {
+          "supports": [
+            "sharedNodes"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "send",
+          "query": "select.shared-nodes/texts",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'sharedNodes', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        },
+        {
+          "do": "send",
+          "query": "select.shared-nodes/texts",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[\"name\",{\"bestFriend.hobby\":{\"sharedAs\":\"hobby\"}},{\"hobby\":{\"sharedAs\":\"hobby\"}}]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "select.shared-nodes/with-min",
+          "to": "b",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'min', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing.features/extension",
+      "title": "the name of an extension, for reads and writes",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions",
+            "span"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "send",
+          "query": "extensions.calls/condition",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+          }
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/count",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+          }
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/sort",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+          }
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/update",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+          }
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/delete",
+          "to": "a",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+          }
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/create",
+          "to": "a",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"name\":\"Hall\",\"during\":{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"},\"breaks\":{\"@list\":[{\"@value\":\"2..3\",\"@type\":\"https://example.org/field/span\"}]}}}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/condition",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/count",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}",
+              "answer": 1
+            }
+          ],
+          "value": 1
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/sort",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"span.measure\",{\"@path\":\"during\"}],\"direction\":\"ASC\"}]}",
+              "answer": []
+            }
+          ],
+          "value": []
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/update",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"during\":[\"span.widen\",{\"@path\":\"during\"},1]},\"targetId\":\"linked://tmp/entities/b1\"}",
+              "answer": {
+                "id": "linked://tmp/entities/b1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/b1"
+          }
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/delete",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}",
+              "answer": {
+                "deleted": [],
+                "count": 0
+              }
+            }
+          ]
+        },
+        {
+          "do": "send",
+          "query": "extensions.calls/create",
+          "to": "b",
+          "sent": [
+            {
+              "store": "b",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"name\":\"Hall\",\"during\":{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"},\"breaks\":{\"@list\":[{\"@value\":\"2..3\",\"@type\":\"https://example.org/field/span\"}]}}}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          }
+        }
+      ],
+      "note": "A create that only holds a value of the extension needs nothing."
     },
     {
       "id": "routing.features/named",
@@ -242,7 +494,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
               "answer": []
             }
           ],
@@ -255,7 +507,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": 0
             }
           ],
@@ -268,7 +520,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -285,7 +537,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}},{\"nickNames\":{\"aggregation\":\"count\",\"customKey\":\"nicks\"}}]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}},{\"nickNames\":{\"aggregation\":\"count\",\"customKey\":\"nicks\"}}]}",
               "answer": []
             }
           ],
@@ -298,7 +550,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":3,\"fields\":[\"name\"]}}]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":3,\"fields\":[\"name\"]}}]}",
               "answer": []
             }
           ],

@@ -7,49 +7,49 @@
       "title": "a literal has a value",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.isDefined())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"BOUND\",{\"@path\":\"hobby\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"BOUND\",{\"@path\":\"hobby\"}]}"
     },
     {
       "id": "where.existence/not-defined",
       "title": "a literal has none",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.isNotDefined())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":[\"BOUND\",{\"@path\":\"hobby\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":[\"BOUND\",{\"@path\":\"hobby\"}]}}"
     },
     {
       "id": "where.existence/relation",
       "title": "a relation has a value",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.isDefined())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"BOUND\",{\"@path\":\"bestFriend\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"BOUND\",{\"@path\":\"bestFriend\"}]}"
     },
     {
       "id": "where.existence/relation-not",
       "title": "a relation has none",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.isNotDefined())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":[\"BOUND\",{\"@path\":\"bestFriend\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":[\"BOUND\",{\"@path\":\"bestFriend\"}]}}"
     },
     {
       "id": "where.existence/nested",
       "title": "on a nested path",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.hobby.isDefined())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"BOUND\",{\"@path\":\"bestFriend.hobby\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"BOUND\",{\"@path\":\"bestFriend.hobby\"}]}"
     },
     {
       "id": "where.existence/and",
       "title": "S-expressions never merge",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.isDefined().and(p.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[[\"BOUND\",{\"@path\":\"hobby\"}],{\"name\":\"Moa\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[[\"BOUND\",{\"@path\":\"hobby\"}],{\"name\":\"Moa\"}]}}"
     },
     {
       "id": "where.existence/or",
       "title": "in an `or`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.hobby.isNotDefined().or(p.hobby.equals('Chess')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"not\":[\"BOUND\",{\"@path\":\"hobby\"}]},{\"hobby\":\"Chess\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"or\":[{\"not\":[\"BOUND\",{\"@path\":\"hobby\"}]},{\"hobby\":\"Chess\"}]}}"
     }
   ]
 }

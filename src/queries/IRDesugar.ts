@@ -56,6 +56,8 @@ export type DesugaredPropertyStep = {
   maxCount?: number;
   /** The property is a list (`list: true`), read as its members in order. */
   list?: true;
+  /** The key the select gave the members reached by this step; set while lowering. */
+  resultKey?: string;
 };
 
 export type DesugaredCountStep = {
@@ -74,6 +76,8 @@ export type DesugaredStep = DesugaredPropertyStep | DesugaredCountStep | Desugar
 export type DesugaredSelectionPath = {
   kind: 'selection_path';
   steps: DesugaredStep[];
+  /** The name the node at its end shares with other paths (`.as('x')`). */
+  sharedAs?: string;
 };
 
 export type DesugaredInnerOrderBy = {
@@ -89,6 +93,8 @@ export type DesugaredSubSelect = {
   innerLimit?: number;
   innerOffset?: number;
   innerOrderBy?: DesugaredInnerOrderBy[];
+  /** The name its members share with the ends of other paths (`p.friends.as('x').select(…)`). */
+  sharedAs?: string;
 };
 
 export type DesugaredCustomObjectSelect = {
@@ -195,6 +201,13 @@ const segmentsToSteps = (segments: PropertyShapeData[]): DesugaredPropertyStep[]
  * Convert a FieldSetEntry directly to a DesugaredSelection.
  */
 const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
+  if (entry.sharedAs !== undefined) {
+    const selection = desugarEntry({...entry, sharedAs: undefined});
+    if ((selection.kind !== 'selection_path' && selection.kind !== 'sub_select') || entry.aggregation) {
+      throw new Error(`.as('${entry.sharedAs}') names the node at the end of a path; a computed value has none.`);
+    }
+    return {...selection, sharedAs: entry.sharedAs};
+  }
   const segments = entry.path.segments;
 
   // ExpressionNode → expression-as-selection (e.g. p.age.times(12))
@@ -290,6 +303,12 @@ const desugarEntry = (entry: FieldSetEntry): DesugaredSelection => {
   return {kind: 'selection_path', steps};
 };
 
+/** An entry under its own key, among entries that have none (field sets merged from both forms). */
+const desugarKeyedEntry = (entry: FieldSetEntry): DesugaredSelection =>
+  entry.customKey
+    ? {kind: 'custom_object_select', entries: [{key: entry.customKey, value: desugarEntry(entry)}]}
+    : desugarEntry(entry);
+
 /**
  * Convert sub-select FieldSetEntry[] to a single DesugaredSelection.
  */
@@ -306,7 +325,7 @@ const desugarSubSelectEntries = (entries: FieldSetEntry[]): DesugaredSelection =
     };
   }
 
-  const selections = entries.map((e) => desugarEntry(e));
+  const selections = entries.map(desugarKeyedEntry);
   if (selections.length === 1) {
     return selections[0];
   }
@@ -329,7 +348,7 @@ const desugarFieldSetEntries = (entries: readonly FieldSetEntry[]): DesugaredSel
     }];
   }
 
-  return (entries as FieldSetEntry[]).map((e) => desugarEntry(e));
+  return (entries as FieldSetEntry[]).map(desugarKeyedEntry);
 };
 
 const isSizeStep = (step: QueryStep): step is SizeStep => 'count' in step;

@@ -92,8 +92,8 @@ describe('the wire contract', () => {
       [...plan, ...tasks.flatMap(({exchanges}) => exchanges)].map(({wire}) => ({id, wire})),
     );
     expect(synced.length).toBeGreaterThan(0);
-    // Envelopes a reader must refuse; the schema does as well.
-    const CONTRADICTIONS = ['catalogs.decode/contradictions', 'catalogs.decode/null-members', 'catalogs.decode/unknown-op', 'catalogs.decode/context-path-malformed'];
+    // Envelopes a reader must refuse, or that another version wrote; the schema refuses them all.
+    const CONTRADICTIONS = ['catalogs.decode/contradictions', 'catalogs.decode/null-members', 'catalogs.decode/write-subjects', 'catalogs.decode/unknown-op', 'catalogs.decode/context-path-malformed', 'catalogs.decode/typed-literal-malformed', 'catalogs.decode/version', 'catalogs.decode/other-major'];
     const contradictions: string[] = [];
     // What the other layers send, wherever it stands in a case. A `{token}` stands for letters and digits.
     const sent = [...contract.files].filter(([path]) => /^cases\/(routing|sync|catalogs)\//.test(path)).flatMap(([path, content]) => {
@@ -156,6 +156,12 @@ describe('the wire contract', () => {
       {...select, groupOrderBy: [{field: 'hobby', direction: 'ASC'}]},
       {...select, groupBy: ['hobby']},
       {...select, op: 'select', requires: ['groupBy']},
+      {...grouped, requires: ['sharedNodes']},
+      {...select, op: 'select', requires: ['transactions'], fields: ['name']},
+      {...select, op: 'select', requires: ['time-span'], fields: ['name']},
+      {...select, fields: [{name: {sharedAs: ''}}]},
+      {...select, where: ['Span.x', 1]},
+      {...create, data: {a: {code: {'@value': 'A'}}}},
       {...grouped, fields: undefined},
       {...grouped, fields: []},
       {...select, requires: ['min'], fields: [{value: ['min', {'@path': 'name'}], customKey: 'x'}]},
@@ -168,6 +174,8 @@ describe('the wire contract', () => {
       {...select, where: {'@path': 1}},
       {...select, where: {birthDate: {'@date': '-000044-03-15T00:00:00.000Z'}}},
       grouped,
+      {...grouped, requires: ['sharedNodes', 'groupBy', 'min', 'span']},
+      {...select, where: {'^.name': {'@value': 'A', '@type': 'urn:code'}}},
       {kind: 'graph_create', graph: 'urn:g', recordClass: 'urn:c', record: {flags: [true, false], agents: [{id: 'urn:a'}]}},
     ];
     expect(valid.flatMap((json) => schemaErrors(schema, json))).toEqual([]);
@@ -196,7 +204,7 @@ describe('the wire contract', () => {
 
   test('uses every feature a query can require', () => {
     const wires = contract.results.map(({wire}) => wire ?? '').join('\n');
-    const written = ['groupBy', 'min', 'max'];
+    const written = ['groupBy', 'min', 'max', 'sharedNodes'];
     const evidence: Record<string, RegExp> = {
       shapelessDelete: /"mode":"shapeless"/,
       triplesPattern: /"kind":"triples",("subject":"[^"]*",)?"(predicate|object)":/,

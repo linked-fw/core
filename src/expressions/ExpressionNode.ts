@@ -3,9 +3,43 @@ import type {
   IRExpression,
 } from '../queries/IntermediateRepresentation.js';
 import {PendingQueryContext} from '../queries/QueryContext.js';
+import {assertCondition} from './assertCondition.js';
+import type {BaseExpressionMethods} from './ExpressionMethods.js';
+import {TO_EXPRESSION} from './toExpression.js';
+import {isTypedLiteral, type TypedLiteral} from '../extensions/TypedLiteral.js';
+import {assertExtensionCall, extensionAggregate} from '../extensions/queryExtensions.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
+import {sharedState} from '../utils/sharedState.js';
 
-export type ExpressionInput = ExpressionNode | string | number | boolean | Date | PendingQueryContext;
+export type ExpressionInput =
+  | ExpressionNode
+  | string
+  | number
+  | boolean
+  | Date
+  | TypedLiteral
+  | PendingQueryContext
+  | TracedPath;
+
+/** A path of a query under construction, as an argument (see {@link TO_EXPRESSION}). */
+export type TracedPath = {[TO_EXPRESSION](): ExpressionNode};
+
+function isTracedPath(input: unknown): input is TracedPath {
+  return !!input && typeof input === 'object' && typeof (input as Partial<TracedPath>)[TO_EXPRESSION] === 'function';
+}
+
+/** What a part of `and` and `or` may be: of the paths, those of a literal property, not a relation. */
+export type ConditionInput =
+  | ExpressionNode
+  | boolean
+  | PendingQueryContext
+  | (TracedPath & Pick<BaseExpressionMethods, 'defaultTo'>);
+
+/** The expression of an argument that is one (an expression, or a path of the query), or undefined. */
+function expressionOf(input: unknown): ExpressionNode | undefined {
+  if (isLinkedInstance(input, ExpressionNode)) return input;
+  return isTracedPath(input) ? input[TO_EXPRESSION]() : undefined;
+}
 
 /**
  * Map from placeholder sourceAlias → PropertyShapeData ID segments.
@@ -28,7 +62,8 @@ function validateRegexFlags(flags: string | undefined): void {
 }
 
 export function toIRExpression(input: ExpressionInput): IRExpression {
-  if (isLinkedInstance(input, ExpressionNode)) return input.ir;
+  const expression = expressionOf(input);
+  if (expression) return expression.ir;
   if (typeof input === 'string')
     return {kind: 'literal_expr', value: input};
   if (typeof input === 'number')
@@ -41,12 +76,28 @@ export function toIRExpression(input: ExpressionInput): IRExpression {
   // equals the `^^xsd:dateTime` term the mutation side writes, so flattening
   // here made every date comparison silently match nothing.
   if (input instanceof Date) return {kind: 'literal_expr', value: input};
+  if (isTypedLiteral(input)) return {kind: 'literal_expr', value: input.lexical, datatype: input.datatype};
   // A live query-context reference → carry the name; `lower()` resolves it.
   if (isLinkedInstance(input, PendingQueryContext))
     return {kind: 'reference_expr', contextName: input.contextName};
   if (typeof input === 'object' && input !== null && 'id' in input)
     return {kind: 'reference_expr', value: (input as {id: string}).id};
   throw new Error(`Invalid expression input: ${input}`);
+}
+
+/** An argument as an expression of its own, with the paths it reads. */
+export function toExpression(input: ExpressionInput): ExpressionNode {
+  return expressionOf(input) ?? new ExpressionNode(toIRExpression(input));
+}
+
+/**
+ * The property references of all arguments, for an expression built from them: without these a path
+ * among them (`p.name`) stays tied to no node.
+ */
+export function mergedRefs(inputs: readonly ExpressionInput[]): PropertyRefMap {
+  const merged = new Map<string, readonly string[]>();
+  for (const input of inputs) for (const [k, v] of expressionOf(input)?._refs ?? []) merged.set(k, v);
+  return merged;
 }
 
 function binary(
@@ -74,13 +125,7 @@ export class ExpressionNode {
 
   /** Create a derived node that merges refs from this and other inputs. */
   private _derive(ir: IRExpression, ...others: ExpressionInput[]): ExpressionNode {
-    const merged = new Map(this._refs);
-    for (const other of others) {
-      if (isLinkedInstance(other, ExpressionNode)) {
-        for (const [k, v] of other._refs) merged.set(k, v);
-      }
-    }
-    return new ExpressionNode(ir, merged);
+    return new ExpressionNode(ir, new Map([...this._refs, ...mergedRefs(others)]));
   }
 
   /** Create a derived node with no additional inputs. */
@@ -308,23 +353,23 @@ export class ExpressionNode {
   // Logical
   // ---------------------------------------------------------------------------
 
-  and(expr: ExpressionInput): ExpressionNode {
-    return this._derive({
-      kind: 'logical_expr',
-      operator: 'and',
-      expressions: [this.ir, toIRExpression(expr)],
-    }, expr);
+  and(expr: ConditionInput): ExpressionNode {
+    return this._logical('and', expr);
   }
 
-  or(expr: ExpressionInput): ExpressionNode {
-    return this._derive({
-      kind: 'logical_expr',
-      operator: 'or',
-      expressions: [this.ir, toIRExpression(expr)],
-    }, expr);
+  or(expr: ConditionInput): ExpressionNode {
+    return this._logical('or', expr);
   }
 
+  private _logical(operator: 'and' | 'or', expr: ConditionInput): ExpressionNode {
+    const expressions = [this.ir, toIRExpression(expr)];
+    expressions.forEach((e) => assertCondition(e));
+    return this._derive({kind: 'logical_expr', operator, expressions}, expr);
+  }
+
+  /** A missing value is not true, so `.not()` of a boolean property holds for it. */
   not(): ExpressionNode {
+    assertCondition(this.ir);
     return this._wrap({kind: 'not_expr', expression: this.ir});
   }
 
@@ -395,6 +440,49 @@ export class ExpressionNode {
 brandLinkedClass(ExpressionNode, '@_linked/core', 'ExpressionNode');
 
 /**
+ * An expression whose value type is known: what an extension's functions answer
+ * (`p.location.distanceTo(here)` is a `ValueExpression<number>`), so a select's row type says
+ * `number` rather than what any other expression says.
+ */
+export class ValueExpression<T = unknown> extends ExpressionNode {
+  /** Type-level only: the value this expression answers. Never set. */
+  declare readonly __expressionValue: T;
+
+  private asValue(node: ExpressionNode): ValueExpression<number> {
+    return new ValueExpression<number>(node.ir, node._refs);
+  }
+  plus(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.plus(n)); }
+  minus(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.minus(n)); }
+  times(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.times(n)); }
+  divide(n: ExpressionInput): ValueExpression<number> { return this.asValue(super.divide(n)); }
+  power(n: number): ValueExpression<number> { return this.asValue(super.power(n)); }
+  abs(): ValueExpression<number> { return this.asValue(super.abs()); }
+  round(): ValueExpression<number> { return this.asValue(super.round()); }
+  ceil(): ValueExpression<number> { return this.asValue(super.ceil()); }
+  floor(): ValueExpression<number> { return this.asValue(super.floor()); }
+}
+
+/**
+ * A call of an extension's function (`geo.distance`) or aggregate over `args`, as an expression of
+ * the given class. What an extension's expression classes build their methods from.
+ */
+export function extensionCall<E extends ExpressionNode>(
+  Expression: new (ir: IRExpression, refs?: PropertyRefMap) => E,
+  name: string,
+  ...args: ExpressionInput[]
+): E {
+  assertExtensionCall(name);
+  const refs = mergedRefs(args);
+  const irArgs = args.map(toIRExpression);
+  return new Expression(
+    extensionAggregate(name)
+      ? {kind: 'aggregate_expr', name: name as `${string}.${string}`, args: irArgs}
+      : {kind: 'function_expr', name, args: irArgs},
+    refs,
+  );
+}
+
+/**
  * An aggregate in a select's projection: `Expr.count()`, `p.age.max()`, `p.tags.size()`'s
  * siblings. `T` is the value the aggregate answers (`number` for a count, the value type for
  * `min`/`max`), which is what a select's row type reads. Its comparison methods (`gt`, …) build
@@ -428,7 +516,8 @@ brandLinkedClass(AggregateExpression, '@_linked/core', 'AggregateExpression');
 // Proxy tracing helpers
 // ---------------------------------------------------------------------------
 
-let _refCounter = 0;
+/** Shared by every loaded copy of core: an expression may combine references two copies made. */
+const refState = sharedState('@_linked/core', 'ExpressionNode.refs', () => ({next: 0}));
 
 /**
  * Create an ExpressionNode from a proxy-traced property access.
@@ -441,7 +530,7 @@ let _refCounter = 0;
 export function tracedPropertyExpression(
   segmentIds: readonly string[],
 ): ExpressionNode {
-  const placeholder = `__ref_${_refCounter++}__`;
+  const placeholder = `__ref_${refState.next++}__`;
   const lastSegment = segmentIds[segmentIds.length - 1];
   const ir: IRExpression = {
     kind: 'property_expr',
@@ -460,13 +549,32 @@ export function tracedPropertyExpression(
 export function tracedAliasExpression(
   traversalSegmentIds: readonly string[],
 ): ExpressionNode {
-  const placeholder = `__alias_ref_${_refCounter++}__`;
+  const placeholder = `__alias_ref_${refState.next++}__`;
   const ir: IRExpression = {
     kind: 'alias_expr',
     alias: placeholder,
   };
   const refs = new Map<string, readonly string[]>([[placeholder, traversalSegmentIds]]);
   return new ExpressionNode(ir, refs);
+}
+
+/** The alias a path starts at, and the path from there: each leading `^` leaves one scope. */
+export function enterOuterScope(
+  segments: readonly string[],
+  rootAlias: string,
+  outerAliases: readonly string[],
+): {alias: string; segments: readonly string[]} {
+  let steps = 0;
+  while (segments[steps] === '^') steps++;
+  if (steps === 0) return {alias: rootAlias, segments};
+  const alias = outerAliases[steps - 1];
+  if (alias === undefined) {
+    throw new Error(
+      'A path refers to a scope around the query that this query does not have: it was built inside ' +
+        'the callback of another query, and uses that callback\'s parameter.',
+    );
+  }
+  return {alias, segments: segments.slice(steps)};
 }
 
 /**
@@ -479,16 +587,24 @@ export function resolveExpressionRefs(
   refs: PropertyRefMap,
   rootAlias: string,
   resolveTraversal: (fromAlias: string, propertyShapeId: string) => string,
+  /** The aliases of the scopes around this one, innermost first: what a path's leading `^`s name. */
+  outerAliases: readonly string[] = [],
 ): IRExpression {
   if (refs.size === 0) return expr;
+
+  const pathOf = (placeholder: string) => {
+    const segments = refs.get(placeholder);
+    return segments && enterOuterScope(segments, rootAlias, outerAliases);
+  };
 
   const resolve = (e: IRExpression): IRExpression => {
     switch (e.kind) {
       case 'property_expr': {
-        const segments = refs.get(e.sourceAlias);
-        if (!segments) return e;
+        const path = pathOf(e.sourceAlias);
+        if (!path) return e;
         // Resolve: first N-1 segments are traversals, last is property
-        let currentAlias = rootAlias;
+        const {segments} = path;
+        let currentAlias = path.alias;
         for (let i = 0; i < segments.length - 1; i++) {
           currentAlias = resolveTraversal(currentAlias, segments[i]);
         }
@@ -499,11 +615,11 @@ export function resolveExpressionRefs(
         };
       }
       case 'alias_expr': {
-        const segments = refs.get(e.alias);
-        if (!segments) return e;
+        const path = pathOf(e.alias);
+        if (!path) return e;
         // Resolve all segments as traversals, return alias_expr for the final alias
-        let currentAlias = rootAlias;
-        for (const seg of segments) {
+        let currentAlias = path.alias;
+        for (const seg of path.segments) {
           currentAlias = resolveTraversal(currentAlias, seg);
         }
         return {kind: 'alias_expr', alias: currentAlias};
@@ -579,18 +695,17 @@ export class ExistsCondition {
     );
   }
 
-  and(other: ExpressionInput | ExistsCondition): ExistsCondition {
+  and(other: ConditionInput | ExistsCondition): ExistsCondition {
     return this.chained('and', other);
   }
 
-  or(other: ExpressionInput | ExistsCondition): ExistsCondition {
+  or(other: ConditionInput | ExistsCondition): ExistsCondition {
     return this.chained('or', other);
   }
 
-  private chained(op: 'and' | 'or', other: ExpressionInput | ExistsCondition): ExistsCondition {
-    const condition = isLinkedInstance(other, ExistsCondition) || isLinkedInstance(other, ExpressionNode)
-      ? other
-      : new ExpressionNode(toIRExpression(other));
+  private chained(op: 'and' | 'or', other: ConditionInput | ExistsCondition): ExistsCondition {
+    const condition = isLinkedInstance(other, ExistsCondition) ? other : toExpression(other);
+    if (!isLinkedInstance(condition, ExistsCondition)) assertCondition(condition.ir);
     return new ExistsCondition(this.pathSegmentIds, this.predicate, this.negated, [...this._chain, {op, condition}], this.memberShapeId);
   }
 

@@ -167,6 +167,13 @@ store with graph queries; the ontology sync refuses one without them.
 **An app whose host reads package graphs must use `'package'` for both.** A host that reads them
 (catalogs, its gateway's graph rules) reports another mode as an error.
 
+**Shapes in the default graph are not replaced atomically.** `syncShapes` and `syncShape` send a delete and then
+a create for each shape they write. When the store accepts the delete and refuses the create (it is
+down, or restarts in between), the thunk rejects and that shape is missing from the store until the next
+sync, which writes it again. Check that the thunks resolved, and run the sync once more when one did not. The first
+sync after `SHAPE_HASH_VERSION` changes writes every shape this way. The `'package'` and shared modes
+replace a graph in one update.
+
 **Which datasets the syncs write to.** `syncShapeGraphs(ds)` and `syncOntologies(ds)` write into the
 one dataset they are given. The routed syncs (`syncShapeGraphsRouted`, `syncOntologiesRouted`,
 `@_linked/core/shapes/syncTargets`; what `@_linked/server`'s boot runs) follow the storage routing
@@ -1104,14 +1111,16 @@ const every = await Person.select().where((p) =>
 );
 ```
 
-A callback on a relation (`some`, `every`, `none`, a relation's `where` or `select`) reads its own
-argument only. A path of an outer node inside it, `p.knows.some((f) => f.name.equals(p.name))`, has
-no form in a query and is refused; a query context (`getQueryContext('user').name`) may be used.
-
 `every` also holds for a node without any value for the relation; add `.and(p.knows.some(…))` or
 `.and(p.knows.size().gt(0))` to ask for one.
 
 #### Missing values in a condition
+
+A condition is a comparison, a quantifier or a boolean property (give it `datatype: xsd.boolean`): `p.isActive`,
+`p.isActive.not()`, `p.name.equals('Moa').and(p.isActive)`. Alone it must state that datatype. A missing value is not true, so `p.isActive.not()` also
+finds the nodes without one. A relation or a property with another datatype is refused where a condition
+stands: say `p.friends.some()` or `p.birthDate.isDefined()`.
+In `.where((p) => p.flag)` it means "is true"; in `.minus((p) => p.flag)` a property alone means "has a value".
 
 A comparison with a value the node does not have is false, and its negation is true. So `.not()`
 keeps the nodes without the value, `every` fails for a member without it, and an `or` holds when
@@ -1134,6 +1143,70 @@ A field on the filtered path itself holds the fitting values only:
 
 `p.hobby.neq('Chess')` is a comparison too: it is false for a person without a hobby. A computed
 value in a select (`p.hobby.strlen()`) stays `null` there.
+
+#### Comparing with the row around a filter
+
+A filter, a nested select or a quantifier may use the parameters of the callbacks around it:
+
+```typescript
+// Friends who share a hobby with the person whose friends they are
+const alike = await Person.select((p) => ({
+  name: p.name,
+  alike: p.knows.where((f) => f.hobby.equals(p.hobby)).select((f) => [f.name]),
+}));
+```
+
+#### Comparing two shapes that no property links (`match`)
+
+`Shape.match(condition)` is, inside another query, the set of that shape's nodes that fit the row.
+It is used like a relation: select from it, count it, or test it with `.some()`, `.every()` and
+`.none()`.
+
+```typescript
+// Every event with the people born on its day; an event without any has an empty array
+const days = await Event.select((e) => ({
+  title: e.title,
+  born: Person.match((p) => p.birthDate.equals(e.date)).select((p) => [p.name]),
+  count: Person.match((p) => p.birthDate.equals(e.date)).size(),
+}));
+
+// People born on the day of some event
+const people = await Person.select((p) => p.name).where((p) =>
+  Event.match((e) => e.date.equals(p.birthDate)).some(),
+);
+```
+
+A store compares every pair of the two, unless it has an index for the condition, so narrow both
+sides where you can.
+
+#### Paths that end at the same node (`.as('name')`)
+
+Selected paths with the same name end at the same node. In SPARQL they share a variable, a join a
+store answers from its indexes, where a condition with `.equals()` compares every combination.
+
+```typescript
+// People who have their best friend's hobby, with that hobby
+const same = await Person.select((p) => [p.name, p.bestFriend.hobby.as('hobby'), p.hobby.as('hobby')]);
+
+// The same: `.matches()` reads better on the path that follows
+await Person.select((p) => {
+  const hobby = p.bestFriend.hobby.as('hobby');
+  return [p.name, hobby, p.hobby.matches(hobby)];
+});
+
+// By path, in a field list; names are kept when field sets are merged
+await Person.select(['name', {path: 'bestFriend.hobby', as: 'hobby'}, {path: 'hobby', as: 'hobby'}]);
+```
+
+- Both paths become required: a person without the shared node is left out. A name only one path
+  has shares nothing; the query runs, and warns.
+- Names belong to the whole select, its nested selects included. Core does not check that the two
+  paths can meet: if they never do, the result is empty.
+- Only the end of a path has a name. To read a named relation's fields, select from it:
+  `p.knows.as('friend').select((f) => [f.name])`.
+- `.matches('text')` on a string property is still the pattern test, so there use `.as()`, or
+  give `.matches()` the path.
+- A path through a filtered or paginated relation cannot be named; compare in its `.where()`.
 
 #### Outer where chaining
 ```typescript
@@ -1481,6 +1554,7 @@ Cast to a subtype when you know the concrete shape — for example, selecting do
 ```typescript
 const guards = await Person.select((p) => p.pets.as(Dog).guardDogLevel);
 ```
+A field behind a cast is not limited by an inline filter on the same property before it: `p.items.where((i) => i.tags.equals('a')).as(Sub).tags`, where `Sub` redeclares `tags`, answers all tags of the items found; without the cast, only the ones that fit.
 
 #### MINUS (exclusion)
 ```typescript
@@ -1637,6 +1711,11 @@ await Person.update((p) => ({name: 'Bob', age: p.age.plus(1)})).for({id: 'https:
 await Person.update({lastSeen: Expr.now()}).for({id: 'https://my.app/node1'});
 ```
 
+A computed value without a result (a value it reads is missing, or a function of it fails) keeps the old value of
+that property, on the node and with every target; `null` and `undefined` still clear it. The other fields are
+written as usual. An expression that reads the property it writes is computed for each of its values, and a value
+without a result stays. To write something else then, say so: `p.hobby.defaultTo('none')`.
+
 The callback is type-safe — `.plus()` only appears on number properties, `.ucase()` only on strings, etc.
 
 **Conditional and bulk updates:**
@@ -1647,6 +1726,9 @@ const archived = await Person.update({status: 'archived'}).where(p => p.status.e
 // Update all instances of a shape
 await Person.update({verified: true}).forAll();
 ```
+
+On a write `.forAll()` and `.deleteAll()` take no argument: a list of ids is refused. Use `.for(id)` for each,
+`.where()`, or `.delete(ids)`.
 
 A write takes a target or a filter: `.for(id)` and `.where()` on one update, or ids and `.where()` on
 one delete, are refused in either order. To write to a node only while a condition holds, name the
@@ -1766,15 +1848,25 @@ await LinkedStorage.transaction(async (tx) => {
 - After the end, a query, a second `commit()` or a `rollback()` after a commit throws
   `TransactionEndedError`; a `rollback()` of a rolled back transaction does nothing, so a `catch`
   that rolls back never hides the error.
+- `tx.state` says how it ended: `'committed'`, `'rolledBack'` (nothing was kept), `'failed'` (some of it was
+  kept: an earlier store had committed, or a store without transactions had run its writes) or `'unknown'`. The
+  last is a commit, or a write in a store without transactions, without a clear answer: the connection broke off,
+  a gateway gave up, or something other than the server answered. It may have been applied, so read the data
+  before you run it again.
+- `isOutcomeUnknown(err)` tells such an error from any other, also that of `LinkedStorage.transaction` and of a
+  write outside a transaction. A read or a write that was lost inside a transaction is rolled back with it, so
+  it answers false there.
 - `tx.begin()` is refused (no nesting). Core has no async context, so pass `tx` on to the code that
   should run in it.
 - An `update().for(id)` of a missing node writes nothing and resolves with its fields, as outside a
   transaction.
 - Graph queries and triples reads do not run in a transaction.
-- Live queries hear of a transaction's writes when it commits.
+- Live queries hear of a transaction's writes when it commits, and fetch again after a write that may have been
+  applied.
 
 **Stores.** A store declares `'transactions'` in `supports` and implements `beginTransaction()`,
-`commit(txId)` and `rollback(txId)`; it reads the txId as `query.txId` (on DSL-JSON, from 1.5,
+`commit(txId)` and `rollback(txId)` (an error of a commit that may have been applied says so with
+`outcomeUnknown: true`, or a `status` that `isOutcomeUnknown` knows); it reads the txId as `query.txId` (on DSL-JSON, from 1.5,
 as `txId`, which `fromJSON()` restores). It holds the transaction and rolls it back after an idle
 timeout of its own. A store without support (`SparqlDataset`, so Fuseki) is warned about once,
 loudly ("store X does not support transactions; these writes are not atomic"), and the queries run
@@ -1819,6 +1911,11 @@ Override behavior:
   must be the inherited one or a sub-shape of it, `contains` may not be dropped
   (`contains: false`), and the path may not change. A new label whose path an inherited property
   already declares is refused too (redeclare it under the inherited label).
+- A value the parent requires cannot be taken away: `@disallowProperty`, or a `maxCount` below the `minCount`
+  of any shape it extends, throws too, since no data would conform to both. Make the property optional in
+  the parent, or do not extend that shape. The reverse throws as well: a `minCount` (or `required: true`) above the
+  `maxCount` of a shape it extends. An optional property can be disallowed (`maxCount: 0`). So can one that is
+  deactivated in the parent: the prohibition is active, and what the parent's property asks for stays inactive.
 - A narrower `class` needs the class hierarchy, so the shape check (`checkShapeHierarchy`, run by
   `linked build`) reports an override whose `class` is not the inherited class or a subclass of it
   as an `override-not-tightened` error.
@@ -1827,6 +1924,59 @@ Override behavior:
 - An override that omits `minCount`, `maxCount`, `nodeKind`, `datatype`, `class`, value `shape` or
   `contains` keeps the inherited value.
 - `pattern` and the other value constraints are not compared.
+
+## Extending the query language
+
+A package can add functions, aggregates and value types to queries, active once the package is
+imported (`@_linked/geo` adds geometry). An extension registers itself:
+
+```typescript
+import {registerQueryExtension} from '@_linked/core/extensions/queryExtensions';
+import {extensionCall, ValueExpression} from '@_linked/core/expressions/ExpressionNode';
+import {TypedLiteral} from '@_linked/core/extensions/TypedLiteral';
+
+class Colour extends TypedLiteral {
+  constructor(hex: string) {
+    super(hex, ex.colour.id);
+  }
+}
+
+class ColourExpression extends ValueExpression<Colour> {
+  /** 0 (the same) to 1. */
+  distanceTo(other: Colour | ColourExpression) {
+    return extensionCall(ValueExpression<number>, 'colour.distance', this, other);
+  }
+}
+
+registerQueryExtension({
+  name: 'colour',
+  functions: {distance: {iri: 'https://example.org/fn/colourDistance'}},
+  datatypes: [{datatype: ex.colour.id, parse: (hex) => new Colour(hex), expression: ColourExpression}],
+});
+
+declare module '@_linked/core/extensions/queryExtensions' {
+  interface LinkedExtensions {
+    colour: {value: Colour; methods: Pick<ColourExpression, 'distanceTo'>};
+  }
+}
+```
+
+A property with that datatype then has the methods, and reads and writes the value:
+`Paint.select((p) => p.name).where((p) => p.colour.distanceTo(new Colour('#fff')).lt(0.1))`.
+A literal of a datatype no extension has registered is a `TypedLiteral` when written, compared and
+read: `row.code.lexical` is its text, `row.code.datatype` its IRI. Datatypes of XSD and RDF that have
+no JavaScript value (`xsd:time`, `xsd:anyURI`, `rdf:HTML`) read as text.
+
+A dataset must declare the extension, or a query that uses it is refused before it is sent:
+
+```typescript
+class MyDataset extends SparqlDataset {
+  override readonly supports = [...ALL_QUERY_FEATURES, 'colour'] as const;
+}
+```
+
+In the IR and DSL-JSON a function is named `colour.distance`; its IRI is added when the SPARQL is
+written. A process that reads a DSL-JSON query needs the package imported too.
 
 ## Dynamic Query Building
 
@@ -1937,7 +2087,8 @@ const minimal = extended.remove(['birthDate']);
 // Pick specific fields
 const picked = extended.pick(['name', 'knows']);
 
-// Merge multiple FieldSets
+// Merge multiple FieldSets: an equal field once, the nested fields of one relation together,
+// and fields that differ (a filter, a result key, a computed value) all kept
 const merged = FieldSet.merge([fieldSet1, fieldSet2]);
 ```
 
@@ -2192,7 +2343,7 @@ answer type follows the kind (`ReadResult<Q>`). Selects and counts are the basel
 declares the other reads it answers in `supports` (`'ask'`, `'triples'`, `'triplesTerms'`, next to
 `'groupBy'`, `'min'`, `'max'`, `'triplesPattern'`, …), and a read it does not declare is refused
 before it is sent; an ask to a dataset without `'ask'` is sent as a select `LIMIT 1` instead.
-A read of nobody (`.for(null)`) is not sent either: a select is `null`, a count `0`, an ask `false`. A dataset of your own that a server hands decoded queries
+A read of nobody (`.for(null)`, or `.forAll([])` with an empty list) is not sent either: a select is `null` (`[]` for the list), a count `0`, an ask `false`. A dataset of your own that a server hands decoded queries
 answers it first, with `answerForNobody(query)`; `lower()` refuses it.
 Writes have their own methods (`createQuery`, `updateQuery`, `deleteQuery`, and `graphQuery` for
 a whole named graph). A router sends each read on with `resolveRead(dataset, query)`

@@ -7,49 +7,49 @@
       "title": "the key becomes `customKey`",
       "kind": "select",
       "ts": "Person.select((p) => ({title: p.name, pastime: p.hobby}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"title\"}},{\"hobby\":{\"customKey\":\"pastime\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"title\"}},{\"hobby\":{\"customKey\":\"pastime\"}}]}"
     },
     {
       "id": "select.object/same-name",
       "title": "the key is written even when it equals the label",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}]}"
     },
     {
       "id": "select.object/nested",
       "title": "on nested paths",
       "kind": "select",
       "ts": "Person.select((p) => ({friendName: p.bestFriend.name, names: p.friends.name}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend.name\":{\"customKey\":\"friendName\"}},{\"friends.name\":{\"customKey\":\"names\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend.name\":{\"customKey\":\"friendName\"}},{\"friends.name\":{\"customKey\":\"names\"}}]}"
     },
     {
       "id": "select.object/relation",
       "title": "on a relation",
       "kind": "select",
       "ts": "Person.select((p) => ({friend: p.bestFriend, all: p.friends}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":{\"customKey\":\"friend\"}},{\"friends\":{\"customKey\":\"all\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":{\"customKey\":\"friend\"}},{\"friends\":{\"customKey\":\"all\"}}]}"
     },
     {
       "id": "select.object/subject",
       "title": "on the subject itself",
       "kind": "select",
       "ts": "Person.select((p) => ({person: p, name: p.name}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"\":{\"customKey\":\"person\"}},{\"name\":{\"customKey\":\"name\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"\":{\"customKey\":\"person\"}},{\"name\":{\"customKey\":\"name\"}}]}"
     },
     {
       "id": "select.object/key-order",
       "title": "fields keep the order they are written in",
       "kind": "select",
       "ts": "Person.select((p) => ({z: p.name, a: p.hobby, m: p.birthDate}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"z\"}},{\"hobby\":{\"customKey\":\"a\"}},{\"birthDate\":{\"customKey\":\"m\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"z\"}},{\"hobby\":{\"customKey\":\"a\"}},{\"birthDate\":{\"customKey\":\"m\"}}]}"
     },
     {
       "id": "select.object/unusual-keys",
       "title": "keys are free text",
       "kind": "select",
       "ts": "Person.select((p) => ({'first name': p.name, 'größe': p.hobby, 'a.b': p.birthDate, '\"q\"': p.isRealPerson}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"first name\"}},{\"hobby\":{\"customKey\":\"größe\"}},{\"birthDate\":{\"customKey\":\"a.b\"}},{\"isRealPerson\":{\"customKey\":\"\\\"q\\\"\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"first name\"}},{\"hobby\":{\"customKey\":\"größe\"}},{\"birthDate\":{\"customKey\":\"a.b\"}},{\"isRealPerson\":{\"customKey\":\"\\\"q\\\"\"}}]}"
     }
   ]
 }

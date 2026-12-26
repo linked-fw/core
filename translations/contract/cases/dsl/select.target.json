@@ -7,219 +7,247 @@
       "title": "`.for({id})` reads one node",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
     },
     {
       "id": "select.target/string",
       "title": "`.for(iri)`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for('https://data.example.org/p1')",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}"
     },
     {
       "id": "select.target/prefixed",
       "title": "a prefixed name in a string is expanded",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for('ex:p1')",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}"
     },
     {
       "id": "select.target/scheme",
       "title": "a known scheme is no prefix",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for('urn:person:p1')",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"urn:person:p1\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"urn:person:p1\",\"one\":true}"
     },
     {
       "id": "select.target/reference-not-expanded",
       "title": "an `{id}` is taken as it is",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for({id: 'ex:p1'})",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"ex:p1\",\"one\":true}",
-      "reencoded": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"ex:p1\",\"one\":true}",
+      "reencoded": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"https://data.example.org/p1\",\"one\":true}"
     },
     {
       "id": "select.target/null",
       "title": "`.for(null)` answers nothing, and says so",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(null)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
     },
     {
       "id": "select.target/several",
       "title": "`.forAll(ids)`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([entity('p1'), entity('p2')])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
     },
     {
       "id": "select.target/several-strings",
       "title": "strings and references mixed",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll(['ex:p1', entity('p2')])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"https://data.example.org/p1\",\"linked://tmp/entities/p2\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"https://data.example.org/p1\",\"linked://tmp/entities/p2\"]}"
     },
     {
       "id": "select.target/several-none",
-      "title": "an empty list writes nothing",
+      "title": "an empty list is nobody",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[],\"nullSubject\":true}"
     },
     {
       "id": "select.target/all-after-one",
       "title": "`.forAll()` undoes `.for()`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(entity('p1')).forAll()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
     },
     {
       "id": "select.target/one-after-several",
       "title": "`.for()` replaces `.forAll()`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([entity('p1')]).for(entity('p2'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p2\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p2\",\"one\":true}"
     },
     {
       "id": "select.target/after-null",
       "title": "`.for(id)` takes back `.for(null)`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(null).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
     },
     {
       "id": "select.target/null-after-one",
       "title": "`.for(null)` replaces `.for(id)`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(entity('p1')).for(null)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
     },
     {
       "id": "select.target/null-after-several",
       "title": "and `.forAll()`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([entity('p1')]).for(null)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
     },
     {
       "id": "select.target/several-after-null",
       "title": "so does `.forAll(ids)`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(null).forAll([entity('p1')])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\"]}"
     },
     {
       "id": "select.target/all-after-null",
       "title": "and `.forAll()`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(null).forAll()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
     },
     {
       "id": "select.target/one-after-one",
       "title": "the last `.for()` wins",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(entity('p1')).for(entity('p2'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p2\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p2\",\"one\":true}"
     },
     {
       "id": "select.target/several-after-one",
       "title": "`.forAll(ids)` replaces `.for()`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(entity('p1')).forAll([entity('p2')])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p2\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p2\"]}"
     },
     {
       "id": "select.target/several-after-several",
       "title": "and an earlier `.forAll(ids)`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([entity('p1')]).forAll([entity('p2')])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p2\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p2\"]}"
     },
     {
       "id": "select.target/all-after-several",
       "title": "`.forAll()` undoes it",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([entity('p1')]).forAll()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
     },
     {
       "id": "select.target/none-after-one",
-      "title": "so does an empty list, for `.for()` too",
+      "title": "an empty list replaces `.for()`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).for(entity('p1')).forAll([])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[],\"nullSubject\":true}"
+    },
+    {
+      "id": "select.target/one-after-none",
+      "title": "and `.for()` an empty list",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([]).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
+    },
+    {
+      "id": "select.target/all-after-none",
+      "title": "as does `.forAll()`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([]).forAll()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "select.target/null-after-none",
+      "title": "and `.for(null)`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([]).for(null)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"one\":true,\"nullSubject\":true}"
+    },
+    {
+      "id": "select.target/none-first",
+      "title": "`.one()` of an empty list",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([]).one()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"subjects\":[],\"one\":true,\"nullSubject\":true}"
     },
     {
       "id": "select.target/several-repeated",
       "title": "repeated ids are kept",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([entity('p1'), entity('p1')])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p1\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p1\"]}"
     },
     {
       "id": "select.target/several-after-first",
       "title": "`.forAll` after `.one()` keeps the limit",
       "kind": "select",
       "ts": "Person.select((p) => p.name).one().forAll([entity('p1'), entity('p2')])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
     },
     {
       "id": "select.target/several-first",
       "title": "`.one()` after `.forAll`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).forAll([entity('p1'), entity('p2')]).one()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"],\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"subjects\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"],\"one\":true}"
     },
     {
       "id": "select.target/for-after-limit",
       "title": "`.for()` keeps a limit",
       "kind": "select",
       "ts": "Person.select((p) => p.name).limit(5).for(entity('p1'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":5,\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":5,\"subject\":\"linked://tmp/entities/p1\",\"one\":true}"
     },
     {
       "id": "select.target/one",
       "title": "`.one()` is the first match",
       "kind": "select",
       "ts": "Person.select((p) => p.name).one()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
     },
     {
       "id": "select.target/one-filtered",
       "title": "`.one()` with a condition on the subject",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.equals(entity('p1'))).one()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
     },
     {
       "id": "select.target/one-sorted",
       "title": "`.one()` of a sorted select",
       "kind": "select",
       "ts": "Person.select((p) => p.name).orderBy((p) => p.name, 'DESC').one()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true,\"sortBy\":[{\"name\":\"DESC\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true,\"sortBy\":[{\"name\":\"DESC\"}]}"
     },
     {
       "id": "select.target/one-after-limit",
       "title": "`.one()` replaces the limit",
       "kind": "select",
       "ts": "Person.select((p) => p.name).limit(5).one()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
     },
     {
       "id": "select.target/limit-after-one",
       "title": "`.limit()` after `.one()` replaces its limit",
       "kind": "select",
       "ts": "Person.select((p) => p.name).one().limit(5)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":5,\"one\":true}",
-      "reencoded": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":5,\"one\":true}",
+      "reencoded": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1,\"one\":true}"
     },
     {
       "id": "select.target/all-after-first",
       "title": "`.forAll()` after `.one()` keeps its limit, also without ids",
       "kind": "select",
       "ts": "Person.select((p) => p.name).limit(5).one().forAll()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":1}"
     },
     {
       "id": "select.target/unknown-prefix",

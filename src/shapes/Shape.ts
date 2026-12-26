@@ -14,6 +14,7 @@ import type {NodeReferenceValue, UpdatePartial} from '../queries/QueryFactory.js
 import type {NodeId} from '../queries/MutationQuery.js';
 import {QueryBuilder} from '../queries/QueryBuilder.js';
 import {AskBuilder} from '../queries/AskBuilder.js';
+import {matchSet, type QShapeSet, type QueryShape} from '../queries/SelectQuery.js';
 import {CountBuilder} from '../queries/CountBuilder.js';
 import {resolveShape} from '../queries/resolveShape.js';
 import type {PendingQueryContext} from '../queries/QueryContext.js';
@@ -22,6 +23,7 @@ import type {ReadGraphsInput} from '../queries/readGraphs.js';
 import {CreateBuilder} from '../queries/CreateBuilder.js';
 import {UpdateBuilder} from '../queries/UpdateBuilder.js';
 import {DeleteBuilder, type DeleteId} from '../queries/DeleteBuilder.js';
+import {assertNoArgument, DELETE_SOME} from '../queries/targetWithFilter.js';
 import type {ExpressionUpdateProxy, ExpressionUpdateResult} from '../expressions/ExpressionMethods.js';
 import {getPropertyShapeByLabel} from '../utils/ShapeClass.js';
 import {ShapeSet} from '../collections/ShapeSet.js';
@@ -436,11 +438,34 @@ export abstract class Shape {
     return DeleteBuilder.from(this as ShapeConstructor<S>, id) as DeleteBuilder<S>;
   }
 
-  /** Delete all instances of this shape type. Returns void. */
+  /** Delete all instances of this shape type. Returns void. Any argument is refused. */
   static deleteAll<S extends Shape>(
     this: ShapeConstructor<S>,
+    ...none: []
   ): DeleteBuilder<S, void> {
+    assertNoArgument('deleteAll', none, DELETE_SOME);
     return (DeleteBuilder.from(this) as DeleteBuilder<S>).all();
+  }
+
+  /**
+   * The instances of this shape that a condition matches with the node of the query around it: two
+   * shapes compared without a link between them. Use it inside another query's callback, whose
+   * parameter the condition may read:
+   *
+   *   District.select((d) => ({
+   *     name: d.name,
+   *     shops: Shop.match((s) => s.location.within(d.boundary)).select((s) => ({name: s.name})),
+   *   }))
+   *   Shop.select((s) => s.name).where((s) => District.match((d) => s.location.within(d.boundary)).some())
+   *
+   * It is a set like a relation's: `.select()`, `.size()`, `.some()`, `.every()` and `.none()` work
+   * on it. Name it in the select, as above. Without a condition it is every instance.
+   */
+  static match<S extends Shape>(
+    this: ShapeConstructor<S>,
+    condition?: WhereClause<S>,
+  ): QShapeSet<S, QueryShape<Shape, null, ''>, `match(${string})`> {
+    return matchSet(this, condition);
   }
 
   /** Delete instances matching a condition. Sugar for `.delete().where(fn)`. Returns void. */
