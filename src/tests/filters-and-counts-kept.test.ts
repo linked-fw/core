@@ -122,7 +122,6 @@ describe('a filter the wire cannot carry is refused', () => {
     ['a comparison', (p) => p.friends.where(moa).name.equals('X')],
     ['an argument', (p) => p.name.equals(p.hobby.where((h: any) => h.equals('Chess')))],
     ['a count in a condition', (p) => p.friends.where(moa).size().gt(1)],
-    ['a quantifier further on', (p) => p.friends.where(moa).friends.some(chess)],
   ])('%s', (_name, condition) => {
     expect(() => where(condition)).toThrow(refused);
   });

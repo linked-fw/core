@@ -327,6 +327,28 @@ export class Blank extends Shape {
   }
 }
 
+/** A property that is switched off, though it says what it needs. Registered by its own cases only. */
+@linkedShape
+export class Dormant extends Shape {
+  static targetClass = field('Dormant');
+
+  @literalProperty({path: field('idle'), minCount: 1, hasValue: 'x', equals: field('note'), maxLength: 9, deactivated: true})
+  get idle(): string[] {
+    return [];
+  }
+}
+
+/** Disallows it: the copy is active, and asks for no value. */
+@linkedShape
+export class Awake extends Dormant {
+  static targetClass = field('Awake');
+
+  @disallowProperty
+  get idle(): string[] {
+    return [];
+  }
+}
+
 /** Languages and pattern flags. Registered by its own cases only. */
 @linkedShape
 export class Translated extends Shape {
@@ -397,7 +419,7 @@ export class NativeTypes extends Shape {
 }
 
 /** The shapes that are registered by their own cases only. */
-export const separateShapes = [Clash, Patterns, Translated, Blank, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, NativeTypes];
+export const separateShapes = [Clash, Patterns, Translated, Blank, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Dormant, Awake, NativeTypes];
 
 export const moreShapes = [SubTopic, IndexCard, Trail, Specimen, Crate];
 

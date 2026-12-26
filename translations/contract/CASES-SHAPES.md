@@ -1,18 +1,18 @@
 # Cases of the `shapes` layer
 
-Generated from core by `npm run contract:update`; do not edit. 180 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
+Generated from core by `npm run contract:update`; do not edit. 182 cases. The JSON is indented here for reading; the exact bytes are the `wire` strings of `cases/`.
 
 - [`registry.lookup`](#registrylookup) Registered shapes: all of them, and one by its IRI (6)
 - [`registry.inheritance`](#registryinheritance) Super-shapes and sub-shapes (9)
 - [`registry.target-class`](#registrytarget-class) Target classes and the shapes for a class (8)
 - [`registry.properties`](#registryproperties) The properties of a shape (8)
 - [`registry.packages`](#registrypackages) Shapes by package (6)
-- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (24)
+- [`turtle.shapes`](#turtleshapes) One shape as Turtle, for every fixture shape (25)
 - [`turtle.options`](#turtleoptions) Several shapes, prefixes, and what is refused (18)
 - [`turtle.single-owner`](#turtlesingle-owner) The generated single-owner constraints as Turtle (6)
 - [`turtle.packages`](#turtlepackages) The shapes of a package as Turtle (5)
 - [`shape-hash.values`](#shape-hashvalues) The canonical text of create data, by kind of value (11)
-- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (33)
+- [`shape-hash.shapes`](#shape-hashshapes) The hash of every fixture shape a sync accepts (34)
 - [`shape-sync.data`](#shape-syncdata) What a sync writes for every fixture shape (11)
 - [`shape-sync.one`](#shape-syncone) Syncing one shape (8)
 - [`shape-sync.all`](#shape-syncall) Syncing every registered shape (7)
@@ -2388,6 +2388,40 @@ Registered after the built-in shapes: `Unsealed`, `HalfSealed`, `Sealed`, `Reope
   sh:maxLength "4"^^xsd:integer ;
   sh:nodeKind sh:Literal ;
   sh:path field:stated .
+```
+
+#### `turtle.shapes/Awake`
+
+Disallowing a property that is switched off.
+
+```ts
+shapesToTurtle([Awake], {prefixes: {field: 'https://example.org/field/'}})
+```
+
+Registered after the built-in shapes: `Dormant`, `Awake`.
+
+```turtle
+@prefix core: <https://linked.cm/ont/core/> .
+@prefix field: <https://example.org/field/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://linked.cm/shape/field-notes/Awake>
+  a sh:NodeShape ;
+  sh:property <https://linked.cm/shape/field-notes/Awake.idle> ;
+  sh:targetClass field:Awake ;
+  core:isExtending <https://linked.cm/shape/field-notes/Dormant> .
+
+<https://linked.cm/shape/field-notes/Awake.idle>
+  a sh:PropertyShape ;
+  rdfs:label "idle" ;
+  sh:deactivated "false"^^xsd:boolean ;
+  sh:maxCount "0"^^xsd:integer ;
+  sh:maxLength "9"^^xsd:integer ;
+  sh:nodeKind sh:Literal ;
+  sh:path field:idle .
 ```
 
 ## turtle.options
@@ -5344,6 +5378,23 @@ linked-shape-sync/6
 
 SHA-256: `10342eeb82bcf8788a7fefbc5a4cea5c023429d407cec69f1198491e886de737`
 
+#### `shape-hash.shapes/Awake`
+
+Disallowing a property that is switched off.
+
+```ts
+shapeSyncHash(buildNodeShapeData(Awake.shape, Awake.shape.id), Awake.shape.id)
+```
+
+Registered after the built-in shapes: `Dormant`, `Awake`.
+
+```text
+linked-shape-sync/6
+{"data":{"extends":{"id":"https://linked.cm/shape/field-notes/Dormant"},"properties":[{"__id":"https://linked.cm/shape/field-notes/Awake.idle","deactivated":b:false,"label":"idle","maxCount":n:0,"maxLength":n:9,"nodeKind":{"id":"http://www.w3.org/ns/shacl#Literal"},"path":{"id":"https://example.org/field/idle"}}],"targetClass":{"id":"https://example.org/field/Awake"}},"iri":"https://linked.cm/shape/field-notes/Awake"}
+```
+
+SHA-256: `8f43a5304422b06a8ed2003fe28ac27bf61749a634d84676054f1a8e16cec822`
+
 #### `shape-hash.shapes/NativeTypes`
 
 The datatypes that follow from native types.
@@ -5576,7 +5627,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -5589,7 +5640,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -5645,7 +5696,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -5658,7 +5709,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -5768,7 +5819,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -5781,7 +5832,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -5877,7 +5928,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -5890,7 +5941,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -6369,7 +6420,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -6382,7 +6433,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -6458,7 +6509,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -6471,7 +6522,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -6510,7 +6561,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -6523,7 +6574,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -6568,7 +6619,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -6581,7 +6632,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -6623,7 +6674,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -6636,7 +6687,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -6952,7 +7003,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -6965,7 +7016,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7148,7 +7199,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7161,7 +7212,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7207,7 +7258,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -7225,7 +7276,7 @@ Answer: `[]`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7238,7 +7289,7 @@ Answer: `[]`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7294,7 +7345,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -7312,7 +7363,7 @@ Answer: `[]`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7325,7 +7376,7 @@ Answer: `[]`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7381,7 +7432,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -7411,7 +7462,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -7429,7 +7480,7 @@ Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"0000000
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7442,7 +7493,7 @@ Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic","shapeHash":"0000000
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7500,7 +7551,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -7518,7 +7569,7 @@ Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic"}]`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7531,7 +7582,7 @@ Answer: `[{"id":"https://linked.cm/shape/field-notes/Topic"}]`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7587,7 +7638,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -7605,7 +7656,7 @@ Answer: `null`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7618,7 +7669,7 @@ Answer: `null`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7674,7 +7725,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -7692,7 +7743,7 @@ Answer: `[{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"3da22
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7705,7 +7756,7 @@ Answer: `[{"id":"https://linked.cm/shape/field-notes/Section","shapeHash":"3da22
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7761,7 +7812,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7774,7 +7825,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7834,7 +7885,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -7868,7 +7919,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7881,7 +7932,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -7923,7 +7974,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -7936,7 +7987,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -8366,7 +8417,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -8379,7 +8430,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -8992,7 +9043,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9005,7 +9056,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9084,7 +9135,7 @@ Task 5 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9097,7 +9148,7 @@ Task 5 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9212,7 +9263,7 @@ Task 6 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9225,7 +9276,7 @@ Task 6 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9308,7 +9359,7 @@ Task 7 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9321,7 +9372,7 @@ Task 7 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9368,7 +9419,7 @@ Task 8 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9381,7 +9432,7 @@ Task 8 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9417,7 +9468,7 @@ Task 9 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9430,7 +9481,7 @@ Task 9 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9529,7 +9580,7 @@ Task 10 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9542,7 +9593,7 @@ Task 10 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9608,7 +9659,7 @@ Task 11 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9621,7 +9672,7 @@ Task 11 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9687,7 +9738,7 @@ Task 12 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9700,7 +9751,7 @@ Task 12 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9767,7 +9818,7 @@ Task 13 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9780,7 +9831,7 @@ Task 13 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9804,7 +9855,7 @@ Task 14 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9817,7 +9868,7 @@ Task 14 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9863,7 +9914,7 @@ Task 15 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -9876,7 +9927,7 @@ Task 15 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -9986,7 +10037,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -10032,7 +10083,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -10066,7 +10117,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -10079,7 +10130,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -10135,7 +10186,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -10171,7 +10222,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -10184,7 +10235,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -10284,7 +10335,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -10297,7 +10348,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -10332,7 +10383,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -10345,7 +10396,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -10374,7 +10425,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -10387,7 +10438,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -10443,7 +10494,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -10488,7 +10539,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -10533,7 +10584,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -10546,7 +10597,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -10588,7 +10639,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -10601,7 +10652,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -11031,7 +11082,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -11044,7 +11095,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -11657,7 +11708,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -11670,7 +11721,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -11749,7 +11800,7 @@ Task 5 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -11762,7 +11813,7 @@ Task 5 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -11877,7 +11928,7 @@ Task 6 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -11890,7 +11941,7 @@ Task 6 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -11973,7 +12024,7 @@ Task 7 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -11986,7 +12037,7 @@ Task 7 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -12033,7 +12084,7 @@ Task 8 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12046,7 +12097,7 @@ Task 8 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -12082,7 +12133,7 @@ Task 9 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12095,7 +12146,7 @@ Task 9 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -12194,7 +12245,7 @@ Task 10 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12207,7 +12258,7 @@ Task 10 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -12273,7 +12324,7 @@ Task 11 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12286,7 +12337,7 @@ Task 11 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -12352,7 +12403,7 @@ Task 12 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12365,7 +12416,7 @@ Task 12 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -12432,7 +12483,7 @@ Task 13 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12445,7 +12496,7 @@ Task 13 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -12469,7 +12520,7 @@ Task 14 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12482,7 +12533,7 @@ Task 14 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -12525,7 +12576,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -12557,7 +12608,7 @@ Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9ef
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "graphs": [
     "https://linked.cm/pkg/core/graph/default"
@@ -12571,7 +12622,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12585,7 +12636,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12599,7 +12650,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12625,7 +12676,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -12657,7 +12708,7 @@ Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9ef
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "graphs": [
     "https://linked.cm/pkg/core/graph/default"
@@ -12671,7 +12722,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12685,7 +12736,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12711,7 +12762,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -12741,7 +12792,7 @@ Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9ef
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "graphs": [
     "https://linked.cm/pkg/core/graph/default"
@@ -12767,7 +12818,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -12812,7 +12863,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -12843,7 +12894,7 @@ Answer: `[{"id":"https://linked.cm/shape/core/Shape","shapeHash":"fc738d9a98d9ef
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "graphs": [
     "https://linked.cm/pkg/core/graph/default"
@@ -12857,7 +12908,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12870,7 +12921,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -12916,7 +12967,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12940,7 +12991,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "graphs": [
     "https://linked.cm/pkg/core/graph/default"
@@ -12954,7 +13005,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -12967,7 +13018,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -13009,7 +13060,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -13022,7 +13073,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -13452,7 +13503,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -13465,7 +13516,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14078,7 +14129,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14091,7 +14142,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14170,7 +14221,7 @@ Task 5 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14183,7 +14234,7 @@ Task 5 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14298,7 +14349,7 @@ Task 6 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14311,7 +14362,7 @@ Task 6 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14394,7 +14445,7 @@ Task 7 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14407,7 +14458,7 @@ Task 7 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14454,7 +14505,7 @@ Task 8 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14467,7 +14518,7 @@ Task 8 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14503,7 +14554,7 @@ Task 9 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14516,7 +14567,7 @@ Task 9 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14615,7 +14666,7 @@ Task 10 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14628,7 +14679,7 @@ Task 10 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14694,7 +14745,7 @@ Task 11 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14707,7 +14758,7 @@ Task 11 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14773,7 +14824,7 @@ Task 12 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14786,7 +14837,7 @@ Task 12 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14853,7 +14904,7 @@ Task 13 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14866,7 +14917,7 @@ Task 13 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14890,7 +14941,7 @@ Task 14 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -14903,7 +14954,7 @@ Task 14 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -14949,7 +15000,7 @@ Task 15 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -15065,7 +15116,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -15097,7 +15148,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -15147,7 +15198,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -15160,7 +15211,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -15202,7 +15253,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -15215,7 +15266,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -15645,7 +15696,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -15658,7 +15709,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -16271,7 +16322,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -16284,7 +16335,7 @@ Task 4 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -16363,7 +16414,7 @@ Task 5 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -16376,7 +16427,7 @@ Task 5 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -16491,7 +16542,7 @@ Task 6 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -16504,7 +16555,7 @@ Task 6 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -16587,7 +16638,7 @@ Task 7 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -16600,7 +16651,7 @@ Task 7 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -16647,7 +16698,7 @@ Task 8 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -16660,7 +16711,7 @@ Task 8 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -16696,7 +16747,7 @@ Task 9 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -16709,7 +16760,7 @@ Task 9 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -16808,7 +16859,7 @@ Task 10 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -16821,7 +16872,7 @@ Task 10 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -16887,7 +16938,7 @@ Task 11 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -16900,7 +16951,7 @@ Task 11 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -16966,7 +17017,7 @@ Task 12 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -16979,7 +17030,7 @@ Task 12 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -17046,7 +17097,7 @@ Task 13 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -17059,7 +17110,7 @@ Task 13 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -17097,7 +17148,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -17115,7 +17166,7 @@ The store fails: The store is unavailable.
 
 Task 1 fails: Error while executing query: Error: The store is unavailable..
 
-Query related to this error: {"v":"1.10","shape":"https://linked.cm/shape/core/NodeShape","fields":["shapeHash"],"subjects":["https://linked.cm/shape/field-notes/Topic"],"graphs":["https://linked.cm/pkg/core/graph/default"]}
+Query related to this error: {"v":"1.11","shape":"https://linked.cm/shape/core/NodeShape","fields":["shapeHash"],"subjects":["https://linked.cm/shape/field-notes/Topic"],"graphs":["https://linked.cm/pkg/core/graph/default"]}
 
 #### `shape-sync.failures/read-fails-all`
 
@@ -17131,7 +17182,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -17165,7 +17216,7 @@ Refused:
 ```text
 Error while executing query: Error: The store is unavailable..
 
-Query related to this error: {"v":"1.10","shape":"https://linked.cm/shape/core/NodeShape","fields":["shapeHash"],"subjects":["https://linked.cm/shape/core/Shape","https://linked.cm/shape/core/NodeShape","https://linked.cm/shape/core/PropertyShape","https://linked.cm/shape/core/List","https://linked.cm/shape/core/PathNode","https://linked.cm/shape/core/PathList","https://linked.cm/shape/core/PropertyGroup","https://linked.cm/shape/core/OntologySync","https://linked.cm/shape/core/NamedGraph","https://linked.cm/shape/core/OntologyGraph","https://linked.cm/shape/core/ShapesGraph","https://linked.cm/shape/core/ComponentsGraph","https://linked.cm/shape/core/DraftGraph","https://linked.cm/shape/field-notes/Topic"],"graphs":["https://linked.cm/pkg/core/graph/default"]}
+Query related to this error: {"v":"1.11","shape":"https://linked.cm/shape/core/NodeShape","fields":["shapeHash"],"subjects":["https://linked.cm/shape/core/Shape","https://linked.cm/shape/core/NodeShape","https://linked.cm/shape/core/PropertyShape","https://linked.cm/shape/core/List","https://linked.cm/shape/core/PathNode","https://linked.cm/shape/core/PathList","https://linked.cm/shape/core/PropertyGroup","https://linked.cm/shape/core/OntologySync","https://linked.cm/shape/core/NamedGraph","https://linked.cm/shape/core/OntologyGraph","https://linked.cm/shape/core/ShapesGraph","https://linked.cm/shape/core/ComponentsGraph","https://linked.cm/shape/core/DraftGraph","https://linked.cm/shape/field-notes/Topic"],"graphs":["https://linked.cm/pkg/core/graph/default"]}
 ```
 
 #### `shape-sync.failures/delete-fails`
@@ -17182,7 +17233,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -17200,7 +17251,7 @@ Answer: `[]`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -17229,7 +17280,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -17247,7 +17298,7 @@ Answer: `[]`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -17260,7 +17311,7 @@ Answer: `[]`
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -17320,7 +17371,7 @@ Planning sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "fields": [
     "shapeHash"
@@ -17355,7 +17406,7 @@ Task 1 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -17374,7 +17425,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -17387,7 +17438,7 @@ Task 2 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {
@@ -17419,7 +17470,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "delete",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "mode": "ids",
@@ -17432,7 +17483,7 @@ Task 3 sends:
 
 ```json
 {
-  "v": "1.10",
+  "v": "1.11",
   "op": "create",
   "shape": "https://linked.cm/shape/core/NodeShape",
   "data": {

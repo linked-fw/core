@@ -45,7 +45,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -64,7 +64,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"txId\":\"tx-a\"}",
               "answer": []
             }
           ],
@@ -79,7 +79,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"txId\":\"tx-a\"}",
               "answer": 0
             }
           ],
@@ -94,7 +94,7 @@
             {
               "store": "a",
               "method": "deleteQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"],\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"],\"txId\":\"tx-a\"}",
               "answer": {
                 "deleted": [
                   {
@@ -172,7 +172,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -289,7 +289,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -366,7 +366,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
               "answer": []
             }
           ],
@@ -386,7 +386,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -408,7 +408,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
               "answer": []
             }
           ],
@@ -464,7 +464,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -486,7 +486,7 @@
             {
               "store": "a",
               "method": "updateQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
               "answer": {
                 "id": "linked://tmp/entities/p1"
               }
@@ -500,9 +500,8 @@
         {
           "do": "rollback",
           "tx": "tx",
-          "library": "failed",
           "sent": [],
-          "state": "rolledBack"
+          "state": "failed"
         }
       ],
       "note": "The warning appears once for each store. What was written stays."
@@ -537,7 +536,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -589,7 +588,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
               "answer": []
             }
           ],
@@ -637,7 +636,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -655,12 +654,11 @@
           "do": "send",
           "query": "update/several",
           "in": "tx",
-          "library": "failed",
           "sent": [
             {
               "store": "a",
               "method": "updateQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
               "fails": "out of order"
             }
           ],
@@ -668,7 +666,7 @@
             "name": "Error",
             "message": "out of order"
           },
-          "state": "rolledBack"
+          "state": "failed"
         }
       ]
     },
@@ -702,7 +700,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "fails": "out of order"
             }
           ],
@@ -745,7 +743,7 @@
                 {
                   "store": "a",
                   "method": "createQuery",
-                  "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
                   "answer": {
                     "id": "https://data.example.org/moa"
                   }
@@ -761,13 +759,12 @@
             }
           ],
           "throws": "no",
-          "library": "failed",
           "sent": [],
           "error": {
             "name": "Error",
             "message": "no"
           },
-          "state": "rolledBack"
+          "state": "failed"
         }
       ]
     },
@@ -822,7 +819,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -849,7 +846,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
               "answer": []
             }
           ],
@@ -862,7 +859,6 @@
         {
           "do": "rollback",
           "tx": "tx",
-          "library": "failed",
           "sent": [
             {
               "store": "b",
@@ -870,7 +866,7 @@
               "txId": "tx-b"
             }
           ],
-          "state": "rolledBack"
+          "state": "failed"
         }
       ]
     },
@@ -930,7 +926,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -949,7 +945,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
               "answer": []
             }
           ],
@@ -1025,7 +1021,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -1052,7 +1048,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
               "answer": []
             }
           ],
@@ -1065,7 +1061,6 @@
         {
           "do": "commit",
           "tx": "tx",
-          "library": "failed",
           "sent": [
             {
               "store": "b",
@@ -1083,7 +1078,7 @@
             "name": "Error",
             "message": "conflict"
           },
-          "state": "rolledBack"
+          "state": "failed"
         }
       ]
     },
@@ -1143,7 +1138,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -1162,7 +1157,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
               "answer": []
             }
           ],
@@ -1251,7 +1246,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -1275,7 +1270,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
               "fails": "out of order"
             },
             {
@@ -1363,7 +1358,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -1436,7 +1431,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -1526,7 +1521,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -1621,7 +1616,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -1703,7 +1698,7 @@
                 {
                   "store": "a",
                   "method": "createQuery",
-                  "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
                   "answer": {
                     "id": "https://data.example.org/moa"
                   }
@@ -1735,7 +1730,7 @@
           "sent": [],
           "error": {
             "name": "TransactionEndedError",
-            "message": "The transaction was rolled back after a failed query, and fn returned as if it had not: nothing it wrote was committed.",
+            "message": "The transaction was rolled back after a failed query (Property 'digits' must match /^\\d+$/, but was given \"٣\".), and fn returned as if it had succeeded: nothing it wrote was committed.",
             "cause": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
           },
           "state": "rolledBack"
@@ -1786,7 +1781,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -1805,7 +1800,7 @@
             {
               "store": "a",
               "method": "updateQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
               "unset": "user"
             }
           ],
@@ -1823,7 +1818,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"txId\":\"tx-a\"}",
               "unset": "user"
             }
           ],
@@ -1849,7 +1844,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -2047,7 +2042,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -2071,7 +2066,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
               "answer": []
             }
           ],
@@ -2180,7 +2175,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -2204,7 +2199,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
               "answer": []
             }
           ],
@@ -2252,6 +2247,1160 @@
             "message": "This transaction failed to commit in every store; you cannot rollback() it."
           },
           "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/commit-unknown",
+      "title": "no clear answer to the commit: `unknown`, and a rollback does nothing",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "unknown"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction may or may not have been committed: no clear answer came to its commit (no answer); you cannot run a query in it."
+          },
+          "state": "unknown"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction may or may not have been committed: no clear answer came to its commit (no answer); you cannot commit() it."
+          },
+          "state": "unknown"
+        }
+      ],
+      "note": "The rollback that goes to the store proves nothing: one that committed ignores it."
+    },
+    {
+      "id": "routing.transactions/commit-unknown-first",
+      "title": "the stores after it are rolled back",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/commit-unknown-later",
+      "title": "after another store has committed: `failed`, since something was kept",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "answer": null
+            },
+            {
+              "store": "b",
+              "method": "commit",
+              "txId": "tx-b",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "The transaction committed in a and got no clear answer from b, which may have committed too: no answer. The stores together were not atomic.",
+            "cause": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/commit-unknown-kept",
+      "title": "so it is when a store without transactions kept a write",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "commit",
+              "txId": "tx-b",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block-unknown",
+      "title": "a function whose commit got no clear answer",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "state": "open"
+            }
+          ],
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/query-unknown",
+      "title": "a write in a store with transactions: rolled back, so its outcome is known",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer"
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/begin-unknown",
+      "title": "so is a begin without a clear answer",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer"
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block-query-unknown",
+      "title": "and in a function",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "fails": "no answer",
+                  "outcomeUnknown": true
+                },
+                {
+                  "store": "a",
+                  "method": "rollback",
+                  "txId": "tx-a"
+                }
+              ],
+              "error": {
+                "name": "Error",
+                "message": "no answer"
+              },
+              "state": "rolledBack"
+            }
+          ],
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "The transaction was rolled back after a failed query (no answer), and fn returned as if it had succeeded: nothing it wrote was committed.",
+            "cause": "no answer"
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-unknown",
+      "title": "a write in a store without transactions got no clear answer: it may have been kept",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "unknown"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-unknown-later",
+      "title": "after a write that was kept: `failed`, and the outcome is unknown",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "update/several",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-unknown-read",
+      "title": "a read without a clear answer keeps nothing",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-block-unknown",
+      "title": "in a function",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+                  "fails": "no answer",
+                  "outcomeUnknown": true
+                }
+              ],
+              "error": {
+                "name": "Error",
+                "message": "no answer",
+                "outcomeUnknown": true
+              },
+              "warnings": [
+                "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+              ],
+              "state": "unknown"
+            }
+          ],
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "The transaction was rolled back after a failed query (no answer), except in a, which gave no clear answer to a write and may have kept it, and fn returned as if it had succeeded.",
+            "cause": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-block-throws",
+      "title": "a function that catches it and throws an error of its own",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+                  "fails": "no answer",
+                  "outcomeUnknown": true
+                }
+              ],
+              "error": {
+                "name": "Error",
+                "message": "no answer",
+                "outcomeUnknown": true
+              },
+              "warnings": [
+                "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+              ],
+              "state": "unknown"
+            }
+          ],
+          "throws": "no",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "no",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block-outside-unknown",
+      "title": "a write that a function sends outside its transaction may have been kept, though all else is rolled back",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "state": "open"
+            },
+            {
+              "do": "send",
+              "query": "update/several",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "updateQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+                  "fails": "no answer",
+                  "outcomeUnknown": true
+                }
+              ],
+              "error": {
+                "name": "Error",
+                "message": "no answer",
+                "outcomeUnknown": true
+              }
+            }
+          ],
+          "throws": "no",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no"
+          },
+          "state": "rolledBack"
+        }
+      ],
+      "note": "Here the function catches that error and throws its own. The flag belongs to the error of the write; had the function passed that one on, the call would have it."
+    },
+    {
+      "id": "routing.transactions/nobody",
+      "title": "a read of nobody reaches no store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.target/several-none",
+          "in": "tx",
+          "sent": [],
+          "value": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "count/nobody",
+          "in": "tx",
+          "sent": [],
+          "value": 0,
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "state": "committed"
         }
       ]
     },
@@ -2319,7 +3468,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -2343,7 +3492,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
               "answer": []
             }
           ],
@@ -2419,7 +3568,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -2518,7 +3667,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -2678,7 +3827,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -2734,7 +3883,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
               "answer": true
             }
           ],
@@ -2749,7 +3898,7 @@
             {
               "store": "a",
               "method": "deleteQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"],\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"],\"txId\":\"tx-a\"}",
               "answer": {
                 "deleted": [
                   {
@@ -2848,7 +3997,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -2919,7 +4068,7 @@
                 {
                   "store": "a",
                   "method": "createQuery",
-                  "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
                   "answer": {
                     "id": "https://data.example.org/moa"
                   }
@@ -2938,7 +4087,7 @@
                 {
                   "store": "a",
                   "method": "updateQuery",
-                  "wire": "{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
                   "answer": {
                     "id": "linked://tmp/entities/p1"
                   }
@@ -3003,7 +4152,7 @@
                 {
                   "store": "a",
                   "method": "createQuery",
-                  "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
                   "answer": {
                     "id": "https://data.example.org/moa"
                   }
@@ -3072,7 +4221,7 @@
                 {
                   "store": "a",
                   "method": "createQuery",
-                  "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
                   "fails": "out of order"
                 },
                 {
@@ -3091,7 +4240,7 @@
           "sent": [],
           "error": {
             "name": "TransactionEndedError",
-            "message": "The transaction was rolled back after a failed query, and fn returned as if it had not: nothing it wrote was committed.",
+            "message": "The transaction was rolled back after a failed query (out of order), and fn returned as if it had succeeded: nothing it wrote was committed.",
             "cause": "out of order"
           },
           "state": "rolledBack"
@@ -3139,7 +4288,7 @@
                 {
                   "store": "a",
                   "method": "createQuery",
-                  "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
                   "answer": {
                     "id": "https://data.example.org/moa"
                   }

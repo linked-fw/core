@@ -386,7 +386,7 @@ export async function checkShapeHierarchy(options?: {
           );
         }
         if (dataOnly) {
-          overrideWidenings(base, property).forEach((w) => reasons.push(w.reason));
+          overrideWidenings(base, property, ancestors).forEach((w) => reasons.push(w.reason));
         }
       } else if (dataOnly) {
         const other = inheritedSamePath(ancestors, property);

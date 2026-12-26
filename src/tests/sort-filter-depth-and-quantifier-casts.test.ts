@@ -143,7 +143,8 @@ describe('filtered blocks under other parents (lowering, wire)', () => {
     );
     expect(sort).toContain('FILTER(?a1_name = "A")');
     const field = sparqlOf(Person.select((p) => p.bestFriend.friends.where((f) => f.name.equals('A')).as(Employee).name));
-    expect(field).toMatch(/FILTER\(\?a2_name = "A"\)/);
+    // `Employee.name` is a property of its own, and the field has the plain name.
+    expect(field).toMatch(/FILTER\(\?a2_name_2 = "A"\)/);
   });
 
   test('a wire field filter out of range is refused, not dropped', () => {

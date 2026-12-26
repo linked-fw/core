@@ -28,7 +28,7 @@ import {PendingQueryContext} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON, resolvedId} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {featuresOfExpressions, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, extensionRequires, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
 import {getQueryDispatch, resolveRead} from './queryDispatch.js';
 import {
   serializeWherePath,
@@ -69,7 +69,8 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
   private readonly _catalog: ShapeCatalog | undefined;
 
   private constructor(spec: CountSpec) {
-    this._spec = spec;
+    // An empty `.forAll([])` is nobody, never everyone.
+    this._spec = spec.subjects?.length === 0 ? {...spec, nullSubject: true} : spec;
     this._catalog = 'catalog' in spec ? spec.catalog : captureCatalog(spec.shapeClass);
   }
 
@@ -100,7 +101,10 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
    */
   requiredFeatures(): QueryFeature[] {
     const where = this._spec.where;
-    return featuresOfExpressions(where && 'expressionNode' in where ? [where.expressionNode.ir] : []);
+    return mergeFeatures(
+      featuresOfExpressions(where && 'expressionNode' in where ? [where.expressionNode.ir] : []),
+      extensionFeaturesOfRead(() => this.toRawInput()),
+    );
   }
 
   /** The shape whose matching instances are counted — also the routing key. */
@@ -149,6 +153,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     const json: CountQueryJSON = {
       v: WIRE_VERSION,
       op: 'count',
+      ...extensionRequires(this.requiredFeatures()),
       shape: shapeId,
     };
 
@@ -159,7 +164,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     } else if (subject && typeof subject === 'object' && 'id' in subject) {
       json.subject = (subject as NodeReferenceValue).id;
     }
-    if (subjects && subjects.length > 0) {
+    if (subjects) {
       json.subjects = subjects.map(resolvedId);
     }
     if (where) {
@@ -182,6 +187,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
   static fromJSON(json: CountQueryJSON): CountBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'CountBuilder');
+    parseRequires(json.requires);
     if (!json.shape) {
       throw new Error(
         'A count envelope must name a `shape`. A shapeless count would count every ' +
@@ -196,7 +202,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
         ? new PendingQueryContext(json.subject['@ctx'])
         : {id: json.subject as string};
     }
-    if (json.subjects && json.subjects.length > 0) {
+    if (json.subjects) {
       spec.subjects = json.subjects.map((id) => ({id}));
     }
     if (json.where) {
@@ -214,7 +220,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     return new CountBuilder(spec);
   }
 
-  /** Whether the query is `.for(null)` (`answerForNobody`). */
+  /** Whether the query is `.for(null)` or `.forAll([])` (`answerForNobody`). */
   _readsNobody(): boolean {
     return !!this._spec.nullSubject;
   }

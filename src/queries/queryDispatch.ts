@@ -16,7 +16,8 @@ import {
 import {unsupportedGraphQuery} from './graphQuery.js';
 import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from './readQuery.js';
 import {catalogOf, withShapeCatalog} from '../utils/ShapeClass.js';
-import type {QueryFeature} from './queryFeatures.js';
+import {isOutcomeUnknown, markOutcome} from '../utils/outcomeUnknown.js';
+import {ALL_QUERY_FEATURES, type QueryFeature} from './queryFeatures.js';
 import {inTransaction, txIdOf} from './transactionQuery.js';
 
 /**
@@ -89,6 +90,14 @@ function assertFeaturesSupported(target: FeatureTarget, required: readonly Query
   const missing = required.filter((feature) => !supported.has(feature));
   if (missing.length === 0) return;
   const name = (target as {constructor?: {name?: string}} | null)?.constructor?.name;
+  const extension = missing.find((feature) => !ALL_QUERY_FEATURES.includes(feature));
+  if (extension) {
+    throw new Error(
+      `This query uses the extension '${extension}', which the dataset it was sent ` +
+      `to${name && name !== 'Object' ? ` (${name})` : ''} does not declare in \`supports\`. If its store has the ` +
+      `functions of '${extension}', add the name to the dataset: \`supports = [...ALL_QUERY_FEATURES, '${extension}']\`.`,
+    );
+  }
   throw new Error(
     `This query uses ${missing.map((f) => `'${f}'`).join(', ')}, which the dataset it was sent ` +
     `to${name && name !== 'Object' ? ` (${name})` : ''} does not declare in \`supports\`. ` +
@@ -334,6 +343,11 @@ export type QueryDispatchEvent = (
 ) & {
   /** The explicit dataset of an `exec(target)` call; absent for the global dispatch. */
   target?: IDataset;
+  /**
+   * A write of a transaction that got no clear answer, to it or to the commit: it may not have been
+   * applied. `result` is undefined when the write itself got none.
+   */
+  outcomeUnknown?: true;
 };
 
 /** Listener notified for every query that runs through the dispatch. */
@@ -378,11 +392,15 @@ function notifyDispatch(event: QueryDispatchEvent): void {
   }
 }
 
-/** A write that ran in a store transaction, as reported when that transaction commits. */
-export type CommittedWrite =
+/**
+ * A write that ran in a store transaction, as reported when that transaction commits. With
+ * `outcomeUnknown` no clear answer came to the commit (or to the write itself, in a store without
+ * transactions: `result` is undefined then), so the write may not have been applied.
+ */
+export type CommittedWrite = {outcomeUnknown?: true} & (
   | {kind: 'create'; query: CreateQuery; result: unknown}
   | {kind: 'update'; query: UpdateQuery; result: unknown}
-  | {kind: 'delete'; query: DeleteQuery; result: DeleteResponse};
+  | {kind: 'delete'; query: DeleteQuery; result: DeleteResponse});
 
 /**
  * Report the writes of a committed transaction to the dispatch listeners, each with the store it
@@ -424,6 +442,12 @@ function instrumentDispatch(d: QueryDispatch, target?: IDataset): QueryDispatch 
   if ((d as any)?.[INSTRUMENTED]) return d;
   // `target` is only set for an explicit `exec(target)`: the wrapper is created
   // per call and the user's dataset object is never marked or mutated.
+  // A write that got no clear answer states so on its error, for a transaction around it that is
+  // rolled back: it ran outside that one.
+  const written = <R>(result: Promise<R>): Promise<R> => {
+    result.then(undefined, (err) => { if (isOutcomeUnknown(err)) markOutcome(err, true); });
+    return result;
+  };
   const wrapped: QueryDispatch = {
     readQuery<Q extends ReadQuery>(query: Q): Promise<ReadResult<Q>> {
       const result = resolveRead(d, query);
@@ -431,27 +455,29 @@ function instrumentDispatch(d: QueryDispatch, target?: IDataset): QueryDispatch 
       return result;
     },
     createQuery<R = any>(query: CreateQuery): Promise<R> {
-      const result = Promise.resolve(d.createQuery<R>(query));
+      const result = written(Promise.resolve(d.createQuery<R>(query)));
       notifyDispatch({kind: 'create', query, result, target});
       return result;
     },
     updateQuery<R = any>(query: UpdateQuery): Promise<R> {
-      const result = Promise.resolve(d.updateQuery<R>(query));
+      const result = written(Promise.resolve(d.updateQuery<R>(query)));
       notifyDispatch({kind: 'update', query, result, target});
       return result;
     },
     deleteQuery(query: DeleteQuery): Promise<DeleteResponse> {
-      const result = Promise.resolve(d.deleteQuery(query));
+      const result = written(Promise.resolve(d.deleteQuery(query)));
       notifyDispatch({kind: 'delete', query, result, target});
       return result;
     },
     graphQuery(query: GraphQuery): Promise<GraphResult> {
-      const result = resolveGraphQuery(d, query);
+      const result = written(resolveGraphQuery(d, query));
       notifyDispatch({kind: 'graph', query, result, target});
       return result;
     },
     // The wrapped dispatch answers what it forwards to, no more and no less.
-    ...(d.supports ? {supports: d.supports} : {}),
+    get supports() {
+      return d.supports;
+    },
   };
   Object.defineProperty(wrapped, INSTRUMENTED, {value: true, enumerable: false});
   return wrapped;

@@ -22,7 +22,8 @@ import {
   resolveRead,
 } from '../queries/queryDispatch.js';
 import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
-import {ALL_QUERY_FEATURES} from '../queries/queryFeatures.js';
+import {ALL_QUERY_FEATURES, type QueryFeature} from '../queries/queryFeatures.js';
+import {queryExtensionNames} from '../extensions/queryExtensions.js';
 import {
   catalogOf,
   getActiveShapeCatalog,
@@ -38,6 +39,7 @@ import {setShapeGraphs, unsetShapeGraph} from './graphRouting.js';
 import type {GraphRoute} from '../ontologies/graphs.js';
 import {noticeFanOut} from './fanOutNotice.js';
 import {Transaction, TransactionEndedError} from './Transaction.js';
+import {markOutcome, statesOutcome} from './outcomeUnknown.js';
 
 // plan-011 — count physical evaluations of THIS module on the one shared
 // global object. With the single-loader fix there should be exactly one copy;
@@ -125,8 +127,11 @@ export abstract class LinkedStorage {
       updateQuery: (q) => this.updateQuery(q),
       deleteQuery: (q) => this.deleteQuery(q),
       graphQuery: (q) => this.graphQuery(q),
-      // Every feature: `readQuery` checks the dataset each read is routed to.
-      supports: ALL_QUERY_FEATURES,
+      // Every feature, those of extensions imported later too: each query is checked against the
+      // dataset it is routed to.
+      get supports() {
+        return [...ALL_QUERY_FEATURES, ...(queryExtensionNames() as QueryFeature[])];
+      },
     });
     notifyRoutingChanged();
   }
@@ -383,8 +388,11 @@ export abstract class LinkedStorage {
   /**
    * Run `fn` in a store transaction: commit when it returns, roll back when it throws (the error
    * is passed on). `fn` may end the transaction itself; then nothing more is done. Resolves what
-   * `fn` resolves; rejects with `TransactionEndedError` when a query of it failed (so it was
-   * rolled back) and `fn` returned anyway.
+   * `fn` resolves; rejects with `TransactionEndedError` when a query or a commit of it failed and
+   * `fn` returned anyway. `isOutcomeUnknown(err)` tells that the writes may have been applied: no
+   * clear answer came to the commit, to a write in a store without transactions, or to a write
+   * that `fn` sent outside `tx`. After any other error all was rolled back and it is false. (A write
+   * by a method of the store itself, not by `exec`, is not seen.)
    *
    * ```ts
    * await LinkedStorage.transaction(async (tx) => {
@@ -404,6 +412,9 @@ export abstract class LinkedStorage {
       } catch {
         // Committed inside fn, then threw: nothing to roll back; fn's error is the one to see.
       }
+      if (tx.outcomeUnknown) markOutcome(err, true);
+      // Nothing was kept, whatever fn threw, unless it is the error of a write outside `tx`.
+      else if (tx.state === 'rolledBack' && !statesOutcome(err)) markOutcome(err, false);
       throw err;
     }
     if (tx.state === 'open') await tx.commit();
@@ -411,10 +422,13 @@ export abstract class LinkedStorage {
     // nothing was committed, so this does not resolve as if it had been.
     else if (tx.failedWith !== undefined) {
       const ended = new TransactionEndedError(
-        'The transaction was rolled back after a failed query, and fn returned as if it had not: ' +
-          'nothing it wrote was committed.',
+        `The transaction ${tx.howItEnded()}, and fn returned as if it had succeeded` +
+          `${tx.state === 'rolledBack' ? ': nothing it wrote was committed' : ''}.`,
       );
       Object.defineProperty(ended, 'cause', {value: tx.failedWith, writable: true, configurable: true});
+      // Nothing stays of a query that was lost inside the transaction.
+      if (tx.outcomeUnknown) markOutcome(ended, true);
+      else if (tx.state === 'rolledBack') markOutcome(ended, false);
       throw ended;
     }
     return result;

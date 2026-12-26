@@ -5,6 +5,7 @@ import {fieldSetFeatures} from './fieldset';
 import {mutationFeatures} from './mutations';
 import {readFeatures} from './reads';
 import {registryFeatures} from './registry';
+import {extensionFeatures} from './extensions';
 import {selectFeatures} from './select';
 import {syncFeatures} from './sync';
 import {turtleFeatures} from './turtle';
@@ -35,6 +36,7 @@ export const dslCaseFiles: CaseFile[] = [
   caseFile('mutations.ts', mutationFeatures),
   caseFile('reads.ts', readFeatures),
   caseFile('fieldset.ts', fieldSetFeatures),
+  caseFile('extensions.ts', extensionFeatures),
   {features: fixtureFeatures, sources: fixtureSources},
 ];
 

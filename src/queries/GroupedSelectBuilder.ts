@@ -28,7 +28,8 @@ import type {
 } from './SelectQuery.js';
 import type {IRExpression} from './IntermediateRepresentation.js';
 import {containsAggregate} from './irExpressions.js';
-import {featuresOfExpressions, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
+import {answerForNobody} from './readQuery.js';
 import {assertQuerySupported, getQueryDispatch, resolveRead} from './queryDispatch.js';
 import {UnresolvedContextError} from './QueryContext.js';
 import {
@@ -369,10 +370,15 @@ export class GroupedSelectBuilder<S extends Shape = Shape, Row = any>
 
   /** The features this query needs: `groupBy`, plus `min`/`max` when it uses them. */
   requiredFeatures(): QueryFeature[] {
-    return featuresOfExpressions(
+    return mergeFeatures(this._base.requiredFeatures().filter((f) => f === 'sharedNodes'), mergeFeatures(featuresOfExpressions(
       [...this._base.expressionTrees(), this._having && 'expressionNode' in this._having ? this._having.expressionNode.ir : undefined],
       true,
-    );
+    ), extensionFeaturesOfRead(() => this._base.toRawInput())));
+  }
+
+  /** Whether the select is of nobody (`.forAll([])`), so that there is no group (`answerForNobody`). */
+  _readsNobody(): boolean | 'several' {
+    return this._base._readsNobody();
   }
 
   /** The raw pipeline input: the select's, plus its grouping. */
@@ -438,6 +444,8 @@ export class GroupedSelectBuilder<S extends Shape = Shape, Row = any>
    * the dataset does not declare the features it needs (`IDataset.supports`).
    */
   async exec(target?: IDataset): Promise<Row[]> {
+    const nobody = answerForNobody(this);
+    if (nobody) return nobody.answer as Row[];
     const dispatch = target ?? getQueryDispatch();
     assertQuerySupported(dispatch, this);
     try {

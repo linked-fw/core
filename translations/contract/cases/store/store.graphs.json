@@ -204,7 +204,8 @@
               "name": "RemoteDatasetError",
               "status": 400
             }
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "query",
@@ -241,7 +242,8 @@
               "name": "RemoteDatasetError",
               "status": 400
             }
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "query",
@@ -278,7 +280,8 @@
               "name": "RemoteDatasetError",
               "status": 409
             }
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "query",
@@ -315,7 +318,8 @@
               "name": "RemoteDatasetError",
               "status": 400
             }
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "query",
@@ -352,7 +356,8 @@
               "name": "RemoteDatasetError",
               "status": 501
             }
-          }
+          },
+          "outcomeUnknown": false
         }
       ]
     },
@@ -401,7 +406,8 @@
               "name": "RemoteDatasetError",
               "status": 404
             }
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "query",
@@ -438,7 +444,8 @@
               "name": "RemoteDatasetError",
               "status": 501
             }
-          }
+          },
+          "outcomeUnknown": false
         }
       ]
     },
@@ -482,7 +489,8 @@
             "status": 404,
             "code": "other",
             "detail": "refused"
-          }
+          },
+          "outcomeUnknown": false
         }
       ]
     },
@@ -526,7 +534,8 @@
             "status": 403,
             "code": "no-access",
             "detail": "refused"
-          }
+          },
+          "outcomeUnknown": false
         }
       ]
     },
@@ -569,7 +578,8 @@
             "url": "{base}",
             "status": 500,
             "detail": "internal server error"
-          }
+          },
+          "outcomeUnknown": false
         }
       ]
     }

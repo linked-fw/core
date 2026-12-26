@@ -7,164 +7,161 @@
       "title": "some member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}"
     },
     {
       "id": "where.quantifiers/every",
       "title": "every member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"name\":\"Moa\"}}}"
     },
     {
       "id": "where.quantifiers/none",
       "title": "no member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.hobby.equals('Chess')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\"}}}"
     },
     {
       "id": "where.quantifiers/some-and",
       "title": "two conditions on one member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(f.hobby.equals('Go'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":\"Moa\",\"hobby\":\"Go\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":\"Moa\",\"hobby\":\"Go\"}}}"
     },
     {
       "id": "where.quantifiers/every-or",
       "title": "an alternative for every member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.name.equals('Moa').or(f.name.equals('Jinx'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"or\":[{\"name\":\"Moa\"},{\"name\":\"Jinx\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"or\":[{\"name\":\"Moa\"},{\"name\":\"Jinx\"}]}}}"
     },
     {
       "id": "where.quantifiers/nested-path",
       "title": "on a relation of a relation",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.friends.some((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.friends.some\":{\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.friends.some\":{\"name\":\"Moa\"}}}"
     },
     {
       "id": "where.quantifiers/set-of-set",
       "title": "on a path through two multi-valued relations",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.friends.some((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.friends.some\":{\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.friends.some\":{\"name\":\"Moa\"}}}"
     },
     {
       "id": "where.quantifiers/member-path",
       "title": "a nested path of the member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.bestFriend.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"bestFriend.name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"bestFriend.name\":\"Moa\"}}}"
     },
     {
       "id": "where.quantifiers/member-itself",
       "title": "the member itself",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(entity('p2'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p2\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p2\"}}}}"
     },
     {
       "id": "where.quantifiers/member-one-of",
       "title": "the member is one of",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.oneOf([entity('p2'), entity('p3')])))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"@id\":\"linked://tmp/entities/p3\"}]}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"@id\":\"linked://tmp/entities/p3\"}]}}}}"
     },
     {
       "id": "where.quantifiers/member-defined",
       "title": "the member has a value",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.isDefined()))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":[\"BOUND\",{\"@path\":\"hobby\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":[\"BOUND\",{\"@path\":\"hobby\"}]}}"
     },
     {
       "id": "where.quantifiers/comparison",
       "title": "a comparison",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(new Date('2000-01-01'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"birthDate\":{\"<\":{\"@date\":\"2000-01-01T00:00:00.000Z\"}}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"birthDate\":{\"<\":{\"@date\":\"2000-01-01T00:00:00.000Z\"}}}}}"
     },
     {
       "id": "where.quantifiers/untyped-relation",
       "title": "on a relation that names neither a shape nor a class: the members are read as the root shape, and the key says so",
       "kind": "select",
       "ts": "Article.select((a) => a.title).where((a) => (a.sources as any).some((s: any) => s.label.equals('Archive')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"sources.as(Shape).some\":{\"label\":\"Archive\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"sources.as(Shape).some\":{\"label\":\"Archive\"}}}"
     },
     {
       "id": "where.quantifiers/untyped-relation-none",
       "title": "the same with another quantifier",
       "kind": "select",
       "ts": "Article.select((a) => a.title).where((a) => (a.sources as any).none((s: any) => s.label.equals('Archive')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"sources.as(Shape).none\":{\"label\":\"Archive\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"sources.as(Shape).none\":{\"label\":\"Archive\"}}}"
     },
     {
       "id": "where.quantifiers/outer-path",
-      "title": "a path of an outer node has no form",
+      "title": "compared with a path of the outer node: `^.`",
+      "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name)))",
-      "error": {
-        "name": "Error",
-        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
-        "when": "serialize"
-      }
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"name\":{\"@path\":\"^.bestFriend.name\"}}}}"
     },
     {
       "id": "where.quantifiers/two-of-the-member",
       "title": "two conditions, one between two properties of the member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(f.name.equals(f.hobby))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"name\":\"Moa\"},{\"name\":{\"@path\":\"hobby\"}}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"name\":\"Moa\"},{\"name\":{\"@path\":\"hobby\"}}]}}}"
     },
     {
       "id": "where.quantifiers/some-not",
       "title": "`.not()` of `some` is `none`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.hobby.equals('Chess')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\"}}}"
     },
     {
       "id": "where.quantifiers/none-not",
       "title": "`.not()` of `none` is `some`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.hobby.equals('Chess')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"hobby\":\"Chess\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"hobby\":\"Chess\"}}}"
     },
     {
       "id": "where.quantifiers/every-not",
       "title": "`.not()` of `every` is `some` of the negated condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.equals('Chess')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"not\":{\"hobby\":\"Chess\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"not\":{\"hobby\":\"Chess\"}}}}"
     },
     {
       "id": "where.quantifiers/some-of-not",
       "title": "`some` of a negated condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.hobby.equals('Chess').not()))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"not\":{\"hobby\":\"Chess\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"not\":{\"hobby\":\"Chess\"}}}}"
     },
     {
       "id": "where.quantifiers/none-of-not",
       "title": "`none` of a negated condition is written as `every`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.hobby.equals('Chess').not()))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"hobby\":\"Chess\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"hobby\":\"Chess\"}}}"
     },
     {
       "id": "where.quantifiers/every-of-not",
       "title": "`every` of a negated condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.equals('Chess').not()))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"not\":{\"hobby\":\"Chess\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"not\":{\"hobby\":\"Chess\"}}}}"
     },
     {
       "id": "where.quantifiers/in-expression",
       "title": "a computed condition on the member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.strlen().gt(3)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}}"
     },
     {
       "id": "where.quantifiers/not-a-condition",
@@ -172,7 +169,7 @@
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name as never))",
       "error": {
         "name": "Error",
-        "message": "Validation callback must return an ExpressionNode or ExistsCondition",
+        "message": "Not a condition: `name` states no datatype. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.",
         "when": "serialize"
       }
     },
@@ -181,63 +178,87 @@
       "title": "a boolean property of the member",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson.and(f.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\"and\",{\"@path\":\"isRealPerson\"},[\"=\",{\"@path\":\"name\"},\"Moa\"]]}}"
+    },
+    {
+      "id": "where.quantifiers/boolean-property-alone",
+      "title": "and nothing else",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":[\"and\",{\"@path\":\"isRealPerson\"}]}}"
+    },
+    {
+      "id": "where.quantifiers/boolean-property-every-one",
+      "title": "`every` of it",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.every((f) => f.isRealPerson))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":[\"and\",{\"@path\":\"isRealPerson\"}]}}"
+    },
+    {
+      "id": "where.quantifiers/relation-alone",
+      "title": "a relation of the member is no condition",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends as any))",
+      "error": {
+        "name": "Error",
+        "message": "Not a condition: `friends` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.",
+        "when": "serialize"
+      }
     },
     {
       "id": "where.quantifiers/boolean-property-every",
       "title": "one that stands alone: an `and` of one",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.none((f) => f.isRealPerson.not()))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":[\"and\",{\"@path\":\"isRealPerson\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":[\"and\",{\"@path\":\"isRealPerson\"}]}}"
     },
     {
       "id": "where.quantifiers/filtered-some",
       "title": "`some` of a filtered relation: the filter and the condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).some((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"hobby\":\"Chess\",\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"hobby\":\"Chess\",\"name\":\"Moa\"}}}"
     },
     {
       "id": "where.quantifiers/filtered-none",
       "title": "`none` likewise",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).none((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\",\"name\":\"Moa\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"hobby\":\"Chess\",\"name\":\"Moa\"}}}"
     },
     {
       "id": "where.quantifiers/filtered-every",
       "title": "`every`: no member that passes the filter and fails the condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"hobby\":\"Chess\"},{\"not\":{\"name\":\"Moa\"}}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"hobby\":\"Chess\"},{\"not\":{\"name\":\"Moa\"}}]}}}"
     },
     {
       "id": "where.quantifiers/filtered-every-not",
       "title": "and its `not`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.name.equals('Moa')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"hobby\":\"Chess\"},{\"not\":{\"name\":\"Moa\"}}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"hobby\":\"Chess\"},{\"not\":{\"name\":\"Moa\"}}]}}}"
     },
     {
       "id": "where.quantifiers/filtered-equals",
       "title": "a filter before `equals`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).equals(entity('p2')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"hobby\":\"Chess\",\"\":{\"@id\":\"linked://tmp/entities/p2\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"hobby\":\"Chess\",\"\":{\"@id\":\"linked://tmp/entities/p2\"}}}}"
     },
     {
       "id": "where.quantifiers/filtered-nested",
       "title": "a quantifier on the member comes before the filter",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.friends.where((f) => f.hobby.equals('Chess')).every((f) => f.friends.some((g) => g.name.equals('Moa'))),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"friends.none\":{\"name\":\"Moa\"}},{\"hobby\":\"Chess\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.none\":{\"and\":[{\"friends.none\":{\"name\":\"Moa\"}},{\"hobby\":\"Chess\"}]}}}"
     },
     {
       "id": "where.quantifiers/filtered-cast",
       "title": "after a cast",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) =>\n  p.pets.as(Dog).where((d) => d.guardDogLevel.gt(1)).some((d) => d.bestFriend.isDefined()),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"pets.as(Dog).some\":{\"and\":[{\"guardDogLevel\":{\">\":1}},[\"BOUND\",{\"@path\":\"bestFriend\"}]]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"pets.as(Dog).some\":{\"and\":[{\"guardDogLevel\":{\">\":1}},[\"BOUND\",{\"@path\":\"bestFriend\"}]]}}}"
     },
     {
       "id": "where.quantifiers/filtered-path",
@@ -251,33 +272,24 @@
     },
     {
       "id": "where.quantifiers/filtered-earlier",
-      "title": "a filter on an earlier relation",
+      "title": "a filter on an earlier relation: a quantifier on that relation",
+      "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.some((f) => f.name.equals('Moa')))",
-      "error": {
-        "name": "Error",
-        "message": "The inline filter on \"friends\" cannot be used in a quantifier on a relation after it: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
-        "when": "serialize"
-      }
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"friends.some\":{\"name\":\"Moa\"}},{\"hobby\":\"Chess\"}]}}}"
     },
     {
       "id": "where.quantifiers/outer-prebuilt",
-      "title": "nor of a node further out, in a condition made before",
+      "title": "a condition made before, used two quantifiers further in",
+      "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => {\n  const moa = p.name.equals('Moa');\n  return p.friends.some((f) => f.friends.some((g) => g.hobby.equals('Chess').and(moa)));\n})",
-      "error": {
-        "name": "Error",
-        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
-        "when": "serialize"
-      }
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"friends.some\":{\"hobby\":\"Chess\",\"^.^.name\":\"Moa\"}}}}"
     },
     {
       "id": "where.quantifiers/outer-alone",
       "title": "a condition on the outer node only",
+      "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.every(() => p.name.equals('Moa')))",
-      "error": {
-        "name": "Error",
-        "message": "The callback on \"friends\" uses \"name\" of an outer node. A path there is read from the member, and a query has no form for one of an outer node. Use only the paths of the callback's own argument.",
-        "when": "serialize"
-      }
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.every\":{\"^.name\":\"Moa\"}}}"
     }
   ]
 }

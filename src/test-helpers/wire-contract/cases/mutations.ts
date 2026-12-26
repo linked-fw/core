@@ -181,6 +181,8 @@ export const mutationFeatures = [
 
   feature('update.bulk', 'Updating many nodes', [
     wire('all', 'every instance', () => Person.update({hobby: 'Chess'}).forAll()),
+    refused('all-list', '`forAll` takes no list: it would write every instance', () => (Person.update({hobby: 'Chess'}) as any).forAll([entity('p1')])),
+    refused('all-empty-list', 'nor an empty one, which is nobody on a read', () => (Person.update({hobby: 'Chess'}) as any).forAll([])),
     wire('where', 'those that match', () => Person.update({hobby: 'Archived'}).where((p) => p.hobby.equals('Chess'))),
     wire('where-and', 'two conditions', () =>
       Person.update({hobby: 'Archived'}).where((p) => p.hobby.equals('Chess').and(p.isRealPerson.equals(false))),
@@ -221,6 +223,8 @@ export const mutationFeatures = [
     wire('duplicate', 'repeats are kept', () => Person.delete([entity('p1'), entity('p1')])),
     wire('all', 'every instance', () => Person.deleteAll()),
     wire('all-builder', 'the same on the builder', () => DeleteBuilder.from(Person).all()),
+    refused('all-list', '`deleteAll` takes no list: it would delete every instance', () => (Person as any).deleteAll([entity('p1')])),
+    refused('all-builder-list', 'nor does the builder', () => (DeleteBuilder.from(Person) as any).all([])),
     wire('where', 'those that match', () => Person.deleteWhere((p) => p.hobby.equals('Chess'))),
     wire('where-builder', 'the same on the builder', () => DeleteBuilder.from(Person).where((p) => p.name.strlen().gt(3))),
     wire('where-quantifier', 'with a quantifier', () => Person.deleteWhere((p) => p.friends.none((f) => f.name.isDefined()))),

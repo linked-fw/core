@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {comparable, serverJson} from '../test-helpers/wire-contract/decode';
 import type {ResultCaseResult} from '../test-helpers/wire-contract/results';
 import type {CaseResult} from '../test-helpers/wire-contract/run';
+import {WIRE_VERSION} from '../queries/wireVersion';
 import {Prefix} from '../utils/Prefix';
 
 /**
@@ -83,6 +84,7 @@ const NOT_LOWERED = [
   'expr.fields/unnamed-list',
   'select.all/no-properties',
   'select.combinations/report',
+  'select.match/paging',
   'select.nested-paging/everything',
   'select.nested-paging/limit',
   'select.nested-paging/limit-offset',
@@ -93,6 +95,8 @@ const NOT_LOWERED = [
   'select.nested-paging/order-list',
   'select.nested-paging/two-levels',
   'select.nested-paging/zero',
+  'select.shared-nodes/filtered',
+  'select.subselect/outer-path',
   'shape.iri/own-root',
   'update.expression/aggregate',
   'update.expression/size',
@@ -101,6 +105,8 @@ const NOT_LOWERED = [
 ];
 /** The store has no name for its default graph, so it cannot read it beside others. */
 const NO_DEFAULT_GRAPH_NAME = ['count/graphs-on-count', 'select.graphs/portable'];
+/** The server has no query extension, so it cannot read a query that calls one. */
+const CALLS_EXTENSION = queries.filter(({wire}) => wire.includes('"span.') && !wire.includes('"txId"')).map(({id}) => id);
 /** The fixture `PathNode` has the IRI of a shape of core, which keeps its own. */
 const OWN_PATH_NODE = ['select.fields/complex-paths', 'where.equals/complex-path'];
 
@@ -145,7 +151,7 @@ describe('the reference server', () => {
       await send(wire).catch((error) => (failed[error.status ?? error.cause?.status] ??= []).push(id));
     }
     for (const ids of Object.values(failed)) ids.sort();
-    expect(failed).toEqual({400: OWN_PATH_NODE, 500: NOT_LOWERED, 501: NO_DEFAULT_GRAPH_NAME});
+    expect(failed).toEqual({400: [...CALLS_EXTENSION, ...OWN_PATH_NODE].sort(), 500: NOT_LOWERED, 501: NO_DEFAULT_GRAPH_NAME});
   }, 60_000);
 
   test('takes the shapes and the data of an app, and finds instances of subclasses', async () => {
@@ -164,7 +170,7 @@ describe('the reference server', () => {
     });
     const address = await listen(app);
     const ask = async (method: string, query: object) =>
-      (await post(`/call/@_linked/server/${method}`, {args: [{v: '1.10', shape: `${NS}shape/Work`, ...query}]}, TOKEN, address)).json();
+      (await post(`/call/@_linked/server/${method}`, {args: [{v: WIRE_VERSION, shape: `${NS}shape/Work`, ...query}]}, TOKEN, address)).json();
     try {
       await ask('createQuery', {op: 'create', shape: `${NS}shape/Book`, data: {__id: `${NS}c`, title: 'C'}});
       expect(await ask('readQuery', {fields: ['title'], where: {title: {'>': 'A'}}, sortBy: [{title: 'DESC'}]})).toEqual([
@@ -190,8 +196,8 @@ describe('the reference server', () => {
         const recordClass = 'https://linked.cm/ont/core/OntologyGraph';
         await ask('graphQuery', {kind: 'graph_create', graph: `${NS}graph/${below}`, recordClass, record: {package: '@example/app'}, content});
       }
-      await ask('createQuery', {v: '1.10', op: 'create', shape: `${NS}shape/D`, data: {__id: `${NS}d`}});
-      expect(await ask('readQuery', {v: '1.10', op: 'count', shape: `${NS}shape/A`})).toBe(1);
+      await ask('createQuery', {v: WIRE_VERSION, op: 'create', shape: `${NS}shape/D`, data: {__id: `${NS}d`}});
+      expect(await ask('readQuery', {v: WIRE_VERSION, op: 'count', shape: `${NS}shape/A`})).toBe(1);
     } finally {
       await stop(app);
     }
@@ -245,7 +251,7 @@ describe('the reference server', () => {
     await reset();
     const [cls, top] = ['https://app.example.org/Default', 'http://www.w3.org/ns/sparql-service-description#NamedGraph'];
     const change = async (subClassOf: object) =>
-      (await call('updateQuery', {v: '1.10', op: 'update', shape: 'https://linked.cm/shape/core/ClassAxioms', mode: 'for', data: {subClassOf}, targetId: cls})).json();
+      (await call('updateQuery', {v: WIRE_VERSION, op: 'update', shape: 'https://linked.cm/shape/core/ClassAxioms', mode: 'for', data: {subClassOf}, targetId: cls})).json();
     expect(await change({'@add': [{'@id': top}]})).toEqual({id: cls, subClassOf: {added: [{id: top}], removed: []}});
     expect(await change({'@remove': [top]})).toEqual({id: cls, subClassOf: {added: [], removed: [{id: top}]}});
   });

@@ -608,6 +608,161 @@
       "reference": true
     },
     {
+      "id": "results.nested/outer",
+      "title": "a property of the outer node in a nested row",
+      "query": "select.subselect/outer-named",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"of\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"of\":\"Semmy\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"of\":\"Moa\"}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "of": "Semmy"
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa",
+              "of": "Semmy"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "of": "Moa"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/outer-two",
+      "title": "from two nodes out",
+      "query": "select.subselect/outer-two",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"a\":\"Semmy\",\"b\":\"Moa\",\"c\":\"Jinx\"}]}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "friends": []
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "friends": [
+                {
+                  "id": "linked://tmp/entities/p3",
+                  "a": "Semmy",
+                  "b": "Moa",
+                  "c": "Jinx"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "friends": []
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/outer-filter",
+      "title": "members that share a value with the outer node",
+      "query": "select.inline-filter/outer-subselect",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/outer-count",
+      "title": "their number",
+      "query": "select.inline-filter/outer-count",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"n\":1},{\"id\":\"linked://tmp/entities/p2\",\"n\":0},{\"id\":\"linked://tmp/entities/p3\",\"n\":0},{\"id\":\"linked://tmp/entities/p4\",\"n\":0}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        }
+      ],
+      "reference": true
+    },
+    {
       "id": "results.nested/list",
       "title": "a list property of a nested row",
       "query": "select.fields/list-nested",

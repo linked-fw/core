@@ -211,11 +211,11 @@
       "id": "results.labels/subselect",
       "title": "a name on a sub-select",
       "query": "select.subselect/named",
-      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"circle\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]},{\"id\":\"linked://tmp/entities/p2\",\"circle\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}]},{\"id\":\"linked://tmp/entities/p3\",\"circle\":[]},{\"id\":\"linked://tmp/entities/p4\",\"circle\":[]}]",
       "value": [
         {
           "id": "linked://tmp/entities/p1",
-          "friends": [
+          "circle": [
             {
               "id": "linked://tmp/entities/p3",
               "name": "Jinx"
@@ -228,7 +228,7 @@
         },
         {
           "id": "linked://tmp/entities/p2",
-          "friends": [
+          "circle": [
             {
               "id": "linked://tmp/entities/p3",
               "name": "Jinx"
@@ -237,25 +237,24 @@
         },
         {
           "id": "linked://tmp/entities/p3",
-          "friends": []
+          "circle": []
         },
         {
           "id": "linked://tmp/entities/p4",
-          "friends": []
+          "circle": []
         }
       ],
-      "reference": true,
-      "note": "The name in the query is not in the answer: core names a relation by its property."
+      "reference": true
     },
     {
       "id": "results.labels/filtered",
       "title": "a name on a filtered relation",
       "query": "select.inline-filter/named",
-      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p2\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"moas\":[{\"id\":\"linked://tmp/entities/p2\"}]},{\"id\":\"linked://tmp/entities/p2\",\"moas\":[]},{\"id\":\"linked://tmp/entities/p3\",\"moas\":[]},{\"id\":\"linked://tmp/entities/p4\",\"moas\":[]}]",
       "value": [
         {
           "id": "linked://tmp/entities/p1",
-          "friends": [
+          "moas": [
             {
               "id": "linked://tmp/entities/p2"
             }
@@ -263,19 +262,119 @@
         },
         {
           "id": "linked://tmp/entities/p2",
-          "friends": []
+          "moas": []
         },
         {
           "id": "linked://tmp/entities/p3",
-          "friends": []
+          "moas": []
         },
         {
           "id": "linked://tmp/entities/p4",
-          "friends": []
+          "moas": []
         }
       ],
-      "reference": true,
-      "note": "The name in the query is not in the answer: core names a relation by its property."
+      "reference": true
+    },
+    {
+      "id": "results.labels/subselect-twice",
+      "title": "one relation twice, each under its name",
+      "query": "select.subselect/twice",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"names\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}],\"hobbies\":[{\"id\":\"linked://tmp/entities/p3\",\"hobby\":\"Chess\"},{\"id\":\"linked://tmp/entities/p2\",\"hobby\":\"Jogging\"}]},{\"id\":\"linked://tmp/entities/p2\",\"names\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}],\"hobbies\":[{\"id\":\"linked://tmp/entities/p3\",\"hobby\":\"Chess\"}]},{\"id\":\"linked://tmp/entities/p3\",\"names\":[],\"hobbies\":[]},{\"id\":\"linked://tmp/entities/p4\",\"names\":[],\"hobbies\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "names": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa"
+            }
+          ],
+          "hobbies": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "hobby": "Chess"
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "hobby": "Jogging"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "names": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            }
+          ],
+          "hobbies": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "hobby": "Chess"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "names": [],
+          "hobbies": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "names": [],
+          "hobbies": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.labels/subselect-twice-filtered",
+      "title": "each with a filter",
+      "query": "select.subselect/twice-filtered",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"players\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}],\"others\":[{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]},{\"id\":\"linked://tmp/entities/p2\",\"players\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}],\"others\":[]},{\"id\":\"linked://tmp/entities/p3\",\"players\":[],\"others\":[]},{\"id\":\"linked://tmp/entities/p4\",\"players\":[],\"others\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "players": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            }
+          ],
+          "others": [
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "players": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            }
+          ],
+          "others": []
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "players": [],
+          "others": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "players": [],
+          "others": []
+        }
+      ],
+      "reference": true
     },
     {
       "id": "results.labels/computed",

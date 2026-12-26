@@ -167,7 +167,7 @@
           ],
           "send": true,
           "store": "default",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"title\"]}"
         },
         {
           "in": "draft",
@@ -179,7 +179,7 @@
           "then": "main",
           "send": true,
           "store": "default",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/Task\",\"fields\":[\"priority\"]}"
         },
         {
           "in": "draft",
@@ -190,7 +190,7 @@
           },
           "send": true,
           "store": "default",
-          "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"priority\":1}}"
+          "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://example.org/catalog/shape/Task\",\"data\":{\"priority\":1}}"
         }
       ]
     },
@@ -362,7 +362,7 @@
           ],
           "send": true,
           "store": "shapes",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"targetClass\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"targetClass\"]}"
         },
         {
           "in": null,
@@ -373,7 +373,7 @@
           ],
           "send": true,
           "store": "shapes",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"targetClass\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"targetClass\"]}"
         }
       ]
     },
@@ -545,7 +545,7 @@
           ],
           "send": true,
           "store": "people",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
         },
         {
           "in": "main",
@@ -556,7 +556,7 @@
           ],
           "send": true,
           "store": "people",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
         }
       ]
     },
@@ -624,7 +624,7 @@
           ],
           "send": true,
           "store": "people",
-          "wire": "{\"v\":\"1.10\",\"shape\":\"https://example.org/catalog/shape/UrgentTask\",\"fields\":[\"deadline\"]}"
+          "wire": "{\"v\":\"1.11\",\"shape\":\"https://example.org/catalog/shape/UrgentTask\",\"fields\":[\"deadline\"]}"
         }
       ]
     }

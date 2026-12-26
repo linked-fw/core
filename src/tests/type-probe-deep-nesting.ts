@@ -68,11 +68,8 @@ expectType<string | null | undefined>(_t1[0].friends[0].bestFriend.friends[0].ho
 // =============================================================================
 // TEST 2: Multiple sub-selects in same custom object
 //
-// NOTE: When sub-selects are used as values in a custom object, the custom
-// key names ARE preserved in the result type. However, the inner sub-select
-// result is wrapped with the SOURCE property name (from the query builder),
-// not the custom key. So {friendNames: p.friends.select(...)} gives
-// {friendNames: {friends: [...]}} — the custom key wraps the source-named result.
+// A key names the members of the relation: {friendNames: p.friends.select(...)} gives
+// {friendNames: [...]}, as the result mapping does.
 // =============================================================================
 const t2 = promiseFrom(Person).select((p) => ({
   friendNames: p.friends.select((f) => f.name),
@@ -80,12 +77,9 @@ const t2 = promiseFrom(Person).select((p) => ({
 }));
 type T2Result = Awaited<typeof t2>;
 const _t2: T2Result = null as any;
-// Custom object keys are preserved at the outer level
-// But inner results use source property names: friendNames contains {friends: [...]}
-// and bestFriendInfo contains {bestFriend: {...}}
-expectType<string | null | undefined>(_t2[0].friendNames.friends[0].name);
-expectType<string | null | undefined>(_t2[0].bestFriendInfo.bestFriend.name);
-expectType<string | null | undefined>(_t2[0].bestFriendInfo.bestFriend.hobby);
+expectType<string | null | undefined>(_t2[0].friendNames[0].name);
+expectType<string | null | undefined>(_t2[0].bestFriendInfo.name);
+expectType<string | null | undefined>(_t2[0].bestFriendInfo.hobby);
 
 // =============================================================================
 // TEST 3: Sub-select with .size() in same custom object
@@ -302,8 +296,7 @@ expectType<string | null | undefined>(_t18[0].friends[0].bestFriend.hobby);
 
 // =============================================================================
 // TEST 19: QueryBuilder (real) — multiple sub-selects in custom object
-// Same behavior as TEST 2: custom keys preserved, but inner results use
-// source property names. So bestFriendHobby contains {bestFriend: {hobby: ...}}
+// Same behavior as TEST 2: the key names the members.
 // =============================================================================
 const t19 = QueryBuilder.from(Person).select((p) => ({
   friendNames: p.friends.select((f) => f.name),
@@ -311,8 +304,8 @@ const t19 = QueryBuilder.from(Person).select((p) => ({
 }));
 type T19Result = Awaited<typeof t19>;
 const _t19: T19Result = null as any;
-expectType<string | null | undefined>(_t19[0].friendNames.friends[0].name);
-expectType<string | null | undefined>(_t19[0].bestFriendHobby.bestFriend.hobby);
+expectType<string | null | undefined>(_t19[0].friendNames[0].name);
+expectType<string | null | undefined>(_t19[0].bestFriendHobby.hobby);
 
 // =============================================================================
 // TEST 20: QueryBuilder (real) — sub-select with count in custom object
@@ -325,5 +318,20 @@ type T20Result = Awaited<typeof t20>;
 const _t20: T20Result = null as any;
 expectType<number>(_t20[0].numFriends);
 expectType<string | null | undefined>(_t20[0].friendDetails[0].name);
+
+// =============================================================================
+// TEST 21: Shape.match — every node of a shape a condition matches with the row
+// =============================================================================
+const t21 = QueryBuilder.from(Person).select((p) => ({
+  namesakes: Person.match((o) => o.name.equals(p.name)).select((o) => ({hobby: o.hobby, of: p.name})),
+  count: Person.match((o) => o.name.equals(p.name)).size(),
+  all: Person.match((o) => o.name.equals(p.name)),
+}));
+const _t21: Awaited<typeof t21> = null as any;
+expectType<string | null | undefined>(_t21[0].namesakes[0].hobby);
+expectType<string | null | undefined>(_t21[0].namesakes[0].of);
+expectType<string | undefined>(_t21[0].namesakes[0].id);
+expectType<number>(_t21[0].count);
+expectType<string | undefined>(_t21[0].all[0].id);
 
 console.log('Deep nesting type probe compiled successfully.');

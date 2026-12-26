@@ -7,21 +7,21 @@
       "title": "`\\s` matches a no-break space",
       "kind": "create",
       "ts": "Notice.create({blank: '\\u00a0'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"blank\":\" \"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"blank\":\" \"}}"
     },
     {
       "id": "validation.patterns/blank-byte-order-mark",
       "title": "and U+FEFF",
       "kind": "create",
       "ts": "Notice.create({blank: '\\ufeff'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"blank\":\"﻿\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"blank\":\"﻿\"}}"
     },
     {
       "id": "validation.patterns/blank-line-separator",
       "title": "and U+2028",
       "kind": "create",
       "ts": "Notice.create({blank: '\\u2028'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"blank\":\" \"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"blank\":\" \"}}"
     },
     {
       "id": "validation.patterns/blank-next-line",
@@ -88,7 +88,7 @@
       "title": "`.` matches U+0085",
       "kind": "create",
       "ts": "Notice.create({unit: '\\u0085'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"unit\":\"\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"unit\":\"\"}}"
     },
     {
       "id": "validation.patterns/unit-line-separator",
@@ -115,14 +115,14 @@
       "title": "with the flag `u` it is one code point",
       "kind": "create",
       "ts": "Notice.create({point: '🎻'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"point\":\"🎻\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"point\":\"🎻\"}}"
     },
     {
       "id": "validation.patterns/dashed",
       "title": "`[\\d-x]` holds digits, `-` and `x`",
       "kind": "create",
       "ts": "Notice.create({dashed: '1-x'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"dashed\":\"1-x\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"dashed\":\"1-x\"}}"
     },
     {
       "id": "validation.patterns/dashed-other",
@@ -139,7 +139,7 @@
       "title": "the flag `i`",
       "kind": "create",
       "ts": "Notice.create({letter: 'S'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"letter\":\"S\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"letter\":\"S\"}}"
     },
     {
       "id": "validation.patterns/letter-kelvin",
@@ -166,14 +166,14 @@
       "title": "with `i` and `u` together `\\w` matches the long s",
       "kind": "create",
       "ts": "Notice.create({folded: '\\u017f'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"folded\":\"ſ\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"folded\":\"ſ\"}}"
     },
     {
       "id": "validation.patterns/folded-kelvin",
       "title": "and the Kelvin sign",
       "kind": "create",
       "ts": "Notice.create({folded: '\\u212a'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"folded\":\"K\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"folded\":\"K\"}}"
     },
     {
       "id": "validation.patterns/folded-other",
@@ -200,14 +200,14 @@
       "title": "but there is after another letter",
       "kind": "create",
       "ts": "Notice.create({edge: '\\u00e9x'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"edge\":\"éx\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"edge\":\"éx\"}}"
     },
     {
       "id": "validation.patterns/line",
       "title": "the flag `m`: `^` and `$` at every line end",
       "kind": "create",
       "ts": "Notice.create({line: 'no\\u2028ok'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"line\":\"no ok\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"line\":\"no ok\"}}"
     },
     {
       "id": "validation.patterns/line-other",

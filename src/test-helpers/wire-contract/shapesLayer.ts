@@ -20,7 +20,7 @@ import {addNodeShapeToShapeClass, getAllNodeShapes, getAllShapeClasses, register
 import {Dog, Employee, Metric, Person, Pet} from '../query-fixtures';
 import {unusedDatasetMethods} from '../test-utils';
 import {moreShapes} from './moreShapes';
-import {contractShapes, Notice} from './shapes';
+import {Booking, contractShapes, Notice} from './shapes';
 
 type ShapeClass = typeof Shape;
 
@@ -43,7 +43,7 @@ export const allBuiltInShapes = [
 
 /** The fixture `PathNode` of the `dsl` layer is left out: it has the IRI of the built-in one. */
 export const layerFixtures = [Person, Employee, Pet, Dog, Metric, ...contractShapes, ...moreShapes].filter(
-  (shape) => shape !== (Notice as unknown),
+  (shape) => shape !== (Notice as unknown) && shape !== (Booking as unknown),
 ) as unknown as ShapeClass[];
 
 /** Register exactly the built-in shapes and `fixtures`, in this order; the answer puts back what was there. */

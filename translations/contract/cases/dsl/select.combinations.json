@@ -7,119 +7,119 @@
       "title": "three fields of a relation",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => [f.name, f.hobby, f.birthDate]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\",\"birthDate\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\",\"birthDate\"]}]}"
     },
     {
       "id": "select.combinations/subselect-single-three",
       "title": "three fields of a single-valued relation",
       "kind": "select",
       "ts": "Person.select((p) => p.bestFriend.select((bf) => [bf.name, bf.hobby, bf.isRealPerson]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\",\"isRealPerson\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\",\"isRealPerson\"]}]}"
     },
     {
       "id": "select.combinations/path-and-subselect",
       "title": "a path next to a sub-select",
       "kind": "select",
       "ts": "Person.select((p) => [p.name, p.friends.select((f) => ({name: f.name, hobby: f.hobby}))])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
     },
     {
       "id": "select.combinations/two-subselects",
       "title": "two sub-selects",
       "kind": "select",
       "ts": "Person.select((p) => [p.friends.select((f) => ({name: f.name})), p.bestFriend.select((bf) => ({hobby: bf.hobby}))])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}}]},{\"bestFriend\":[{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}}]},{\"bestFriend\":[{\"hobby\":{\"customKey\":\"hobby\"}}]}]}"
     },
     {
       "id": "select.combinations/subselect-one",
       "title": "a sub-select of one filtered node",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, hobby: f.hobby})))\n  .where((p) => p.equals(entity('p1')))\n  .one()",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"hobby\":{\"customKey\":\"hobby\"}}]}],\"limit\":1,\"one\":true,\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p1\"}}}"
     },
     {
       "id": "select.combinations/minus-chain",
       "title": "excluding a shape and a condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus(Employee).minus((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"where\":{\"hobby\":\"Chess\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"where\":{\"hobby\":\"Chess\"}}]}"
     },
     {
       "id": "select.combinations/minus-mixed",
       "title": "excluding a path and a nested path",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => [p.hobby, p.bestFriend.name])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
     },
     {
       "id": "select.combinations/computed-named",
       "title": "a named computed field",
       "kind": "select",
       "ts": "Person.select((p) => ({nameLen: p.name.strlen()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"nameLen\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"nameLen\"}]}"
     },
     {
       "id": "select.combinations/computed-nested",
       "title": "an unnamed computed field on a nested path",
       "kind": "select",
       "ts": "Person.select((p) => p.bestFriend.name.ucase())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}]}]}"
     },
     {
       "id": "select.combinations/computed-in-list",
       "title": "a computed field in a list",
       "kind": "select",
       "ts": "Person.select((p) => [p.name, p.name.strlen()])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"value\":[\"STRLEN\",{\"@path\":\"name\"}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"value\":[\"STRLEN\",{\"@path\":\"name\"}]}]}"
     },
     {
       "id": "select.combinations/named-where-computed",
       "title": "named fields with a computed condition",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where((p) => p.name.strlen().gt(5))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],5]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],5]}"
     },
     {
       "id": "select.combinations/named-where-arithmetic",
       "title": "arithmetic in the condition",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where((p) => p.name.strlen().plus(10).lt(100))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\"<\",[\"+\",[\"STRLEN\",{\"@path\":\"name\"}],10],100]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\"<\",[\"+\",[\"STRLEN\",{\"@path\":\"name\"}],10],100]}"
     },
     {
       "id": "select.combinations/named-where-range",
       "title": "a computed range",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where((p) => p.name.strlen().gt(5).and(p.name.strlen().lt(20)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":{\"and\":[[\">\",[\"STRLEN\",{\"@path\":\"name\"}],5],[\"<\",[\"STRLEN\",{\"@path\":\"name\"}],20]]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":{\"and\":[[\">\",[\"STRLEN\",{\"@path\":\"name\"}],5],[\"<\",[\"STRLEN\",{\"@path\":\"name\"}],20]]}}"
     },
     {
       "id": "select.combinations/named-where-mixed",
       "title": "a path condition and a computed one",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where((p) => p.name.equals('Bob').and(p.name.strlen().gt(3)))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":{\"and\":[{\"name\":\"Bob\"},[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":{\"and\":[{\"name\":\"Bob\"},[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]]}}"
     },
     {
       "id": "select.combinations/named-where-nested",
       "title": "a computed condition on a nested path",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name})).where((p) => p.bestFriend.name.strlen().gt(3))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"bestFriend.name\"}],3]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"bestFriend.name\"}],3]}"
     },
     {
       "id": "select.combinations/computed-field-and-where",
       "title": "a computed field and a computed condition",
       "kind": "select",
       "ts": "Person.select((p) => ({name: p.name, nameLen: p.name.strlen()})).where((p) => p.name.strlen().gt(2))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"nameLen\"}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],2]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"nameLen\"}],\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],2]}"
     },
     {
       "id": "select.combinations/report",
       "title": "fields, sub-selects, conditions, sorting and paging in one query",
       "kind": "select",
       "ts": "Article.select((a) => ({\n  title: a.title,\n  words: a.wordCount,\n  long: a.wordCount.gt(1000),\n  author: a.author.select((p) => ({name: p.name, friends: p.friends.size()})),\n  sections: a.sections\n    .where((s) => s.position.gt(0))\n    .select((s) => [s.heading, s.subsections.select((sub) => [sub.heading])])\n    .orderBy('position')\n    .limit(20),\n  topics: a.topics.as(Topic).select((t) => [t.name]),\n  keywords: a.keywords,\n  best: a.rating.max(),\n}))\n  .where((a) => a.status.oneOf(['draft', 'published']).and(a.author.name.equals('Moa')).and(a.title.contains('delta')))\n  .minus((a) => a.published.equals(false))\n  .orderBy((a) => [a.publishedOn, a.title.lcase()], 'DESC')\n  .limit(10)\n  .offset(20)\n  .from(['urn:graph:a', 'urn:graph:b'])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[{\"title\":{\"customKey\":\"title\"}},{\"wordCount\":{\"customKey\":\"words\"}},{\"value\":[\">\",{\"@path\":\"wordCount\"},1000],\"customKey\":\"long\"},{\"author\":{\"customKey\":\"author\",\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}}]}},{\"sections\":{\"customKey\":\"sections\",\"where\":{\"position\":{\">\":0}},\"whereIndex\":0,\"limit\":20,\"orderBy\":[{\"position\":\"ASC\"}],\"fields\":[\"heading\",{\"subsections\":[\"heading\"]}]}},{\"topics\":{\"shape\":\"https://linked.cm/shape/field-notes/Topic\",\"customKey\":\"topics\",\"fields\":[\"name\"]}},{\"keywords\":{\"customKey\":\"keywords\"}},{\"value\":[\"max\",{\"@path\":\"rating\"}],\"customKey\":\"best\"}],\"limit\":10,\"offset\":20,\"where\":{\"and\":[{\"status\":{\"oneOf\":[\"draft\",\"published\"]},\"author.name\":\"Moa\"},[\"CONTAINS\",{\"@path\":\"title\"},\"delta\"]]},\"sortBy\":[{\"publishedOn\":\"DESC\"},{\"value\":[\"LCASE\",{\"@path\":\"title\"}],\"direction\":\"DESC\"}],\"minusEntries\":[{\"where\":{\"published\":false}}],\"graphs\":[\"urn:graph:a\",\"urn:graph:b\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[{\"title\":{\"customKey\":\"title\"}},{\"wordCount\":{\"customKey\":\"words\"}},{\"value\":[\">\",{\"@path\":\"wordCount\"},1000],\"customKey\":\"long\"},{\"author\":{\"customKey\":\"author\",\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}}]}},{\"sections\":{\"customKey\":\"sections\",\"where\":{\"position\":{\">\":0}},\"whereIndex\":0,\"limit\":20,\"orderBy\":[{\"position\":\"ASC\"}],\"fields\":[\"heading\",{\"subsections\":[\"heading\"]}]}},{\"topics\":{\"shape\":\"https://linked.cm/shape/field-notes/Topic\",\"customKey\":\"topics\",\"fields\":[\"name\"]}},{\"keywords\":{\"customKey\":\"keywords\"}},{\"value\":[\"max\",{\"@path\":\"rating\"}],\"customKey\":\"best\"}],\"limit\":10,\"offset\":20,\"where\":{\"and\":[{\"status\":{\"oneOf\":[\"draft\",\"published\"]},\"author.name\":\"Moa\"},[\"CONTAINS\",{\"@path\":\"title\"},\"delta\"]]},\"sortBy\":[{\"publishedOn\":\"DESC\"},{\"value\":[\"LCASE\",{\"@path\":\"title\"}],\"direction\":\"DESC\"}],\"minusEntries\":[{\"where\":{\"published\":false}}],\"graphs\":[\"urn:graph:a\",\"urn:graph:b\"]}"
     }
   ]
 }

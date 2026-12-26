@@ -17,10 +17,11 @@
  *
  * Values use the DSL-JSON grammar (documentation/dsl-json.md): a bare scalar is a
  * literal; objects tag the kinds `JSON.stringify` can't represent natively
- * (`{@date}`, `{@id}`, `{@ctx}`, `{@list}`, `{@add,@remove}`, `{@unset}`); and a
+ * (`{@date}`, `{@value,@type}`, `{@id}`, `{@ctx}`, `{@list}`, `{@add,@remove}`, `{@unset}`); and a
  * computed value is an S-expr array via the shared `DslJsonExpression` codec —
  * so the wire carries no IR.
  */
+import type {QueryFeature} from './queryFeatures.js';
 import {
   type NodeDescriptionValue,
   type NodeReferenceValue,
@@ -40,9 +41,11 @@ import type {NodeShapeData, PropertyShapeData} from '../shapes/SHACL.js';
 import {
   encodeValueExpr,
   decodeValueExpr,
+  decodeTypedLiteral,
   type DslJsonValue,
 } from './DslJsonExpression.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
+import {isTypedLiteral, isTypedLiteralJSON, type TypedLiteralJSON} from '../extensions/TypedLiteral.js';
 
 // =============================================================================
 // JSON types
@@ -60,6 +63,7 @@ export type MutationValueJSON =
   | boolean
   | null
   | {'@date': string}
+  | TypedLiteralJSON
   | {'@id': string}
   | {'@ctx': string}
   | {'@list': MutationValueJSON[]}
@@ -98,6 +102,8 @@ export type UpdateMutationJSON = {
   /** The store transaction the query runs in (DSL-JSON 1.5); absent outside one. */
   txId?: string;
   op: 'update';
+  /** The query extensions it calls; absent when it calls none. */
+  requires?: QueryFeature[];
   shape: string;
   mode: 'for' | 'forAll' | 'where';
   /** A node id, or a `{@ctx: name}` context reference resolved at lowering. */
@@ -120,6 +126,8 @@ export type UpsertMutationJSON = {
   /** The store transaction the query runs in (DSL-JSON 1.5); absent outside one. */
   txId?: string;
   op: 'upsert';
+  /** The query extensions it calls; absent when it calls none. */
+  requires?: QueryFeature[];
   shape: string;
   /** Upsert targets one known id; there is no `forAll`/`where` form. */
   mode: 'for';
@@ -157,7 +165,8 @@ export type DeleteMutationJSON =
       keepIncoming?: boolean;
     }
   | {v?: string; txId?: string; op: 'delete'; shape: string; mode: 'all'}
-  | {v?: string; txId?: string; op: 'delete'; shape: string; mode: 'where'; where: WherePathJSON};
+  | {v?: string; txId?: string; op: 'delete'; shape: string; requires?: QueryFeature[];
+      mode: 'where'; where: WherePathJSON};
 
 /** How a receiver decodes inbound mutation DSL-JSON (`fromJSON`, `lowerMutationJSON`). */
 export type InboundMutationOptions = {
@@ -211,7 +220,13 @@ export function assertMutationTarget(json: UpdateMutationJSON | UpsertMutationJS
   if (typeof json.mode !== 'string' || !Object.hasOwn(modes, json.mode)) {
     throw new Error(`${json.op} mode ${JSON.stringify(json.mode)} is invalid: it is one of ${Object.keys(modes).join(', ')}.`);
   }
-  const given = json as {targetId?: unknown; ids?: unknown; where?: unknown};
+  const given = json as {targetId?: unknown; ids?: unknown; where?: unknown; subjects?: unknown};
+  if (given.subjects !== undefined) {
+    throw new Error(
+      `${json.op} DSL-JSON: "subjects" is for a read. Name the nodes of this write in ` +
+        `${json.op === 'delete' ? '"ids"' : json.op === 'upsert' ? '"targetId"' : '"targetId" (one update for each), or match them in "where"'}.`,
+    );
+  }
   const own = modes[json.mode];
   if (own && (given[own as keyof typeof given] ?? null) === null) {
     throw new Error(`${json.op} DSL-JSON: mode "${json.mode}" requires "${own}".`);
@@ -257,6 +272,7 @@ function encodeSingleValue(
     return encodeValueExpr(value.ir, value._refs, requireShapeForExpr(nodeShape)) as MutationValueJSON;
   }
   if (value instanceof Date) return {'@date': value.toISOString()};
+  if (isTypedLiteral(value)) return value.toJSON();
   if (
     typeof value === 'string' ||
     typeof value === 'number' ||
@@ -365,6 +381,7 @@ function decodeValueToRawInner(
   const o = json as Record<string, unknown>;
   if ('@unset' in o) return undefined;
   if ('@date' in o) return new Date(o['@date'] as string);
+  if (isTypedLiteralJSON(o)) return decodeTypedLiteral(o);
   // Rehydration path: preserve the live reference so it re-serializes as a
   // `{@ctx}` marker and resolves at the rebuilt builder's own lowering.
   if ('@ctx' in o && !('@path' in o)) return new PendingQueryContext(o['@ctx'] as string);
