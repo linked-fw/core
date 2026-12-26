@@ -21,6 +21,8 @@ public final class PropertyDefinition {
             Shape.PACKAGE.shapeIri("Shape"),
             null);
 
+    private static final String MATCH = Shape.PACKAGE.shapeIri("Shape") + ".$match/";
+
     private final Builder data;
     private final String id;
     private final ShapeDefinition declaringShape;
@@ -29,6 +31,25 @@ public final class PropertyDefinition {
         this.declaringShape = declaringShape;
         this.data = new Builder(data);
         this.id = data.id == null ? shapeId + "." + data.label : data.id;
+    }
+
+    /**
+     * The step of a path to every node of a shape, which no relation leads to: {@code match} of a generated model. It is
+     * no property of any shape.
+     */
+    public static PropertyDefinition match(ShapeDefinition shape) {
+        return new PropertyDefinition(
+                new Builder("match(" + shape.name() + ")")
+                        .relation()
+                        .id(MATCH + shape.id())
+                        .valueShape(() -> shape),
+                null,
+                null);
+    }
+
+    /** Whether this is the step to every node of a shape. */
+    public boolean isMatch() {
+        return id.startsWith(MATCH);
     }
 
     /** A property whose values are literals. */

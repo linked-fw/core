@@ -10,6 +10,7 @@ import java.util.function.Supplier;
  *
  * @param operation which of them, as it is written
  * @param shape the shape of the nodes; {@code null} for a delete of nodes of any shape
+ * @param node the node that is changed, where the paths in the data and the condition start
  * @param mode how the nodes are chosen, as it is written; {@code null} for a create
  * @param data what is written; {@code null} for a delete
  * @param targetId the node to change, for the mode {@code for}
@@ -21,6 +22,7 @@ import java.util.function.Supplier;
 public record MutationModel(
         String operation,
         ShapeDefinition shape,
+        PropertyPath node,
         String mode,
         Data.Description data,
         SelectModel.NodeId targetId,
@@ -29,15 +31,27 @@ public record MutationModel(
         Term where,
         String transactionId) {
 
+    /** A mutation without paths of the node it changes. */
+    public static MutationModel of(
+            String operation,
+            ShapeDefinition shape,
+            String mode,
+            Data.Description data,
+            List<SelectModel.NodeId> ids,
+            boolean keepIncoming) {
+        return new MutationModel(
+                operation, shape, PropertyPath.start(), mode, data, null, ids, keepIncoming, null, null);
+    }
+
     /** The same mutation, for the nodes that meet this condition instead of all. */
     public MutationModel withWhere(Term condition) {
         return new MutationModel(
-                operation, shape, "where", data, targetId, ids, keepIncoming, condition, transactionId);
+                operation, shape, node, "where", data, targetId, ids, keepIncoming, condition, transactionId);
     }
 
     /** The same mutation in a transaction. */
     public MutationModel withTransactionId(String id) {
-        return new MutationModel(operation, shape, mode, data, targetId, ids, keepIncoming, where, id);
+        return new MutationModel(operation, shape, node, mode, data, targetId, ids, keepIncoming, where, id);
     }
 
     /** What a property is set to. */

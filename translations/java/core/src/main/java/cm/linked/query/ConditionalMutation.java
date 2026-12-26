@@ -4,6 +4,7 @@ import cm.linked.shape.ShapeDefinition;
 import cm.linked.storage.Dataset;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.MutationModel;
+import cm.linked.wire.PropertyPath;
 import cm.linked.wire.Term;
 import java.util.function.Function;
 
@@ -36,13 +37,14 @@ public final class ConditionalMutation<N extends NodePath<N>, R> extends Query<R
             String operation,
             String mode,
             ShapeDefinition shape,
+            PropertyPath node,
             MutationModel.Data.Description changes,
             Function<Route, N> model,
             Function<Object, R> reader,
             RuntimeException refusal) {
         return new ConditionalMutation<>(
                 model,
-                new MutationModel(operation, shape, mode, changes, null, null, false, null, null),
+                new MutationModel(operation, shape, node, mode, changes, null, null, false, null, null),
                 reader,
                 refusal);
     }
@@ -53,7 +55,7 @@ public final class ConditionalMutation<N extends NodePath<N>, R> extends Query<R
             return this;
         }
         try {
-            Term added = Terms.condition(condition, model.apply(Route.start(mutation.shape())));
+            Term added = Terms.condition(condition, model.apply(Route.start(mutation.node(), mutation.shape())));
             return new ConditionalMutation<>(
                     model, mutation.withWhere(Terms.both(mutation.where(), added)), reader, null);
         } catch (RuntimeException e) {

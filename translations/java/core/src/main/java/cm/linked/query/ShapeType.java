@@ -4,6 +4,7 @@ import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.ShapeRegistry;
 import cm.linked.shape.ShapeSource;
 import cm.linked.wire.DebugText;
+import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel;
 import java.util.Collection;
 import java.util.function.BiFunction;
@@ -106,6 +107,22 @@ public final class ShapeType<T, N extends NodePath<N>, S extends NodeSetPath<N, 
         return select().forId(id).exists();
     }
 
+    /**
+     * Every node of this shape, as a set that no relation leads to, inside a callback of a query: {@code Person_.select(p
+     * -> Article_.match().size())}.
+     */
+    public S match() {
+        return nodes(Route.match(queried()));
+    }
+
+    /**
+     * The nodes of this shape that meet a condition, inside a callback of a query, whose nodes the condition can use:
+     * {@code Person_.select(p -> Article_.match(a -> a.author().eq(p)).select(a -> a.title))}.
+     */
+    public S match(Function<? super N, ? extends Condition> condition) {
+        return match().where(condition);
+    }
+
     /** An empty description of a node. */
     public D data() {
         return data.apply(NodeData.State.of(queried()));
@@ -123,21 +140,22 @@ public final class ShapeType<T, N extends NodePath<N>, S extends NodeSetPath<N, 
 
     /** Changes nodes; name them next with {@code forId}, {@code where} or {@code forAll}. */
     public UpdateTarget<T, N> update(Function<? super D, ? extends D> describe) {
-        return updateWith(() -> Checks.<D, D>call(describe, data(), "The data"));
+        return updateWith(PropertyPath.start(), () -> Checks.<D, D>call(describe, data(), "The data"));
     }
 
     /** Changes nodes, computing from what they have now: {@code update((m, old) -> m.count(old.count.plus(1)))}. */
     public UpdateTarget<T, N> update(BiFunction<? super D, ? super N, ? extends D> describe) {
-        return updateWith(() -> Checks.given(describe, "The data").apply(data(), node(Route.start(definition))));
+        Route start = Route.start(definition);
+        return updateWith(start.path, () -> Checks.given(describe, "The data").apply(data(), node(start)));
     }
 
     /** Changes nodes. */
     public UpdateTarget<T, N> update(D changes) {
-        return updateWith(() -> changes);
+        return updateWith(PropertyPath.start(), () -> changes);
     }
 
-    private UpdateTarget<T, N> updateWith(Supplier<? extends D> changes) {
-        return new UpdateTarget<>(definition, rowType, node, () -> {
+    private UpdateTarget<T, N> updateWith(PropertyPath node, Supplier<? extends D> changes) {
+        return new UpdateTarget<>(definition, rowType, this.node, node, () -> {
             checkMutable();
             return changes.get();
         });
@@ -145,21 +163,22 @@ public final class ShapeType<T, N extends NodePath<N>, S extends NodeSetPath<N, 
 
     /** Changes a node, or creates it when it does not exist; name it next with {@code forId}. */
     public UpsertTarget<T> upsert(Function<? super D, ? extends D> describe) {
-        return upsertWith(() -> Checks.<D, D>call(describe, data(), "The data"));
+        return upsertWith(PropertyPath.start(), () -> Checks.<D, D>call(describe, data(), "The data"));
     }
 
     /** Changes a node, or creates it when it does not exist, computing from what it has now. */
     public UpsertTarget<T> upsert(BiFunction<? super D, ? super N, ? extends D> describe) {
-        return upsertWith(() -> Checks.given(describe, "The data").apply(data(), node(Route.start(definition))));
+        Route start = Route.start(definition);
+        return upsertWith(start.path, () -> Checks.given(describe, "The data").apply(data(), node(start)));
     }
 
     /** Changes a node, or creates it when it does not exist. */
     public UpsertTarget<T> upsert(D changes) {
-        return upsertWith(() -> changes);
+        return upsertWith(PropertyPath.start(), () -> changes);
     }
 
-    private UpsertTarget<T> upsertWith(Supplier<? extends D> changes) {
-        return new UpsertTarget<>(definition, rowType, () -> {
+    private UpsertTarget<T> upsertWith(PropertyPath node, Supplier<? extends D> changes) {
+        return new UpsertTarget<>(definition, rowType, node, () -> {
             checkMutable();
             return changes.get();
         });
@@ -186,7 +205,14 @@ public final class ShapeType<T, N extends NodePath<N>, S extends NodeSetPath<N, 
     /** Deletes every node of this shape. */
     public ConditionalMutation<N, DeleteResult> deleteAll() {
         return ConditionalMutation.ofAll(
-                "delete", "all", checkMutable(), null, this::node, answer -> DeleteResult.read(answer, null), null);
+                "delete",
+                "all",
+                checkMutable(),
+                PropertyPath.start(),
+                null,
+                this::node,
+                answer -> DeleteResult.read(answer, null),
+                null);
     }
 
     /** Deletes the nodes that meet a condition. */

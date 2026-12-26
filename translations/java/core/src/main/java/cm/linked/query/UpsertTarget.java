@@ -3,6 +3,7 @@ package cm.linked.query;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.MutationModel;
 import cm.linked.wire.MutationModel.Data;
+import cm.linked.wire.PropertyPath;
 import java.util.function.Supplier;
 
 /**
@@ -15,13 +16,15 @@ public final class UpsertTarget<T> {
 
     private final ShapeDefinition shape;
     private final Class<T> rowType;
+    private final PropertyPath node;
     private final Data.Description changes;
 
     /** What is wrong with the changes, or {@code null}. */
     private final RuntimeException refusal;
 
-    UpsertTarget(ShapeDefinition shape, Class<T> rowType, Supplier<? extends NodeData<?>> changes) {
+    UpsertTarget(ShapeDefinition shape, Class<T> rowType, PropertyPath node, Supplier<? extends NodeData<?>> changes) {
         this.shape = shape;
+        this.node = node;
         this.rowType = rowType;
         Data.Description read = null;
         RuntimeException wrong = null;
@@ -44,6 +47,7 @@ public final class UpsertTarget<T> {
                     new MutationModel(
                             "upsert",
                             shape,
+                            node,
                             "for",
                             changes,
                             Ids.target(Checks.given(id, "The id")),

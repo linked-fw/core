@@ -3,6 +3,7 @@ package cm.linked.query;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.MutationModel;
 import cm.linked.wire.MutationModel.Data;
+import cm.linked.wire.PropertyPath;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -18,6 +19,7 @@ public final class UpdateTarget<T, N extends NodePath<N>> {
     private final ShapeDefinition shape;
     private final Class<T> rowType;
     private final Function<Route, N> model;
+    private final PropertyPath node;
     private final Data.Description changes;
 
     /** What is wrong with the changes, or {@code null}. */
@@ -27,8 +29,10 @@ public final class UpdateTarget<T, N extends NodePath<N>> {
             ShapeDefinition shape,
             Class<T> rowType,
             Function<Route, N> model,
+            PropertyPath node,
             Supplier<? extends NodeData<?>> changes) {
         this.shape = shape;
+        this.node = node;
         this.rowType = rowType;
         this.model = model;
         Data.Description read = null;
@@ -52,6 +56,7 @@ public final class UpdateTarget<T, N extends NodePath<N>> {
                     new MutationModel(
                             "update",
                             shape,
+                            node,
                             "for",
                             changes,
                             Ids.target(Checks.given(id, "The id")),
@@ -75,6 +80,6 @@ public final class UpdateTarget<T, N extends NodePath<N>> {
 
     /** Changes every node of the shape. */
     public ConditionalMutation<N, Void> forAll() {
-        return ConditionalMutation.ofAll("update", "forAll", shape, changes, model, answer -> null, refusal);
+        return ConditionalMutation.ofAll("update", "forAll", shape, node, changes, model, answer -> null, refusal);
     }
 }

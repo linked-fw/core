@@ -86,7 +86,7 @@ abstract class RowType<T> {
                         || property == null
                         || !property.label().equals(key)
                         || columns.shape() == null
-                        || columns.shape().property(key) == null
+                        || columns.shape().findProperty(key) == null
                         || key.equals("$type")) {
                     throw new IllegalArgumentException("The interface of "
                             + columns.shape().name()

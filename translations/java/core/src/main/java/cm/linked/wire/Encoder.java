@@ -118,7 +118,7 @@ public final class Encoder {
         json.put("requires", requires);
         json.put("groupBy", query.keys());
         if (query.having() != null) {
-            json.put("having", condition(query.having(), query.select().shape()));
+            json.put("having", condition(query.having(), scope(query.select())));
         }
         if (!query.sort().isEmpty()) {
             json.put(
@@ -137,6 +137,7 @@ public final class Encoder {
     }
 
     private static Map<String, Object> mutation(MutationModel mutation) {
+        Scope scope = new Scope(mutation.node(), mutation.shape(), null);
         Map<String, Object> json = object("v", Contract.WIRE_VERSION, "op", mutation.operation());
         if (mutation.shape() != null) {
             json.put("shape", mutation.shape().id());
@@ -145,7 +146,7 @@ public final class Encoder {
             json.put("mode", mutation.mode());
         }
         if (mutation.data() != null) {
-            json.put("data", description(mutation.data(), mutation.shape()));
+            json.put("data", description(mutation.data(), scope));
         }
         if (mutation.targetId() != null) {
             json.put("targetId", nodeId(mutation.targetId(), false));
@@ -154,7 +155,7 @@ public final class Encoder {
             json.put("ids", mutation.ids().stream().map(id -> nodeId(id, false)).toList());
         }
         if (mutation.where() != null) {
-            json.put("where", condition(mutation.where(), mutation.shape()));
+            json.put("where", condition(mutation.where(), scope));
         }
         putTransaction(json, mutation.transactionId());
         if (mutation.keepIncoming()) {
@@ -163,17 +164,31 @@ public final class Encoder {
         return json;
     }
 
-    /** The JSON of a selection on its own, outside a query. */
-    public static String encodeFields(ShapeDefinition shape, List<Field> fields) {
-        return write(() -> object("shape", shape.id(), "fields", fields(fields, shape)));
+    /**
+     * The JSON of a selection on its own, outside a query.
+     *
+     * @param nodes where the paths of the fields start: the node they are read of, last, and those around it
+     */
+    public static String encodeFields(ShapeDefinition shape, List<PropertyPath> nodes, List<Field> fields) {
+        Scope outer = null;
+        for (PropertyPath node : nodes.subList(0, nodes.size() - 1)) {
+            outer = new Scope(node, null, outer);
+        }
+        Scope scope = new Scope(nodes.get(nodes.size() - 1), shape, outer);
+        return write(() -> object("shape", shape.id(), "fields", fields(fields, scope)));
     }
 
     private static String write(Supplier<Map<String, Object>> json) {
         return Depth.guard(() -> Json.write(json.get()));
     }
 
+    private static Scope scope(SelectModel query) {
+        return new Scope(query.node(), query.shape(), null);
+    }
+
     private static Map<String, Object> select(SelectModel query) {
         ShapeDefinition shape = query.shape();
+        Scope scope = scope(query);
         Map<String, Object> json = object("v", Contract.WIRE_VERSION, "shape", shape.id());
         List<String> requires = extremes(query, null);
         if (!requires.isEmpty()) {
@@ -183,7 +198,7 @@ public final class Encoder {
         if (query.fields() != null || !query.preloads().isEmpty()) {
             List<Field> all = new ArrayList<>(query.fields() == null ? List.of() : query.fields());
             all.addAll(query.preloads());
-            json.put("fields", fields(all, shape));
+            json.put("fields", fields(all, scope));
         }
         putIfSet(json, "limit", query.limit());
         putIfSet(json, "offset", query.offset());
@@ -192,12 +207,12 @@ public final class Encoder {
             json.put("one", true);
         }
         if (query.where() != null) {
-            json.put("where", condition(query.where(), shape));
+            json.put("where", condition(query.where(), scope));
         }
         if (!query.sort().isEmpty()) {
             json.put(
                     "sortBy",
-                    query.sort().stream().map(key -> sortKey(key, shape)).toList());
+                    query.sort().stream().map(key -> sortKey(key, scope)).toList());
         }
         putMinus(json, query);
         putNullSubject(json, query.target());
@@ -212,7 +227,7 @@ public final class Encoder {
         }
         putTarget(json, query.target());
         if (query.where() != null) {
-            json.put("where", condition(query.where(), query.shape()));
+            json.put("where", condition(query.where(), scope(query)));
         }
         putMinus(json, query);
         putNullSubject(json, query.target());
@@ -245,7 +260,7 @@ public final class Encoder {
             json.put(
                     "minusEntries",
                     query.minus().stream()
-                            .map(entry -> minus(entry, query.shape()))
+                            .map(entry -> minus(entry, scope(query)))
                             .toList());
         }
     }
@@ -282,32 +297,38 @@ public final class Encoder {
         return "";
     }
 
-    private static Map<String, Object> minus(Minus entry, ShapeDefinition shape) {
+    private static Map<String, Object> minus(Minus entry, Scope scope) {
         if (entry instanceof Minus.OfShape of) {
             return object("shapeId", of.shape().id());
         } else if (entry instanceof Minus.Matching matching) {
-            return object("where", condition(matching.condition(), shape));
+            return object("where", condition(matching.condition(), scope));
         }
         List<List<String>> paths = ((Minus.Having) entry)
                 .paths().stream()
-                        .map(path -> path.segments().stream()
+                        .map(path -> checked(path, scope).segments().stream()
                                 .map(PropertyDefinition::id)
                                 .toList())
                         .toList();
         return object("propertyPaths", paths);
     }
 
-    private static List<Object> fields(List<Field> fields, ShapeDefinition shape) {
-        return fields.stream().map(field -> field(field, shape)).toList();
+    /** A path that must be one of the node itself. */
+    private static PropertyPath checked(PropertyPath path, Scope scope) {
+        scope.labels(path);
+        return path;
     }
 
-    private static Object field(Field field, ShapeDefinition shape) {
+    private static List<Object> fields(List<Field> fields, Scope scope) {
+        return fields.stream().map(field -> field(field, scope)).toList();
+    }
+
+    private static Object field(Field field, Scope scope) {
         if (field.value() != null) {
-            Map<String, Object> json = object("value", value(field.value(), shape));
+            Map<String, Object> json = object("value", value(field.value(), scope));
             putIfSet(json, "customKey", field.name());
             return json;
         }
-        String path = field.path().labelsFrom(shape);
+        String path = scope.labels(field.path());
         Map<String, Object> options = new LinkedHashMap<>();
         SubSelect selection = field.selection();
         if (selection != null) {
@@ -326,7 +347,7 @@ public final class Encoder {
         }
         putIfSet(options, "customKey", field.name());
         if (field.filter() != null) {
-            putFilter(options, field.filter(), shape);
+            putFilter(options, field.filter(), scope);
         }
         if (selection != null) {
             putIfSet(options, "limit", selection.limit());
@@ -339,7 +360,7 @@ public final class Encoder {
                                 .toList());
             }
             if (!selection.fields().isEmpty() || selection.preload()) {
-                options.put("fields", fields(selection.fields(), selection.shape()));
+                options.put("fields", fields(selection.fields(), scope.inner(selection.node(), selection.shape())));
             }
         }
         if (options.isEmpty()) {
@@ -349,30 +370,31 @@ public final class Encoder {
         return object(path, onlyFields ? options.get("fields") : options);
     }
 
-    private static void putFilter(Map<String, Object> options, Filter filter, ShapeDefinition enclosing) {
-        options.put("where", condition(filter.condition(), filter.scope() == null ? enclosing : filter.scope()));
+    private static void putFilter(Map<String, Object> options, Filter filter, Scope scope) {
+        Scope member = scope.inner(filter.member(), filter.scope() == null ? scope.shape() : filter.scope());
+        options.put("where", condition(filter.condition(), member));
         options.put("whereIndex", filter.segment());
     }
 
-    private static Object sortKey(SortKey key, ShapeDefinition shape) {
+    private static Object sortKey(SortKey key, Scope scope) {
         if (key.value() != null) {
-            return object("value", value(key.value(), shape), "direction", key.direction());
+            return object("value", value(key.value(), scope), "direction", key.direction());
         }
-        String path = key.path().labelsFrom(shape);
+        String path = scope.labels(key.path());
         if (key.filter() == null) {
             return object(path, key.direction());
         }
         Map<String, Object> options = object("direction", key.direction());
-        putFilter(options, key.filter(), shape);
+        putFilter(options, key.filter(), scope);
         return object(path, options);
     }
 
     /**
      * An expression as a value.
      *
-     * @param shape the shape that paths start from
+     * @param scope the node that paths start from
      */
-    private static Object value(Term term, ShapeDefinition shape) {
+    private static Object value(Term term, Scope scope) {
         if (term instanceof Term.Value plain) {
             return plain.value() instanceof Instant instant ? object("@date", date(instant)) : plain.value();
         } else if (term instanceof Term.Node node) {
@@ -390,47 +412,47 @@ public final class Encoder {
             }
             Map<String, Object> json = object("@ctx", context.name());
             if (context.property() != null) {
-                json.put("@path", PropertyPath.SELF.then(context.property()).labelsFrom(shape));
+                json.put("@path", scope.labels(PropertyPath.SELF.then(context.property())));
             }
             return json;
         } else if (term instanceof Term.Path path) {
-            return object("@path", path.path().labelsFrom(shape));
+            return object("@path", scope.labels(path.path()));
         } else if (term instanceof Term.Binary binary) {
-            return List.of(binary.operator(), value(binary.left(), shape), value(binary.right(), shape));
+            return List.of(binary.operator(), value(binary.left(), scope), value(binary.right(), scope));
         } else if (term instanceof Term.In in) {
-            List<Object> json = new ArrayList<>(List.of(in.negated() ? "not-in" : "in", value(in.value(), shape)));
-            in.members().forEach(member -> json.add(value(member, shape)));
+            List<Object> json = new ArrayList<>(List.of(in.negated() ? "not-in" : "in", value(in.value(), scope)));
+            in.members().forEach(member -> json.add(value(member, scope)));
             return json;
         } else if (term instanceof Term.Not not) {
-            return List.of("not", value(not.condition(), shape));
+            return List.of("not", value(not.condition(), scope));
         } else if (term instanceof Term.Call call) {
             List<Object> json = new ArrayList<>(List.of(call.name()));
-            call.arguments().forEach(argument -> json.add(value(argument, shape)));
+            call.arguments().forEach(argument -> json.add(value(argument, scope)));
             return json;
         } else if (term instanceof Term.Aggregate aggregate) {
-            return List.of(aggregate.name(), value(aggregate.argument(), shape));
+            return List.of(aggregate.name(), value(aggregate.argument(), scope));
         }
         throw new IllegalArgumentException("A condition on the members of a set is no value: use it in where.");
     }
 
     /** An expression as a condition: an object where the format has one, otherwise the form of a value. */
-    private static Object condition(Term term, ShapeDefinition shape) {
+    private static Object condition(Term term, Scope scope) {
         if (term instanceof Term.Binary binary) {
-            return binary(binary, shape);
+            return binary(binary, scope);
         } else if (term instanceof Term.Not not) {
-            return isBare(not.condition()) ? value(not, shape) : object("not", condition(not.condition(), shape));
+            return isBare(not.condition()) ? value(not, scope) : object("not", condition(not.condition(), scope));
         } else if (term instanceof Term.In in && in.value() instanceof Term.Path path) {
             List<Object> members =
-                    in.members().stream().map(member -> value(member, shape)).toList();
-            return object(path.path().labelsFrom(shape), object(in.negated() ? "notOneOf" : "oneOf", members));
+                    in.members().stream().map(member -> value(member, scope)).toList();
+            return object(scope.labels(path.path()), object(in.negated() ? "notOneOf" : "oneOf", members));
         } else if (term instanceof Term.Quantifier quantifier) {
-            return quantifier(quantifier, shape);
+            return quantifier(quantifier, scope);
         } else if (isBare(term)) {
-            return List.of("and", value(term, shape));
+            return List.of("and", value(term, scope));
         } else if (term instanceof Term.Chain chain) {
-            return object(chain.operator(), List.of(condition(chain.left(), shape), condition(chain.right(), shape)));
+            return object(chain.operator(), List.of(condition(chain.left(), scope), condition(chain.right(), scope)));
         }
-        return value(term, shape);
+        return value(term, scope);
     }
 
     /** Whether a term is a value alone. A condition with one takes the form of a value, as an object needs a comparison. */
@@ -438,22 +460,22 @@ public final class Encoder {
         return term instanceof Term.Path || term instanceof Term.Context || term instanceof Term.Value;
     }
 
-    private static Object binary(Term.Binary binary, ShapeDefinition shape) {
+    private static Object binary(Term.Binary binary, Scope scope) {
         String operator = binary.operator();
         if (operator.equals("and") || operator.equals("or")) {
             if (isBare(binary.left()) || isBare(binary.right())) {
-                return value(binary, shape);
+                return value(binary, scope);
             }
-            Object left = condition(binary.left(), shape);
-            Object right = condition(binary.right(), shape);
+            Object left = condition(binary.left(), scope);
+            Object right = condition(binary.right(), scope);
             Map<String, Object> merged = operator.equals("and") ? merge(left, right) : null;
             return merged != null ? merged : object(operator, List.of(left, right));
         }
         if (COMPARISONS.contains(operator) && binary.left() instanceof Term.Path path) {
-            Object right = value(binary.right(), shape);
-            return object(path.path().labelsFrom(shape), operator.equals("=") ? right : object(operator, right));
+            Object right = value(binary.right(), scope);
+            return object(scope.labels(path.path()), operator.equals("=") ? right : object(operator, right));
         }
-        return value(binary, shape);
+        return value(binary, scope);
     }
 
     /** Two conditions of one key each as one object, when their keys differ and are no combinators. */
@@ -474,7 +496,7 @@ public final class Encoder {
         return merged;
     }
 
-    private static Object quantifier(Term.Quantifier quantifier, ShapeDefinition shape) {
+    private static Object quantifier(Term.Quantifier quantifier, Scope scope) {
         Term predicate = quantifier.predicate();
         String kind = quantifier.negated() ? "none" : "some";
         if (quantifier.negated() && predicate instanceof Term.Not not) {
@@ -483,25 +505,25 @@ public final class Encoder {
         }
         String cast =
                 quantifier.castTo() == null ? "" : ".as(" + quantifier.castTo().name() + ")";
-        String key = quantifier.path().labelsFrom(shape) + cast + "." + kind;
-        return object(key, condition(predicate, quantifier.memberShape()));
+        String key = scope.labels(quantifier.path()) + cast + "." + kind;
+        return object(key, condition(predicate, scope.inner(quantifier.member(), quantifier.memberShape())));
     }
 
-    private static Object data(Data data, ShapeDefinition read) {
+    private static Object data(Data data, Scope scope) {
         if (data instanceof Data.Single single) {
-            return value(single.term(), read);
+            return value(single.term(), scope);
         } else if (data instanceof Data.Description description) {
-            return description(description, read);
+            return description(description, scope);
         } else if (data instanceof Data.Items items) {
             return object(
                     "@list",
-                    items.items().stream().map(item -> data(item, read)).toList());
+                    items.items().stream().map(item -> data(item, scope)).toList());
         } else if (data instanceof Data.Change change) {
             Map<String, Object> json = new LinkedHashMap<>();
             if (change.added() != null) {
                 json.put(
                         "@add",
-                        change.added().stream().map(item -> data(item, read)).toList());
+                        change.added().stream().map(item -> data(item, scope)).toList());
             }
             if (change.removed() != null) {
                 json.put("@remove", change.removed().stream().map(Supplier::get).toList());
@@ -515,9 +537,9 @@ public final class Encoder {
      * A described node. The last value is not nested in the program, only in the JSON, so that a list spelled out cell by
      * cell can have any length.
      *
-     * @param read the shape that expressions read the present node as
+     * @param scope the present node, which expressions compute from
      */
-    private static Map<String, Object> description(Data.Description described, ShapeDefinition read) {
+    private static Map<String, Object> description(Data.Description described, Scope scope) {
         Map<String, Object> first = new LinkedHashMap<>();
         Map<String, Object> json = first;
         Data.Description next = described;
@@ -537,7 +559,7 @@ public final class Encoder {
                     json.put(property.getKey(), last);
                     next = nested;
                 } else {
-                    json.put(property.getKey(), data(property.getValue(), read));
+                    json.put(property.getKey(), data(property.getValue(), scope));
                 }
             }
             json = last;

@@ -100,11 +100,16 @@ final class Columns {
                 : new Values(((Values) key).property, false);
     }
 
-    /** A count is always there. The smallest and the largest value of a property, and one of a context, have its datatype. */
+    /**
+     * A count is always there. The smallest and the largest value of a property, and one of a context
+     * or of a node around, have its datatype.
+     */
     private static Column computed(Term value) {
         PropertyDefinition property = null;
         if (value instanceof Term.Context context) {
             property = context.property();
+        } else if (value instanceof Term.Path path) {
+            property = path.path().last();
         } else if (value instanceof Term.Aggregate aggregate) {
             if (aggregate.name().equals("count")) {
                 return new Size();
@@ -279,13 +284,17 @@ final class Columns {
             return new Nodes(null, false, new Columns(around, true));
         }
         boolean many = !property.isSingle();
-        boolean relation = !property.list()
+        return isRelation(property)
+                ? new Nodes(property, many, new Columns(property.valueShape(), true))
+                : new Values(property, many || property.list());
+    }
+
+    /** Whether the values of a property are nodes, and no lists of them. */
+    static boolean isRelation(PropertyDefinition property) {
+        return !property.list()
                 && (property.valueShape() != null
                         || property.valueClass() != null
                         || property.nodeKind() != null && NODES.contains(property.nodeKind()));
-        return relation
-                ? new Nodes(property, many, new Columns(property.valueShape(), true))
-                : new Values(property, many || property.list());
     }
 
     /** The key of a name: the core keeps what is after the last dot. */

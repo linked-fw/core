@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
  */
 public final class PropertyPath {
 
-    /** The node itself. */
+    /** The node itself, of whatever scope the path is used in. */
     public static final PropertyPath SELF = new PropertyPath(null, null, 0);
 
     private final PropertyPath root;
@@ -31,21 +31,49 @@ public final class PropertyPath {
     }
 
     /**
-     * The node itself, told apart from every other: {@link #startsAt} says which paths go on from it. It equals {@link
-     * #SELF}, as nothing of this is written.
+     * The node itself, told apart from every other: each callback gets one of its own, so that a path in it says which
+     * node it is of. It equals {@link #SELF}: a query compares by what its paths walk.
      */
     public static PropertyPath start() {
         return new PropertyPath(null, null, 0);
     }
 
+    /** The node the path starts at; {@link #SELF} when it is not told apart. */
+    public PropertyPath root() {
+        return root;
+    }
+
     /** Whether the path starts at this node, or at one that is not told apart. */
-    public boolean startsAt(PropertyPath node) {
-        return root == node.root || root == SELF;
+    public boolean isOf(PropertyPath node) {
+        return root == node || root == SELF;
+    }
+
+    /** The same properties from another node. */
+    public PropertyPath from(PropertyPath node) {
+        return after(node, 0);
+    }
+
+    /** The properties after so many of the first, from another node. */
+    public PropertyPath after(PropertyPath node, int skipped) {
+        PropertyPath path = node;
+        for (PropertyDefinition segment : segments().subList(skipped, length)) {
+            path = path.then(segment);
+        }
+        return path;
     }
 
     /** The path one property further. */
     public PropertyPath then(PropertyDefinition property) {
         return new PropertyPath(this, property, length + 1);
+    }
+
+    /** The path of so many of the first properties. */
+    public PropertyPath first(int count) {
+        PropertyPath path = this;
+        while (path.length > count) {
+            path = path.start;
+        }
+        return path;
     }
 
     /** The last property, or {@code null} for the node itself. */
@@ -81,7 +109,7 @@ public final class PropertyPath {
         ShapeDefinition current = start;
         for (PropertyDefinition segment : segments()) {
             PropertyDefinition found = current == null ? null : current.findProperty(segment.label());
-            if (found == null || !found.id().equals(segment.id())) {
+            if (!segment.isMatch() && (found == null || !found.id().equals(segment.id()))) {
                 current = segment.declaringShape();
                 parts.add("as(" + segment.declaringShape().name() + ")");
             }

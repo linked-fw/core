@@ -49,8 +49,7 @@ public final class Mutation<R> extends Query<R> {
         try {
             return make.get();
         } catch (RuntimeException e) {
-            return new Mutation<>(
-                    new MutationModel(operation, shape, null, null, null, null, false, null, null), null, e);
+            return new Mutation<>(MutationModel.of(operation, shape, null, null, null, false), null, e);
         }
     }
 
@@ -69,8 +68,7 @@ public final class Mutation<R> extends Query<R> {
 
     static <T> Mutation<T> create(ShapeDefinition shape, NodeData<?> data, Class<T> rowType) {
         MutationModel.Data.Description node = DataTerms.complete(Checks.given(data, "The data"));
-        return new Mutation<>(
-                new MutationModel("create", shape, null, node, null, null, false, null, null), written(rowType));
+        return new Mutation<>(MutationModel.of("create", shape, null, node, null, false), written(rowType));
     }
 
     /** Reads the node that was written. */
@@ -124,7 +122,7 @@ public final class Mutation<R> extends Query<R> {
                 ? null
                 : Checks.<NodeReference>ordered(ids).stream().map(Ids::id).toList();
         return new Mutation<>(
-                new MutationModel("delete", shape, mode, null, null, nodes, false, null, null),
+                MutationModel.of("delete", shape, mode, null, nodes, false),
                 (mutation, answer) -> DeleteResult.read(answer, mutation.ids()));
     }
 
@@ -201,16 +199,8 @@ public final class Mutation<R> extends Query<R> {
     Mutation<R> keepingIncoming() {
         checkReadable();
         return new Mutation<>(
-                new MutationModel(
-                        mutation.operation(),
-                        mutation.shape(),
-                        mutation.mode(),
-                        null,
-                        null,
-                        mutation.ids(),
-                        true,
-                        null,
-                        mutation.transactionId()),
+                MutationModel.of(mutation.operation(), mutation.shape(), mutation.mode(), null, mutation.ids(), true)
+                        .withTransactionId(mutation.transactionId()),
                 reader);
     }
 }

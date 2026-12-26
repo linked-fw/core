@@ -38,12 +38,12 @@ abstract class SelectQuery<Q extends SelectQuery<Q, T, N, R>, T, N extends NodeP
     /** Selects one property, or several with {@link Linked#fields}, in place of what was selected. */
     public final Q select(Function<? super N, ? extends Selection> selection) {
         Selection selected = Checks.call(selection, subject(), "The selection");
-        return with(query.withFields(Checks.given(selected, "The selection").toFields()));
+        return with(query.withFields(Checks.given(selected, "The selection").toFields(query.node())));
     }
 
     /** Selects the fields of a set, in place of what was selected. */
     public final Q select(FieldSet fields) {
-        return with(query.withFields(Checks.given(fields, "The fields").toFields()));
+        return with(query.withFields(Checks.given(fields, "The fields").toFields(query.node())));
     }
 
     /** Selects every property. */
@@ -54,7 +54,7 @@ abstract class SelectQuery<Q extends SelectQuery<Q, T, N, R>, T, N extends NodeP
     /** Adds what a component needs of the nodes a relation leads to. */
     public final Q preload(String relation, Fragment component) {
         Field place = FieldSet.paths(query.shape(), relation).get(0);
-        Route route = Route.start(query.shape());
+        Route route = Route.start(query.node(), query.shape());
         for (var segment : place.path().segments()) {
             route = route.then(segment);
         }
@@ -178,11 +178,11 @@ abstract class SelectQuery<Q extends SelectQuery<Q, T, N, R>, T, N extends NodeP
 
     @Override
     public final FieldSet toFieldSet() {
-        return new FieldSet(query.shape(), query.fields() == null ? List.of() : query.fields());
+        return new FieldSet(query.shape(), query.node(), query.fields() == null ? List.of() : query.fields());
     }
 
     final N subject() {
-        return model.apply(Route.start(query.shape()));
+        return model.apply(Route.start(query.node(), query.shape()));
     }
 
     /** The same kind of select with another model. */

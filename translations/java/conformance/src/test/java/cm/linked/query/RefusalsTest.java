@@ -1,7 +1,6 @@
 package cm.linked.query;
 
 import static cm.linked.query.Expr.concat;
-import static cm.linked.query.Linked.fields;
 import static cm.linked.query.Linked.iri;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -53,8 +52,7 @@ class RefusalsTest {
                 moas -> moas.size().oneOf(1, 2),
                 moas -> moas.hobby.eq("Go"),
                 moas -> moas.hobby.max().eq("Go"),
-                moas -> moas.friends().some(f -> f.name.eq("Jinx")),
-                moas -> moas.friends().eq(iri("urn:p")))) {
+                moas -> moas.friends().size().gt(1))) {
             refused("has no place", () -> Person_.select()
                     .where(p -> lost.apply(p.friends().where(f -> f.name.eq("Moa")))));
         }
@@ -211,47 +209,6 @@ class RefusalsTest {
                 () -> user.friends().eq(Ref.of("urn:a")))) {
             refused("no form for a condition on its members", query);
         }
-    }
-
-    /** The JSON reads the path of an outer node from the member. */
-    @Test
-    void readsNoOuterPath() {
-        List<Function<Person_.Node, Condition>> outer = List.of(
-                p -> p.friends().some(f -> f.name.eq(p.name)),
-                p -> p.friends().every(f -> p.hobby.eq("Chess")),
-                p -> p.friends().none(f -> f.friends().some(g -> g.name.eq(f.name))),
-                p -> p.friends().some(f -> p.friends().some(g -> g.name.eq("Moa"))),
-                p -> p.name.eq("x").and(p.friends().some(f -> p.friends().size().gt(1))),
-                p -> p.friends().some(f -> f.friends().size().gt(p.nickNames.size())),
-                p -> p.friends().some(f -> f.oneOf(p.bestFriend())),
-                p -> p.friends().some(f -> p.isDefined()),
-                p -> p.friends().where(f -> f.name.eq(p.name)).some(f -> f.name.eq("Moa")),
-                p -> p.friends().some(f -> f.asValue().eq(p.asValue())),
-                p -> p.friends().some(f -> f.asValue().neq(p.bestFriend().asValue())));
-        for (Function<Person_.Node, Condition> condition : outer) {
-            refused("callback about a member", () -> Person_.select().where(condition));
-            refused("callback about a member", () -> Person_.deleteWhere(condition));
-            refused("callback about a member", () -> Person_.update(d -> d.unsetHobby())
-                    .where(condition));
-            refused("callback about a member", () -> Person_.deleteAll().where(condition));
-        }
-        for (Function<Person_.Node, Selection> fields : List.<Function<Person_.Node, Selection>>of(
-                p -> p.name.where(n -> n.eq(p.hobby)),
-                p -> p.friends().where(f -> f.name.eq(p.name)).name,
-                p -> p.bestFriend().select(f -> p.name),
-                p -> p.friends().select(f -> f.friends().select(g -> f.name)),
-                p -> p.friends().select(f -> p.friends().size()),
-                p -> p.friends().select(f -> f.name.concat(p.name).as("x")),
-                p -> p.friends().select(f -> f.name).orderBy(f -> p.name))) {
-            refused("callback about a member", () -> Person_.select(fields).toJson());
-        }
-        Person_.deleteWhere(p ->
-                        p.friends().some(f -> f.name.eq(f.hobby).and(f.friends().some(g -> g.name.eq(g.hobby)))))
-                .toJson();
-        Person_.select(p -> p.friends().select(f -> f.friends()
-                        .select(g -> fields(g.name, g.friends().size()))
-                        .orderBy(g -> g.name)))
-                .toJson();
     }
 
     private static Person_.Data described(int depth) {

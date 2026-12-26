@@ -3,6 +3,7 @@ package cm.linked.query;
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.wire.Encoder;
+import cm.linked.wire.Moved;
 import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Field;
@@ -29,10 +30,17 @@ import java.util.stream.Stream;
 public final class FieldSet extends Selection implements Fragment {
 
     private final ShapeDefinition shape;
+    private final PropertyPath node;
     private final List<Field> fields;
 
-    FieldSet(ShapeDefinition shape, List<Field> fields) {
+    private FieldSet(ShapeDefinition shape, List<Field> fields) {
+        this(shape, PropertyPath.start(), fields);
+    }
+
+    /** Fields of a node, where their paths start. */
+    FieldSet(ShapeDefinition shape, PropertyPath node, List<Field> fields) {
         this.shape = shape;
+        this.node = node;
         this.fields = List.copyOf(fields);
     }
 
@@ -49,13 +57,12 @@ public final class FieldSet extends Selection implements Fragment {
     /** What a callback selects, as in a query. */
     public static <N extends NodePath<N>> FieldSet of(
             ShapeType<?, N, ?, ?> shape, Function<? super N, ? extends Selection> selection) {
+        Route start = Route.start(Checks.given(shape, "The shape").definition());
+        Selection selected = Checks.call(selection, shape.node(start), "The selection");
         return new FieldSet(
                 shape.definition(),
-                Checks.given(
-                                Checks.<N, Selection>call(
-                                        selection, shape.node(Route.start(shape.definition())), "The selection"),
-                                "The selection")
-                        .toFields());
+                start.path,
+                Checks.given(selected, "The selection").toFields(start.path));
     }
 
     /** Every property of a shape. */
@@ -92,9 +99,9 @@ public final class FieldSet extends Selection implements Fragment {
                 throw new IllegalArgumentException("Cannot merge field sets of different shapes: " + shape.name()
                         + " and " + set.shape.name() + ".");
             }
-            all.addAll(set.fields);
+            all.addAll(set.toFields(sets[0].node));
         }
-        return new FieldSet(shape, combined(shape, all));
+        return new FieldSet(shape, sets[0].node, combined(shape, List.of(sets[0].node), all));
     }
 
     /** The set with more paths, leaving out those it already has. */
@@ -104,18 +111,20 @@ public final class FieldSet extends Selection implements Fragment {
 
     /** The set with the fields of another, as {@link #merge} puts them together. */
     public FieldSet add(FieldSet other) {
-        return new FieldSet(
-                shape,
-                combined(
-                        shape,
-                        Stream.concat(fields.stream(), other.fields.stream()).toList()));
+        List<Field> all =
+                Stream.concat(fields.stream(), other.toFields(node).stream()).toList();
+        return new FieldSet(shape, node, combined(shape, List.of(node), all));
     }
 
-    /** Each field once, and the fields of equal relations together. */
-    private static List<Field> combined(ShapeDefinition shape, List<Field> fields) {
+    /**
+     * Each field once, and the fields of equal relations together.
+     *
+     * @param nodes the node the fields are read of, last, and those around it
+     */
+    private static List<Field> combined(ShapeDefinition shape, List<PropertyPath> nodes, List<Field> fields) {
         Map<String, Field> combined = new LinkedHashMap<>();
         for (Field field : fields) {
-            combined.merge(own(shape, field), field, FieldSet::both);
+            combined.merge(own(shape, nodes, field), field, (one, other) -> both(nodes, one, other));
         }
         List<Field> all = List.copyOf(combined.values());
         Fields.checkNames(all);
@@ -123,18 +132,24 @@ public final class FieldSet extends Selection implements Fragment {
     }
 
     /** What tells a field from another: all that is written of it but the fields inside it. */
-    private static String own(ShapeDefinition shape, Field field) {
+    private static String own(ShapeDefinition shape, List<PropertyPath> nodes, Field field) {
         SelectModel.SubSelect nested = field.selection();
         PropertyDefinition last = field.path() == null ? null : field.path().last();
         ShapeDefinition read = nested != null ? nested.shape() : last == null ? null : last.valueShape();
         Field alone = nested == null
                 ? field
                 : field.with(new SelectModel.SubSelect(
-                        nested.shape(), List.of(), nested.limit(), nested.offset(), nested.sort(), false));
-        return (read == null ? "" : read.id()) + "\n" + Encoder.encodeFields(shape, List.of(alone));
+                        nested.shape(),
+                        nested.node(),
+                        List.of(),
+                        nested.limit(),
+                        nested.offset(),
+                        nested.sort(),
+                        false));
+        return (read == null ? "" : read.id()) + "\n" + Encoder.encodeFields(shape, nodes, List.of(alone));
     }
 
-    private static Field both(Field one, Field other) {
+    private static Field both(List<PropertyPath> nodes, Field one, Field other) {
         SelectModel.SubSelect mine = one.selection();
         SelectModel.SubSelect more = other.selection();
         if (mine == null || more == null) {
@@ -144,9 +159,11 @@ public final class FieldSet extends Selection implements Fragment {
             throw new IllegalArgumentException("'" + one.path().labels() + "' is selected in one field set and "
                     + "preloaded for a component in another. Add the fields of the component to the select.");
         }
+        List<Field> added = new Moved(more.node(), mine.node()).fields(more.fields());
         return one.with(mine.with(combined(
                 mine.shape(),
-                Stream.concat(mine.fields().stream(), more.fields().stream()).toList())));
+                Stream.concat(nodes.stream(), Stream.of(mine.node())).toList(),
+                Stream.concat(mine.fields().stream(), added.stream()).toList())));
     }
 
     /** The set with paths from a relation on: {@code addUnder("friends", "name", "hobby")}. */
@@ -194,7 +211,7 @@ public final class FieldSet extends Selection implements Fragment {
 
     /** The selection as JSON, outside a query. */
     public String toJson() {
-        return Encoder.encodeFields(shape, fields);
+        return Encoder.encodeFields(shape, List.of(node), fields);
     }
 
     @Override
@@ -206,9 +223,18 @@ public final class FieldSet extends Selection implements Fragment {
         return shape;
     }
 
-    @Override
-    List<Field> toFields() {
+    /** Where the paths of the fields start. */
+    PropertyPath node() {
+        return node;
+    }
+
+    List<Field> fields() {
         return fields;
+    }
+
+    @Override
+    List<Field> toFields(PropertyPath other) {
+        return new Moved(node, other).fields(fields);
     }
 
     @Override
@@ -219,6 +245,7 @@ public final class FieldSet extends Selection implements Fragment {
     private FieldSet keep(Predicate<String> label) {
         return new FieldSet(
                 shape,
+                node,
                 fields.stream().filter(field -> label.test(lastLabel(field))).toList());
     }
 
@@ -248,7 +275,8 @@ public final class FieldSet extends Selection implements Fragment {
                         false,
                         null,
                         null,
-                        new SelectModel.SubSelect(related, nested, null, null, List.of(), false)));
+                        new SelectModel.SubSelect(
+                                related, PropertyPath.start(), nested, null, null, List.of(), false)));
             } else {
                 fields.add(field);
             }

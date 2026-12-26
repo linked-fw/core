@@ -381,7 +381,7 @@ final class WhereCases {
                 .query("member-one-of", people(p -> p.friends().some(f -> f.oneOf(entity("p2"), entity("p3")))))
                 .query("member-defined", people(p -> p.friends().every(f -> f.hobby.isDefined())))
                 .query("comparison", people(p -> p.friends().some(f -> f.birthDate.lt(IN_2000))))
-                .refused("outer-path", people(p -> p.friends().some(f -> f.name.eq(p.bestFriend().name))))
+                .query("outer-path", people(p -> p.friends().some(f -> f.name.eq(p.bestFriend().name))))
                 .query("two-of-the-member", people(p -> p.friends()
                         .some(f -> f.name.eq("Moa").and(f.name.eq(f.hobby)))))
                 .query(
@@ -419,9 +419,7 @@ final class WhereCases {
                         .as(Dog_.SHAPE)
                         .where(d -> d.guardDogLevel.gt(1))
                         .some(d -> d.bestFriend().isDefined())))
-                .refused(
-                        "filtered-earlier",
-                        people(p -> chessFriends(p).friends().some(f -> f.name.eq("Moa"))))
+                .query("filtered-earlier", people(p -> chessFriends(p).friends().some(f -> f.name.eq("Moa"))))
                 .query("filtered-equals", people(p -> chessFriends(p).eq(entity("p2"))))
                 .query("filtered-every", people(p -> chessFriends(p).every(f -> f.name.eq("Moa"))))
                 .query(
@@ -432,8 +430,8 @@ final class WhereCases {
                 .query("filtered-none", people(p -> chessFriends(p).none(f -> f.name.eq("Moa"))))
                 .refused("filtered-path", people(p -> chessFriends(p).name.eq("Moa")))
                 .query("filtered-some", people(p -> chessFriends(p).some(f -> f.name.eq("Moa"))))
-                .refused("outer-alone", people(p -> p.friends().every(f -> p.name.eq("Moa"))))
-                .refused("outer-prebuilt", people(p -> {
+                .query("outer-alone", people(p -> p.friends().every(f -> p.name.eq("Moa"))))
+                .query("outer-prebuilt", people(p -> {
                     BooleanExpression moa = p.name.eq("Moa");
                     return p.friends()
                             .some(f -> f.friends().some(g -> g.hobby.eq("Chess").and(moa)));
@@ -542,6 +540,32 @@ final class WhereCases {
                 .query(
                         "filtered-none",
                         people(p -> p.friends().where(f -> f.hobby.eq("Chess")).none()))
-                .query("nested", people(p -> p.friends().some(f -> f.pets().none())));
+                .query("nested", people(p -> p.friends().some(f -> f.pets().none())))
+                .query("earlier-none", people(p -> p.friends()
+                        .where(f -> f.hobby.eq("Chess"))
+                        .friends()
+                        .none(f -> f.name.eq("Moa"))))
+                .query("earlier-every", people(p -> p.friends()
+                        .where(f -> f.hobby.eq("Chess"))
+                        .friends()
+                        .every(f -> f.name.eq("Moa"))))
+                .query("earlier-equals", people(p -> p.friends()
+                        .where(f -> f.hobby.eq("Chess"))
+                        .friends()
+                        .eq(entity("p2"))))
+                .query("earlier-far", people(p -> p.friends()
+                        .where(f -> f.hobby.eq("Chess"))
+                        .bestFriend()
+                        .friends()
+                        .some(f -> f.name.eq("Moa"))))
+                .query("earlier-outer", people(p -> p.friends()
+                        .where(f -> f.hobby.neq(p.hobby))
+                        .friends()
+                        .some(g -> g.name.neq(p.name))))
+                .refused("earlier-size", people(p -> p.friends()
+                        .where(f -> f.hobby.eq("Chess"))
+                        .friends()
+                        .size()
+                        .gt(1)));
     }
 }

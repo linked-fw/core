@@ -126,6 +126,17 @@ final class ModelWriter {
                 "select(selection)");
         operation("Selects the fields of a set.", select, "select(" + query("FieldSet") + " fields)", "select(fields)");
         operation("Selects every property.", select, "selectAll()", "selectAll()");
+        operation(
+                "Every node of this shape, as a set inside a callback of another query.",
+                "NodeSet",
+                "match()",
+                "match()");
+        operation(
+                "The nodes of this shape that meet a condition, as a set inside a callback of another query. The "
+                        + "condition can use the nodes of that query.",
+                "NodeSet",
+                "match(Function<? super Node, ? extends " + query("Condition") + "> condition)",
+                "match(condition)");
         if (!shape.isGraphRecord()) {
             operation("Asks how many nodes there are.", query("Count"), "count()", "count()");
             operation(

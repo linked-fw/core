@@ -114,7 +114,7 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item
 
     /** What to read of the node: {@code p.bestFriend().select(f -> fields(f.name, f.hobby))}. */
     public final SubSelect<N> select(Function<? super N, ? extends Selection> selection) {
-        return new SubSelect<>(route, this::self, SubSelect.fields(route.shape, this::self, selection));
+        return new SubSelect<>(route, this::self, selection);
     }
 
     /** Every property of the node's shape. */

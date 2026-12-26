@@ -405,7 +405,16 @@ final class SelectCases {
                         .select(f -> fields(
                                 f.name.as("name"),
                                 f.friends().where(g -> g.name.eq("Moa")).size().as("moas")))))
-                .refused("outer-path", people(p -> p.friends().where(f -> f.name.eq(p.name)).name));
+                .query("outer-path", people(p -> p.friends().where(f -> f.name.eq(p.name)).name))
+                .query(
+                        "outer-subselect",
+                        people(p -> p.friends().where(f -> f.hobby.eq(p.hobby)).select(f -> f.name)))
+                .query("outer-nested", people(p -> p.friends()
+                        .select(f -> f.friends().where(g -> g.name.eq(p.name).or(g.name.eq(f.name))).name)))
+                .query("outer-count", people(p -> p.friends()
+                        .where(f -> f.hobby.eq(p.hobby))
+                        .size()
+                        .as("n")));
     }
 
     private static void listRefusals(Cases cases) {
@@ -643,9 +652,36 @@ final class SelectCases {
                         "subclass",
                         () -> Employee_.select(
                                 e -> e.bestFriend().select(b -> fields(b.name.as("name"), b.department.as("dept")))))
-                .refused("outer-computed", people(p -> p.friends()
+                .query("outer-computed", people(p -> p.friends()
                         .select(f -> f.name.concat(p.name).as("both"))))
-                .refused("outer-path", people(p -> p.friends().select(f -> fields(f.name, p.name))));
+                .query("outer-path", people(p -> p.friends().select(f -> fields(f.name, p.name))))
+                .query("outer-named", people(p -> p.friends().select(f -> fields(f.name.as("name"), p.name.as("of")))))
+                .query("outer-through", people(p -> p.friends()
+                        .select(f -> p.bestFriend().name.as("mate"))))
+                .query("outer-two", people(p -> p.friends()
+                        .select(f -> f.friends().select(g -> fields(p.name.as("a"), f.name.as("b"), g.name.as("c"))))))
+                .refused("outer-relation", people(p -> p.friends().select(f -> fields(f.name, p.bestFriend()))))
+                .refused("outer-set", people(p -> p.friends().select(f -> fields(f.name, p.nickNames))))
+                .refused("outer-node", people(p -> p.friends().select(f -> fields(f.name.as("name"), p.as("of")))))
+                .refused("outer-size", people(p -> p.friends()
+                        .select(f ->
+                                fields(f.name.as("name"), p.friends().size().as("n")))))
+                .query(
+                        "twice",
+                        people(p -> fields(
+                                p.friends().select(f -> f.name).as("names"),
+                                p.friends().select(f -> f.hobby).as("hobbies"))))
+                .query(
+                        "twice-filtered",
+                        people(p -> fields(
+                                p.friends()
+                                        .where(f -> f.hobby.eq("Chess"))
+                                        .select(f -> f.name)
+                                        .as("players"),
+                                p.friends()
+                                        .where(f -> f.hobby.eq("Jogging"))
+                                        .select(f -> f.name)
+                                        .as("others"))));
     }
 
     private static void target(Cases cases) {

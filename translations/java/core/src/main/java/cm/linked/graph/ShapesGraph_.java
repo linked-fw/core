@@ -5,6 +5,7 @@ import cm.linked.query.BooleanExpression;
 import cm.linked.query.BooleanPath;
 import cm.linked.query.BooleanSetPath;
 import cm.linked.query.CheckReturnValue;
+import cm.linked.query.Condition;
 import cm.linked.query.DateTimeExpression;
 import cm.linked.query.DateTimePath;
 import cm.linked.query.DateTimeSetPath;
@@ -90,6 +91,16 @@ public final class ShapesGraph_ {
     /** Selects every property. */
     public static Select<cm.linked.graph.ShapesGraph, Node> selectAll() {
         return SHAPE.selectAll();
+    }
+
+    /** Every node of this shape, as a set inside a callback of another query. */
+    public static NodeSet match() {
+        return SHAPE.match();
+    }
+
+    /** The nodes of this shape that meet a condition, as a set inside a callback of another query. The condition can use the nodes of that query. */
+    public static NodeSet match(Function<? super Node, ? extends Condition> condition) {
+        return SHAPE.match(condition);
     }
 
     /** Creates an empty graph. */

@@ -1,6 +1,6 @@
 package cm.linked.query;
 
-import cm.linked.shape.ShapeDefinition;
+import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.SelectModel.SortKey;
@@ -20,7 +20,24 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
     private final SelectModel.SubSelect selection;
 
     SubSelect(Route route, Function<Route, N> model, List<Field> fields) {
-        this(route, model, new SelectModel.SubSelect(route.shape, fields, null, null, List.of(), false));
+        this(route, model, PropertyPath.start(), fields);
+    }
+
+    SubSelect(Route route, Function<Route, N> model, Function<? super N, ? extends Selection> selection) {
+        this(route, model, Route.start(route.shape), selection);
+    }
+
+    private SubSelect(
+            Route route, Function<Route, N> model, Route member, Function<? super N, ? extends Selection> selection) {
+        this(
+                route,
+                model,
+                member.path,
+                Fields.nested(Checks.<N, Selection>call(selection, model.apply(member), "The selection"), member.path));
+    }
+
+    private SubSelect(Route route, Function<Route, N> model, PropertyPath member, List<Field> fields) {
+        this(route, model, new SelectModel.SubSelect(route.shape, member, fields, null, null, List.of(), false));
     }
 
     private SubSelect(Route route, Function<Route, N> model, SelectModel.SubSelect selection) {
@@ -29,19 +46,11 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
         this.selection = selection;
     }
 
-    /** What a callback selects of a member. */
-    static <N extends NodePath<N>> List<Field> fields(
-            ShapeDefinition shape, Function<Route, N> model, Function<? super N, ? extends Selection> selection) {
-        Route member = Route.start(shape);
-        return Scopes.forMember(
-                Fields.nested(Checks.<N, Selection>call(selection, model.apply(member), "The selection")), member.path);
-    }
-
     static Selection.Item preload(Route route, Fragment component) {
         route.checkFilteredLast("a component");
         FieldSet fields = Checks.given(component, "The component to preload").toFieldSet();
         SelectModel.SubSelect selection =
-                new SelectModel.SubSelect(fields.shape(), fields.toFields(), null, null, List.of(), true);
+                new SelectModel.SubSelect(fields.shape(), fields.node(), fields.fields(), null, null, List.of(), true);
         return new Preload(new Field(route.selectable(), null, false, null, route.filter, selection));
     }
 
@@ -65,10 +74,8 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
         Route member = Route.start(route.shape);
         List<SortKey> sort = SortKeys.of(Checks.<N, Selection>call(keys, model.apply(member), "The order"), order);
         for (SortKey key : sort) {
-            if (key.path() != null) {
-                Scopes.check(key.path(), member.path);
-            }
-            if (key.path() == null || key.path().length() != 1 || key.filter() != null) {
+            boolean own = key.path() != null && key.path().isOf(member.path);
+            if (!own || key.path().length() != 1 || key.filter() != null) {
                 throw new IllegalArgumentException("A select on a relation sorts by its own properties only: the JSON "
                         + "names each by its label. A longer path, a filter or a computed value works in the orderBy "
                         + "of the query itself.");
@@ -81,7 +88,8 @@ public final class SubSelect<N extends NodePath<N>> extends Selection.Item {
         return new SubSelect<>(
                 route,
                 model,
-                new SelectModel.SubSelect(selection.shape(), selection.fields(), limit, offset, sort, false));
+                new SelectModel.SubSelect(
+                        selection.shape(), selection.node(), selection.fields(), limit, offset, sort, false));
     }
 
     @Override

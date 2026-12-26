@@ -3,8 +3,10 @@ package cm.linked.query;
 import cm.linked.shape.ShapeDefinition;
 import cm.linked.shape.Shape_;
 import cm.linked.wire.Depth;
+import cm.linked.wire.Moved;
 import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel.Field;
+import cm.linked.wire.SelectModel.Filter;
 import cm.linked.wire.Term;
 import java.time.temporal.Temporal;
 import java.util.List;
@@ -58,11 +60,11 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
         return quantified(condition, UnaryOperator.identity(), true);
     }
 
-    /** Whether this node is in the set. */
-    public final SetCondition eq(NodeReference node) {
+    /** Whether this node is in the set: a reference, or a path such as {@code p.bestFriend()}. */
+    public final SetCondition eq(NodeOperand node) {
         Ids.checkShape(route.shape, node, "This comparison");
-        return new SetCondition(
-                quantifier(new Term.Binary("=", new Term.Path(PropertyPath.SELF), Terms.of(node)), false));
+        Term same = new Term.Binary("=", new Term.Path(PropertyPath.SELF), Terms.of(node));
+        return new SetCondition(quantifier(PropertyPath.start(), same, false));
     }
 
     /**
@@ -78,7 +80,7 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
         PropertyPath path = route.path;
         ShapeDefinition declared = path.last().valueShape();
         Route member = Route.start(route.shape);
-        return self(route.filtered(predicate(condition, member), declared));
+        return self(route.filtered(Terms.condition(condition, member(member)), member.path, declared));
     }
 
     /** The members read as another shape, to reach the properties of that shape. */
@@ -93,7 +95,7 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
 
     /** What to read of each member: {@code p.friends().select(f -> fields(f.name, f.hobby))}. */
     public final SubSelect<N> select(Function<? super N, ? extends Selection> selection) {
-        return new SubSelect<>(route, this::member, SubSelect.fields(route.shape, this::member, selection));
+        return new SubSelect<>(route, this::member, selection);
     }
 
     /** Every property of the members' shape. */
@@ -106,30 +108,51 @@ public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N
         return SubSelect.preload(route, component);
     }
 
-    private Term predicate(Function<? super N, ? extends Condition> condition, Route member) {
-        return Depth.guard(() -> Scopes.forMember(Terms.condition(condition, member(member)), member.path));
-    }
-
     private SetCondition quantified(
             Function<? super N, ? extends Condition> condition, UnaryOperator<Term> form, boolean negated) {
         return Depth.guard(() -> {
             Route member = Route.start(route.shape);
-            return new SetCondition(quantifier(form.apply(predicate(condition, member)), negated));
+            Term predicate = Terms.condition(condition, member(member));
+            return new SetCondition(quantifier(member.path, form.apply(predicate), negated));
         });
     }
 
     private Term anybody(boolean negated) {
-        return quantifier(new Term.Call("BOUND", List.of(new Term.Path(PropertyPath.SELF))), negated);
+        return quantifier(
+                PropertyPath.start(), new Term.Call("BOUND", List.of(new Term.Path(PropertyPath.SELF))), negated);
     }
 
-    private Term quantifier(Term predicate, boolean negated) {
-        route.checkFilteredLast("a condition on the members");
+    /**
+     * A condition on the members. The filter is a part of it: every one that it keeps meets p when none is kept and does
+     * not meet p. A filter on an earlier step makes the condition one about the members there: that some of what they
+     * lead to meets it.
+     */
+    private Term quantifier(PropertyPath member, Term predicate, boolean negated) {
         route.checkSubject();
-        // The filter is a part of the condition: every one that it keeps meets p when none is kept and does not meet p.
-        Term whole = route.filter == null ? predicate : Terms.both(route.filter.condition(), predicate);
-        ShapeDefinition declared = Route.declaredShape(route.path.last());
-        boolean cast = declared == null || !route.shape.id().equals(declared.id());
-        return new Term.Quantifier(route.path, cast ? route.shape : null, route.shape, whole, negated);
+        PropertyPath path = route.path;
+        Filter filter = route.filter;
+        if (filter == null) {
+            return set(path, route.shape, member, predicate, negated);
+        } else if (filter.segment() == path.length() - 1) {
+            return set(path, route.shape, member, Terms.both(kept(filter, member), predicate), negated);
+        }
+        int steps = filter.segment() + 1;
+        PropertyPath earlier = PropertyPath.start();
+        Term further = set(path.after(earlier, steps), route.shape, member, predicate, false);
+        Term both = Terms.both(kept(filter, earlier), further);
+        return set(path.first(steps), filter.read(), earlier, both, negated);
+    }
+
+    /** The condition of a filter, about this member. */
+    private static Term kept(Filter filter, PropertyPath member) {
+        return new Moved(filter.member(), member).term(filter.condition());
+    }
+
+    private static Term set(
+            PropertyPath path, ShapeDefinition read, PropertyPath member, Term predicate, boolean none) {
+        ShapeDefinition declared = Route.declaredShape(path.last());
+        boolean cast = declared == null || !read.id().equals(declared.id());
+        return new Term.Quantifier(path, cast ? read : null, read, member, predicate, none);
     }
 
     @Override

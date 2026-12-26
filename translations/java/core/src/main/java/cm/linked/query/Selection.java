@@ -1,7 +1,10 @@
 package cm.linked.query;
 
+import cm.linked.shape.PropertyDefinition;
 import cm.linked.wire.DebugText;
+import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel.Field;
+import cm.linked.wire.Term;
 import java.util.List;
 
 /** Anything a select can read: a path, an expression, a sub-select, or several with {@link Linked#fields}. */
@@ -15,8 +18,12 @@ public abstract class Selection implements Exclusion {
         return DebugText.of(this, route == null ? "" : route.path.labels());
     }
 
-    /** The fields this stands for. */
-    abstract List<Field> toFields();
+    /**
+     * The fields this stands for.
+     *
+     * @param node the node they are read of
+     */
+    abstract List<Field> toFields(PropertyPath node);
 
     /** One field; it can be given a name. */
     public abstract static class Item extends Selection {
@@ -31,8 +38,26 @@ public abstract class Selection implements Exclusion {
         abstract Field toField();
 
         @Override
-        final List<Field> toFields() {
-            return List.of(toField());
+        final List<Field> toFields(PropertyPath node) {
+            return List.of(toField(node));
+        }
+
+        private Field toField(PropertyPath node) {
+            Field field = toField();
+            return field.path() == null || field.path().isOf(node) ? field : ofNodeAround(field);
+        }
+
+        /** What a select on a relation reads of a node around it: one value, which is a computed field there. */
+        private static Field ofNodeAround(Field field) {
+            PropertyDefinition last = field.path().last();
+            boolean plain = !field.count() && field.filter() == null && field.selection() == null;
+            if (last == null || !last.isSingle() || Columns.isRelation(last) || !plain) {
+                throw new IllegalArgumentException(
+                        (last == null ? "The node" : "'" + field.path().labels() + "' of the node")
+                                + " around this select cannot be a field of it. Select it there, next to this select; here, "
+                                + "properties with one literal and computed values can be used.");
+            }
+            return new Field(null, new Term.Path(field.path()), false, null, null, null);
         }
     }
 
@@ -51,8 +76,8 @@ public abstract class Selection implements Exclusion {
         }
 
         @Override
-        List<Field> toFields() {
-            return List.of(item.toField().named(name));
+        List<Field> toFields(PropertyPath node) {
+            return List.of(item.toField(node).named(name));
         }
     }
 }

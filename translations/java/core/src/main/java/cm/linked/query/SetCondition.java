@@ -45,7 +45,8 @@ public final class SetCondition implements Condition {
     /** The opposite of a condition, pushed down to the sets in it and to the conditions chained to them. */
     static Term opposite(Term term) {
         if (term instanceof Term.Quantifier set) {
-            return new Term.Quantifier(set.path(), set.castTo(), set.memberShape(), set.predicate(), !set.negated());
+            return new Term.Quantifier(
+                    set.path(), set.castTo(), set.memberShape(), set.member(), set.predicate(), !set.negated());
         } else if (term instanceof Term.Chain chain) {
             String operator = chain.operator().equals("and") ? "or" : "and";
             return new Term.Chain(operator, opposite(chain.left()), opposite(chain.right()));

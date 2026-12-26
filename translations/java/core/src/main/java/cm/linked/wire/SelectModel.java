@@ -10,6 +10,7 @@ import java.util.function.Supplier;
  * A select, and what a count or an ask is made from.
  *
  * @param shape the shape of the nodes; {@code null} only for an ask about a node of any shape
+ * @param node the node that is read, where the paths of the query start
  * @param fields what is selected; {@code null} when no selection was made, which is not the same as an empty one
  * @param preloads the fields that components need, written after the selected ones
  * @param target which nodes are read
@@ -23,6 +24,7 @@ import java.util.function.Supplier;
  */
 public record SelectModel(
         ShapeDefinition shape,
+        PropertyPath node,
         List<Field> fields,
         List<Field> preloads,
         Target target,
@@ -37,7 +39,18 @@ public record SelectModel(
     /** A select of every node of a shape, with nothing selected yet. */
     public static SelectModel of(ShapeDefinition shape) {
         return new SelectModel(
-                shape, null, List.of(), Target.ALL, null, null, null, List.of(), List.of(), List.of(), null);
+                shape,
+                PropertyPath.start(),
+                null,
+                List.of(),
+                Target.ALL,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                List.of(),
+                null);
     }
 
     /**
@@ -102,13 +115,17 @@ public record SelectModel(
      * @param condition the condition
      * @param segment the position of the segment, from 0
      * @param scope the shape the condition is written for, or {@code null} for the one the select it stands in is on
+     * @param member the member, where the paths of the condition about it start
+     * @param read the shape the members are read as
      */
-    public record Filter(Term condition, int segment, ShapeDefinition scope) {}
+    public record Filter(
+            Term condition, int segment, ShapeDefinition scope, PropertyPath member, ShapeDefinition read) {}
 
     /**
      * What is read of each node at the end of a path.
      *
      * @param shape the shape the nodes are read as
+     * @param node such a node, where the paths of the fields start
      * @param fields what is selected
      * @param limit the greatest number of nodes, or {@code null}
      * @param offset the number of nodes to skip, or {@code null}
@@ -116,11 +133,17 @@ public record SelectModel(
      * @param preload whether a component asks for it, rather than the select itself
      */
     public record SubSelect(
-            ShapeDefinition shape, List<Field> fields, Long limit, Long offset, List<SortKey> sort, boolean preload) {
+            ShapeDefinition shape,
+            PropertyPath node,
+            List<Field> fields,
+            Long limit,
+            Long offset,
+            List<SortKey> sort,
+            boolean preload) {
 
         /** The same with other fields. */
         public SubSelect with(List<Field> newFields) {
-            return new SubSelect(shape, newFields, limit, offset, sort, preload);
+            return new SubSelect(shape, node, newFields, limit, offset, sort, preload);
         }
     }
 
@@ -162,60 +185,82 @@ public record SelectModel(
     /** A copy with this selection. */
     public SelectModel withFields(List<Field> value) {
         return new SelectModel(
-                shape, value, preloads, target, limit, offset, where, sort, minus, graphs, transactionId);
+                shape, node, value, preloads, target, limit, offset, where, sort, minus, graphs, transactionId);
     }
 
     /** A copy with one more preload. */
     public SelectModel withPreload(Field value) {
         return new SelectModel(
-                shape, fields, plus(preloads, value), target, limit, offset, where, sort, minus, graphs, transactionId);
+                shape,
+                node,
+                fields,
+                plus(preloads, value),
+                target,
+                limit,
+                offset,
+                where,
+                sort,
+                minus,
+                graphs,
+                transactionId);
     }
 
     /** A copy with this target. */
     public SelectModel withTarget(Target value) {
         return new SelectModel(
-                shape, fields, preloads, value, limit, offset, where, sort, minus, graphs, transactionId);
+                shape, node, fields, preloads, value, limit, offset, where, sort, minus, graphs, transactionId);
     }
 
     /** A copy with this limit. */
     public SelectModel withLimit(Long value) {
         return new SelectModel(
-                shape, fields, preloads, target, value, offset, where, sort, minus, graphs, transactionId);
+                shape, node, fields, preloads, target, value, offset, where, sort, minus, graphs, transactionId);
     }
 
     /** A copy with this offset. */
     public SelectModel withOffset(Long value) {
         return new SelectModel(
-                shape, fields, preloads, target, limit, value, where, sort, minus, graphs, transactionId);
+                shape, node, fields, preloads, target, limit, value, where, sort, minus, graphs, transactionId);
     }
 
     /** A copy with this condition. */
     public SelectModel withWhere(Term value) {
         return new SelectModel(
-                shape, fields, preloads, target, limit, offset, value, sort, minus, graphs, transactionId);
+                shape, node, fields, preloads, target, limit, offset, value, sort, minus, graphs, transactionId);
     }
 
     /** A copy with these sort keys. */
     public SelectModel withSort(List<SortKey> value) {
         return new SelectModel(
-                shape, fields, preloads, target, limit, offset, where, value, minus, graphs, transactionId);
+                shape, node, fields, preloads, target, limit, offset, where, value, minus, graphs, transactionId);
     }
 
     /** A copy with one more thing taken away. */
     public SelectModel withMinus(Minus value) {
         return new SelectModel(
-                shape, fields, preloads, target, limit, offset, where, sort, plus(minus, value), graphs, transactionId);
+                shape,
+                node,
+                fields,
+                preloads,
+                target,
+                limit,
+                offset,
+                where,
+                sort,
+                plus(minus, value),
+                graphs,
+                transactionId);
     }
 
     /** A copy that reads from these graphs. */
     public SelectModel withGraphs(List<String> value) {
         return new SelectModel(
-                shape, fields, preloads, target, limit, offset, where, sort, minus, value, transactionId);
+                shape, node, fields, preloads, target, limit, offset, where, sort, minus, value, transactionId);
     }
 
     /** A copy in this transaction. */
     public SelectModel withTransactionId(String value) {
-        return new SelectModel(shape, fields, preloads, target, limit, offset, where, sort, minus, graphs, value);
+        return new SelectModel(shape, node, fields, preloads, target, limit, offset, where, sort, minus, graphs, value);
     }
 
     private static <T> List<T> plus(List<T> list, T item) {

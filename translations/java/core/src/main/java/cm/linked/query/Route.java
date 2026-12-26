@@ -35,6 +35,16 @@ public final class Route {
         return new Route(PropertyPath.start(), shape, null, null);
     }
 
+    /** The start of a path: this node of this shape. */
+    static Route start(PropertyPath node, ShapeDefinition shape) {
+        return new Route(node, shape, null, null);
+    }
+
+    /** Every node of a shape, as a set that no relation leads to. */
+    static Route match(ShapeDefinition shape) {
+        return start(PropertyPath.SELF.then(PropertyDefinition.match(shape)), shape);
+    }
+
     /** The start of a path from a node that is known by a name. */
     static Route context(Context context, ShapeDefinition shape) {
         return new Route(PropertyPath.SELF, shape, null, context);
@@ -59,21 +69,22 @@ public final class Route {
     /**
      * The same place, for the values that meet a condition.
      *
+     * @param member the member or value the condition is about, where its paths start
      * @param scope the shape the condition is written for, or {@code null} for that of the select it stands in
      */
-    Route filtered(Term condition, ShapeDefinition scope) {
+    Route filtered(Term condition, PropertyPath member, ShapeDefinition scope) {
         if (filter != null) {
             throw new IllegalArgumentException(
                     "A path takes one filter. Use some, every or none inside it, or filter in a select on the relation.");
         }
-        return new Route(path, shape, new Filter(condition, path.length() - 1, scope), context);
+        return new Route(path, shape, new Filter(condition, path.length() - 1, scope, member, shape), context);
     }
 
     /** The same place, for the literals that meet a condition. */
     <E> Route filteredValue(Function<Term, E> expression, Function<E, ? extends Condition> condition) {
         PropertyPath value = PropertyPath.start();
         Term term = Terms.condition(condition, expression.apply(new Term.Path(value)));
-        return filtered(Scopes.forMember(term, value), null);
+        return filtered(term, value, null);
     }
 
     /** The shape a relation says its values have: the value shape, or that of its class; {@code null} without either. */
@@ -98,7 +109,11 @@ public final class Route {
         }
         ShapeDefinition declared = declaredShape(path.segments().get(filter.segment()));
         return new Filter(
-                filter.condition(), filter.segment(), declared == null ? Shape_.SHAPE.definition() : declared);
+                filter.condition(),
+                filter.segment(),
+                declared == null ? Shape_.SHAPE.definition() : declared,
+                filter.member(),
+                filter.read());
     }
 
     /** The place as something to compare or compute with. */
@@ -145,7 +160,7 @@ public final class Route {
                                 .map(PropertyDefinition::label)
                                 .toList())
                 + "' has no place " + where
-                + ": what is selected or sorted by keeps one, and so do some, every, none, eq and size right after it. "
+                + ": what is selected or sorted by keeps one, and so do some, every, none and eq after it. "
                 + "Put it in the condition: some(x -> filter.and(condition)).");
     }
 

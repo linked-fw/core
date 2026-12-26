@@ -1,6 +1,7 @@
 package cm.linked.query;
 
 import cm.linked.wire.Json;
+import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -24,25 +25,27 @@ public final class Fields extends Selection {
     }
 
     @Override
-    List<Field> toFields() {
+    List<Field> toFields(PropertyPath node) {
         if (items.contains(null)) {
             throw new IllegalArgumentException("fields(…) holds null. Only a select on a relation skips absent items.");
         }
-        return collect();
+        return collect(node);
     }
 
     /** The fields of a selection inside another, where absent items are left out. */
-    static List<Field> nested(Selection selection) {
-        return selection instanceof Fields fields ? fields.collect() : selection.toFields();
+    static List<Field> nested(Selection selection, PropertyPath node) {
+        return selection instanceof Fields fields
+                ? fields.collect(node)
+                : Checks.given(selection, "The selection").toFields(node);
     }
 
-    private List<Field> collect() {
+    private List<Field> collect(PropertyPath node) {
         List<Field> all = new ArrayList<>();
         for (Selection item : items) {
             if (item == null) {
                 continue;
             }
-            all.addAll(item.toFields());
+            all.addAll(item.toFields(node));
         }
         checkNames(all);
         // An object in JavaScript lists the names that are array indexes first, in ascending order.

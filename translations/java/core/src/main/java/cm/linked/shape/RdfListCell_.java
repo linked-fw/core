@@ -78,6 +78,16 @@ public final class RdfListCell_ {
         return SHAPE.selectAll();
     }
 
+    /** Every node of this shape, as a set inside a callback of another query. */
+    public static NodeSet match() {
+        return SHAPE.match();
+    }
+
+    /** The nodes of this shape that meet a condition, as a set inside a callback of another query. The condition can use the nodes of that query. */
+    public static NodeSet match(Function<? super Node, ? extends Condition> condition) {
+        return SHAPE.match(condition);
+    }
+
     /** Asks how many nodes there are. */
     public static Count count() {
         return SHAPE.count();
