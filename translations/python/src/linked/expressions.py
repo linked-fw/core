@@ -8,6 +8,7 @@ from __future__ import annotations
 import operator
 from collections.abc import Callable, Iterable
 from contextvars import ContextVar
+from copy import copy
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -93,14 +94,31 @@ PARENTHESES = (
 _Text: TypeAlias = str
 
 
-class ExpressionNode(Symbolic):
+class EndOfPath(Symbolic):
+    """What a path leads to, which can have a name."""
+
+    __slots__ = ()
+
+    def shared_as(self, name: str) -> Self:
+        """Names the end of the path, in a selected field: all paths of the query with one name end
+        at a common node or value. `[p.hobby.shared_as("own"), p.friends.hobby.shared_as("own")]`
+        reads who has a hobby of a friend."""
+        return shared_as(self, name)  # type: ignore[no-any-return]
+
+    def shared_with(self, path: object) -> Self:
+        """The same name as another path has: `p.hobby.shared_with(hobby)`."""
+        return shared_as(self, name_shared_by(path))  # type: ignore[no-any-return]
+
+
+class ExpressionNode(EndOfPath):
     """A value the store works out."""
 
-    __slots__ = ("_expression", "_filter")
+    __slots__ = ("_expression", "_filter", "_shared")
 
     def __init__(self, expression: m.Expression, filter_: m.Filter | None = None) -> None:
         self._expression = expression
         self._filter = filter_
+        self._shared: _Text | None = None
 
     def __repr__(self) -> _Text:
         what = self._expression.path if isinstance(self._expression, m.PathValue) else "..."
@@ -110,10 +128,10 @@ class ExpressionNode(Symbolic):
     __hash__ = object.__hash__
 
     def __eq__(self, other: object) -> Condition:  # type: ignore[override]
-        return self._compare("=", other)
+        return self.equals(other)
 
     def __ne__(self, other: object) -> Condition:  # type: ignore[override]
-        return self._compare("!=", other)
+        return self.not_equals(other)
 
     def equals(self, other: Any) -> Condition:
         """Whether the value is this one. The same as `==`."""
@@ -373,7 +391,9 @@ def _filtered_literal(value: Any, condition: Callable[[Any], Predicate]) -> Any:
     path, member = path_of(value), m.Scope()
     itself = MemberLiteral(m.PathValue(m.Path(ROOT_SHAPE, scope=member)))
     written = condition_model(condition_on(itself, condition))
-    return type(value)(value._expression, filter_on(path, None, written, member))
+    filtered = copy(value)
+    filtered._filter = filter_on(path, None, written, member)
+    return filtered
 
 
 class TermExpr(LiteralExpr):
@@ -790,13 +810,13 @@ class Quantifier(Symbolic):
         return ~self
 
 
-class LiteralSet(Symbolic, Generic[ExprT_co]):
+class LiteralSet(EndOfPath, Generic[ExprT_co]):
     """A property with several literal values.
 
     `.equals(value)` holds when one of the values is equal.
     """
 
-    __slots__ = ("_expression", "_filter", "_member")
+    __slots__ = ("_expression", "_filter", "_member", "_shared")
 
     def __init__(
         self,
@@ -807,6 +827,7 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
         self._expression = expression
         self._filter = filter_
         self._member = member or TermExpr
+        self._shared: str | None = None
 
     def __repr__(self) -> str:
         what = self._expression.path if isinstance(self._expression, m.PathValue) else "..."
@@ -853,9 +874,7 @@ class LiteralSet(Symbolic, Generic[ExprT_co]):
     def where(self, condition: Callable[[ExprT_co], Predicate]) -> Self:
         """Reads only the values that meet a condition:
         `p.tags.where(lambda tag: tag.equals("x"))`."""
-        filtered = _filtered_literal(self, condition)
-        filtered._member = self._member
-        return filtered  # type: ignore[no-any-return]
+        return _filtered_literal(self, condition)  # type: ignore[no-any-return]
 
     def _refuse(self, what: str) -> NoReturn:
         raise QueryError(
@@ -925,6 +944,29 @@ def path_of(value: object) -> m.Path:
     return inner.path
 
 
+def shared_as(value: Any, name: str) -> Any:
+    """The path with a name for the node or value that it ends at."""
+    if not isinstance(name, str) or not name:
+        raise QueryError(f"shared_as() takes a name for the end of the path, got {name!r}")
+    if not path_of(value).steps:
+        raise QueryError(
+            "shared_as() names the end of a path, and the node that is read is no path"
+        )
+    named = copy(value)
+    named._shared = name
+    return named
+
+
+def name_shared_by(path: object) -> str:
+    found: str | None = getattr(path, "_shared", None)
+    if found is None:
+        raise QueryError(
+            "shared_with() takes a path that has a name: hobby = "
+            "p.friends.hobby.shared_as('hobby'), then p.hobby.shared_with(hobby)"
+        )
+    return found
+
+
 def _is_expression(value: object) -> bool:
     return isinstance(value, (ExpressionNode, LiteralSet, ListExpr))
 
@@ -984,6 +1026,11 @@ def size_of(value: LiteralSet[Any] | Relation) -> NumExpr:
     if isinstance(value, LiteralSet) and isinstance(value._expression, m.ContextRef):
         return NumExpr(m.Call("count", (value._expression,)), None, "size")
     path, filter_ = path_of(value), value._filter
+    if value._shared:
+        raise QueryError(
+            f"{path.in_python()} has the name {value._shared!r} for its values, and their count "
+            "cannot have it; count the path without the name"
+        )
     if filter_ and isinstance(value, LiteralSet) and filter_.segment == len(path.steps) - 1:
         raise QueryError(
             f"the count of {path.in_python()} cannot have a filter on its values; count without it"

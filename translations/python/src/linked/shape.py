@@ -221,27 +221,28 @@ class ShapeMeta(type):
         Values that are computed from the node are written as a function:
         `Person.update(lambda p: {"age": p.age.plus(1)})`.
         """
-        from .mutations import Update, values_of
+        from .mutations import Update
 
-        if not computed:
-            return Update._of(cls(**values))
-        function, *more = computed
-        if values or more:
-            raise QueryError(
-                "update() takes values by name, or one function that gives all of them"
-            )
-        return Update._of(*values_of(cls, function))
+        return Update._with_values(cls, computed, values)
 
+    @overload
+    def upsert(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        values: Callable[[type[ShapeT]], Mapping[str, Any]],
+        /,
+    ) -> Upsert[ShapeT]: ...
+    @overload
     def upsert(
         cls: Callable[Params, ShapeT],
         /,
         *args: Params.args,
         **values: Params.kwargs,
-    ) -> Upsert[ShapeT]:
-        """Changes the node given with `.for_(...)`, or creates it."""
+    ) -> Upsert[ShapeT]: ...
+    def upsert(cls: Any, /, *computed: Any, **values: Any) -> Any:
+        """Changes the node given with `.for_(...)`, or creates it. Takes what `update()` takes."""
         from .mutations import Upsert
 
-        return Upsert._of(cls(*args, **values))
+        return Upsert._with_values(cls, computed, values)
 
     def delete(cls, nodes: Target | Iterable[Target]) -> Delete[Any]:
         """Deletes a node of this shape, or several; on `Shape`, nodes of any shape."""
@@ -355,6 +356,21 @@ class ShapeMeta(type):
     def as_(cls, shape: type[OtherT]) -> type[OtherT]:
         """Reads the nodes as another shape: `p.pets.as_(Dog).guard_dog_level`."""
         raise _for_nodes(cls, "as_")
+
+    def shared_as(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        name: str,
+    ) -> type[ShapeT]:
+        """Names the end of the path, in a selected field: all paths of the query with one name end
+        at a common node: `[p.friends.shared_as("mate"), p.colleagues.shared_as("mate")]`."""
+        raise _for_nodes(cls, "shared_as")
+
+    def shared_with(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        path: object,
+    ) -> type[ShapeT]:
+        """The same name as another path has: `p.friends.shared_with(mate)`."""
+        raise _for_nodes(cls, "shared_with")
 
     def preload_for(cls, component: Preloadable) -> Select[Any, Any]:
         """Reads what a component needs of the members."""

@@ -13,6 +13,7 @@ from linked import (
     Ordered,
     Prefix,
     Shape,
+    TypedLiteral,
     disallowed,
     linked_property,
     literal_property,
@@ -22,6 +23,7 @@ from linked import (
 from linked.ontologies import shacl, xsd
 
 from . import Terms
+from .span import Span
 
 if TYPE_CHECKING:
     from .people import Person
@@ -118,12 +120,12 @@ class PressReleaseShape(Article, name="PressRelease", target_class=field.PressRe
 
 
 class Booking(Shape, target_class=field.Booking):
-    """Has datatypes that this library does not know."""
+    """Has values of an extension, and of a datatype that nothing knows."""
 
     name: One[str] = literal_property(path=field.name)
-    during: One[Any] = literal_property(path=field.during, datatype=field.span)
-    breaks: Many[Any] = literal_property(path=field["break"], datatype=field.span)
-    code: One[Any] = literal_property(path=field.bookingCode, datatype=field.code)
+    during: One[Span] = literal_property(path=field.during)
+    breaks: Many[Span] = literal_property(path=field["break"])
+    code: One[TypedLiteral] = literal_property(path=field.bookingCode, datatype=field.code)
 
 
 class Notice(Shape, target_class=field.Notice):

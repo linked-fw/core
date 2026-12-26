@@ -17,6 +17,8 @@ from typing import Any, NoReturn, TypeAlias
 from . import _model as m
 from . import registry
 from .errors import AnswerError
+from .extensions import ValueType, read_as, value_of
+from .literals import TypedLiteral
 from .metadata import ROOT_SHAPE, PropertyInfo
 from .nodes import Node
 from .ontologies import xsd
@@ -206,7 +208,7 @@ def _one(prop: PropertyInfo, cast: str | None = None) -> _Reader:
     shape = cast or prop.value_shape
     if prop.is_list:
         shape = getattr(of, "__iri__", None)
-    literal = of if of in _LITERALS else VALUE_TYPES.get(prop.datatype, object)
+    literal = _literal_type(prop)
     is_relation = prop.is_relation and not prop.is_list
     node = _node_reader(shape)
 
@@ -215,9 +217,20 @@ def _one(prop: PropertyInfo, cast: str | None = None) -> _Reader:
             return None
         if is_relation or shape or (literal is object and _is_node(answer)):
             return node(answer, where)
+        if isinstance(answer, str) and literal is TypedLiteral and prop.datatype:
+            return value_of(answer, prop.datatype)
         return _literal(literal, answer, where)
 
     return read
+
+
+def _literal_type(prop: PropertyInfo) -> type:
+    of = prop.python_type
+    if of in _LITERALS or issubclass(of, TypedLiteral):
+        return of
+    if prop.datatype is None or prop.datatype.id.startswith(_STANDARD):
+        return VALUE_TYPES.get(prop.datatype, object)
+    return TypedLiteral
 
 
 def _as_many(prop: PropertyInfo, read: _Reader) -> _Reader:
@@ -267,8 +280,7 @@ def _computed(expression: m.Expression) -> _Reader:
         case m.Call("count"):
             return _whole_number
         case m.Call("min" | "max", (m.PathValue(path),)) if path.last and not path.last.is_relation:
-            of = path.last.python_type
-            kind = of if of in _LITERALS else VALUE_TYPES.get(path.last.datatype, object)
+            kind = _literal_type(path.last)
         case _:
             kind = object
 
@@ -284,10 +296,16 @@ def _computed(expression: m.Expression) -> _Reader:
     return read
 
 
+#: The datatypes that JSON has values for, or a text.
+_STANDARD = ("http://www.w3.org/2001/XMLSchema#", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")
 _LITERALS = frozenset({str, bool, int, float, Decimal, date, datetime})
 
 
 def _literal(kind: type, answer: Any, where: str) -> Any:
+    if (typed := _typed(kind, answer)) is not None:
+        return typed.text if kind is str else typed
+    if issubclass(kind, TypedLiteral):
+        _misfit(where, "a literal with its datatype", answer)
     if kind is object:
         kind = _kind_of(answer, where)
     if kind in (date, datetime):
@@ -311,6 +329,21 @@ def _literal(kind: type, answer: Any, where: str) -> Any:
         return float(answer) if kind is float else Decimal(repr(answer))
     except (OverflowError, ValueError):
         _misfit(where, "a number", answer)
+
+
+def _typed(kind: type, answer: Any) -> TypedLiteral | None:
+    """A literal that says its datatype itself, as a data server writes it or should."""
+    if isinstance(answer, str) and issubclass(kind, ValueType):
+        return read_as(kind, answer)
+    if not isinstance(answer, dict) or not (
+        kind in (object, str) or issubclass(kind, TypedLiteral)
+    ):
+        return None
+    for text, datatype in (("@value", "@type"), ("lexical", "datatype")):
+        found, of = answer.get(text), answer.get(datatype)
+        if isinstance(found, str) and isinstance(of, str) and of and not of.startswith(_STANDARD):
+            return value_of(found, Node(of))
+    return None
 
 
 def _is_whole(text: str) -> bool:

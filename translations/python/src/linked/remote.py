@@ -185,7 +185,7 @@ class RemoteDataset(Dataset):
         return self._info
 
     @property
-    def supports(self) -> Collection[Feature]:  # type: ignore[override]
+    def supports(self) -> Collection[Feature | str]:  # type: ignore[override]
         holds = (self._info or {}).get("supports")
         # Whether the store behind the server can group is for the server to say; the query names
         # what it `requires`, so an older one refuses it too.

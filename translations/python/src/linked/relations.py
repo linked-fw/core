@@ -8,6 +8,7 @@ of shape classes as well, see `shape.ShapeMeta`.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from copy import copy
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -21,6 +22,7 @@ from .expressions import (
     BoolExpr,
     Condition,
     DateExpr,
+    EndOfPath,
     ListExpr,
     LiteralExpr,
     LiteralSet,
@@ -29,7 +31,6 @@ from .expressions import (
     Predicate,
     Quantifier,
     StrExpr,
-    Symbolic,
     TermExpr,
     condition_model,
     condition_on,
@@ -38,7 +39,8 @@ from .expressions import (
     operand,
     size_of,
 )
-from .metadata import ROOT_SHAPE, TYPES, ShapeInfo
+from .extensions import ValueType
+from .metadata import ROOT_SHAPE, TYPES, PropertyInfo, ShapeInfo
 
 if TYPE_CHECKING:
     from .select import Preloadable, Select
@@ -52,14 +54,15 @@ def _exists(member: Any) -> Condition:
     return Condition(m.Call("BOUND", (operand(member),)))
 
 
-class Relation(Symbolic):
+class Relation(EndOfPath):
     """The node that is read, or the nodes a relation leads to."""
 
-    __slots__ = ("_filter", "_path")
+    __slots__ = ("_filter", "_path", "_shared")
 
     def __init__(self, path: m.Path, filter_: m.Filter | None = None) -> None:
         self._path = path
         self._filter = filter_
+        self._shared: str | None = None
 
     def __repr__(self) -> str:
         return f"<Relation {self._path}>"
@@ -73,7 +76,15 @@ class Relation(Symbolic):
         prop = member.by_attribute.get(name)
         if prop is None:
             raise unknown_property(member, name)
-        return expression_for(self._path.child(prop), self._filter)
+        return expression_for(self._child(prop), self._filter)
+
+    def _child(self, prop: PropertyInfo) -> m.Path:
+        if self._shared:
+            raise QueryError(
+                f"{self._path.in_python()} has the name {self._shared!r} for its end, and "
+                f".{prop.attribute or prop.label} goes on from it; read that with .select()"
+            )
+        return self._path.child(prop)
 
     def __bool__(self) -> NoReturn:
         raise QueryError(
@@ -86,11 +97,13 @@ class Relation(Symbolic):
     @property
     def id(self) -> NodeExpr:
         """The node, for comparing it or asking what kind of term it is."""
-        return NodeExpr(m.PathValue(self._path), self._filter)
+        itself = NodeExpr(m.PathValue(self._path), self._filter)
+        itself._shared = self._shared
+        return itself
 
     def types(self) -> Relation:
         """The RDF types of the node."""
-        return Relation(self._path.child(TYPES), self._filter)
+        return Relation(self._child(TYPES), self._filter)
 
     def __eq__(self, other: object) -> Predicate:  # type: ignore[override]
         return self.id == other  # type: ignore[return-value]
@@ -127,7 +140,9 @@ class Relation(Symbolic):
         iri = getattr(shape, "__iri__", None)
         if not isinstance(iri, str):
             raise QueryError(f"as_() takes a shape class, got {shape!r}")
-        return Relation(replace(self._path, cast=iri), self._filter)
+        found = copy(self)
+        found._path = replace(self._path, cast=iri)
+        return found
 
     def some(self, condition: MemberCondition = _exists) -> Quantifier:
         """Whether at least one member meets the condition; without one, whether there is any."""
@@ -173,9 +188,9 @@ class Relation(Symbolic):
         if not self._path.steps:
             raise QueryError("to filter the nodes that are read, .select(...).where(...)")
         self._needs_set("where")
-        return Relation(
-            self._path, filter_on(self._path, self._filter, *self._condition(condition))
-        )
+        found = copy(self)
+        found._filter = filter_on(self._path, self._filter, *self._condition(condition))
+        return found
 
     # --- what to read of them
 
@@ -216,6 +231,11 @@ def expression_for(path: m.Path, filter_: m.Filter | None) -> object:
         return ListExpr(m.PathValue(path))
     if prop.is_relation:
         return Relation(path, filter_)
+    if issubclass(prop.python_type, ValueType):
+        value = m.PathValue(path)
+        if path.is_single:
+            return prop.python_type.expression(value, filter_)
+        return prop.python_type.expression_set(value, filter_, prop.python_type.expression)
     expression = next(
         (kind for types, kind in _BY_TYPE if issubclass(prop.python_type, types)),
         # In data a text often has no datatype, and no annotation says what it is.

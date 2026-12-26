@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Final, Generic, Literal, Self, TypeAlias, TypeVar, cast
@@ -115,6 +115,19 @@ class _ToOneNode(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co]):
         shape = type(data).__iri__
         values, flaw = _checked(data, node, complete=False)
         return cls(m.UpdateQuery(shape, values, upsert=issubclass(cls, Upsert), flaw=flaw))
+
+    @classmethod
+    def _with_values(cls, shape: Any, computed: Sequence[Any], values: Mapping[str, Any]) -> Self:
+        """The values by name, or as a function that gives all of them."""
+        if not computed:
+            return cls._of(shape(**values))
+        function, *more = computed
+        if values or more:
+            raise QueryError(
+                f"{cls.__name__.lower()}() takes values by name, or one function that gives all of "
+                "them"
+            )
+        return cls._of(*values_of(shape, function))
 
     def for_(self, node: Target) -> Self:
         """The node to write to."""

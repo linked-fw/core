@@ -15,6 +15,7 @@ from ._patterns import matches
 from ._values import LITERAL_TYPES, brief, constant, described, listed, node_id, number, other_day
 from .errors import QueryError, ValidationError, refuses_deep
 from .expressions import ExpressionNode, LiteralSet, Quantifier, operand
+from .literals import TypedLiteral
 from .metadata import NODE_KINDS, PropertyInfo
 from .nodes import Node
 from .ontologies import shacl, xsd
@@ -272,16 +273,16 @@ _TIME = re.compile(
 )
 _WHOLE = (xsd.integer, xsd.long)
 _NUMBERS = (xsd.decimal, xsd.float, xsd.double)
+#: The datatypes that Python has values for.
+_WITH_VALUES = (xsd.string, xsd.boolean, xsd.date, xsd.dateTime, xsd.time, *_WHOLE, *_NUMBERS)
 
 
 def _type_problem(prop: PropertyInfo, value: Any) -> str | None:
     """What is wrong with the value by the annotation, which may say more than the datatype."""
-    if (
-        isinstance(value, Node)
-        or described(value)
-        or prop.python_type is not str
-        or isinstance(value, str)
-    ):
+    of = prop.python_type
+    if issubclass(of, TypedLiteral) and not isinstance(value, of):
+        return f"is a {of.__name__}, got {brief(value)}"
+    if of is not str or isinstance(value, (str, Node, TypedLiteral)) or described(value):
         return None
     return f"is text, got {brief(value)}"
 
@@ -292,6 +293,9 @@ def _literal_problems(prop: PropertyInfo, value: Any) -> Iterator[str]:
     is_finite = is_number and (isinstance(value, int) or math.isfinite(value))
     if problem := _type_problem(prop, value):
         yield problem
+    elif isinstance(value, TypedLiteral):
+        if datatype in _WITH_VALUES:
+            yield f"has values of its own datatype, {datatype}, got {brief(value)}"
     elif datatype == xsd.string and not isinstance(value, str):
         yield f"is text, got {brief(value)}"
     elif datatype == xsd.boolean and not isinstance(value, bool):

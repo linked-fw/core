@@ -8,17 +8,19 @@ from typing import TYPE_CHECKING, Any, Literal, TypeAlias
 
 from . import _model as m
 from ._answers import shown
-from ._encode import extremes
+from ._encode import extensions_in, extensions_of_tally, extremes, features_of_select
 from .errors import AnswerError, DatasetError, GraphQueryError, UnresolvedContextError
 
 if TYPE_CHECKING:
     from .query import Query
 
-#: What a store may have to know to answer a query. Every store selects, counts and writes.
+#: What a store may have to know to answer a query. Every store selects, counts and writes. The
+#: name of a query extension is one as well.
 Feature: TypeAlias = Literal[
     "groupBy",
     "min",
     "max",
+    "sharedNodes",
     "shapelessDelete",
     "triplesPattern",
     "ask",
@@ -37,7 +39,7 @@ class Dataset:
     A method that the store does not have is left out.
     """
 
-    supports: Collection[Feature] = ()
+    supports: Collection[Feature | str] = ()
     #: The IRI that the data of the store is under. The sync of ontologies makes two graphs under it
     #: for a moment. Without one it is `DATA_ROOT` of the environment.
     data_root: str | None = None
@@ -86,18 +88,18 @@ def name_of(dataset: object) -> str:
     return type(dataset).__name__
 
 
-def features_of(model: Any) -> tuple[Feature, ...]:
+def features_of(model: Any) -> tuple[Feature | str, ...]:
     """What a store must support to be sent a query."""
-    needed: list[Feature] = []
+    needed: list[Feature | str] = []
     match model:
         case m.SelectQuery():
-            if model.grouping is not None:
-                needed.append("groupBy")
-            needed += extremes(model)
+            needed += features_of_select(model)
         case m.TallyQuery():
-            needed += extremes(model.select)
-        case m.DeleteQuery(shape=None):
-            needed.append("shapelessDelete")
+            needed += (*extremes(model.select), *extensions_of_tally(model))
+        case m.UpdateQuery():
+            needed += extensions_in(model)
+        case m.DeleteQuery():
+            needed += extensions_in(model) if model.shape else ["shapelessDelete"]
         case m.TriplesQuery():
             needed.append("triples")
             if model.predicate or model.object:

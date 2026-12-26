@@ -10,10 +10,11 @@ from typing import TypeAlias, TypeVar
 
 from ._model import Constant
 from .errors import QueryError
+from .literals import TypedLiteral
 
 #: A Python value that is one literal.
-Literal: TypeAlias = "str | bool | int | float | Decimal | date | datetime"
-LITERAL_TYPES = (str, bool, int, float, Decimal, date)
+Literal: TypeAlias = "str | bool | int | float | Decimal | date | datetime | TypedLiteral"
+LITERAL_TYPES = (str, bool, int, float, Decimal, date, TypedLiteral)
 
 ItemT = TypeVar("ItemT")
 
@@ -66,7 +67,7 @@ def listed(values: Iterable[ItemT]) -> tuple[ItemT, ...]:
 def constant(value: Literal) -> Constant:
     if isinstance(value, date):
         return Constant(moment(value))
-    if isinstance(value, (str, bool)):
+    if isinstance(value, (str, bool, TypedLiteral)):
         return Constant(value)
     return Constant(number(value))
 

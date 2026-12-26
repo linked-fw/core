@@ -8,6 +8,7 @@ from datetime import datetime
 from . import _model as m
 from ._json import date_text, number, string, utf16
 from ._shape_data import AnyShape, info_of, shape_data
+from .literals import TypedLiteral
 from .metadata import PropertyInfo
 
 _ALGORITHM = "linked-shape-sync/6"
@@ -43,6 +44,8 @@ def _canonical(value: m.Value, prop: PropertyInfo) -> str:
             return string(text)
         case m.Constant(datetime() as moment):
             return f"d:{date_text(moment)}"
+        case m.Constant(TypedLiteral() as literal):
+            return f"t:[{string(literal.datatype.id)},{string(literal.text)}]"
         case m.Constant(int() | float() as amount):
             return f"n:{number(amount)}"
         case m.NodeRef(iri):

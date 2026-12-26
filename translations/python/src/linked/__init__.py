@@ -37,6 +37,7 @@ from .errors import (
     UnresolvedContextError,
     ValidationError,
 )
+from .extensions import QueryExtension, QueryFunction, ValueType, query_extensions
 from .fieldset import FieldSet
 from .functions import Expr
 from .graph_targets import (
@@ -46,6 +47,7 @@ from .graph_targets import (
     set_graph_targets,
 )
 from .lists import rdf_list
+from .literals import TypedLiteral
 from .metadata import PropertyInfo, ShapeInfo
 from .metamodel import List
 from .mutations import UNSET, change
@@ -143,6 +145,8 @@ __all__ = [
     "PropertyInfo",
     "Query",
     "QueryError",
+    "QueryExtension",
+    "QueryFunction",
     "RemoteDataset",
     "RemoteDatasetError",
     "RemoteDatasetUnauthorizedError",
@@ -162,10 +166,12 @@ __all__ = [
     "TransactionEndedError",
     "Triple",
     "TriplesBuilder",
+    "TypedLiteral",
     "UnknownPrefixError",
     "UnknownPropertyError",
     "UnresolvedContextError",
     "ValidationError",
+    "ValueType",
     "active_shape_catalog",
     "change",
     "create_name_space",
@@ -187,6 +193,7 @@ __all__ = [
     "parse_datasets_config",
     "paths",
     "plan_sync",
+    "query_extensions",
     "rdf_list",
     "set_graph_targets",
     "set_query_context",

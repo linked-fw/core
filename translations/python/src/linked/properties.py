@@ -29,6 +29,8 @@ from typing import (
 from . import registry
 from ._values import listed
 from .errors import ShapeError, UnknownPropertyError
+from .extensions import ValueType
+from .literals import TypedLiteral
 from .metadata import LIST_SHAPE, PropertyInfo, ShapeInfo, Term
 from .nodes import Node
 from .ontologies import shacl, xsd
@@ -50,6 +52,8 @@ if TYPE_CHECKING:
     from .shape import Shape
 
     ShapeT = TypeVar("ShapeT", bound=Shape)
+    ExprT = TypeVar("ExprT")
+    SetT = TypeVar("SetT")
 
 T_co = TypeVar("T_co", covariant=True)
 
@@ -69,6 +73,8 @@ class One(Generic[T_co]):
         def __get__(self: One[int | float | Decimal], instance: None, owner: type) -> NumExpr: ...
         @overload
         def __get__(self: One[date], instance: None, owner: type) -> DateExpr: ...
+        @overload
+        def __get__(self: One[ValueType[ExprT, Any]], instance: None, owner: type) -> ExprT: ...
         @overload
         def __get__(self: One[ShapeT], instance: None, owner: type) -> type[ShapeT]: ...
         @overload
@@ -106,6 +112,8 @@ class Many(Generic[T_co]):
         ) -> LiteralSet[NumExpr]: ...
         @overload
         def __get__(self: Many[date], instance: None, owner: type) -> LiteralSet[DateExpr]: ...
+        @overload
+        def __get__(self: Many[ValueType[Any, SetT]], instance: None, owner: type) -> SetT: ...
         @overload
         def __get__(self, instance: None, owner: type) -> LiteralSet[TermExpr]: ...
         @overload
@@ -307,6 +315,12 @@ def _declared(
         given["node_kind"] = _node_kind(given["node_kind"])
     if "in_" in given:
         given["in_"] = listed(given["in_"])
+    terms = (*given.get("in_", ()), given.get("has_value"), given.get("default_value"))
+    if any(isinstance(term, TypedLiteral) for term in terms):
+        raise ShapeError(
+            "in_, has_value and default_value take texts, numbers, booleans and nodes; a shape "
+            "cannot hold a typed literal"
+        )
     if "language_in" in given:
         given["language_in"] = listed(given["language_in"])
     if "sort_by" in given:
@@ -436,6 +450,12 @@ def _python_type(declared: Declared, datatype: Node | None) -> type:
     return next((type_ for type_ in types if _DATATYPES[type_] == datatype), float)
 
 
+def _datatype_of(value_type: type) -> Node | None:
+    if issubclass(value_type, ValueType):
+        return value_type.of_datatype
+    return _DATATYPES.get(value_type)
+
+
 def _is_value_type(value_type: object) -> bool:
     return value_type in (Any, object) or _kind_of(value_type) is not None
 
@@ -445,6 +465,8 @@ def _kind_of(value_type: object) -> Node | None:
 
     if isinstance(value_type, type) and issubclass(value_type, (Shape, Node)):
         return shacl.IRI
+    if isinstance(value_type, type) and issubclass(value_type, TypedLiteral):
+        return shacl.Literal
     return shacl.Literal if value_type is str or value_type in _DATATYPES else None
 
 
@@ -468,7 +490,7 @@ def property_info(
     if unknown:
         raise ShapeError(
             f"{owner.name}.{label} cannot have values of the type {unknown[0]!r}; use str, bool, "
-            "int, float, Decimal, date, datetime, Node, a shape or Any"
+            "int, float, Decimal, date, datetime, TypedLiteral, Node, a shape or Any"
         )
     given = dict(options.given)
     if declared.count is One and (given.get("max_count") or 0) > 1:
@@ -512,7 +534,15 @@ def property_info(
             "value_shape": target.__iri__ if target else None,
             "contains": bool(owned),
         }
-        inferred = _DATATYPES.get(declared.value_type)
+        inferred = _datatype_of(declared.value_type)
+        if (
+            issubclass(declared.value_type, ValueType)
+            and given.get("datatype", inferred) != inferred
+        ):
+            raise ShapeError(
+                f"{owner.name}.{label} has {declared.value_type.__name__} values, whose datatype "
+                f"is {inferred}"
+            )
         if inferred and not (inherited and inherited.datatype):
             given.setdefault("datatype", inferred)
         if inherited is None:

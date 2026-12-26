@@ -18,6 +18,7 @@ from typing import (
 from . import _model as m
 from . import registry
 from ._answers import read_one, read_rows
+from ._encode import shared_in
 from ._fields import fields_of, is_property
 from ._values import brief, described, listed, node_id
 from .errors import QueryError, refuses_deep
@@ -129,7 +130,12 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
             query.member, query.fields or (), query.limit, query.offset, query.order
         )
         return m.PathField(
-            relation._path, name, relation._filter, select=select, preloaded=self._preloaded
+            relation._path,
+            name,
+            relation._filter,
+            shared=relation._shared,
+            select=select,
+            preloaded=self._preloaded,
         )
 
     def _refuse_nested(self, method: str) -> str:
@@ -247,12 +253,22 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
         """Asks how many nodes there are. Fields, order and paging do not matter."""
         if self._refuse_nested("count") == ROOT_SHAPE:
             raise QueryError("counting every node of the store is not possible; count a shape")
+        self._refuse_shared("a count")
         return CountQuery(m.TallyQuery("count", self._model, transaction=self._model.transaction))
 
     def exists(self) -> AskQuery:
         """Asks whether there is any such node."""
         self._refuse_nested("exists")
+        self._refuse_shared("an ask")
         return AskQuery(m.TallyQuery("ask", self._model, transaction=self._model.transaction))
+
+    def _refuse_shared(self, what: str) -> None:
+        name = next(shared_in((*(self._model.fields or ()), *self._model.preloads)), None)
+        if name is not None:
+            raise QueryError(
+                f"the paths with the name {name!r} decide which nodes there are, and {what} leaves "
+                "the fields out; compare the paths in .where()"
+            )
 
     def in_transaction(self, transaction: str) -> Self:
         self._refuse_nested("in_transaction")

@@ -7,13 +7,15 @@ from, so a path written in a function (`p.name`) can be read from a sub-shape or
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 from datetime import datetime
 from typing import Any, Literal, TypeAlias, TypeVar
 
 from . import registry
 from ._json import Json
 from .errors import LinkedError, QueryError, refuses_deep
+from .extensions import is_extension_aggregate
+from .literals import TypedLiteral
 from .metadata import ROOT_SHAPE, PropertyInfo
 
 PartT = TypeVar("PartT")
@@ -116,7 +118,7 @@ def _out_of_scope(path: Path, shape: str) -> QueryError:
 
 @dataclass(frozen=True, slots=True)
 class Constant:
-    value: str | bool | float | datetime
+    value: str | bool | float | datetime | TypedLiteral
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,12 +230,15 @@ def expressions_of(condition: Condition) -> Iterator[Expression]:
         yield from expressions_of(link)
 
 
-AGGREGATES = frozenset({"count", "min", "max"})
+def _is_aggregate(expression: Expression) -> bool:
+    return isinstance(expression, Call) and (
+        expression.name in ("count", "min", "max") or is_extension_aggregate(expression.name)
+    )
 
 
 def aggregates_in(expression: Expression) -> Iterator[str]:
     """The names of the aggregates in an expression, repeats included."""
-    if isinstance(expression, Call) and expression.name in AGGREGATES:
+    if isinstance(expression, Call) and _is_aggregate(expression):
         yield expression.name
     for part in parts_of(expression):
         yield from aggregates_in(part)
@@ -243,9 +248,23 @@ def reads_outside_aggregates(expression: Expression) -> bool:
     """Whether an expression reads a path that is not inside an aggregate."""
     if isinstance(expression, PathValue):
         return True
-    if isinstance(expression, Call) and expression.name in AGGREGATES:
+    if _is_aggregate(expression):
         return False
     return any(reads_outside_aggregates(part) for part in parts_of(expression))
+
+
+def calls_in(*parts: Any) -> Iterator[Call]:
+    """Every call in these parts of a query, wherever it stands."""
+    # A loop, since conditions that add up are nested deeper than Python likes to recurse.
+    todo = list(parts)
+    while todo:
+        part = todo.pop()
+        if isinstance(part, Call):
+            yield part
+        if isinstance(part, tuple):
+            todo += part
+        elif is_dataclass(part) and not isinstance(part, (Path, PropertyInfo)):
+            todo += (getattr(part, each.name) for each in fields(part))
 
 
 def parts_of(expression: Expression) -> tuple[Expression, ...]:
@@ -298,6 +317,8 @@ class PathField:
     name: str | None = None
     filter: Filter | None = None
     count: bool = False
+    #: Every path of the query with this name ends at the same node.
+    shared: str | None = None
     select: SubSelect | None = None
     preloaded: bool = False
 

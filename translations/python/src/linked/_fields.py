@@ -92,8 +92,9 @@ def _own(field: m.Field, member: m.Scope | None) -> m.Field:
 
 
 def labelled_fields(scope: str, items: Iterable[Any]) -> tuple[m.Field, ...]:
-    """Fields by label, as on the wire (`"bestFriend.name"`), with field sets and with mappings
-    from a relation to labels or a field set of its members."""
+    """Fields by label, as on the wire (`"bestFriend.name"`), with field sets, with mappings
+    from a relation to labels or a field set of its members, and with paths that have a name for
+    their end: `{"path": "bestFriend.hobby", "as": "hobby"}`."""
     from .fieldset import FieldSet
 
     fields: list[m.Field] = []
@@ -102,6 +103,9 @@ def labelled_fields(scope: str, items: Iterable[Any]) -> tuple[m.Field, ...]:
             fields.append(m.PathField(path_by_labels(scope, item)))
         elif isinstance(item, FieldSet):
             fields += (m.of_query(field, scope) for field in item._fields)
+        elif isinstance(item, Mapping) and item.keys() == {"path", "as"}:
+            path = m.PathValue(path_by_labels(scope, item["path"]))
+            fields.append(field_of(ExpressionNode(path).shared_as(item["as"]), None))
         elif isinstance(item, Mapping):
             for label, inner in in_order(item):
                 relation = path_by_labels(scope, label)
@@ -150,7 +154,7 @@ def field_of(item: object, name: str | None) -> m.Field:
     if isinstance(item, SelectBase):
         return item._as_field(name)
     if isinstance(item, Relation):
-        return m.PathField(item._path, name, item._filter)
+        return m.PathField(item._path, name, item._filter, shared=item._shared)
     if isinstance(item, NumExpr) and item._form == "size":
         call = item._expression
         assert isinstance(call, m.Call)
@@ -163,7 +167,8 @@ def field_of(item: object, name: str | None) -> m.Field:
     if isinstance(item, (ExpressionNode, LiteralSet, ListExpr)):
         if is_property(item):
             assert isinstance(item._expression, m.PathValue)
-            return m.PathField(item._expression.path, name, item._filter)
+            shared = None if isinstance(item, ListExpr) else item._shared
+            return m.PathField(item._expression.path, name, item._filter, shared=shared)
         if isinstance(item, LiteralSet):
             raise QueryError(
                 f"{item!r} of a context can hold several values, and a field of its own holds one; "

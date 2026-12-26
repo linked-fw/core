@@ -12,6 +12,7 @@ from . import registry
 from ._json import date_text, number, utf16
 from ._shape_data import AnyShape, checked, info_of, shape_data, single_owner_shapes
 from .errors import ShapeError
+from .literals import TypedLiteral
 from .metadata import PropertyInfo, ShapeInfo
 from .metamodel import NodeShape
 from .nodes import is_absolute_iri, is_prefix
@@ -192,6 +193,8 @@ class _Writer:
                 return self._literal("true" if truth else "false", xsd.boolean.id)
             case m.Constant(datetime() as moment):
                 return self._literal(date_text(moment), xsd.dateTime.id)
+            case m.Constant(TypedLiteral() as literal):
+                return self._literal(literal.text, literal.datatype.id)
             case m.Constant(int() | float() as amount):
                 datatype = prop.datatype
                 if datatype not in _NUMERIC:

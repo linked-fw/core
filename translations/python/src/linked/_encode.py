@@ -15,6 +15,8 @@ from . import _model as m
 from . import registry
 from ._json import Json, date_text, dumps
 from .errors import LinkedError, QueryError, UnresolvedContextError, refuses_deep
+from .extensions import extension_of
+from .literals import TypedLiteral
 from .metadata import TYPES, PropertyInfo
 from .query_context import Context
 
@@ -84,8 +86,13 @@ def _natural_shape(prop: PropertyInfo) -> str | None:
 
 def _value(expression: m.Expression, at: At) -> Json:
     match expression:
+        case m.Constant(TypedLiteral() as value):
+            return {"@value": value.text, "@type": value.datatype.id}
+        case m.Constant(datetime() as value):
+            return {"@date": date_text(value)}
         case m.Constant(value):
-            return {"@date": date_text(value)} if isinstance(value, datetime) else value
+            assert not isinstance(value, (datetime, TypedLiteral))
+            return value
         case m.NodeRef(iri):
             return {"@id": iri}
         case m.ContextRef(name, path):
@@ -193,6 +200,8 @@ def field_json(field: m.Field, at: At) -> Json:
         options["aggregation"] = "count"
     if field.name is not None:
         options["customKey"] = field.name
+    if field.shared is not None:
+        options["sharedAs"] = field.shared
     if field.filter:
         options |= _filter(field.filter, path, at)
     if select:
@@ -246,12 +255,12 @@ def _select(query: m.SelectQuery) -> _Object:
     assert query.shape is not None
     at = At(query.shape)
     fields = (*(query.fields or ()), *query.preloads)
-    used = extremes(query)
     grouping = query.grouping
-    requires: _Object = {"op": "select", "requires": [*(["groupBy"] if grouping else []), *used]}
+    used = features_of_select(query)
+    requires: _Object = {"op": "select", "requires": used}
 
     result: _Object = {"v": VERSION, "shape": query.shape}
-    if used:
+    if used not in ([], ["groupBy"]):
         result |= requires
     if query.fields is not None or fields:
         result["fields"] = [field_json(field, at) for field in fields]
@@ -266,7 +275,7 @@ def _select(query: m.SelectQuery) -> _Object:
         result["sortBy"] = [_sort_key(key, at) for key in query.order]
     result |= _restrictions(query, query.graphs)
     if grouping:
-        # A no-op when `op` and `requires` are written already: they keep their place.
+        # A no-op when they are written already: they keep their place.
         result |= requires
         result["groupBy"] = grouping.keys
         if grouping.having is not None:
@@ -277,6 +286,37 @@ def _select(query: m.SelectQuery) -> _Object:
                 for name, descending in grouping.order
             ]
     return result | _transaction(query.transaction)
+
+
+def features_of_select(query: m.SelectQuery) -> list[str]:
+    """What a select requires, in the order it is written."""
+    grouped = ["groupBy"] if query.grouping else []
+    shared = ["sharedNodes"] if any(shared_in((*(query.fields or ()), *query.preloads))) else []
+    core = (*shared, *grouped, *extremes(query)) if grouped else (*extremes(query), *shared)
+    return [*core, *extensions_in(query)]
+
+
+def shared_in(fields: Iterable[m.Field]) -> Iterator[str]:
+    """The names that paths of these fields share their end with."""
+    for field in fields:
+        if isinstance(field, m.PathField):
+            if field.shared is not None:
+                yield field.shared
+            yield from shared_in(field.select.fields if field.select else ())
+
+
+def extensions_in(*parts: Any) -> list[str]:
+    """The query extensions whose functions are called."""
+    return sorted({name for call in m.calls_in(*parts) if (name := extension_of(call.name))})
+
+
+def extensions_of_tally(query: m.TallyQuery) -> list[str]:
+    """What a count requires: it leaves the fields out."""
+    return extensions_in(query.select.where, query.select.exclusions)
+
+
+def _requires(extensions: list[str]) -> _Object:
+    return {"requires": extensions} if extensions else {}
 
 
 def extremes(query: m.SelectQuery) -> list[Literal["min", "max"]]:
@@ -349,6 +389,7 @@ def _tally(query: m.TallyQuery) -> _Object:
     """Section 12."""
     select = query.select
     result: _Object = {"v": VERSION, "op": query.operation}
+    result |= _requires(extensions_of_tally(query))
     if select.shape is not None:
         result["shape"] = select.shape
     result |= _target(select, one=False)
@@ -387,6 +428,8 @@ def _data(value: m.Value, at: At) -> Json:
 
 
 def _create(query: m.CreateQuery) -> _Object:
+    if extensions_in(query):
+        raise QueryError("a create has no node to compute from; give the value itself")
     return {
         "v": VERSION,
         "op": "create",
@@ -412,6 +455,7 @@ def _update(query: m.UpdateQuery) -> _Object:
     return {
         "v": VERSION,
         "op": "upsert" if query.upsert else "update",
+        **_requires(extensions_in(query)),
         "shape": query.shape,
         "mode": mode,
         "data": _data(query.data, At(query.shape)),
@@ -421,7 +465,7 @@ def _update(query: m.UpdateQuery) -> _Object:
 
 
 def _delete(query: m.DeleteQuery) -> _Object:
-    result: _Object = {"v": VERSION, "op": "delete"}
+    result: _Object = {"v": VERSION, "op": "delete"} | _requires(extensions_in(query))
     if query.shape is not None:
         result["shape"] = query.shape
     target = query.target
