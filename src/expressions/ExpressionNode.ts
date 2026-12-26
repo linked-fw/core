@@ -4,7 +4,7 @@ import type {
 } from '../queries/IntermediateRepresentation.js';
 import {PendingQueryContext} from '../queries/QueryContext.js';
 import {assertCondition} from './assertCondition.js';
-import type {BooleanExpressionMethods} from './ExpressionMethods.js';
+import type {BaseExpressionMethods} from './ExpressionMethods.js';
 import {TO_EXPRESSION} from './toExpression.js';
 import {isTypedLiteral, type TypedLiteral} from '../extensions/TypedLiteral.js';
 import {assertExtensionCall, extensionAggregate} from '../extensions/queryExtensions.js';
@@ -28,12 +28,12 @@ function isTracedPath(input: unknown): input is TracedPath {
   return !!input && typeof input === 'object' && typeof (input as Partial<TracedPath>)[TO_EXPRESSION] === 'function';
 }
 
-/** What a part of `and` and `or` may be: of the paths, those of a boolean property. */
+/** What a part of `and` and `or` may be: of the paths, those of a literal property, not a relation. */
 export type ConditionInput =
   | ExpressionNode
   | boolean
   | PendingQueryContext
-  | (TracedPath & Pick<BooleanExpressionMethods, 'and' | 'or'>);
+  | (TracedPath & Pick<BaseExpressionMethods, 'defaultTo'>);
 
 /** The expression of an argument that is one (an expression, or a path of the query), or undefined. */
 function expressionOf(input: unknown): ExpressionNode | undefined {
