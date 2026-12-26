@@ -12,6 +12,8 @@ import {setShapeGraphs} from '../utils/graphRouting';
 import {OxigraphStore} from '../test-helpers/OxigraphStore';
 import {FusekiStore} from '../test-helpers/FusekiStore';
 import {DATASET_NAME, FUSEKI_BASE_URL, clearAllData, createTestDataset, executeSparqlQuery, executeSparqlUpdate} from '../test-helpers/fuseki-test-store';
+import {lower} from '../queries/lower';
+import {updateToSparql} from '../sparql/irToAlgebra';
 import {describeFuseki} from '../test-helpers/fuseki-live';
 
 /**
@@ -118,6 +120,12 @@ function suite(engine: () => Engine) {
       expect((await valuesOf('a')).tag).toBe('seven,x');
     });
 
+    test('several values computed from themselves, beside a field with one that owns something', async () => {
+      await update((p) => ({tag: Expr.concat(p.tag, '!'), hobby: 'new', home: null})).for(at('a')).exec(engine().store);
+      expect(await valuesOf('a')).toEqual({...BEFORE, tag: '7!,x!', hobby: 'new'});
+      expect(await owned()).toEqual(OWNED.filter((row) => row.startsWith('blank')));
+    });
+
     test('an owned value and a blank value stay with all they hold, and go when there is a result', async () => {
       const compute = (value: (p: any, field: string) => unknown) => update((p) => Object.fromEntries(['home', 'blank'].map((field) =>
         [field, Expr.ifThen(p.name.equals('A'), value(p, field) as any, value(p, field) as any)]))).for(at('a')).exec(engine().store);
@@ -163,6 +171,15 @@ describeFuseki('a computed update without a result keeps the old value', () => {
     },
     rows: async () => (await executeSparqlQuery(READ)).results.bindings.map((row: any) => rowOf([row.s, row.p, row.o])),
   }));
+});
+
+test('a property computed from itself is matched once: a second match costs the square of its values', () => {
+  const sparql = (query: any) => updateToSparql(lower(query) as any);
+  const matches = (text: string, path: string) => text.split('WHERE')[1].split(`<${X}${path}>`).length - 1;
+  const own = sparql(update((p) => ({tag: Expr.concat(p.tag, '!')})).for(at('a')));
+  expect(matches(own, 'tag')).toBe(1);
+  expect(own).toContain('BIND(IF(BOUND(?computed_tag), ?old_tag, ?computed_tag) AS ?drop_tag)');
+  expect(matches(sparql(update((p) => ({name: Expr.concat(p.tag, '!')})).for(at('a'))), 'name')).toBe(1);
 });
 
 test('InMemoryDataset refuses a computed value before it writes the other fields', async () => {
