@@ -331,6 +331,25 @@ var none = Person.Select().Where(p => !p.Knows.Any(f => f.Name == "Moa"));
 var narrowed = Person.Select().Where(p => p.Knows.Where(f => f.Email != null).All(f => f.Name == "Moa"));
 ```
 
+A `Where` can also stand further back: the friends with an address whose own friends include Moa. `Any()` without a condition asks whether there is a member at all.
+
+```csharp
+var further = Person.Select().Where(p => p.Knows.Where(f => f.Email != null).Each().Knows.Any(g => g.Name == "Moa"));
+var alone = Person.Select().Where(p => !p.Knows.Any());
+```
+
+#### The nodes around
+
+A lambda inside another one can use the parameters of both, at any depth: in `Any`, `All`, `Where` and `Select` of a relation.
+
+```csharp
+var namesakes = Person.Select().Where(p => p.Knows.Any(f => f.Name == p.Name));
+var mutual = Person.Select().Where(p => p.Knows.All(f => f.Knows.Contains(p)));
+var younger = Person.Select(p => p.Knows.Where(f => f.BirthDate > p.BirthDate).Select(f => new { f.Name, Of = p.Name }));
+```
+
+As a field of a sub-select, a node around gives single values and what is computed from them; its relations and sets are selected next to the sub-select.
+
 #### Outer where chaining
 
 A second `Where` adds a condition.
@@ -750,13 +769,6 @@ Print the steps (`write https://…`, `remove https://…`) to see what a sync w
 Two shapes with the same IRI are refused, when they are registered.
 
 ## Common mistakes
-
-**The node outside a condition on members.** Within `Any`, `All`, `Where` and `Select` of a relation, the JSON has only paths of the member, so the outer node cannot be named there: `p.Knows.Any(f => f.Name == p.Name)` is refused. Use a value of the program, and select `p.Name` beside a sub-select:
-
-```csharp
-var myName = "Moa";
-var right = Person.Select().Where(p => p.Knows.Any(f => f.Name == myName));
-```
 
 **An empty list of ids.** `ForAll(ids)` with no ids is nobody: the answer is an empty list, and nothing is sent. `ForAll()`, without a list, reads every node. (Up to version 1.10 of the JSON an empty list read every node too.)
 

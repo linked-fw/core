@@ -140,7 +140,7 @@ internal sealed partial class Translator
             case nameof(Expr.Now):
                 return new CallTerm("NOW");
             case nameof(Expr.Count):
-                return new CallTerm("count", new PathTerm(Shapes.Root));
+                return new CallTerm("count", new PathTerm(Shapes.Root) { Scope = _here });
             case nameof(Expr.CountDistinct):
                 return Aggregate("count", arguments[0], call);
             case nameof(Expr.Min):
@@ -231,7 +231,7 @@ internal sealed partial class Translator
             case nameof(NodeExtensions.Get) or nameof(NodeExtensions.GetAll):
                 return ReadProperty(receiver, (string)Local.Evaluate(call.Arguments[1])!, call);
             case nameof(NodeExtensions.Select):
-                return SubSelect(receiver, call, relation => Fields(Lambda(call.Arguments[1]), relation.Shape));
+                return SubSelect(receiver, call, Lambda(call.Arguments[1]));
             case nameof(NodeExtensions.SelectAll):
                 return SubSelect(receiver, call, relation => Selections.All(relation.Shape));
             case nameof(NodeExtensions.PreloadFor):
@@ -244,8 +244,6 @@ internal sealed partial class Translator
             default:
                 throw Unsupported(call, "it is unknown.");
         }
-
-        Selection Fields(LambdaExpression lambda, ShapeMetadata shape) => AtMember(lambda, new PathTerm(shape)).ReadFields(lambda.Body);
 
         static ImmutableArray<Term> Combined(ImmutableArray<Term>? before, ImmutableArray<Term> more) => (before ?? []).AddRange(more);
     }
@@ -286,7 +284,7 @@ internal sealed partial class Translator
             case nameof(Enumerable.Where) when lambda is not null:
                 return Filter(receiver, lambda, call);
             case nameof(Enumerable.Any) when lambda is null && receiver is PathTerm { Shape: not null, Segments.Length: > 0 } relation:
-                return OfMembers(relation, new CallTerm("BOUND", new PathTerm(relation.Shape!)), negated: false, call) with { IsBare = relation.Filter is null };
+                return OfMembers(relation, scope => new CallTerm("BOUND", new PathTerm(relation.Shape!) { Scope = scope }), negated: false) with { IsBare = relation.Filter is null };
             case nameof(Enumerable.Any) when lambda is null:
                 return new CallTerm(">", Size(receiver, call), new LiteralTerm(0d));
             case nameof(Enumerable.Any):
@@ -311,7 +309,7 @@ internal sealed partial class Translator
                     ? Inner(lambda, receiver).Translate(lambda.Body)
                     : throw Unsupported(call, "it goes on from a relation. Put sorting and paging after it.");
             case nameof(Enumerable.Select) when lambda is { Parameters.Count: 1 }:
-                return SubSelect(receiver, call, relation => AtMember(lambda, new PathTerm(relation.Shape)).ReadFields(lambda.Body));
+                return SubSelect(receiver, call, lambda);
             case nameof(Enumerable.OrderBy) or nameof(Enumerable.OrderByDescending) or nameof(Enumerable.ThenBy) or nameof(Enumerable.ThenByDescending)
                 when lambda is not null && call.Arguments.Count == 2:
                 return Sort(receiver, lambda, call);
@@ -330,9 +328,14 @@ internal sealed partial class Translator
         switch (receiver)
         {
             case PathTerm { Shape: { } shape } relation:
-                var predicate = AtMember(lambda, new PathTerm(shape)).ReadCondition(lambda)
-                    ?? throw Unsupported(call, "the condition is always true.");
-                return OfMembers(relation, every ? Terms.Not(predicate) : predicate, negated: every, call);
+                return OfMembers(relation, Predicate, negated: every);
+
+                Term Predicate(Scope scope)
+                {
+                    var predicate = AtMember(lambda, shape, scope).ReadCondition(lambda) ?? throw Unsupported(call, "the condition is always true.");
+                    return every ? Terms.Not(predicate) : predicate;
+                }
+
             case ContextPathTerm:
                 throw Unsupported(call, "of a context, a query reads values and no conditions. Ask in a query of its own: Person.Select().For(QueryContext.Get(\"user\")).");
             case PathTerm literals when !every
@@ -345,13 +348,28 @@ internal sealed partial class Translator
 
     /// <summary>
     /// A condition on the members. A filter of the relation is a part of it: "every filtered one is" is "none passes the filter and is not".
+    /// Behind a filter on an earlier relation it is a quantifier on that one, about the members that pass and have some fitting member
+    /// further on (SPEC section 6).
     /// </summary>
-    private static QuantifierTerm OfMembers(PathTerm relation, Term predicate, bool negated, Expression call) => relation.Filter switch
+    private static QuantifierTerm OfMembers(PathTerm relation, Func<Scope, Term> predicate, bool negated)
     {
-        null => new(relation, predicate, negated),
-        { } filter when filter.Segment == relation.Segments.Length - 1 => new(relation with { Filter = null }, Terms.And(filter.Condition, predicate), negated),
-        _ => throw Unsupported(call, "the filter is on an earlier relation. Ask about that one first: p.Friends.Any(f => a && f.Friends.Any(g => b))."),
-    };
+        var last = relation.Segments.Length - 1;
+        if (relation.Filter is not { } filter)
+        {
+            var scope = new Scope();
+            return new(relation, scope, predicate(scope), negated);
+        }
+
+        relation = relation with { Filter = null };
+        if (filter.Segment == last)
+        {
+            return new(relation, filter.Scope, Terms.And(filter.Condition, predicate(filter.Scope)), negated);
+        }
+
+        var filtered = relation with { Segments = relation.Segments[..(filter.Segment + 1)], Shape = filter.Shape };
+        var further = relation with { Segments = relation.Segments[(filter.Segment + 1)..], Scope = filter.Scope };
+        return new(filtered, filter.Scope, Terms.And(filter.Condition, OfMembers(further, predicate, negated: false)), negated);
+    }
 
     private Term Filter(Term receiver, LambdaExpression lambda, Expression call)
     {
@@ -360,16 +378,18 @@ internal sealed partial class Translator
             throw Unsupported(call, "filter a set before sorting, paging or selecting from it.");
         }
 
-        var condition = AtMember(lambda, path.Shape is { } shape ? new PathTerm(shape) : new PathTerm([], null)).ReadCondition(lambda);
+        // A second filter on the same members is a part of the first.
+        var segment = path.Segments.Length - 1;
+        var scope = path.Filter is { } before && before.Segment == segment ? before.Scope : new Scope();
+        var condition = AtMember(lambda, path.Shape, scope).ReadCondition(lambda);
         if (condition is null)
         {
             return path;
         }
 
-        var segment = path.Segments.Length - 1;
         return path.Filter switch
         {
-            null => path with { Filter = new PathFilter(segment, condition) },
+            null => path with { Filter = new PathFilter(segment, condition, scope, path.Shape) },
             { } first when first.Segment == segment => path with { Filter = first with { Condition = Terms.And(first.Condition, condition) } },
             _ => throw Unsupported(call, "a path takes one filter. Filter the inner set in a sub-select: p.Friends.Select(f => f.Friends.Where(…))."),
         };
@@ -395,6 +415,12 @@ internal sealed partial class Translator
         _ => throw Unsupported(call, "it needs a relation: a property that holds nodes."),
     };
 
+    private SubSelectTerm SubSelect(Term receiver, Expression call, LambdaExpression lambda)
+    {
+        var scope = new Scope();
+        return SubSelect(receiver, call, relation => AtMember(lambda, relation.Shape, scope).ReadFields(lambda.Body)) with { Scopes = [scope] };
+    }
+
     private static SubSelectTerm SubSelect(Term receiver, Expression call, Func<SubSelectTerm, Selection> select)
     {
         var relation = Relation(receiver, call);
@@ -416,8 +442,9 @@ internal sealed partial class Translator
         }
 
         RejectEnums(lambda.Body, call);
-        var key = AtMember(lambda, new PathTerm(relation.Shape)).Translate(lambda.Body);
-        if (key is not PathTerm { Segments.Length: 1, Filter: null, Last.List: false })
+        var members = new Scope();
+        var key = AtMember(lambda, relation.Shape, members).Translate(lambda.Body);
+        if (key is not PathTerm { Segments.Length: 1, Filter: null, Last.List: false } path || path.Scope != members)
         {
             // The wire keeps only the last label of a nested sort key (SPEC section 8), so a longer path would sort by
             // something else than what is written here.
@@ -447,7 +474,7 @@ internal sealed partial class Translator
         switch (receiver, call.Method.Name)
         {
             case (GroupTerm, nameof(Enumerable.Count) or nameof(Enumerable.LongCount)) when lambda is null:
-                return new CallTerm("count", new PathTerm(Shapes.Root));
+                return new CallTerm("count", new PathTerm(Shapes.Root) { Scope = _here });
             case (GroupTerm group, nameof(Enumerable.Min) or nameof(Enumerable.Max)) when lambda is not null:
                 return Extreme(Inner(lambda, new PathTerm(group.Shape)).Translate(lambda.Body));
             case (GroupTerm group, nameof(Enumerable.Select)) when lambda is { Parameters.Count: 1 }:

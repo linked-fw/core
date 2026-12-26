@@ -13,7 +13,14 @@ internal sealed partial class Translator
 {
     private readonly ImmutableDictionary<ParameterExpression, Term> _scope;
 
-    private Translator(ImmutableDictionary<ParameterExpression, Term> scope) => _scope = scope;
+    /// <summary>The scope of the lambda that is read; null for that of the query itself.</summary>
+    private readonly Scope? _here;
+
+    private Translator(ImmutableDictionary<ParameterExpression, Term> scope, Scope? here = null)
+    {
+        _scope = scope;
+        _here = here;
+    }
 
     /// <summary>Translates a condition. Null when it holds for every node, whatever its values.</summary>
     public static Term? Condition(LambdaExpression lambda, ShapeMetadata shape)
@@ -22,7 +29,7 @@ internal sealed partial class Translator
         if (condition is not null)
         {
             // Writing it once shows now what cannot be written, and not when the query is sent.
-            TermEncoder.Condition(new JsonWriter(), condition, shape);
+            TermEncoder.Condition(new JsonWriter(), condition, new Frame(shape));
         }
 
         return condition;
@@ -37,7 +44,7 @@ internal sealed partial class Translator
     public static Selection Fields(LambdaExpression lambda, ShapeMetadata shape)
     {
         var selection = Fields(lambda, new PathTerm(shape));
-        QueryEncoder.FieldSet(shape, selection.Fields);
+        QueryEncoder.FieldSet(new Frame(shape), selection.Fields);
         return selection;
     }
 
@@ -97,12 +104,11 @@ internal sealed partial class Translator
     private static Translator Within(LambdaExpression lambda, Term argument) =>
         new(ImmutableDictionary<ParameterExpression, Term>.Empty.Add(lambda.Parameters[0], argument));
 
-    private Translator Inner(LambdaExpression lambda, Term argument) => new(_scope.SetItem(lambda.Parameters[0], argument));
+    private Translator Inner(LambdaExpression lambda, Term argument) => new(_scope.SetItem(lambda.Parameters[0], argument), _here);
 
-    /// <summary>For a lambda whose paths start at a member: the nodes around it are outside now.</summary>
-    private Translator AtMember(LambdaExpression lambda, Term member) => new(_scope
-        .ToImmutableDictionary(known => known.Key, known => known.Value is PathTerm ? new OuterTerm() : known.Value)
-        .SetItem(lambda.Parameters[0], member));
+    /// <summary>For a lambda whose paths start at a member. Those of the nodes around it keep the scope they have.</summary>
+    private Translator AtMember(LambdaExpression lambda, ShapeMetadata? shape, Scope scope) =>
+        new(_scope.SetItem(lambda.Parameters[0], new PathTerm([], shape) { Scope = scope }), scope);
 
     private Term? ReadCondition(LambdaExpression lambda)
     {
@@ -209,6 +215,9 @@ internal sealed partial class Translator
         {
             case NothingTerm:
                 return (null, new NullPlan());
+            case var _ when IsOuterField(term):
+                RejectFilters(term, expression);
+                return Read(new Field(term, name) { IsOuter = true });
             case PathTerm { Segments.IsEmpty: true, IsKey: false } when value is MemberExpression { Member.Name: nameof(Shape.Id) }:
                 return (null, new IdPlan());
             case SubSelectTerm { Fields: null }:
@@ -228,8 +237,21 @@ internal sealed partial class Translator
                 throw Unsupported(expression, "a field must read the node.");
         }
 
-        var field = new Field(term, name);
-        return (field, new FieldPlan(field, expression.Type == typeof(object) ? value.Type : expression.Type, Local.Show(expression), isGrouped));
+        return Read(new Field(term, name));
+
+        (Field Field, RowPlan Plan) Read(Field field) =>
+            (field, new FieldPlan(field, expression.Type == typeof(object) ? value.Type : expression.Type, Local.Show(expression), isGrouped));
+
+        bool IsOuterField(Term term) => term switch
+        {
+            PathTerm path when path.Scope == _here => false,
+            PathTerm { IsNode: false, IsMany: false, Last.List: false } => true,
+            CallTerm { IsSize: true, Arguments: [PathTerm counted] } when counted.Scope == _here => false,
+            SubSelectTerm relation when relation.Path.Scope == _here => false,
+            PathTerm or SubSelectTerm or CallTerm { IsSize: true } =>
+                throw Unsupported(expression, "a sub-select can have single values of the nodes around it, and what is computed from them, but not a node, a set or its size. Select it next to the sub-select."),
+            _ => false,
+        };
     }
 
     /// <summary>A filter inside a path belongs to a selection or a sort key; a condition would lose it.</summary>
@@ -262,11 +284,6 @@ internal sealed partial class Translator
 
     private Term Read(Expression expression)
     {
-        if (Start(expression) is { } start && _scope.GetValueOrDefault(start) is OuterTerm)
-        {
-            throw Unsupported(expression, Terms.OuterNode);
-        }
-
         if (expression is ParameterExpression parameter && _scope.TryGetValue(parameter, out var argument))
         {
             return argument;
@@ -294,22 +311,6 @@ internal sealed partial class Translator
                 new ListTerm([.. list.Initializers.Select(i => Translate(i.Arguments[0]))]),
             _ => throw Unsupported(expression, "it has no counterpart in a query."),
         };
-    }
-
-    /// <summary>What a chain of properties starts at, when that is the parameter of a lambda.</summary>
-    private static ParameterExpression? Start(Expression expression)
-    {
-        while (expression is MemberExpression or UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.TypeAs })
-        {
-            if ((expression is MemberExpression member ? member.Expression : ((UnaryExpression)expression).Operand) is not { } inner)
-            {
-                return null;
-            }
-
-            expression = inner;
-        }
-
-        return expression as ParameterExpression;
     }
 
     private Term Member(MemberExpression member)

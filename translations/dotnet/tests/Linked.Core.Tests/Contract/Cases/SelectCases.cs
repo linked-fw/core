@@ -51,6 +51,13 @@ internal static class SelectCases
 
     public static readonly Feature SelectSubselectCases = new("select.subselect")
     {
+        ["outer-named"] = () => Person.Select(p => p.Friends.Select(f => new { f.Name, Of = p.Name })),
+        ["outer-through"] = () => Person.Select(p => p.Friends.Select(_ => new { Mate = p.BestFriend!.Name })),
+        ["outer-two"] = () => Person.Select(p => p.Friends.Select(f => f.Friends.Select(g => new { A = p.Name, B = f.Name, C = g.Name }))),
+        ["outer-relation"] = () => Person.Select(p => p.Friends.Select(f => new object?[] { f.Name, p.BestFriend })),
+        ["outer-set"] = () => Person.Select(p => p.Friends.Select(f => new object?[] { f.Name, p.NickNames })),
+        ["outer-node"] = () => Person.Select(p => p.Friends.Select(f => new { f.Name, Of = p })),
+        ["outer-size"] = () => Person.Select(p => p.Friends.Select(f => new { f.Name, N = p.Friends.Count })),
         ["twice"] = () => Person.Select(p => new { Names = p.Friends.Select(f => new[] { f.Name }), Hobbies = p.Friends.Select(f => new[] { f.Hobby }) }),
         ["twice-filtered"] = () => Person.Select(p => new
         {
@@ -107,6 +114,9 @@ internal static class SelectCases
 
     public static readonly Feature SelectInlineFilterCases = new("select.inline-filter")
     {
+        ["outer-subselect"] = () => Person.Select(p => p.Friends.Where(f => f.Hobby == p.Hobby).Select(f => new[] { f.Name })),
+        ["outer-nested"] = () => Person.Select(p => p.Friends.Select(f => new[] { f.Friends.Where(g => g.Name == p.Name || g.Name == f.Name).Each().Name })),
+        ["outer-count"] = () => Person.Select(p => new { N = p.Friends.Where(f => f.Hobby == p.Hobby).Count() }),
         ["relation"] = () => Person.Select(p => p.Friends.Where(f => f.Name == "Moa")),
         ["then-path"] = () => Person.Select(p => p.Friends.Where(f => f.Name == "Moa").Each().Name),
         ["second-segment"] = () => Person.Select(p => p.BestFriend!.Friends.Where(f => f.Name == "Moa").Each().Hobby),

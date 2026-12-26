@@ -4,6 +4,18 @@ using Linked.Ontologies;
 
 namespace Linked;
 
+/// <summary>Where a path is written: the shape and the scope of the node it is about, and what lies around it.</summary>
+internal sealed record Frame(ShapeMetadata Shape, ImmutableArray<Scope?> Scopes, Frame? Outer)
+{
+    /// <summary>The node of the query itself.</summary>
+    public Frame(ShapeMetadata shape)
+        : this(shape, [null], null)
+    {
+    }
+
+    public Frame Enter(ShapeMetadata shape, params ImmutableArray<Scope?> scopes) => new(shape, scopes, this);
+}
+
 /// <summary>Writes terms: paths, values and conditions (SPEC sections 3 to 6).</summary>
 internal static class TermEncoder
 {
@@ -35,8 +47,26 @@ internal static class TermEncoder
         return text.ToString();
     }
 
+    /// <summary>A path as it is written in a frame: with one <c>^</c> for each scope between it and the one it starts in (SPEC section 3).</summary>
+    public static string Path(PathTerm path, Frame frame)
+    {
+        var up = new StringBuilder();
+        for (var around = frame; around is not null; around = around.Outer)
+        {
+            if (around.Scopes.Contains(path.Scope))
+            {
+                var labels = Path(path.Segments, around.Shape);
+                return labels.Length == 0 && up.Length > 0 ? up.ToString(0, up.Length - 1) : up + labels;
+            }
+
+            up.Append("^.");
+        }
+
+        throw new QueryException($"'{path.Labels}' is a path of another query, or of a lambda that is not around this one.");
+    }
+
     /// <summary>Writes a value. Its paths start at <paramref name="start"/>, and so does a property of a context (SPEC section 15).</summary>
-    public static void Value(JsonWriter json, Term term, ShapeMetadata start)
+    public static void Value(JsonWriter json, Term term, Frame start)
     {
         Depth.Check();
         switch (term)
@@ -60,10 +90,10 @@ internal static class TermEncoder
                 json.Object(w => w.Key("@ctx").String(context.Name));
                 break;
             case ContextPathTerm path:
-                json.Object(w => w.Key("@ctx").String(path.Name).Key("@path").String(Path([path.Property], start)));
+                json.Object(w => w.Key("@ctx").String(path.Name).Key("@path").String(Path([path.Property], start.Shape)));
                 break;
             case PathTerm path:
-                json.Object(w => w.Key("@path").String(Path(path.Segments, start)));
+                json.Object(w => w.Key("@path").String(Path(path, start)));
                 break;
             case ComputedPathTerm computed:
                 Value(json, computed.Path, start);
@@ -92,44 +122,44 @@ internal static class TermEncoder
     }
 
     /// <summary>Writes a condition: as an object where the wire has one for it, else as a value.</summary>
-    public static void Condition(JsonWriter json, Term condition, ShapeMetadata shape) =>
-        Part(json, Terms.Alone(condition), shape);
+    public static void Condition(JsonWriter json, Term condition, Frame frame) =>
+        Part(json, Terms.Alone(condition), frame);
 
-    private static void Part(JsonWriter json, Term term, ShapeMetadata shape)
+    private static void Part(JsonWriter json, Term term, Frame frame)
     {
         Depth.Check();
         switch (term)
         {
             case QuantifierTerm quantifier:
-                Quantifier(json, quantifier, shape);
+                Quantifier(json, quantifier, frame);
                 break;
             case CallTerm { Name: "and" or "or" or "not", Arguments: var parts } when parts.Any(p => p is PathTerm):
                 // A boolean property has no object form, so what holds it takes the form of a value (SPEC section 6).
-                Value(json, term, shape);
+                Value(json, term, frame);
                 break;
             case CallTerm { Name: "and" } and:
-                And(json, and, shape);
+                And(json, and, frame);
                 break;
             case CallTerm { Name: "or" } or:
-                json.Object(w => w.Key("or").Array(or.Arguments, (x, part) => Part(x, part, shape)));
+                json.Object(w => w.Key("or").Array(or.Arguments, (x, part) => Part(x, part, frame)));
                 break;
             case CallTerm { Name: "not" } not:
                 json.Object(w =>
                 {
                     w.Key("not");
-                    Part(w, not.Arguments[0], shape);
+                    Part(w, not.Arguments[0], frame);
                 });
                 break;
             case CallTerm { Arguments: [PathTerm path, ..] } comparison when IsComparison(comparison.Name):
                 comparison = Days(comparison);
                 json.Object(w =>
                 {
-                    w.Key(Path(path.Segments, shape));
-                    Comparison(w, comparison, shape);
+                    w.Key(Path(path, frame));
+                    Comparison(w, comparison, frame);
                 });
                 break;
             default:
-                Value(json, term, shape);
+                Value(json, term, frame);
                 break;
         }
     }
@@ -141,11 +171,11 @@ internal static class TermEncoder
 
     private static bool IsComparison(string name) => name is "=" or "!=" or ">" or ">=" or "<" or "<=" or "in" or "not-in";
 
-    private static void Comparison(JsonWriter json, CallTerm comparison, ShapeMetadata shape)
+    private static void Comparison(JsonWriter json, CallTerm comparison, Frame frame)
     {
         if (comparison.Name == "=")
         {
-            Value(json, comparison.Arguments[1], shape);
+            Value(json, comparison.Arguments[1], frame);
             return;
         }
 
@@ -154,42 +184,42 @@ internal static class TermEncoder
             if (comparison.Name is "in" or "not-in")
             {
                 w.Key(comparison.Name == "in" ? "oneOf" : "notOneOf")
-                    .Array(comparison.Arguments.Skip(1), (x, member) => Value(x, member, shape));
+                    .Array(comparison.Arguments.Skip(1), (x, member) => Value(x, member, frame));
             }
             else
             {
                 w.Key(comparison.Name);
-                Value(w, comparison.Arguments[1], shape);
+                Value(w, comparison.Arguments[1], frame);
             }
         });
     }
 
     /// <summary>Two conditions with one key each become one object; anything else is a list.</summary>
-    private static void And(JsonWriter json, CallTerm and, ShapeMetadata shape)
+    private static void And(JsonWriter json, CallTerm and, Frame frame)
     {
-        if (SingleKey(and.Arguments[0], shape) is { } left && SingleKey(and.Arguments[1], shape) is { } right && left != right)
+        if (SingleKey(and.Arguments[0], frame) is { } left && SingleKey(and.Arguments[1], frame) is { } right && left != right)
         {
             json.Object(w =>
             {
-                foreach (var part in JavaScriptKeys.InOrder(and.Arguments, part => SingleKey(part, shape)!))
+                foreach (var part in JavaScriptKeys.InOrder(and.Arguments, part => SingleKey(part, frame)!))
                 {
-                    w.Key(SingleKey(part, shape)!);
-                    Comparison(w, Days((CallTerm)part), shape);
+                    w.Key(SingleKey(part, frame)!);
+                    Comparison(w, Days((CallTerm)part), frame);
                 }
             });
             return;
         }
 
-        json.Object(w => w.Key("and").Array(and.Arguments, (x, part) => Part(x, part, shape)));
+        json.Object(w => w.Key("and").Array(and.Arguments, (x, part) => Part(x, part, frame)));
     }
 
-    private static string? SingleKey(Term condition, ShapeMetadata shape) => condition switch
+    private static string? SingleKey(Term condition, Frame frame) => condition switch
     {
-        CallTerm { Arguments: [PathTerm path, ..] } comparison when IsComparison(comparison.Name) => Path(path.Segments, shape),
+        CallTerm { Arguments: [PathTerm path, ..] } comparison when IsComparison(comparison.Name) => Path(path, frame),
         _ => null,
     };
 
-    private static void Quantifier(JsonWriter json, QuantifierTerm quantifier, ShapeMetadata shape)
+    private static void Quantifier(JsonWriter json, QuantifierTerm quantifier, Frame frame)
     {
         Depth.Check();
         if (!quantifier.Chain.IsEmpty)
@@ -198,15 +228,15 @@ internal static class TermEncoder
             var before = quantifier with { Chain = quantifier.Chain.RemoveAt(quantifier.Chain.Length - 1) };
             json.Object(w => w.Key(link.IsAnd ? "and" : "or").Array(x =>
             {
-                Quantifier(x, before, shape);
-                Part(x, Terms.Alone(link.Condition), shape);
+                Quantifier(x, before, frame);
+                Part(x, Terms.Alone(link.Condition), frame);
             }));
             return;
         }
 
         var members = quantifier.Path.Shape!;
-        var key = Path(quantifier.Path.Segments, shape);
-        if (members.Id != (quantifier.Path.Last is { } last ? Relations.ShapeOnTheWire(last) : shape)?.Id)
+        var key = Path(quantifier.Path, frame);
+        if (members.Id != (quantifier.Path.Last is { } last ? Relations.ShapeOnTheWire(last) : frame.Shape)?.Id)
         {
             key += $".as({members.Name})";
         }
@@ -217,7 +247,7 @@ internal static class TermEncoder
         json.Object(w =>
         {
             w.Key(key + (every ? ".every" : quantifier.Negated ? ".none" : ".some"));
-            Part(w, Terms.Alone(predicate), members);
+            Part(w, Terms.Alone(predicate), frame.Enter(members, quantifier.Scope));
         });
     }
 

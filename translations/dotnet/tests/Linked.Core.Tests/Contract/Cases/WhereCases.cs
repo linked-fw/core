@@ -6,6 +6,32 @@ namespace Linked.Tests.Contract.Cases;
 [Corpus]
 internal static class WhereCases
 {
+    public static readonly Feature WhereOuterCases = new("where.outer")
+    {
+        ["node"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.BestFriend == p)),
+        ["node-is-member"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f == p)),
+        ["node-on-the-left"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => p == f)),
+        ["left"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => p.Name == f.Name)),
+        ["one-of"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => new[] { p, p.BestFriend }.Contains(f))),
+        ["not-equals"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name != p.Name)),
+        ["operators"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.BirthDate < p.BirthDate && f.Name != p.Name)),
+        ["quantifier"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => p.Friends.Any(g => g.Name == f.Hobby))),
+        ["two-out"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Friends.Any(g => g.Name == p.Name && g.Hobby == f.Hobby))),
+        ["size"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Friends.Count > p.Friends.Count)),
+        ["size-left"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(_ => p.Friends.Count > 1)),
+        ["computed"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name!.Length > p.Name!.Length)),
+        ["cast"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name!.Length > p.Pets.OfType<Dog>().Each().GuardDogLevel)),
+        ["boolean"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => p.IsRealPerson!.Value && f.Name == "Moa")),
+        ["every"] = () => Person.Select(p => p.Name).Where(p => p.Friends.All(f => f.Hobby == p.Hobby)),
+        ["filtered"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == p.Hobby).Any(f => f.Name != p.Name)),
+        ["implicit-some"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Contains(p.BestFriend!)),
+        ["minus"] = () => Person.Select(p => p.Name).Minus(p => p.Friends.Any(f => f.Name == p.Name)),
+        ["sort-filter"] = () => Person.Select(p => p.Name).OrderBy(p => p.Friends.Where(f => f.Hobby == p.Hobby).Each().Name),
+        ["count"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any(f => f.Name == p.Name)).Count(),
+        ["update"] = () => Person.Update(p => new Person { Hobby = "Go" }).Where(p => p.Friends.Any(f => f.Name == p.Name)),
+        ["delete"] = () => Person.DeleteWhere(p => p.Friends.Any(f => f.Name == p.Name)),
+    };
+
     public static readonly Feature WhereNodePathCases = new("where.node-path")
     {
         ["path"] = () => Person.Select(p => p.Name).Where(p => (Shape?)p.BestFriend == p.FirstPet),
@@ -221,6 +247,14 @@ internal static class WhereCases
 
     public static readonly Feature WhereQuantifierBareCases = new("where.quantifier-bare")
     {
+        ["earlier-none"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Where(f => f.Hobby == "Chess").Each().Friends.Any(f => f.Name == "Moa")),
+        ["earlier-every"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Each().Friends.All(f => f.Name == "Moa")),
+        ["earlier-equals"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Each().Friends.Contains(Entity<Person>("p2"))),
+        ["earlier-far"] = () => Person.Select(p => p.Name)
+            .Where(p => p.Friends.Where(f => f.Hobby == "Chess").Each().BestFriend!.Friends.Any(f => f.Name == "Moa")),
+        ["earlier-outer"] = () => Person.Select(p => p.Name)
+            .Where(p => p.Friends.Where(f => f.Hobby != p.Hobby).Each().Friends.Any(g => g.Name != p.Name)),
+        ["earlier-size"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Each().Friends.Count > 1),
         ["some"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Any()),
         ["none"] = () => Person.Select(p => p.Name).Where(p => !p.Friends.Any()),
         ["filtered-some"] = () => Person.Select(p => p.Name).Where(p => p.Friends.Where(f => f.Hobby == "Chess").Any()),

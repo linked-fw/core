@@ -53,7 +53,7 @@ internal static class MutationEncoder
         if (condition is not null)
         {
             json.Key("where");
-            TermEncoder.Condition(json, condition, shape!);
+            TermEncoder.Condition(json, condition, new Frame(shape!));
         }
     }
 
@@ -127,7 +127,7 @@ internal static class MutationEncoder
             case var _ when Terms.Contains(value, t => t is PathTerm { Filter: not null }):
                 throw new QueryException($"The value of '{property.Label}' cannot read a filtered set.");
             default:
-                TermEncoder.Value(json, DateTerm.Of(value, property), root);
+                TermEncoder.Value(json, DateTerm.Of(value, property), new Frame(root));
                 break;
         }
     }

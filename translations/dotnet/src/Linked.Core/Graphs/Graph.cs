@@ -277,7 +277,7 @@ internal static class GraphEncoder
                 json.Null();
                 break;
             case LiteralTerm:
-                TermEncoder.Value(json, value, Shapes.Root);
+                TermEncoder.Value(json, value, new Frame(Shapes.Root));
                 break;
             case DateTerm date:
                 json.Date(date.Utc);

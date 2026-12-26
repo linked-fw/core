@@ -57,6 +57,9 @@ internal sealed record PathTerm(ImmutableArray<PropertyMetadata> Segments, Shape
     {
     }
 
+    /// <summary>The scope whose node the path starts at; null for the node of the query itself.</summary>
+    public Scope? Scope { get; init; }
+
     /// <summary>The key of a group: one value, also when the property has many.</summary>
     public bool IsKey { get; init; }
 
@@ -78,8 +81,14 @@ internal sealed record PathTerm(ImmutableArray<PropertyMetadata> Segments, Shape
 /// </summary>
 internal sealed record ComputedPathTerm(PathTerm Path) : Term;
 
-/// <summary>A condition on the members of one segment of a path.</summary>
-internal sealed record PathFilter(int Segment, Term Condition);
+/// <summary>
+/// What a lambda on members opens: the predicate of a quantifier, a filter, a sub-select. Paths know the one they start in, and the
+/// encoder counts how many lie between, as the JSON may have more of them than the C#.
+/// </summary>
+internal sealed class Scope;
+
+/// <summary>A condition on the members of one segment of a path, which are read as <paramref name="Shape"/>.</summary>
+internal sealed record PathFilter(int Segment, Term Condition, Scope Scope, ShapeMetadata? Shape);
 
 /// <summary>An operator, function or aggregate: written <c>[name, …arguments]</c>.</summary>
 internal sealed record CallTerm(string Name, ImmutableArray<Term> Arguments) : Term
@@ -99,10 +108,10 @@ internal sealed record CallTerm(string Name, ImmutableArray<Term> Arguments) : T
 /// A condition on the members of a relation, and the conditions chained to it. "Every member is" is kept as
 /// "no member is not" (SPEC section 6).
 /// </summary>
-internal sealed record QuantifierTerm(PathTerm Path, Term Predicate, bool Negated, ImmutableArray<ChainLink> Chain) : Term
+internal sealed record QuantifierTerm(PathTerm Path, Scope Scope, Term Predicate, bool Negated, ImmutableArray<ChainLink> Chain) : Term
 {
-    public QuantifierTerm(PathTerm path, Term predicate, bool negated)
-        : this(path, predicate, negated, [])
+    public QuantifierTerm(PathTerm path, Scope scope, Term predicate, bool negated)
+        : this(path, scope, predicate, negated, [])
     {
     }
 
@@ -117,6 +126,9 @@ internal sealed record ChainLink(bool IsAnd, Term Condition);
 internal sealed record SubSelectTerm(
     PathTerm Path, ShapeMetadata Shape, ImmutableArray<Field>? Fields, ImmutableArray<SortKey> Sort, int? Offset, int? Limit) : Term
 {
+    /// <summary>The scopes of the lambdas the fields come from: more than one after a merge, and null for fields by name and of a component.</summary>
+    public ImmutableArray<Scope?> Scopes { get; init; } = [null];
+
     /// <summary>The fields are those of a component.</summary>
     public bool IsPreload { get; init; }
 
@@ -145,10 +157,11 @@ internal sealed record SetChangeTerm(ImmutableArray<Term>? Added, ImmutableArray
 }
 
 /// <summary>One selected field: a path, a sub-select, a size or a computed value.</summary>
-internal sealed record Field(Term Value, string? Name = null);
-
-/// <summary>The node outside a lambda whose paths start at a member. Nothing can be read from it there.</summary>
-internal sealed record OuterTerm : Term;
+internal sealed record Field(Term Value, string? Name = null)
+{
+    /// <summary>A property of a node around the sub-select it is a field of.</summary>
+    public bool IsOuter { get; init; }
+}
 
 /// <summary>What a query selects, and how its rows are read.</summary>
 internal sealed record Selection(ImmutableArray<Field> Fields, RowPlan Plan);
@@ -229,10 +242,6 @@ internal static class Terms
             throw new QueryException("a computed value cannot be looked for in a list that has the size of a set. Compare the two: p.Name.Length == p.Friends.Count.");
         }
     }
-
-    /// <summary>Why a value of the node outside cannot be used.</summary>
-    public const string OuterNode =
-        "it reads the node outside this lambda, and the JSON cannot say so: there, every path starts at the member. Load both values, and compare them in your program.";
 
     public static bool IsAggregate(Term term) => term is CallTerm { Name: "count" or "min" or "max", Arguments: not [ContextPathTerm] };
 

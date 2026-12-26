@@ -152,7 +152,16 @@ internal sealed class ObjectPlan(ConstructorInfo constructor, ImmutableArray<Row
 /// <summary>Several values without names: an array, a list, or a dictionary with the names as keys.</summary>
 internal sealed class ListPlan(Type type, ImmutableArray<(string? Key, RowPlan Value)> items) : RowPlan
 {
-    public override string? Problem => items.Select(i => i.Value.Problem).FirstOrDefault(p => p is not null);
+    public override string? Problem => items.Select(i => i.Value.Problem).FirstOrDefault(p => p is not null) ?? Clash();
+
+    /// <summary>Without a name, a value of a node around answers under its label, where the member has its own.</summary>
+    private string? Clash()
+    {
+        var labels = items.Select(i => i.Value).OfType<FieldPlan>().Where(f => f.Label is not null).ToArray();
+        return labels.FirstOrDefault(f => f.IsOuter && labels.Any(other => other != f && other.Label == f.Label)) is { } outer
+            ? $"two values of the row would both be '{outer.Label}' in the answer. Name them: new {{ f.Name, Of = p.Name }}."
+            : null;
+    }
 
     public override object Read(JsonElement row, Place place)
     {
@@ -190,6 +199,11 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
     /// <summary>The name core gives a computed value that has none.</summary>
     private const string Computed = "expr";
 
+    public bool IsOuter => selected.IsOuter;
+
+    /// <summary>What the answer calls a property without a name of its own.</summary>
+    public string? Label => selected is { Name: null, Value: PathTerm path } ? path.Last?.Label : null;
+
     private bool IsList => ValueType.SetElement(type) is not null;
 
     public override string? Problem => selected.Value switch
@@ -210,6 +224,8 @@ internal sealed class FieldPlan(Field selected, Type type, string source, bool i
 
         switch (selected.Value)
         {
+            case PathTerm outer when selected.IsOuter:
+                return Value(NameInAnswer(selected.Name) ?? outer.Last!.Label);
             case PathTerm { Segments.IsEmpty: true }:
                 // The node itself. Its name in the answer differs from place to place, and it is the row anyway.
                 return AnswerReader.Reference(AnswerReader.Id(row, place), type == typeof(object) ? typeof(Shape) : type);

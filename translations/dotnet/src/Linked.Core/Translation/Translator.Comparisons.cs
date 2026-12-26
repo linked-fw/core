@@ -95,15 +95,13 @@ internal sealed partial class Translator
         }
 
         var isSet = node.IsMany;
-        if (isSet && right is PathTerm)
-        {
-            // The comparison is written about a member, and so is every path in it.
-            throw Unsupported(expression, Terms.OuterNode);
-        }
+        return isSet ? OfMembers(node, scope => Same(new PathTerm(shape) { Scope = scope }), negated: false) : Same(node);
 
-        var equal = new CallTerm("=", isSet ? new PathTerm(shape) : node, AsNode(right));
-        var condition = name == "=" ? equal : Terms.Not(equal);
-        return isSet ? OfMembers(node, condition, negated: false, expression) : condition;
+        Term Same(PathTerm path)
+        {
+            var equal = new CallTerm("=", path, AsNode(right));
+            return name == "=" ? equal : Terms.Not(equal);
+        }
     }
 
     private static Term OneOf(string name, Term value, IEnumerable<Term> members, Expression expression)
@@ -118,9 +116,8 @@ internal sealed partial class Translator
         value = members.All(IsNode) ? AsNodes(value) : value;
         return value switch
         {
-            PathTerm { Shape: not null, IsMany: true } when members.Any(m => m is PathTerm) => throw Unsupported(expression, Terms.OuterNode),
             PathTerm { Shape: { } shape } node when node.IsMany =>
-                new QuantifierTerm(node, CallTerm.Of(name, [new PathTerm(shape), .. members.Select(AsNode)]), negated: false),
+                OfMembers(node, scope => CallTerm.Of(name, [new PathTerm(shape) { Scope = scope }, .. members.Select(AsNode)]), negated: false),
             PathTerm { IsNode: true } => CallTerm.Of(name, [value, .. members.Select(AsNode)]),
             _ => CallTerm.Of(name, [value, .. members]),
         };

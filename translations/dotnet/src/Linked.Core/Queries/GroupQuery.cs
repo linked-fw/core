@@ -252,7 +252,7 @@ internal static class Rows
     private static string Text(Term term)
     {
         var json = new JsonWriter();
-        TermEncoder.Value(json, term, Shapes.Root);
+        TermEncoder.Value(json, term, new Frame(Shapes.Root));
         return json.ToString();
     }
 }

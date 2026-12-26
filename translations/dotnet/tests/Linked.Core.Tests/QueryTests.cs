@@ -504,37 +504,62 @@ public class QueryTests
         Refuses(() => Person.Select().Where(p => new[] { p.Friends.Count, 2 }.Contains(p.Name!.Length)), "Compare the two");
     }
 
+    /// <summary>One <c>^</c> for each scope of the JSON, also for those the C# does not show.</summary>
     [Fact]
-    public void The_node_outside_a_condition_on_members_cannot_be_named()
+    public void A_path_can_start_at_a_node_around()
     {
-        const string Reason = "reads the node outside";
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f == p)), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.Id == p.Id)), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f == p.BestFriend)), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.All(f => f.BestFriend != p.BestFriend)), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Contains(p)), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Contains(p.BestFriend!)), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.Friends.Contains(p))), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => new[] { p.Name, "Moa" }.Contains(f.Name))), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.Name!.ToLower() == p.Name)), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => (p.Name == "a" ? f.Name : "b") == "x")), Reason);
-        Refuses(() => Person.Select(p => p.Friends.Where(f => f == p)), Reason);
-        Refuses(() => Person.Select(p => p.Friends.Select(f => new { f.Name, Of = p })), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => f.Name == p.Name)), "`p.Name`", Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => p.Name == "Moa")), Reason);
-        Refuses(() => Person.Select().Where(p => p.Friends.Any(f => p.Friends.Count > 1)), Reason);
-        Refuses(() => Person.Select(p => p.Friends.OrderBy(f => p.Name).Select(f => f.Name)), Reason);
+        Where(p => p.Friends.Any(f => f.Id == p.Id), """{"friends.some":{"":{"@path":"^"}}}""");
+        Where(p => p.Friends.All(f => f.BestFriend != p.BestFriend), """{"friends.every":{"not":{"bestFriend":{"@path":"^.bestFriend"}}}}""");
+        Where(p => p.Friends.Contains(p), """{"friends.some":{"":{"@path":"^"}}}""");
+        Where(p => p.Friends.Any(f => f.Friends.Contains(p)), """{"friends.some":{"friends.some":{"":{"@path":"^.^"}}}}""");
+        Where(p => p.Friends.Any(f => p.Friends.Contains(f)), """{"friends.some":{"^.friends.some":{"":{"@path":"^"}}}}""");
+        Where(p => p.Friends.Any(f => new[] { p.Name, "Moa" }.Contains(f.Name)), """{"friends.some":{"name":{"oneOf":[{"@path":"^.name"},"Moa"]}}}""");
+        Where(p => p.Friends.Any(f => (p.Name == "a" ? f.Name : "b") == "x"), """{"friends.some":["=",["IF",["=",{"@path":"^.name"},"a"],{"@path":"name"},"b"],"x"]}""");
+        Where(p => p.NickNames.Any(n => n == p.Name), """{"nickNames":{"@path":"name"}}""");
+        Where(
+            p => p.Friends.Where(f => f.Name != p.Name).Where(f => f.Hobby == p.Hobby).Each().Pets.OfType<Dog>().Any(d => d.BestFriend != p.FirstPet),
+            """{"friends.some":{"and":[{"pets.as(Dog).some":{"not":{"bestFriend":{"@path":"^.^.firstPet"}}}},{"name":{"!=":{"@path":"^.name"}},"hobby":{"@path":"^.hobby"}}]}}""");
+        ExpectFields(
+            Person.Select(p => p.NickNames.Where(n => n != p.Name)),
+            """[{"nickNames":{"where":{"":{"!=":{"@path":"^.name"}}},"whereIndex":0}}]""");
+        ExpectFields(
+            Person.Select(p => p.Friends.Select(f => new { Pets = f.Pets.Where(x => x.BestFriend == p.FirstPet).Select(x => new { Of = p.Name, By = f.Name }), All = Expr.Count() })),
+            """[{"friends":[{"pets":{"customKey":"pets","where":{"bestFriend":{"@path":"^.^.firstPet"}},"whereIndex":0,"fields":[{"value":{"@path":"^.^.name"},"customKey":"of"},{"value":{"@path":"^.name"},"customKey":"by"}]}},{"value":["count",{"@path":""}],"customKey":"all"}]}]""");
+        Assert.EndsWith(
+            ""","where":{"friends.every":{"^.hobby":"Chess"}}}""", Person.DeleteWhere(p => p.Friends.All(f => p.Hobby == "Chess")).ToJson(), StringComparison.Ordinal);
+
+        void Where(Expression<Func<Person, bool>> condition, string json) =>
+            Assert.EndsWith($",\"where\":{json}}}", Person.Select().Where(condition).ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void A_write_never_reads_the_node_outside()
+    public void A_component_and_a_merged_set_keep_the_nodes_their_paths_start_at()
     {
-        const string Reason = "reads the node outside";
-        Refuses(() => Person.DeleteWhere(p => p.Friends.Contains(p)), Reason);
-        Refuses(() => Person.DeleteWhere(p => p.Friends.Any(f => f.Name == p.Name)), Reason);
-        Refuses(() => Person.DeleteWhere(p => p.Friends.All(f => p.Hobby == "Chess")), Reason);
-        Refuses(() => Person.Update(p => new Person { Hobby = "Go" }).Where(p => p.Friends.Any(f => f.Name == p.Name)), Reason);
-        Assert.Contains("friends.some", Person.DeleteWhere(p => p.Friends.Any(f => f.Name == "Moa")).ToJson(), StringComparison.Ordinal);
+        var mates = Person.Select(p => p.Friends.Where(f => f.Hobby == p.Hobby).Select(f => new { f.Name, Of = p.Name }));
+        ExpectFields(
+            Person.Select(p => p.Friends.Select(f => f.Friends.PreloadFor(mates))),
+            """[{"friends":[{"friends":[{"friends":{"where":{"hobby":{"@path":"^.hobby"}},"whereIndex":0,"fields":[{"name":{"customKey":"name"}},{"value":{"@path":"^.name"},"customKey":"of"}]}}]}]}]""");
+        Assert.EndsWith(
+            """[{"friends":["name",{"value":{"@path":"^.name"},"customKey":"of"},{"value":{"@path":"^.hobby"},"customKey":"with"}]}]}""",
+            FieldSet.Merge(
+                FieldSet.For<Person>(p => p.Friends.Select(f => new object?[] { f.Name })),
+                FieldSet.For<Person>(p => p.Friends.Select(f => new { Of = p.Name })),
+                FieldSet.For<Person>(p => p.Friends.Select(f => new { Of = p.Name, With = p.Hobby }))).ToJson(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_sub_select_has_no_nodes_and_sets_of_the_nodes_around()
+    {
+        const string Reason = "single values of the nodes around it";
+        Refuses(() => Person.Select(p => p.Friends.Select(f => new { f.Name, p.Id })), Reason);
+        Refuses(() => Person.Select(p => p.Friends.Select(f => p.Friends.Select(g => g.Name))), Reason);
+        Refuses(() => Person.Select(p => p.Friends.Select(f => p.Friends.Each().Name)), Reason);
+        Refuses(() => Person.Select(p => p.Friends.OrderBy(f => p.Name).Select(f => f.Name)), "a property of its own members");
+
+        // The JSON has a form for it, but the answer has one place for the two.
+        var clash = Person.Select(p => p.Friends.Select(f => new object?[] { f.Name, p.Name }));
+        Assert.EndsWith("""["name",{"value":{"@path":"^.name"}}]}]}""", clash.ToJson(), StringComparison.Ordinal);
+        Assert.Contains("'name' in the answer", (await Assert.ThrowsAsync<QueryException>(() => clash.ExecAsync(new RecordingDataset()))).Message, StringComparison.Ordinal);
     }
 
     [Fact]

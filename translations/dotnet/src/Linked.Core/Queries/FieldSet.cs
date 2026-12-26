@@ -84,7 +84,7 @@ public sealed class FieldSet : IFieldSource<Row>
     {
         ArgumentNullException.ThrowIfNull(other);
         return Shape.IsOrExtends(other.Shape)
-            ? new(Shape, Combined([.. Fields, .. other.Fields], Shape))
+            ? new(Shape, Combined([.. Fields, .. other.Fields], new Frame(Shape)))
             : throw new QueryException($"The fields of {other.Shape.Name} do not fit in a field set of {Shape.Name}.");
     }
 
@@ -121,7 +121,7 @@ public sealed class FieldSet : IFieldSource<Row>
     public FieldSet Set(params string[] labels) => Of(Shape, labels);
 
     /// <summary>The fields as DSL-JSON: the shape and its fields.</summary>
-    public string ToJson() => QueryEncoder.FieldSet(Shape, Fields);
+    public string ToJson() => QueryEncoder.FieldSet(new Frame(Shape), Fields);
 
     /// <inheritdoc cref="ToJson"/>
     public override string ToString() => ToJson();
@@ -156,7 +156,7 @@ public sealed class FieldSet : IFieldSource<Row>
     };
 
     /// <summary>Each field once, and of a relation that is selected twice the fields together.</summary>
-    private static ImmutableArray<Field> Combined(ImmutableArray<Field> fields, ShapeMetadata shape)
+    private static ImmutableArray<Field> Combined(ImmutableArray<Field> fields, Frame frame)
     {
         var combined = new List<Field>();
         var places = new Dictionary<(string, string?), int>();
@@ -170,7 +170,7 @@ public sealed class FieldSet : IFieldSource<Row>
             else if (field.Value is SubSelectTerm more)
             {
                 var known = combined[places[key]];
-                combined[places[key]] = known with { Value = known.Value is SubSelectTerm before ? Both(before, more, shape) : more };
+                combined[places[key]] = known with { Value = known.Value is SubSelectTerm before ? Both(before, more, frame) : more };
             }
         }
 
@@ -178,17 +178,27 @@ public sealed class FieldSet : IFieldSource<Row>
 
         // All of its JSON but the fields inside, and the shape these are of.
         (string Json, string? Shape) Identity(Field field) => field.Value is SubSelectTerm relation
-            ? (QueryEncoder.FieldSet(shape, [field with { Value = relation.Path }]), relation.Shape.Id)
-            : (QueryEncoder.FieldSet(shape, [field]), (field.Value as PathTerm)?.Shape?.Id);
+            ? (QueryEncoder.FieldSet(frame, [field with { Value = relation.Path }]), relation.Shape.Id)
+            : (QueryEncoder.FieldSet(frame, [field]), (field.Value as PathTerm)?.Shape?.Id);
     }
 
-    private static SubSelectTerm Both(SubSelectTerm one, SubSelectTerm other, ShapeMetadata shape) =>
-        Page(one, shape) != Page(other, shape) || one.IsPreload != other.IsPreload
-            ? throw new QueryException($"Both sets select '{one.Path.Labels}', with another order, page or way to load it. Give one of them a name: new {{ Latest = … }}.")
-            : one with { Fields = Combined([.. one.Fields ?? [], .. other.Fields ?? []], one.Shape), Plan = new LabelsPlan(one.Shape) };
+    private static SubSelectTerm Both(SubSelectTerm one, SubSelectTerm other, Frame frame)
+    {
+        if (Page(one) != Page(other) || one.IsPreload != other.IsPreload)
+        {
+            throw new QueryException($"Both sets select '{one.Path.Labels}', with another order, page or way to load it. Give one of them a name: new {{ Latest = … }}.");
+        }
 
-    private static string Page(SubSelectTerm relation, ShapeMetadata shape) =>
-        QueryEncoder.FieldSet(shape, [new Field(relation with { Fields = [] })]);
+        ImmutableArray<Scope?> scopes = [.. one.Scopes.Union(other.Scopes)];
+        return one with
+        {
+            Fields = Combined([.. one.Fields ?? [], .. other.Fields ?? []], frame.Enter(one.Shape, scopes)),
+            Scopes = scopes,
+            Plan = new LabelsPlan(one.Shape),
+        };
+
+        string Page(SubSelectTerm relation) => QueryEncoder.FieldSet(frame, [new Field(relation with { Fields = [] })]);
+    }
 
     private static bool EndsIn(Field field, string[] labels) => PathOf(field)?.Last is { } last && labels.Contains(last.Label);
 

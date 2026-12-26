@@ -21,7 +21,7 @@ internal static class QueryEncoder
             if (model.Fields is { } fields)
             {
                 w.Key("fields");
-                Fields(w, fields, model.Shape);
+                Fields(w, fields, new Frame(model.Shape));
             }
 
             Paging(w, model.Limit, model.Offset);
@@ -34,7 +34,7 @@ internal static class QueryEncoder
             Where(w, model);
             if (!model.Sort.IsEmpty)
             {
-                w.Key("sortBy").Array(model.Sort, (x, key) => Sort(x, key, model.Shape));
+                w.Key("sortBy").Array(model.Sort, (x, key) => Sort(x, key, new Frame(model.Shape)));
             }
 
             Tail(w, model);
@@ -63,11 +63,11 @@ internal static class QueryEncoder
     /// <param name="model">What to ask about.</param>
     public static string Ask(ShapeMetadata? shape, SelectModel model) => Aggregate("ask", shape, model);
 
-    public static string FieldSet(ShapeMetadata shape, ImmutableArray<Field> fields) =>
+    public static string FieldSet(Frame frame, ImmutableArray<Field> fields) =>
         new JsonWriter().Object(w =>
         {
-            w.Key("shape").String(shape.Id).Key("fields");
-            Fields(w, fields, shape);
+            w.Key("shape").String(frame.Shape.Id).Key("fields");
+            Fields(w, fields, frame);
         }).ToString();
 
     public static void Transaction(JsonWriter json, string? id)
@@ -142,7 +142,7 @@ internal static class QueryEncoder
         }
         else
         {
-            TermEncoder.Value(json, target, Shapes.Root);
+            TermEncoder.Value(json, target, new Frame(Shapes.Root));
         }
     }
 
@@ -151,7 +151,7 @@ internal static class QueryEncoder
         if (model.Where is { } condition)
         {
             json.Key("where");
-            TermEncoder.Condition(json, condition, model.Shape);
+            TermEncoder.Condition(json, condition, new Frame(model.Shape));
         }
     }
 
@@ -182,7 +182,7 @@ internal static class QueryEncoder
         else if (entry.Where is { } condition)
         {
             w.Key("where");
-            TermEncoder.Condition(w, condition, shape);
+            TermEncoder.Condition(w, condition, new Frame(shape));
         }
         else
         {
@@ -197,7 +197,7 @@ internal static class QueryEncoder
         if (grouping.Having is { } having)
         {
             json.Key("having");
-            TermEncoder.Condition(json, having, shape);
+            TermEncoder.Condition(json, having, new Frame(shape));
         }
 
         if (!grouping.Order.IsEmpty)
@@ -209,17 +209,17 @@ internal static class QueryEncoder
 
     private static string Direction(bool descending) => descending ? "DESC" : "ASC";
 
-    private static void Sort(JsonWriter json, SortKey key, ShapeMetadata shape) => json.Object(w =>
+    private static void Sort(JsonWriter json, SortKey key, Frame frame) => json.Object(w =>
     {
         if (key.Value is not PathTerm path)
         {
             w.Key("value");
-            TermEncoder.Value(w, key.Value, shape);
+            TermEncoder.Value(w, key.Value, frame);
             w.Key("direction").String(Direction(key.Descending));
             return;
         }
 
-        w.Key(TermEncoder.Path(path.Segments, shape));
+        w.Key(TermEncoder.Path(path, frame));
         if (path.Filter is null)
         {
             w.String(Direction(key.Descending));
@@ -229,18 +229,19 @@ internal static class QueryEncoder
             w.Object(x =>
             {
                 x.Key("direction").String(Direction(key.Descending));
-                Filter(x, path, Relations.ShapeOnTheWire(path.Segments[path.Filter.Segment]) ?? shape);
+                Filter(x, path, frame, Relations.ShapeOnTheWire(path.Segments[path.Filter.Segment]));
             });
         }
     });
 
-    private static void Fields(JsonWriter json, ImmutableArray<Field> fields, ShapeMetadata shape) =>
-        json.Array(fields, (w, field) => Field(w, field, shape));
+    private static void Fields(JsonWriter json, ImmutableArray<Field> fields, Frame frame) =>
+        json.Array(fields, (w, field) => Field(w, field, frame));
 
-    private static void Field(JsonWriter json, Field field, ShapeMetadata shape)
+    private static void Field(JsonWriter json, Field field, Frame frame)
     {
         var (path, subSelect, isSize) = field.Value switch
         {
+            _ when field.IsOuter => (null, null, false),
             PathTerm p => (p, null, false),
             SubSelectTerm s => (s.Path, s, false),
             CallTerm { IsSize: true } size => ((PathTerm)size.Arguments[0], null, true),
@@ -251,7 +252,7 @@ internal static class QueryEncoder
             json.Object(w =>
             {
                 w.Key("value");
-                TermEncoder.Value(w, field.Value, shape);
+                TermEncoder.Value(w, field.Value, frame);
                 CustomKey(w, field.Name);
             });
             return;
@@ -261,7 +262,7 @@ internal static class QueryEncoder
         var fields = subSelect?.Fields ?? [];
         var shapeId = subSelect is null || fields.IsEmpty || subSelect.Shape.Id == path.Last?.ValueShape ? null : subSelect.Shape.Id;
         var hasPaging = subSelect is not null && (subSelect.Limit is not null || subSelect.Offset is not null || !subSelect.Sort.IsEmpty);
-        var key = TermEncoder.Path(path.Segments, shape);
+        var key = TermEncoder.Path(path, frame);
         if (!isSize && field.Name is null && filter is null && !hasPaging && shapeId is null)
         {
             if (fields.IsEmpty)
@@ -273,7 +274,7 @@ internal static class QueryEncoder
                 json.Object(w =>
                 {
                     w.Key(key);
-                    Fields(w, fields, subSelect!.Shape);
+                    Fields(w, fields, frame.Enter(subSelect!.Shape, subSelect.Scopes));
                 });
             }
 
@@ -295,7 +296,7 @@ internal static class QueryEncoder
             CustomKey(x, field.Name);
             if (filter is not null)
             {
-                Filter(x, path, path.Segments[filter.Segment].ValueShapeMetadata ?? shape);
+                Filter(x, path, frame, path.Segments[filter.Segment].ValueShapeMetadata);
             }
 
             if (hasPaging)
@@ -312,7 +313,7 @@ internal static class QueryEncoder
             if (!fields.IsEmpty)
             {
                 x.Key("fields");
-                Fields(x, fields, subSelect!.Shape);
+                Fields(x, fields, frame.Enter(subSelect!.Shape, subSelect.Scopes));
             }
         }));
     }
@@ -329,11 +330,11 @@ internal static class QueryEncoder
     /// A filter inside a path. Its own paths start from the shape the filtered segment declares, not from the one it was cast
     /// to, so a cast member shows in them (SPEC section 8). A sort key also knows the shape for a class, a field does not.
     /// </summary>
-    private static void Filter(JsonWriter json, PathTerm path, ShapeMetadata members)
+    private static void Filter(JsonWriter json, PathTerm path, Frame frame, ShapeMetadata? members)
     {
         var filter = path.Filter!;
         json.Key("where");
-        TermEncoder.Condition(json, filter.Condition, members);
+        TermEncoder.Condition(json, filter.Condition, frame.Enter(members ?? frame.Shape, filter.Scope));
         json.Key("whereIndex").Number(filter.Segment);
     }
 
