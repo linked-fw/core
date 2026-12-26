@@ -35,18 +35,20 @@ import {txIdOf} from '../queries/transactionQuery.js';
 import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
 import {graphs} from '../ontologies/graphs.js';
 import {rdf} from '../ontologies/rdf.js';
-import {findPropertyShapeById, getPropertyShapes, propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, getPropertyShapes, matchedShapeOf, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {getSimplePathId} from '../paths/normalizePropertyPath.js';
 import {subClassesOf} from '../ontology/classHierarchy.js';
 import {catalogOf, getAllNodeShapes, getTargetClassId, withShapeCatalog} from '../utils/ShapeClass.js';
 import {inProduction} from '../utils/inProduction.js';
 import {generateEntityUri} from '../sparql/sparqlUtils.js';
-import {mintNestedIds} from '../sparql/irToAlgebra.js';
+import {isIRExpression, mintNestedIds} from '../sparql/irToAlgebra.js';
 import {listFieldValue} from '../queries/listValues.js';
 import {mapSparqlCreateResult, mapSparqlUpdateResult} from '../sparql/resultMapping.js';
+import {isLiteralObject, isTypedLiteral, type TypedLiteral} from '../extensions/TypedLiteral.js';
+import {typedLiteralValue} from '../extensions/queryExtensions.js';
 
 /** A value of a property: a node, or a literal. */
-type Value = {id: string} | string | number | boolean | Date;
+type Value = {id: string} | string | number | boolean | Date | TypedLiteral;
 /** subject → predicate → values. */
 type Data = Map<string, Map<string, Value[]>>;
 
@@ -86,13 +88,14 @@ type OpenTransaction = {
 const RDF_TYPE = rdf.type.id;
 
 const isNode = (value: unknown): value is {id: string} =>
-  !!value && typeof value === 'object' && !(value instanceof Date) && typeof (value as {id?: unknown}).id === 'string';
+  !!value && typeof value === 'object' && !isLiteralObject(value) && typeof (value as {id?: unknown}).id === 'string';
 
 const sameValue = (a: Value, b: Value): boolean => {
   if (isNode(a) || isNode(b)) return isNode(a) && isNode(b) && a.id === b.id;
   if (a instanceof Date || b instanceof Date) {
     return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
   }
+  if (isTypedLiteral(a)) return a.sameTerm(b);
   return a === b;
 };
 
@@ -355,7 +358,7 @@ export class InMemoryDataset implements IDataset {
   private evaluate(data: Data, subject: string, alias: string, expr: IRExpression): Value | Value[] | boolean | null {
     switch (expr.kind) {
       case 'literal_expr':
-        return expr.value as Value | null;
+        return expr.datatype !== undefined ? typedLiteralValue(String(expr.value), expr.datatype) : (expr.value as Value | null);
       case 'reference_expr':
         if (expr.value === undefined) throw new InMemoryQueryRefusal('a context reference');
         return {id: expr.value};
@@ -421,6 +424,8 @@ export class InMemoryDataset implements IDataset {
       this.refuseGraph(ir.graph);
       if (ir.writeGraphs?.length) this.refuseGraphs(ir.writeGraphs);
       if (ir.traversalPatterns?.length) throw new InMemoryQueryRefusal('an update through a path');
+      // Before anything is written: the other fields of the update must not stay half done.
+      if (ir.data.fields.some((f) => isIRExpression(f.value))) throw new InMemoryQueryRefusal('a computed value');
       mintNestedIds(ir, {dataRoot: this.root});
       if (ir.kind === 'update' && !this.isTyped(data, ir.id, this.classesOf(ir.shape))) {
         // As a SPARQL store: an update by id matches a typed node only; nothing is written and the
@@ -493,7 +498,7 @@ export class InMemoryDataset implements IDataset {
   private values(data: Data, value: IRFieldValue): Value[] {
     if (value === undefined || value === null) return [];
     if (Array.isArray(value)) return value.flatMap((item) => this.values(data, item));
-    if (value instanceof Date) return [value];
+    if (isLiteralObject(value)) return [value];
     if (typeof value !== 'object') return [value];
     if (isNodeData(value)) {
       const id = value.id || generateEntityUri(value.shape, {dataRoot: this.root});
@@ -548,6 +553,7 @@ export class InMemoryDataset implements IDataset {
 
   /** The predicate a property shape writes: its `sh:path`, when that is one IRI. */
   private predicate(property: string): string {
+    if (matchedShapeOf(property)) throw new InMemoryQueryRefusal('Shape.match()');
     const shape = findPropertyShapeById(property);
     if (!shape) return property;
     const path = getSimplePathId(shape.path);
@@ -598,7 +604,7 @@ function isSetModification(value: IRFieldValue): value is {add?: IRFieldValue[];
     !!value &&
     typeof value === 'object' &&
     !Array.isArray(value) &&
-    !(value instanceof Date) &&
+    !isLiteralObject(value) &&
     ('add' in value || 'remove' in value) &&
     !('kind' in value)
   );

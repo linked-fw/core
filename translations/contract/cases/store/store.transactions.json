@@ -82,7 +82,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\"},\"txId\":\"t-1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\"},\"txId\":\"t-1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -389,7 +389,6 @@
           "args": [
             "t-1"
           ],
-          "library": "rolledBack",
           "exchanges": [
             {
               "request": {
@@ -420,14 +419,14 @@
             "status": 409,
             "code": "transaction-unknown",
             "detail": "Unknown transaction"
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "rolledBack",
           "exchanges": [
             {
               "request": {
@@ -457,7 +456,8 @@
             "url": "{base}",
             "status": 500,
             "detail": "internal server error"
-          }
+          },
+          "outcomeUnknown": false
         }
       ]
     },
@@ -473,7 +473,6 @@
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -499,7 +498,8 @@
             "messageStart": "RemoteDataset: cannot reach the data server at {base} (commit)",
             "url": "{base}",
             "status": 0
-          }
+          },
+          "outcomeUnknown": true
         }
       ],
       "note": "The transaction may or may not be written; nothing is sent again."
@@ -516,7 +516,6 @@
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -548,14 +547,14 @@
             "message": "RemoteDataset: the data server at {base} answered commit with 502: Bad Gateway",
             "url": "{base}",
             "status": 502
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -585,14 +584,14 @@
             "url": "{base}",
             "status": 504,
             "detail": "gateway timeout"
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -624,14 +623,14 @@
             "message": "RemoteDataset: the data server at {base} answered commit with 408: Request Timeout",
             "url": "{base}",
             "status": 408
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -663,14 +662,14 @@
             "message": "RemoteDataset: the data server at {base} answered commit with 524: A timeout occurred",
             "url": "{base}",
             "status": 524
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -702,14 +701,14 @@
             "message": "RemoteDataset: the data server at {base} answered commit with a body that is not JSON",
             "url": "{base}",
             "status": 200
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -738,14 +737,14 @@
             "message": "RemoteDataset: the data server at {base} answered commit with an empty body",
             "url": "{base}",
             "status": 200
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -775,10 +774,11 @@
             "messageStart": "RemoteDataset: the answer of the data server at {base} broke off (commit)",
             "url": "{base}",
             "status": 0
-          }
+          },
+          "outcomeUnknown": true
         }
       ],
-      "note": "A gateway answered, or nobody did, so the server may have committed. Core says `rolledBack`."
+      "note": "A gateway answered, or nobody did, so the server may have committed."
     },
     {
       "id": "store.transactions/commit-page",
@@ -792,7 +792,6 @@
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -824,14 +823,14 @@
             "message": "RemoteDataset: the data server at {base} answered commit with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -863,14 +862,14 @@
             "message": "RemoteDataset: the data server at {base} answered commit with 500: Internal Server Error",
             "url": "{base}",
             "status": 500
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -899,14 +898,14 @@
             "message": "RemoteDataset: the data server at {base} answered commit with 503: Service Unavailable",
             "url": "{base}",
             "status": 503
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -935,14 +934,14 @@
             "message": "RemoteDataset: the data server at {base} answered commit with 520: unknown",
             "url": "{base}",
             "status": 520
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "rolledBack",
           "exchanges": [
             {
               "request": {
@@ -972,14 +971,14 @@
             "url": "{base}",
             "status": 503,
             "detail": "busy"
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "commit",
           "args": [
             "t-1"
           ],
-          "library": "rolledBack",
           "exchanges": [
             {
               "request": {
@@ -1009,10 +1008,50 @@
             "url": "{base}",
             "status": 500,
             "detail": "internal server error"
-          }
+          },
+          "outcomeUnknown": false
+        },
+        {
+          "call": "commit",
+          "args": [
+            "t-1"
+          ],
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/commit",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[\"t-1\"]}"
+              },
+              "answer": {
+                "status": 501,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Not Implemented"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered commit with 501: Not Implemented",
+            "url": "{base}",
+            "status": 501
+          },
+          "outcomeUnknown": false
         }
       ],
-      "note": "The JSON of the server is an object with a text `error`. 502 and 504 are a gateway even with it (`store.transactions/commit-unknown`)."
+      "note": "The JSON of the server is an object with a text `error`. 502 and 504 are a gateway even with it (`store.transactions/commit-unknown`). 501 is a refusal even without it: the method is not there."
     },
     {
       "id": "store.transactions/write-page",
@@ -1024,7 +1063,6 @@
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1034,7 +1072,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 503,
@@ -1056,12 +1094,12 @@
             "message": "RemoteDataset: the data server at {base} answered createQuery with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1071,7 +1109,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 500,
@@ -1093,12 +1131,12 @@
             "message": "RemoteDataset: the data server at {base} answered createQuery with 500: Internal Server Error",
             "url": "{base}",
             "status": 500
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1108,7 +1146,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 503,
@@ -1127,12 +1165,12 @@
             "message": "RemoteDataset: the data server at {base} answered createQuery with 503: Service Unavailable",
             "url": "{base}",
             "status": 503
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1142,7 +1180,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 520,
@@ -1161,12 +1199,12 @@
             "message": "RemoteDataset: the data server at {base} answered createQuery with 520: unknown",
             "url": "{base}",
             "status": 520
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
           "query": "update/several",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1176,7 +1214,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 503,
@@ -1198,12 +1236,12 @@
             "message": "RemoteDataset: the data server at {base} answered updateQuery with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
           "query": "delete/several",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1213,7 +1251,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}]}"
               },
               "answer": {
                 "status": 503,
@@ -1235,7 +1273,8 @@
             "message": "RemoteDataset: the data server at {base} answered deleteQuery with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
@@ -1249,7 +1288,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 503,
@@ -1269,7 +1308,8 @@
             "url": "{base}",
             "status": 503,
             "detail": "busy"
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "query",
@@ -1283,7 +1323,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 500,
@@ -1303,7 +1343,8 @@
             "url": "{base}",
             "status": 500,
             "detail": "internal server error"
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "query",
@@ -1317,7 +1358,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 404,
@@ -1339,10 +1380,48 @@
             "message": "RemoteDataset: the data server at {base} answered createQuery with 404: Not Found",
             "url": "{base}",
             "status": 404
-          }
+          },
+          "outcomeUnknown": false
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/createQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+              },
+              "answer": {
+                "status": 501,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Not Implemented"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered createQuery with 501: Not Implemented",
+            "url": "{base}",
+            "status": 501
+          },
+          "outcomeUnknown": false
         }
       ],
-      "note": "The outcome of a write without `library: \"unknown\"` is known: it was not carried out."
+      "note": "With `outcomeUnknown: false` it was not carried out."
     },
     {
       "id": "store.transactions/graph-page",
@@ -1354,7 +1433,6 @@
         {
           "call": "query",
           "query": "graph-queries/drop",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1386,7 +1464,8 @@
             "message": "RemoteDataset: the data server at {base} answered graphQuery with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
@@ -1420,7 +1499,8 @@
             "url": "{base}",
             "status": 503,
             "detail": "busy"
-          }
+          },
+          "outcomeUnknown": false
         },
         {
           "call": "query",
@@ -1460,7 +1540,8 @@
               "name": "RemoteDatasetError",
               "status": 501
             }
-          }
+          },
+          "outcomeUnknown": false
         }
       ],
       "note": "501 without a code says that the method is not there (`store.graphs/no-method`), so nothing was done."
@@ -1475,7 +1556,6 @@
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1485,7 +1565,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 408,
@@ -1507,12 +1587,12 @@
             "message": "RemoteDataset: the data server at {base} answered createQuery with 408: Request Timeout",
             "url": "{base}",
             "status": 408
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1522,7 +1602,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 502,
@@ -1544,12 +1624,12 @@
             "message": "RemoteDataset: the data server at {base} answered createQuery with 502: Bad Gateway",
             "url": "{base}",
             "status": 502
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1559,7 +1639,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 504,
@@ -1579,12 +1659,12 @@
             "url": "{base}",
             "status": 504,
             "detail": "gateway timeout"
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1594,7 +1674,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": {
                 "status": 524,
@@ -1616,12 +1696,12 @@
             "message": "RemoteDataset: the data server at {base} answered createQuery with 524: A timeout occurred",
             "url": "{base}",
             "status": 524
-          }
+          },
+          "outcomeUnknown": true
         },
         {
           "call": "query",
           "query": "create/literals",
-          "library": "unknown",
           "exchanges": [
             {
               "request": {
@@ -1631,7 +1711,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
+                "body": "{\"args\":[{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Test Create\",\"hobby\":\"Chess\"}}]}"
               },
               "answer": "closed"
             }
@@ -1647,7 +1727,8 @@
             "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
             "url": "{base}",
             "status": 0
-          }
+          },
+          "outcomeUnknown": true
         }
       ],
       "note": "The write may have been carried out; nothing is sent again."

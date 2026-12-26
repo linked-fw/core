@@ -33,6 +33,14 @@
       "reference": true
     },
     {
+      "id": "results.grouped/nobody",
+      "title": "over an empty list: no group",
+      "query": "group-by/nobody",
+      "answer": "[]",
+      "value": [],
+      "reference": true
+    },
+    {
       "id": "results.grouped/two-keys",
       "title": "two keys",
       "query": "group-by/two-keys",

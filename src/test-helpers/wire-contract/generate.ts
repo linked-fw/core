@@ -29,6 +29,7 @@ import {runCatalogCase} from './catalogs';
 import {runConfigCase} from './config';
 import {corpusOf, refusalsOf} from './decode';
 import type {DataFeature} from './define';
+import {extensionDocument} from './extension';
 import {runGraphSyncCase} from './graphSync';
 import {ontologiesDocument, runOntologyCase} from './ontologies';
 import {runResultCase} from './results';
@@ -49,7 +50,7 @@ import {runTurtleCase} from './turtleReader';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 8;
+export const CONTRACT_REVISION = 0;
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
@@ -264,6 +265,7 @@ export async function generateContract(): Promise<GeneratedContract> {
   const refusals = refusalsOf(dsl);
   const seed = seedQueries();
   files.set('ontologies.json', jsonFile(ontologiesDocument()));
+  files.set('extension.json', jsonFile(extensionDocument()));
   files.set('results-data.json', jsonFile({creates: seed}));
   files.set('data/core.ttl', CORE_DATA);
   files.set('store.json', jsonFile({source: STORE_SOURCE, supports: STORE_SUPPORTS, headers: STATED_HEADERS}));

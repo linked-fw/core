@@ -7,105 +7,105 @@
       "title": "`plus`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.plus(1)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"+\",{\"@path\":\"count\"},1],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"+\",{\"@path\":\"count\"},1],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/minus",
       "title": "`minus`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.minus(1)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"-\",{\"@path\":\"count\"},1],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"-\",{\"@path\":\"count\"},1],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/times",
       "title": "`times`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.times(2.5)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",{\"@path\":\"count\"},2.5],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",{\"@path\":\"count\"},2.5],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/divide",
       "title": "`divide`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.divide(4)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"/\",{\"@path\":\"count\"},4],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"/\",{\"@path\":\"count\"},4],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/abs",
       "title": "`abs`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.score.abs()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"ABS\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"ABS\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/round",
       "title": "`round`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.score.round()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"ROUND\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"ROUND\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/ceil",
       "title": "`ceil`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.score.ceil()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"CEIL\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"CEIL\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/floor",
       "title": "`floor`",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.score.floor()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"FLOOR\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"FLOOR\",{\"@path\":\"score\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/power",
       "title": "`power(n)` is written as repeated multiplication",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.power(3)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",[\"*\",{\"@path\":\"count\"},{\"@path\":\"count\"}],{\"@path\":\"count\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",[\"*\",{\"@path\":\"count\"},{\"@path\":\"count\"}],{\"@path\":\"count\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/power-one",
       "title": "`power(1)` is the value itself",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.power(1)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":{\"@path\":\"count\"},\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":{\"@path\":\"count\"},\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/power-of-computed",
       "title": "the operand is repeated whole",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.plus(1).power(2)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",[\"+\",{\"@path\":\"count\"},1],[\"+\",{\"@path\":\"count\"},1]],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",[\"+\",{\"@path\":\"count\"},1],[\"+\",{\"@path\":\"count\"},1]],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/chain",
       "title": "chains nest to the left, without precedence",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.count.plus(10).times(2).minus(1)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"-\",[\"*\",[\"+\",{\"@path\":\"count\"},10],2],1],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"-\",[\"*\",[\"+\",{\"@path\":\"count\"},10],2],1],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/other-property",
       "title": "two properties",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.score.times(m.rating as any)}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",{\"@path\":\"score\"},{\"@path\":\"rating\"}],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",{\"@path\":\"score\"},{\"@path\":\"rating\"}],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/nested-argument",
       "title": "a computed argument",
       "kind": "select",
       "ts": "Metric.select((m) => ({x: m.score.times(m.rating.plus(1))}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",{\"@path\":\"score\"},[\"+\",{\"@path\":\"rating\"},1]],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[{\"value\":[\"*\",{\"@path\":\"score\"},[\"+\",{\"@path\":\"rating\"},1]],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/nested-path",
       "title": "on a nested path",
       "kind": "select",
       "ts": "Article.select((a) => ({x: a.wordCount.plus(a.author.name.strlen())}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"value\":[\"+\",{\"@path\":\"wordCount\"},[\"STRLEN\",{\"@path\":\"author.name\"}]],\"customKey\":\"x\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"value\":[\"+\",{\"@path\":\"wordCount\"},[\"STRLEN\",{\"@path\":\"author.name\"}]],\"customKey\":\"x\"}]}"
     },
     {
       "id": "expr.arithmetic/power-zero",

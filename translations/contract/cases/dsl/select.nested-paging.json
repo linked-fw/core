@@ -7,70 +7,70 @@
       "title": "limit",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => f.name).limit(3))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":3,\"fields\":[\"name\"]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":3,\"fields\":[\"name\"]}}]}"
     },
     {
       "id": "select.nested-paging/limit-offset",
       "title": "limit and offset",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => [f.name]).limit(3).offset(6))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":3,\"offset\":6,\"fields\":[\"name\"]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":3,\"offset\":6,\"fields\":[\"name\"]}}]}"
     },
     {
       "id": "select.nested-paging/order-label",
       "title": "order by a label, ascending unless stated",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy('name'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"name\":\"ASC\"}],\"fields\":[\"name\"]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"name\":\"ASC\"}],\"fields\":[\"name\"]}}]}"
     },
     {
       "id": "select.nested-paging/order-direction",
       "title": "descending",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy('hobby', 'DESC'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"hobby\":\"DESC\"}],\"fields\":[\"name\"]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"hobby\":\"DESC\"}],\"fields\":[\"name\"]}}]}"
     },
     {
       "id": "select.nested-paging/order-list",
       "title": "several labels, one direction",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy(['hobby', 'name'], 'DESC'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"hobby\":\"DESC\"},{\"name\":\"DESC\"}],\"fields\":[\"name\"]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"hobby\":\"DESC\"},{\"name\":\"DESC\"}],\"fields\":[\"name\"]}}]}"
     },
     {
       "id": "select.nested-paging/order-callback",
       "title": "by a callback",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.birthDate, 'DESC'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"birthDate\":\"DESC\"}],\"fields\":[\"name\"]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"birthDate\":\"DESC\"}],\"fields\":[\"name\"]}}]}"
     },
     {
       "id": "select.nested-paging/order-callback-list",
       "title": "by a callback with several keys",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => [f.hobby, f.name]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"hobby\":\"ASC\"},{\"name\":\"ASC\"}],\"fields\":[\"name\"]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"orderBy\":[{\"hobby\":\"ASC\"},{\"name\":\"ASC\"}],\"fields\":[\"name\"]}}]}"
     },
     {
       "id": "select.nested-paging/everything",
       "title": "filter, sort, page, name and fields: the full key order of an entry",
       "kind": "select",
       "ts": "Person.select((p) => ({\n  top: p.friends\n    .where((f) => f.hobby.equals('Chess'))\n    .select((f) => ({name: f.name, friends: f.friends.size()}))\n    .orderBy('name', 'DESC')\n    .limit(5)\n    .offset(10),\n}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"customKey\":\"top\",\"where\":{\"hobby\":\"Chess\"},\"whereIndex\":0,\"limit\":5,\"offset\":10,\"orderBy\":[{\"name\":\"DESC\"}],\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}}]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"customKey\":\"top\",\"where\":{\"hobby\":\"Chess\"},\"whereIndex\":0,\"limit\":5,\"offset\":10,\"orderBy\":[{\"name\":\"DESC\"}],\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}}]}}]}"
     },
     {
       "id": "select.nested-paging/two-levels",
       "title": "at two levels",
       "kind": "select",
       "ts": "Person.select((p) =>\n  p.friends.select((f) => [f.name, f.friends.select((g) => g.name).orderBy('name').limit(2)]).limit(4),\n)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":4,\"fields\":[\"name\",{\"friends\":{\"limit\":2,\"orderBy\":[{\"name\":\"ASC\"}],\"fields\":[\"name\"]}}]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":4,\"fields\":[\"name\",{\"friends\":{\"limit\":2,\"orderBy\":[{\"name\":\"ASC\"}],\"fields\":[\"name\"]}}]}}]}"
     },
     {
       "id": "select.nested-paging/zero",
       "title": "a limit of 0 is written",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => f.name).limit(0))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":0,\"fields\":[\"name\"]}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":0,\"fields\":[\"name\"]}}]}"
     },
     {
       "id": "select.nested-paging/order-path",
@@ -98,7 +98,7 @@
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy(() => p.name))",
       "error": {
         "name": "Error",
-        "message": "orderBy: a nested select sorts by the member's own properties, and \"name\" is a path of another node. Use one property of the callback's own argument.",
+        "message": "orderBy: a nested select sorts by the member's own properties, not by one of the select around it",
         "when": "serialize"
       }
     },

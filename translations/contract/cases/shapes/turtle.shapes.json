@@ -170,6 +170,16 @@
         "Reopened"
       ],
       "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix field: <https://example.org/field/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://linked.cm/shape/field-notes/Reopened>\n  a sh:NodeShape ;\n  sh:property <https://linked.cm/shape/field-notes/Reopened.stated> ;\n  sh:targetClass field:Reopened ;\n  core:isExtending <https://linked.cm/shape/field-notes/Sealed> .\n\n<https://linked.cm/shape/field-notes/Reopened.stated>\n  a sh:PropertyShape ;\n  rdfs:label \"stated\" ;\n  sh:maxCount \"0\"^^xsd:integer ;\n  sh:maxLength \"4\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path field:stated .\n"
+    },
+    {
+      "id": "turtle.shapes/Awake",
+      "title": "disallowing a property that is switched off",
+      "ts": "shapesToTurtle([Awake], {prefixes: {field: 'https://example.org/field/'}})",
+      "registered": [
+        "Dormant",
+        "Awake"
+      ],
+      "turtle": "@prefix core: <https://linked.cm/ont/core/> .\n@prefix field: <https://example.org/field/> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n<https://linked.cm/shape/field-notes/Awake>\n  a sh:NodeShape ;\n  sh:property <https://linked.cm/shape/field-notes/Awake.idle> ;\n  sh:targetClass field:Awake ;\n  core:isExtending <https://linked.cm/shape/field-notes/Dormant> .\n\n<https://linked.cm/shape/field-notes/Awake.idle>\n  a sh:PropertyShape ;\n  rdfs:label \"idle\" ;\n  sh:deactivated \"false\"^^xsd:boolean ;\n  sh:maxCount \"0\"^^xsd:integer ;\n  sh:maxLength \"9\"^^xsd:integer ;\n  sh:nodeKind sh:Literal ;\n  sh:path field:idle .\n"
     }
   ]
 }

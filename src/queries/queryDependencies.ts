@@ -20,6 +20,7 @@
  * (`^member`, `knows/name`) contributes every predicate it touches.
  */
 import {lower} from './lower.js';
+import {answerForNobody, type ReadQuery} from './readQuery.js';
 import {RegistryCache} from '../utils/registryCache.js';
 import type {
   LowerableAsk,
@@ -63,6 +64,7 @@ import {
   withShapeCatalog,
   getShapeClass,
 } from '../utils/ShapeClass.js';
+import {isLiteralObject} from '../extensions/TypedLiteral.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -217,6 +219,7 @@ class DependencyCollector {
           // A scoped where (`t.members.where(m => …)`) decides which related rows
           // take part; its chain stops at the traversal it scopes, whose own
           // predicate is attributed wherever that traversal lands.
+          for (const step of pattern.filterPatterns ?? []) this.walkPattern(step, true);
           this.scopedFilters.push({expr: pattern.filter, scope: pattern.to});
         }
         for (const order of pattern.innerOrderBy ?? []) {
@@ -419,9 +422,11 @@ export function queryDependencies(
   if (catalog !== getActiveShapeCatalog()) {
     return withShapeCatalog(catalog, () => queryDependencies(query));
   }
-  const ir = lowerQuery(query);
   const collector = new DependencyCollector();
   const deps = collector.deps;
+  // Of nobody, no change is seen.
+  if (answerForNobody(query as ReadQuery)) return {...deps, unbound: false};
+  const ir = lowerQuery(query);
 
   if (!ir.root) {
     // Shapeless ask: no rdf:type constraint, no properties — nothing is read but
@@ -439,6 +444,8 @@ export function queryDependencies(
   if (ir.where) collector.collectFilter(ir.where);
   if (ir.kind === 'select') {
     for (const order of ir.orderBy ?? []) collector.collectFilter(order.expression);
+    // Paths that end at one node (`.as('x')`) decide which rows there are.
+    for (const end of (ir.shared ?? []).flat()) collector.collectFilter(end);
   }
   collector.flushScopedFilters();
   collector.attributeUnreached();
@@ -525,7 +532,7 @@ class EffectCollector {
       for (const item of value) this.walkValue(item);
       return;
     }
-    if (typeof value !== 'object' || value instanceof Date) return;
+    if (typeof value !== 'object' || isLiteralObject(value)) return;
     if (isNodeData(value)) {
       this.walkNodeData(value, true);
       return;
@@ -543,7 +550,7 @@ class EffectCollector {
 
   /** Every string under a key named `id`, anywhere in a store result. */
   walkResult(value: unknown, seen = new Set<object>()): void {
-    if (!value || typeof value !== 'object' || value instanceof Date) return;
+    if (!value || typeof value !== 'object' || isLiteralObject(value)) return;
     if (seen.has(value)) return;
     seen.add(value);
     if (Array.isArray(value)) {

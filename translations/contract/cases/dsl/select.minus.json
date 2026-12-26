@@ -7,84 +7,84 @@
       "title": "the instances of another shape",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus(Employee)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"}]}"
     },
     {
       "id": "select.minus/condition",
       "title": "those that meet a condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.hobby.equals('Chess'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"hobby\":\"Chess\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"hobby\":\"Chess\"}}]}"
     },
     {
       "id": "select.minus/condition-and",
       "title": "two conditions",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.hobby.equals('Chess').and(p.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"hobby\":\"Chess\",\"name\":\"Moa\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"hobby\":\"Chess\",\"name\":\"Moa\"}}]}"
     },
     {
       "id": "select.minus/condition-quantifier",
       "title": "a quantifier",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.friends.some((f) => f.name.equals('Moa')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"friends.some\":{\"name\":\"Moa\"}}}]}"
     },
     {
       "id": "select.minus/condition-term",
       "title": "a term test of the subject",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.isBlank())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":[\"isBlank\",{\"@path\":\"\"}]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":[\"isBlank\",{\"@path\":\"\"}]}]}"
     },
     {
       "id": "select.minus/property",
       "title": "those that have a property: written as property-shape IRIs",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.hobby)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"]]}]}"
     },
     {
       "id": "select.minus/properties",
       "title": "those that have all of these",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => [p.hobby, p.nickNames])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.nickNames\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.nickNames\"]]}]}"
     },
     {
       "id": "select.minus/nested",
       "title": "those that have a nested value",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => [p.bestFriend.name])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
     },
     {
       "id": "select.minus/nested-mixed",
       "title": "flat and nested together",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => [p.hobby, p.bestFriend.friends.name])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.friends\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.hobby\"],[\"https://linked.cm/shape/core/Person.bestFriend\",\"https://linked.cm/shape/core/Person.friends\",\"https://linked.cm/shape/core/Person.name\"]]}]}"
     },
     {
       "id": "select.minus/relation",
       "title": "those that have a relation",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.friends)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.friends\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.friends\"]]}]}"
     },
     {
       "id": "select.minus/inherited",
       "title": "an inherited property keeps the IRI of the shape that declares it",
       "kind": "select",
       "ts": "Employee.select((e) => e.name).minus((e) => [e.name, e.hobby])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Employee.name\"],[\"https://linked.cm/shape/core/Person.hobby\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Employee.name\"],[\"https://linked.cm/shape/core/Person.hobby\"]]}]}"
     },
     {
       "id": "select.minus/several",
       "title": "several calls add up",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus(Employee).minus((p) => p.hobby.equals('Chess')).minus((p) => p.friends)",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"where\":{\"hobby\":\"Chess\"}},{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.friends\"]]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"shapeId\":\"https://linked.cm/shape/core/Employee\"},{\"where\":{\"hobby\":\"Chess\"}},{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.friends\"]]}]}"
     },
     {
       "id": "select.minus/filtered-path",
@@ -101,7 +101,7 @@
       "title": "by the number of values",
       "kind": "select",
       "ts": "Person.select((p) => p.name).minus((p) => p.friends.size().gt(1))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":[\">\",[\"count\",{\"@path\":\"friends\"}],1]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":[\">\",[\"count\",{\"@path\":\"friends\"}],1]}]}"
     }
   ]
 }

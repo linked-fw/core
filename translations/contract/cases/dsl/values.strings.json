@@ -7,42 +7,42 @@
       "title": "quotes and backslashes are escaped",
       "kind": "create",
       "ts": "Person.create({name: 'Say \"hi\" \\\\ bye'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Say \\\"hi\\\" \\\\ bye\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Say \\\"hi\\\" \\\\ bye\"}}"
     },
     {
       "id": "values.strings/control",
       "title": "control characters: short forms where JSON has one, else lower-case \\u escapes",
       "kind": "create",
       "ts": "Person.create({name: 'a\\nb\\tc\\rd\\be\\ff\\u0000g\\u001fh\\u007fi'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"a\\nb\\tc\\rd\\be\\ff\\u0000g\\u001fhi\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"a\\nb\\tc\\rd\\be\\ff\\u0000g\\u001fhi\"}}"
     },
     {
       "id": "values.strings/unicode",
       "title": "other characters are written as they are",
       "kind": "create",
       "ts": "Person.create({name: 'Zoë Größe 日本語 ñ', hobby: '🎻🧗🏽'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Zoë Größe 日本語 ñ\",\"hobby\":\"🎻🧗🏽\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Zoë Größe 日本語 ñ\",\"hobby\":\"🎻🧗🏽\"}}"
     },
     {
       "id": "values.strings/line-separators",
       "title": "also U+2028 and U+2029",
       "kind": "create",
       "ts": "Person.create({name: 'a\\u2028b\\u2029c'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"a b c\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"a b c\"}}"
     },
     {
       "id": "values.strings/slash-html",
       "title": "slashes, angle brackets and ampersands are not escaped",
       "kind": "create",
       "ts": "Person.create({name: '</script> & <b>\\'x\\'</b>'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"</script> & <b>'x'</b>\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"</script> & <b>'x'</b>\"}}"
     },
     {
       "id": "values.strings/lone-surrogate",
       "title": "half of a surrogate pair is escaped",
       "kind": "create",
       "ts": "Person.create({name: 'a\\ud83dz'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"a\\ud83dz\"}}",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"a\\ud83dz\"}}",
       "note": "A language whose strings cannot hold a lone surrogate cannot express this one."
     },
     {
@@ -50,28 +50,28 @@
       "title": "an empty string",
       "kind": "create",
       "ts": "Person.create({name: ''})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"\"}}"
     },
     {
       "id": "values.strings/where",
       "title": "the same in a condition",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('\"Zoë\"\\n'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"\\\"Zoë\\\"\\n\"}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":\"\\\"Zoë\\\"\\n\"}}"
     },
     {
       "id": "values.strings/looks-like-iri",
       "title": "a string that looks like an IRI stays a string",
       "kind": "create",
       "ts": "Person.create({name: 'https://example.org/x'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"https://example.org/x\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"https://example.org/x\"}}"
     },
     {
       "id": "values.strings/looks-like-tag",
       "title": "nor is a string read as a tag",
       "kind": "create",
       "ts": "Person.create({name: '@id'})",
-      "wire": "{\"v\":\"1.10\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"@id\"}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"@id\"}}"
     }
   ]
 }

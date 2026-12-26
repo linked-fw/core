@@ -7,91 +7,91 @@
       "title": "of the subject",
       "kind": "select",
       "ts": "Person.select((p) => [p.name, p.$type()])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"$type\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"$type\"]}"
     },
     {
       "id": "select.type/named",
       "title": "under a name",
       "kind": "select",
       "ts": "Person.select((p) => ({kind: p.$type()}))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"$type\":{\"customKey\":\"kind\"}}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"$type\":{\"customKey\":\"kind\"}}]}"
     },
     {
       "id": "select.type/nested",
       "title": "of a relation",
       "kind": "select",
       "ts": "Person.select((p) => [p.bestFriend.$type(), p.friends.$type()])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.$type\",\"friends.$type\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.$type\",\"friends.$type\"]}"
     },
     {
       "id": "select.type/subselect",
       "title": "inside a sub-select",
       "kind": "select",
       "ts": "Person.select((p) => p.friends.select((f) => [f.name, f.$type()]))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"$type\"]}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"$type\"]}]}"
     },
     {
       "id": "select.type/label",
       "title": "by name in a list of labels",
       "kind": "select",
       "ts": "SelectBuilder.from(Person).select(['name', '$type'])",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"$type\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"$type\"]}"
     },
     {
       "id": "select.type/where",
       "title": "the type is …",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.$type().equals(field('Topic')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"$type.some\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"$type.some\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
     },
     {
       "id": "select.type/where-both",
       "title": "the types include both",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.$type().equals(field('A')).and(p.$type().equals(field('B'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"$type.some\":{\"\":{\"@id\":\"https://example.org/field/A\"}}},{\"$type.some\":{\"\":{\"@id\":\"https://example.org/field/B\"}}}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[{\"$type.some\":{\"\":{\"@id\":\"https://example.org/field/A\"}}},{\"$type.some\":{\"\":{\"@id\":\"https://example.org/field/B\"}}}]}}"
     },
     {
       "id": "select.type/where-not",
       "title": "no type is …",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.$type().equals(field('Topic')).not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"$type.none\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"$type.none\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
     },
     {
       "id": "select.type/where-some",
       "title": "with a quantifier",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.$type().some((t) => t.oneOf([field('A'), field('B')])))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"$type.some\":{\"\":{\"oneOf\":[{\"@id\":\"https://example.org/field/A\"},{\"@id\":\"https://example.org/field/B\"}]}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"$type.some\":{\"\":{\"oneOf\":[{\"@id\":\"https://example.org/field/A\"},{\"@id\":\"https://example.org/field/B\"}]}}}}"
     },
     {
       "id": "select.type/where-none",
       "title": "with `none`",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.$type().none((t) => t.equals(field('Topic'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"$type.none\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"$type.none\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
     },
     {
       "id": "select.type/where-nested",
       "title": "of a member, from outside",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.$type().equals(field('Topic')))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.$type.some\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.$type.some\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}}}"
     },
     {
       "id": "select.type/where-in-quantifier",
       "title": "of a member, inside a quantifier",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.$type().equals(field('Topic')).and(f.name.equals('Moa'))))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"$type.some\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}},{\"name\":\"Moa\"}]}}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"and\":[{\"$type.some\":{\"\":{\"@id\":\"https://example.org/field/Topic\"}}},{\"name\":\"Moa\"}]}}}"
     },
     {
       "id": "select.type/sort",
       "title": "as a sort key",
       "kind": "select",
       "ts": "Person.select((p) => p.name).orderBy((p) => p.bestFriend.$type())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"bestFriend.$type\":\"ASC\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"bestFriend.$type\":\"ASC\"}]}"
     }
   ]
 }

@@ -23,6 +23,56 @@
       }
     },
     {
+      "id": "shape.inheritance/disallow-required",
+      "title": "disallowing a property the parent requires",
+      "ts": "class DisallowRequired extends Section {\n  @disallowProperty\n  get heading(): string {\n    return '';\n  }\n}\nlinkedShape(DisallowRequired);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for DisallowRequired.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/disallow-required-above",
+      "title": "disallowing a property a shape further up requires",
+      "ts": "class PlainSection extends Section {}\nlinkedShape(PlainSection);\nclass DisallowRequiredAbove extends PlainSection {\n  @disallowProperty\n  get heading(): string {\n    return '';\n  }\n}\nlinkedShape(DisallowRequiredAbove);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for DisallowRequiredAbove.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/max-below-min",
+      "title": "a maximum below the inherited minimum",
+      "ts": "class MaxBelowMin extends Section {\n  @literalProperty({path: field('heading'), maxCount: 0})\n  get heading(): string {\n    return '';\n  }\n}\nlinkedShape(MaxBelowMin);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for MaxBelowMin.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/min-above-max",
+      "title": "a minimum above the inherited maximum",
+      "ts": "class MinAboveMax extends Section {\n  @literalProperty({path: field('position'), minCount: 2})\n  get position(): number {\n    return null;\n  }\n}\nlinkedShape(MinAboveMax);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for MinAboveMax.position: minCount 2 is above the maxCount 1 of Section, which allows no more. Raise its maxCount in Section, or do not extend Section.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/require-disallowed",
+      "title": "requiring a property a shape above disallows",
+      "ts": "class WithoutPosition extends Section {\n  @disallowProperty\n  get position(): number {\n    return null;\n  }\n}\nlinkedShape(WithoutPosition);\nclass RequireDisallowed extends WithoutPosition {\n  @literalProperty({path: field('position'), minCount: 1})\n  get position(): number {\n    return null;\n  }\n}\nlinkedShape(RequireDisallowed);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for RequireDisallowed.position: minCount 1 is above the maxCount 0 of WithoutPosition, which disallows the property. Allow it in WithoutPosition, or do not extend WithoutPosition.",
+        "when": "build"
+      }
+    },
+    {
       "id": "shape.inheritance/other-datatype",
       "title": "another datatype",
       "ts": "class OtherDatatype extends Section {\n  @literalProperty({path: field('position'), datatype: xsd.decimal})\n  get position(): number {\n    return null;\n  }\n}\nlinkedShape(OtherDatatype);",

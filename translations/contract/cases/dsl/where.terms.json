@@ -7,49 +7,49 @@
       "title": "the subject is an IRI",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isIri())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isIRI\",{\"@path\":\"\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isIRI\",{\"@path\":\"\"}]}"
     },
     {
       "id": "where.terms/subject-blank",
       "title": "the subject is a blank node",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isBlank())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isBlank\",{\"@path\":\"\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isBlank\",{\"@path\":\"\"}]}"
     },
     {
       "id": "where.terms/relation-iri",
       "title": "a relation holds an IRI",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.isIri())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isIRI\",{\"@path\":\"bestFriend\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isIRI\",{\"@path\":\"bestFriend\"}]}"
     },
     {
       "id": "where.terms/relation-blank",
       "title": "a relation holds a blank node",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.isBlank())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isBlank\",{\"@path\":\"bestFriend\"}]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"isBlank\",{\"@path\":\"bestFriend\"}]}"
     },
     {
       "id": "where.terms/not",
       "title": "negated",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.isIri().not())",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":[\"isIRI\",{\"@path\":\"\"}]}}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"not\":[\"isIRI\",{\"@path\":\"\"}]}}"
     },
     {
       "id": "where.terms/string-of-node",
       "title": "the IRI as a string",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.str().startsWith('https://'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"STRSTARTS\",[\"STR\",{\"@path\":\"\"}],\"https://\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"STRSTARTS\",[\"STR\",{\"@path\":\"\"}],\"https://\"]}"
     },
     {
       "id": "where.terms/string-of-relation",
       "title": "the IRI of a relation as a string",
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.str().contains('p2'))",
-      "wire": "{\"v\":\"1.10\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"CONTAINS\",[\"STR\",{\"@path\":\"bestFriend\"}],\"p2\"]}"
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"CONTAINS\",[\"STR\",{\"@path\":\"bestFriend\"}],\"p2\"]}"
     }
   ]
 }

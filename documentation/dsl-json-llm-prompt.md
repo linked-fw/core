@@ -19,6 +19,8 @@ ENVELOPE   select:   { "v":"1.0", "shape":<iri>, "fields":[…], "where":<cond>,
            mutate:   { "v":"1.0", "op":"create|update|upsert|delete", "shape":<iri>, … }
 
 PATH       "a.b.c"                 dotted labels; "rel.fn()" trailing call; "x.as(Shape).y" cast
+           "^.a" in a nested where/select: a path of the row around it
+           "match(Shape)" every node of a shape, used like a relation
 
 CONDITION  { "name":"Alice" }                       equals (implicit)
            { "age":{ ">":18 } }                     operator: = != > >= < <=
@@ -33,6 +35,7 @@ VALUE      "x" | 42 | true                          literal      (system value-t
            { "@id":<iri> }                          node reference
            { "@ctx":"user" } | { "@ctx":"user","@path":"name" }   current-context ref
            { "@date":"<ISO-8601>" }                 a Date
+           { "@value":"…", "@type":<iri> }        a literal of another datatype
            { "@list":[ <value>… ] }                 a list (multi-valued)
            { "@path":"a.b.c" }                      a property used as a value
            { "@unset":true }                        clear a property
@@ -41,6 +44,8 @@ VALUE      "x" | 42 | true                          literal      (system value-t
 PROJECTION "name" | "a.b.c"                          leaf
            { "rel":["name","hobby"] }               nested sub-select (array = its fields)
            { "rel":{ "as":"k","where":<cond>,"fields":[…] } }   relation with options
+           { "rel":{ "sharedAs":"x" } }             fields with one name end at the same node
+                                                    (needs "op":"select", "requires":["sharedNodes"])
            { "as":"k", "value":<expr> }             computed field
            { "rel":{ "aggregation":"count" } }      aggregate
 

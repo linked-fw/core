@@ -1,6 +1,6 @@
 import {getQueryContext, setQueryContext} from '../../../queries/QueryContext';
 import {Expr} from '../../../expressions/Expr';
-import {feature, refused, untyped, wire} from '../define';
+import {feature, refused, sent, untyped, wire} from '../define';
 import {Article, Dog, Employee, entity, field, Metric, Notice, PathNode, Person, Pet, PressReleaseShape, Topic} from './common';
 
 const EITHER_ORDER =
@@ -184,15 +184,25 @@ export const whereFeatures = [
     wire('boolean-property-not-and', 'its `not` beside another condition', () =>
       Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson.not())),
     ),
-    refused('boolean-property-alone', 'alone it is no condition: `.equals(true)` is', () =>
-      Person.select((p) => p.name).where((p) => p.isRealPerson as any),
+    wire('boolean-property-alone', 'alone: an `and` of one', () => Person.select((p) => p.name).where((p) => p.isRealPerson)),
+    wire('boolean-property-last', 'as the second part of an `and`', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson)),
     ),
-    refused('boolean-property-last', 'nor as the second part of an `and`', () =>
-      Person.select((p) => p.name).where((p) => p.name.equals('Moa').and(p.isRealPerson as any)),
+    wire('boolean-property-last-or', 'and of an `or`', () => Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson))),
+    wire('boolean-property-both', 'two of them', () => Article.select((a) => a.title).where((a) => a.published.and(a.published.not()))),
+    wire('boolean-property-path', 'through a relation', () => Person.select((p) => p.name).where((p) => p.bestFriend.isRealPerson)),
+    wire('boolean-property-outer', 'of the node around', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Moa').and(p.isRealPerson)))),
+    wire('untyped-property', 'a literal property that states no datatype may hold a boolean, so it is taken as a part', () =>
+      Article.select((a) => a.title).where((a) => a.title.equals('Dikes').and(a.legacyId)),
     ),
-    refused('boolean-property-last-or', 'nor of an `or`', () =>
-      Person.select((p) => p.name).where((p) => p.name.equals('Moa').or(p.isRealPerson as any)),
-    ),
+    wire('untyped-property-not', 'and negated', () => Article.select((a) => a.title).where((a) => (a.legacyId as any).not())),
+    refused('untyped-property-alone', 'but not alone', () => Article.select((a) => a.title).where((a) => a.legacyId as any)),
+    refused('other-datatype', 'one that states another datatype is no condition', () => Article.select((a) => a.title).where((a) => a.publishedOn as any)),
+    refused('other-datatype-last', 'nor a part of one', () => Article.select((a) => a.title).where((a) => a.published.and(a.publishedOn as any))),
+    refused('other-datatype-not', 'nor negated', () => Article.select((a) => a.title).where((a) => (a.publishedOn as any).not())),
+    refused('relation', 'nor is a relation', () => Person.select((p) => p.name).where((p) => p.friends as any)),
+    refused('relation-last', 'also as a part', () => Person.select((p) => p.name).where((p) => p.isRealPerson.and(p.bestFriend as any))),
+    refused('node', 'nor a node', () => Person.select((p) => p.name).where((p) => p as any)),
   ]),
 
   feature('where.quantifiers', 'Conditions on the members of a relation', [
@@ -228,7 +238,7 @@ export const whereFeatures = [
     wire('untyped-relation-none', 'the same with another quantifier', () =>
       Article.select((a) => a.title).where((a) => (a.sources as any).none((s: any) => s.label.equals('Archive'))),
     ),
-    refused('outer-path', 'a path of an outer node has no form', () =>
+    wire('outer-path', 'compared with a path of the outer node: `^.`', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.bestFriend.name))),
     ),
     wire('two-of-the-member', 'two conditions, one between two properties of the member', () =>
@@ -261,6 +271,9 @@ export const whereFeatures = [
     wire('boolean-property', 'a boolean property of the member', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson.and(f.name.equals('Moa')))),
     ),
+    wire('boolean-property-alone', 'and nothing else', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.isRealPerson))),
+    wire('boolean-property-every-one', '`every` of it', () => Person.select((p) => p.name).where((p) => p.friends.every((f) => f.isRealPerson))),
+    refused('relation-alone', 'a relation of the member is no condition', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends as any))),
     wire('boolean-property-every', 'one that stands alone: an `and` of one', () =>
       Person.select((p) => p.name).where((p) => p.friends.none((f) => f.isRealPerson.not())),
     ),
@@ -292,16 +305,136 @@ export const whereFeatures = [
     refused('filtered-path', 'a filter before a property', () =>
       Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).name.equals('Moa')),
     ),
-    refused('filtered-earlier', 'a filter on an earlier relation', () =>
+    wire('filtered-earlier', 'a filter on an earlier relation: a quantifier on that relation', () =>
       Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.some((f) => f.name.equals('Moa'))),
     ),
-    refused('outer-prebuilt', 'nor of a node further out, in a condition made before', () =>
+    wire('outer-prebuilt', 'a condition made before, used two quantifiers further in', () =>
       Person.select((p) => p.name).where((p) => {
         const moa = p.name.equals('Moa');
         return p.friends.some((f) => f.friends.some((g) => g.hobby.equals('Chess').and(moa)));
       }),
     ),
-    refused('outer-alone', 'a condition on the outer node only', () => Person.select((p) => p.name).where((p) => p.friends.every(() => p.name.equals('Moa')))),
+    wire('outer-alone', 'a condition on the outer node only', () => Person.select((p) => p.name).where((p) => p.friends.every(() => p.name.equals('Moa')))),
+  ]),
+
+  feature('where.quantifier-bare', 'Quantifiers without a condition, and filters before a later quantifier', [
+    wire('some', 'some member at all', () => Person.select((p) => p.name).where((p) => p.friends.some())),
+    wire('none', 'no member at all', () => Person.select((p) => p.name).where((p) => p.friends.none())),
+    wire('filtered-some', 'a member that passes the filter', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).some()),
+    ),
+    wire('filtered-none', 'no member that passes it', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).none()),
+    ),
+    wire('nested', 'inside another quantifier', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.pets.none()))),
+    wire('earlier-none', '`none` after a filter on an earlier relation', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.none((f) => f.name.equals('Moa'))),
+    ),
+    wire('earlier-every', '`every` after one', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.every((f) => f.name.equals('Moa'))),
+    ),
+    wire('earlier-equals', '`equals` after one', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.equals(entity('p2'))),
+    ),
+    wire('earlier-far', 'with a relation between the filter and the quantifier', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends.where((f) => f.hobby.equals('Chess')).bestFriend.friends.some((f) => f.name.equals('Moa')),
+      ),
+    ),
+    wire('earlier-outer', 'the condition stands one node further in than it is written, which its outer paths count', () =>
+      Person.select((p) => p.name).where((p) =>
+        p.friends.where((f) => f.hobby.neq(p.hobby)).friends.some((g) => g.name.neq(p.name)),
+      ),
+    ),
+    refused('earlier-size', 'a count after a filter', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.size().gt(1)),
+    ),
+  ]),
+
+  feature('where.outer', 'Paths of the nodes around a member (`^`)', [
+    wire('node', 'the outer node itself', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.bestFriend.equals(p)))),
+    wire('node-is-member', 'the member is the outer node', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(p)))),
+    wire('node-on-the-left', 'the outer node on the left', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => p.equals(f)))),
+    wire('left', 'an outer property on the left', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => p.name.equals(f.name)))),
+    wire('one-of', 'members of a list', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.oneOf([p, p.bestFriend])))),
+    wire('not-equals', 'with an operator', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.neq(p.name)))),
+    wire('operators', 'two on one member', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.birthDate.lt(p.birthDate).and(f.name.neq(p.name)))),
+    ),
+    wire('quantifier', 'a quantifier on a relation of the outer node; inside it that node is still one out', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => p.friends.some((g) => g.name.equals(f.hobby)))),
+    ),
+    wire('two-out', 'two nodes out', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.some((g) => g.name.equals(p.name).and(g.hobby.equals(f.hobby))))),
+    ),
+    wire('size', 'a number of values of the outer node', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.friends.size().gt(p.friends.size()))),
+    ),
+    wire('size-left', 'on the left', () => Person.select((p) => p.name).where((p) => p.friends.some(() => p.friends.size().gt(1)))),
+    wire('computed', 'in a computed value', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.strlen().gt(p.name.strlen())))),
+    wire('cast', 'with a cast', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.strlen().gt(p.pets.as(Dog).guardDogLevel)))),
+    wire('boolean', 'a boolean property of the outer node beside a condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => p.isRealPerson.and(f.name.equals('Moa')))),
+    ),
+    wire('every', 'in `every`', () => Person.select((p) => p.name).where((p) => p.friends.every((f) => f.hobby.equals(p.hobby)))),
+    wire('filtered', 'in the filter and in the quantifier', () =>
+      Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals(p.hobby)).some((f) => f.name.neq(p.name))),
+    ),
+    wire('implicit-some', 'a set compared with a node of the same node: the set is a quantifier, so the path is one out', () =>
+      Person.select((p) => p.name).where((p) => p.friends.equals(p.bestFriend)),
+    ),
+    wire('minus', 'in `minus`', () => Person.select((p) => p.name).minus((p) => p.friends.some((f) => f.name.equals(p.name)))),
+    wire('sort-filter', 'in the filter of a sort key', () =>
+      Person.select((p) => p.name).orderBy((p) => p.friends.where((f) => f.hobby.equals(p.hobby)).name),
+    ),
+    sent('count', 'in a count', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(p.name))).count()),
+    wire('update', 'in the filter of an update', () =>
+      Person.update({hobby: 'Go'}).where((p) => p.friends.some((f) => f.name.equals(p.name))),
+    ),
+    wire('delete', 'in that of a delete', () => Person.deleteWhere((p) => p.friends.some((f) => f.name.equals(p.name)))),
+    refused('other-query', 'a path of another query', () => {
+      let other: any;
+      Person.select((p) => p.name).where((p) => {
+        other = p;
+        return p.name.equals('Moa');
+      }).toJSON();
+      return Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(other.name)));
+    }),
+  ]),
+
+  feature('where.node-path', 'Nodes compared with the end of a path', [
+    wire('path', 'another relation', () => Person.select((p) => p.name).where((p) => p.bestFriend.equals(p.firstPet as any))),
+    wire('subject', 'the subject on the right', () => Person.select((p) => p.name).where((p) => p.bestFriend.equals(p))),
+    wire('subject-left', 'on the left', () => Person.select((p) => p.name).where((p) => p.equals(p.bestFriend))),
+  ]),
+
+  feature('where.match', 'Conditions on the nodes of a shape that no relation reaches (`match`)', [
+    wire('some', 'some node that fits', () => Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).some())),
+    wire('some-condition', 'and meets a condition', () =>
+      Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).some((a) => a.title.equals('Dikes'))),
+    ),
+    wire('none', 'no node that fits', () => Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).none())),
+    wire('every', 'every one that fits', () =>
+      Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).every((a) => a.title.equals('Dikes'))),
+    ),
+    wire('every-node', 'without a condition: all nodes of the shape', () =>
+      Person.select((p) => p.name).where((p) => Article.match().some((a) => a.title.equals(p.name))),
+    ),
+    wire('size', 'their number', () => Person.select((p) => p.name).where(() => Article.match().size().gt(1))),
+    refused('filtered-size', 'the number of those that fit', () =>
+      Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).size().gt(1)),
+    ),
+    wire('then-relation', 'a quantifier on a relation of theirs', () =>
+      Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).author.friends.some((f: any) => f.name.equals('Moa'))),
+    ),
+    wire('cast-relation', 'on one that is cast', () =>
+      Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).topics.as(Topic).some((t: any) => t.name.equals('Birds'))),
+    ),
+    wire('nested', 'inside a quantifier', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => Article.match((a) => a.author.equals(f).and(a.title.equals(p.name))).some())),
+    ),
+    wire('minus', 'in `minus`', () => Person.select((p) => p.name).minus((p) => Article.match((a) => a.author.equals(p)).some())),
+    wire('delete', 'in the filter of a delete', () => Person.deleteWhere((p) => Article.match((a) => a.author.equals(p)).none())),
   ]),
 
   feature('where.quantifier-nesting', 'Quantifiers inside quantifiers', [
@@ -349,6 +482,12 @@ export const whereFeatures = [
   feature('where.quantifier-logic', 'Quantifiers combined with other conditions', [
     wire('and-condition', 'a quantifier, and a plain condition', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.name.equals('Semmy'))),
+    ),
+    wire('and-boolean-property', 'a quantifier, and a boolean property', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.isRealPerson)),
+    ),
+    refused('and-relation', 'and a relation, which is no condition', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.bestFriend as any)),
     ),
     wire('or-condition', 'a quantifier, or a plain condition', () =>
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).or(p.name.equals('Semmy'))),

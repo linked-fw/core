@@ -43,6 +43,38 @@
       "reference": true
     },
     {
+      "id": "results.scalars/nobody-list",
+      "title": "several nodes, and the list is empty: `[]`",
+      "query": "select.target/several-none",
+      "answer": "[]",
+      "value": [],
+      "reference": true
+    },
+    {
+      "id": "results.scalars/nobody-list-one",
+      "title": "the first of an empty list: `null`",
+      "query": "select.target/none-first",
+      "answer": "null",
+      "value": null,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/count-nobody-list",
+      "title": "a count of an empty list",
+      "query": "count/nobody-list",
+      "answer": "0",
+      "value": 0,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/ask-nobody-list",
+      "title": "whether any of an empty list exists: no",
+      "query": "ask/nobody-list",
+      "answer": "false",
+      "value": false,
+      "reference": true
+    },
+    {
       "id": "results.scalars/count-nobody",
       "title": "a count of nobody",
       "query": "count/nobody",

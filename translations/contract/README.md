@@ -5,6 +5,7 @@ What every translation of core agrees on: the same query gives the same JSON, th
 | File | What it is |
 | --- | --- |
 | [`SPEC.md`](SPEC.md) | How the encoder works, rule by rule |
+| [`UPGRADE-1.11.md`](UPGRADE-1.11.md) | The way from 1.10.8 to 1.11 for a library, step by step |
 | `cases/dsl/<feature>.json` | Queries and the exact JSON core writes for them. The tests |
 | `cases/shapes/<feature>.json` | The registry, shapes as Turtle, their hash, and what a sync sends |
 | `cases/ontologies`, `results`, `store`, `routing`, `config`, `turtle`, `sync`, `catalogs` | The other layers, see below |
@@ -12,6 +13,7 @@ What every translation of core agrees on: the same query gives the same JSON, th
 | `features.json` | The features, in order, with their case ids. The checklist |
 | `shapes.json` | The shapes the cases use: metadata, and the TypeScript declaration |
 | `shapes-layer.json` | What the `shapes` layer needs beside it: the rest of the built-in shapes, more fixtures, shapes given as data, the order of registration |
+| `extension.json` | The query extension `span`, which the cases of extensions use (SPEC 35). Test data, not a part of a library |
 | `ontologies.json` | The vocabularies core has constants for, the portable graph names, the reserved words |
 | `results-data.json` | The data behind the cases of `results`: creates to send, and their N-Triples |
 | `store.json` | Which build of the store of `@_linked/server` the cases of `store` were recorded from (package, commit, hash), what such a store lists in `supports`, and the headers the cases state |
@@ -25,7 +27,7 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 
 | Layer | SPEC | What it states | Builds on |
 | --- | --- | --- | --- |
-| `dsl` | 1–19 | The JSON of a query | |
+| `dsl` | 1–19, 34–35 | The JSON of a query | |
 | `shapes` | 20–24 | Registry, Turtle, hash, sync of shapes | `dsl` |
 | `ontologies` | 25 | Names of constants, registering, prefixes | |
 | `results` | 26 | The value of an answer | `dsl` |
@@ -39,7 +41,7 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 ## Version and digest
 
 ```json
-{"wireVersion": "1.10", "contractVersion": "1.10.6", "digest": "…"}
+{"wireVersion": "1.11", "contractVersion": "1.11.0", "digest": "…"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released corpus changes while the wire stays the same. `digest` names the exact files:
@@ -60,6 +62,10 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 `.gitattributes` keeps the line ends `\n` on every platform, which the digest needs.
 
+## What changes for a library since 1.10.8
+
+The wire is 1.11. [`UPGRADE-1.11.md`](UPGRADE-1.11.md) has all of it, in the order of work: for each step what core offers, the JSON, the cases, and what goes wrong easily. It includes 1.10.9, which was never published.
+
 ## What changes for a library since 1.10.7
 
 Two answers of `results` are to another query, and two cases are new. No JSON of an existing case, no hash and no request changed.
@@ -75,7 +81,7 @@ Five cases of `store.answers` got the mark `library: "unknown"` at a write that 
 - [ ] **To write**: the datatype of a native type (2): every whole number `xsd:integer`, every binary float `xsd:double`. Java and C# change `long` and `float`; a shape that means `xsd:long` or `xsd:float` names it. `shape-hash.shapes/NativeTypes`.
 - [ ] **To write**: a 5xx without the server's own JSON leaves a commit and a write unknown (28). `store.transactions/commit-page`, `/write-page`, `/graph-page`.
 - [ ] **To write**: a query that is not valid ends its transaction, also when the application catches the error (27, point 3). `routing.transactions/invalid-*`; `/unset-context` is the exception.
-- [ ] **To write**: a public flag or type for a write with an unknown outcome (28). Test it with every write of `store`: it is there with `library: "unknown"`, and nowhere else.
+- [ ] **To write**: a public flag or type for a write with an unknown outcome (28). Test it with every write of `store`. (The mark was `library: "unknown"`; it is `outcomeUnknown` since 1.11.)
 - [ ] **To refuse, if your library decodes**: `null` for a target or filter, and an operation that does not exist (13). `catalogs.decode/null-members`, `/unknown-op`. A property of a context as a value stays the property: `/context-path`; a `@path` beside `@ctx` that is no text is refused: `/context-path-malformed`.
 - [ ] **To add to the tests**: `context/update-computed`, and six queries of `group-by` with their answers in `results.grouped`: `missing-values`, `two-paths`, `having-missing`, `having-missing-not`, `order-missing`, `order-missing-descending`. A store of yours that computes groups itself has to follow the rules in 26; one that sends the query has nothing to change.
 
@@ -83,7 +89,7 @@ Five cases of `store.answers` got the mark `library: "unknown"` at a write that 
 
 22 cases of `routing` changed: the made-up answer to a create now has the id the query asked for, and `routing.transactions/unsupported` has a new mark. `store.ping/empty` got a note. 44 cases are new. No JSON of an existing case, no hash, no shape and no request changed.
 
-- [ ] **To write**: a transaction that rolls back after a store without transactions kept a write is `failed`, not `rolledBack` (27, point 7). `library` states it: `routing.transactions/unsupported`, `/unsupported-fails`, `/unsupported-block`, `/mixed-rollback`, `/mixed-commit-fails`. Four more cases show where the state stays as in core.
+- [ ] **To write**: a transaction that rolls back after a store without transactions kept a write is `failed`, not `rolledBack` (27, point 7). Cases: `routing.transactions/unsupported`, `/unsupported-fails`, `/unsupported-block`, `/mixed-rollback`, `/mixed-commit-fails`. Four more cases show where the state stays as in core.
 - [ ] **To write**: the list of `oneOf` and `notOneOf` of a property may hold a count or a path (5): `where.size/one-of-member`, `{"count":{"oneOf":[["count",{"@path":"scores"}],7]}}`. It was refused before.
 - [ ] **To refuse**, each with a case: a filtered path in the `orderBy` of a sub-select (`select.nested-paging/order-filtered`); a path of an outer node at every depth, also in a condition made before (`where.quantifiers/outer-prebuilt`); a computed value and a query context for a disallowed property (`validation/disallowed-computed`, `-context`).
 - [ ] **To refuse, if your library decodes**: an update, upsert or delete whose mode does not fit its target or filter (13). `catalogs.decode/contradictions`.
@@ -157,7 +163,7 @@ Any query a user can write falls under one rule: **the bytes core writes, or a r
   "title": "a string",
   "kind": "select",
   "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Semmy'))",
-  "wire": "{\"v\":\"1.10\", …}"
+  "wire": "{\"v\":\"1.11\", …}"
 }
 ```
 
@@ -199,8 +205,8 @@ Registering for this layer:
 | --- | --- |
 | `ontologies` | `names` with `named`, or `clashes`: the constants, or the names that several terms get. `register`: calls in order, with `registered` and `suggested` after them and `error.call`, the index of the call that is refused. `prefixes`: the map to load (`before`: the one loaded earlier), `loaded` after it, and `calls` with `result` (`null`: none) or `unknownPrefix` |
 | `results` | `query`, `answer` (the text the store sends) and `value` (SPEC section 26). `misfit` instead of `value`: refused, naming that field; empty when the answer as a whole does not fit. `reference`: the server in `server/` gives this answer. `authored`: a rule of the libraries, not of core |
-| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers; `cut`: the connection ends after this much of the body, while the header promises more; `closed`: before any answer; or `closed-in-headers`), then `supports` after it, and `value` or `error` with its kind (`name`), `status`, `code` and `detail` (the server's own words). `messageStart` instead of `message`: the rest is up to the language. A date in `value` is `{"@type": "xsd:dateTime", "@value"}`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `reused`: the request comes on the connection of the step before, so keep that open. `library`: a rule for libraries that core does not follow, or does not state: `error` (the call fails, whatever `value` or `nothing` says), after a commit the state the transaction gives, `rolledBack` or `unknown`, and after a write `unknown` (it fails, and may have been carried out; the flag of section 28 is set, and at no write without this mark). `contexts`: the query contexts that have a value when this step sends, as name and IRI; the query is made before, and the others have no value. `supports` is a set |
-| `routing` | `stores` with what each `supports`, and `steps`. `do`: `default`, `pin` and `unpin` set the routing; `send` sends a `query`, `in` a transaction or `to` a store; `begin`, `commit`, `rollback` and `transaction` (a function, with its own `steps`, and `throws` when it fails); `nest` begins a transaction in one; `storeOf` and `stores` ask the registry. `sent`: what the stores receive, in order, with their `answer`, `fails`, or `unset` (the store cannot run it, since that query context has no value). A `query` may be a case of `dsl` that is refused: sending it fails. Then `value` or `error`, `warnings`, and the `state` of the transaction. `library`: the state in a library, where core gives the one in `state` |
+| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers; `cut`: the connection ends after this much of the body, while the header promises more; `closed`: before any answer; or `closed-in-headers`), then `supports` after it, and `value` or `error` with its kind (`name`), `status`, `code` and `detail` (the server's own words). `messageStart` instead of `message`: the rest is up to the language. A date in `value` is `{"@type": "xsd:dateTime", "@value"}`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `reused`: the request comes on the connection of the step before, so keep that open. `outcomeUnknown`, at each write and commit that fails: whether it may have been carried out, so whether the flag of section 28 is set. After such a commit a transaction is `unknown` when it is `true`, `rolledBack` when it is `false`. `contexts`: the query contexts that have a value when this step sends, as name and IRI; the query is made before, and the others have no value. `supports` is a set |
+| `routing` | `stores` with what each `supports`, and `steps`. `do`: `default`, `pin` and `unpin` set the routing; `send` sends a `query`, `in` a transaction or `to` a store; `begin`, `commit`, `rollback` and `transaction` (a function, with its own `steps`, and `throws` when it fails); `nest` begins a transaction in one; `storeOf` and `stores` ask the registry. `sent`: what the stores receive, in order, with their `answer`, `fails`, or `unset` (the store cannot run it, since that query context has no value). A `query` may be a case of `dsl` that is refused: sending it fails. Then `value` or `error`, `warnings`, and the `state` of the transaction. `outcomeUnknown` beside `fails`: the store gave no clear answer, so its error carries your flag; in `error`: the error the caller gets carries it |
 | `config` | `env` and `file`, with `result` or `error`. For `config.graph-targets` only `env` |
 | `turtle` | `files`, with `nTriples`, `subClassOf` (the pairs for the hierarchy) and `hash`, or `refused` |
 | `sync` | `sync` (`ontologies` or `shapes`), the registrations (`ontologies` with their files, `registered` shapes), `targets` (the graph modes), `stores` with what they hold, `routed` and `goesTo`, and `runs`, one after the other: `options`, `exchanges` (`store` when routed; `answer` or `fails`), `result` or `error`, `warnings` |

@@ -56,6 +56,63 @@ const add = (id: string, values: Record<string, Value>) =>
 const found = async (where: (p: any) => any) =>
   ((await P.select().where(where).exec(store)) as {id: string}[]).map((row) => short(row.id)).sort();
 
+describe('a condition compared with a boolean or another condition', () => {
+  const go = (p: any) => p.hobby.equals('Chess');
+  const nick = (p: any) => p.nickNames.equals('n1');
+  test.each<[string, (p: any) => any, string[]]>([
+    ['equals(true)', (p) => go(p).equals(true), ['moa']],
+    ['equals(false), also without a value', (p) => go(p).equals(false), ['ann', 'bob', 'cid']],
+    ['neq(true)', (p) => go(p).neq(true), ['ann', 'bob', 'cid']],
+    ['a negation, equals(true)', (p) => go(p).not().equals(true), ['ann', 'bob', 'cid']],
+    ['equals(false), negated', (p) => go(p).equals(false).not(), ['moa']],
+    ['with several values, equals(false)', (p) => nick(p).equals(false), ['bob', 'cid']],
+    ['with several values, equals(true)', (p) => nick(p).equals(true), ['ann', 'moa']],
+    ['two conditions', (p) => go(p).equals(nick(p)), ['bob', 'cid', 'moa']],
+    ['two conditions, neq', (p) => go(p).neq(nick(p)), ['ann']],
+    ['behind a missing relation', (p) => p.bestFriend.name.equals('Bob').equals(false), ['bob', 'cid', 'moa']],
+  ])('%s', async (_name, where, want) => {
+    expect(await found(where)).toEqual(want);
+    const decoded = fromJSON(JSON.parse(JSON.stringify(P.select().where(where)))) as any;
+    expect((await decoded.exec(store)).map((row: {id: string}) => short(row.id)).sort()).toEqual(want);
+  });
+});
+
+describe('two conditions on one path with several values', () => {
+  const has = (value: string) => (p: any) => p.nickNames.equals(value);
+  const same = (p: any) => has('n1')(p).equals(has('n2')(p));
+  const JUST = ['bob', 'moa'];
+  const BOTH_OR_NONE = ['ann', 'cid'];
+  const ids = (rows: unknown) => (rows as {id: string}[]).map((row) => short(row.id)).sort();
+
+  test('are compared by whether each holds, not for one value', async () => {
+    expect(await found(same)).toEqual(BOTH_OR_NONE);
+    expect(await found((p) => same(p).not())).toEqual(JUST);
+    expect(await found((p) => has('n1')(p).neq(has('n2')(p)))).toEqual(JUST);
+    expect(await found((p) => same(p).equals(false))).toEqual(JUST);
+    expect(await found((p) => p.name.equals('Ann').or(same(p)).equals(has('n2')(p)))).toEqual(['ann', 'moa']);
+    expect(ids(await P.select().minus(same).exec(store))).toEqual(JUST);
+    expect(await found((p) => p.friends.some(same))).toEqual(['ann', 'cid']);
+    expect(await found((p) => p.friends.some((f: any) => same(f).not()))).toEqual(['ann', 'cid']);
+    expect(await found((p) => p.friends.every(same))).toEqual(['bob', 'moa']);
+    const decoded = fromJSON(JSON.parse(JSON.stringify(P.select().where(same)))) as any;
+    expect(ids(await decoded.exec(store))).toEqual(BOTH_OR_NONE);
+  });
+
+  test('in a delete', async () => {
+    await P.delete().where(same).exec(store);
+    expect(await found((p) => p.name.isDefined())).toEqual(JUST);
+  });
+
+  test('make SPARQL that grows with their number, not with its power', () => {
+    const chain = (length: number) => {
+      const where = (p: any) => Array.from({length}, (_, i) => (i % 2 ? has('n1')(p) : p.hobby.equals('Chess'))).reduce((a, b) => a.equals(b));
+      return selectToSparql(lower(fromJSON(JSON.parse(JSON.stringify(P.select().where(where)))) as any) as any).length;
+    };
+    expect(chain(40) - chain(20)).toBeLessThan(1.2 * (chain(20) - chain(2)));
+    expect(chain(40)).toBeLessThan(6000);
+  });
+});
+
 describe('a condition on a path with several values', () => {
   test('negated, holds when none of them fits', async () => {
     expect(await found((p) => p.nickNames.equals('n1').not())).toEqual(['bob', 'cid']);
@@ -100,7 +157,7 @@ describe('counts beside a sub-select that holds only counts', () => {
     expect((await ann((p) => ({total: p.friends.size(), of: p.friends.select((f: any) => ({n: f.friends.size()}))}))).total).toBe(2);
     expect((await ann((p) => ({total: p.friends.size(), further: p.friends.friends.size()}))).total).toBe(2);
     const deeper = await ann((p) => ({s: p.friends.select((f: any) => ({n: f.friends.size(), of: f.friends.select((x: any) => ({m: x.nickNames.size()}))}))}));
-    expect(deeper.friends.find((f: any) => f.id === 'cid').n).toBe(2);
+    expect(deeper.s.find((f: any) => f.id === 'cid').n).toBe(2);
   });
 
   test('a sum in a quantifier is not multiplied by a count beside it', async () => {
@@ -300,8 +357,16 @@ describe('every EXISTS begins with a triple it requires', () => {
     ['a filtered sub-select', (p: any) => [p.name, p.friends.where(byFriend).select((f: any) => [f.name])]],
     ['a filtered count', (p: any) => [p.name, p.friends.where(byFriend).size()]],
     ['a filtered count over a missing value', (p: any) => [p.friends.where((f: any) => f.bestFriend.name.equals('Moa').not()).size()]],
-  ] as [string, (p: any) => any][])('%s', (_name, fields) => {
-    const bodies = existsBodies(selectToSparql(lower(P.select(fields)) as any));
+  ] as [string, (p: any) => any][])('%s reads its values beside the member, without one', (_name, fields) => {
+    const sparql = selectToSparql(lower(P.select(fields)) as any);
+    expect(existsBodies(sparql)).toEqual([]);
+    // What the filter can do without is OPTIONAL there.
+    expect(sparql.replace(/\s+/g, ' ')).toMatch(/OPTIONAL \{ \?a\d+ \S+bestFriend> \?a\d+ \. OPTIONAL \{/);
+  });
+
+  test('and a filter with a negation over several values has one that does', () => {
+    const sparql = selectToSparql(lower(P.select((p: any) => p.friends.where((f: any) => f.friends.name.equals('Moa').not()).name)) as any);
+    const bodies = existsBodies(sparql);
     expect(bodies.length).toBeGreaterThan(0);
     for (const body of bodies) expect(body).toMatch(/^\?a\d+ \S+ \S+ \./);
   });
