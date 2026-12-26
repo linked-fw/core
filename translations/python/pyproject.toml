@@ -1,0 +1,75 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "linked-core"
+version = "0.1.0"
+description = "Declare SHACL shapes as Python classes and query linked data with typed expressions"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["linked-data", "rdf", "shacl", "sparql", "query"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+ontologies = ["pyoxigraph>=0.4"]
+
+[dependency-groups]
+dev = ["pyoxigraph>=0.4", "pytest>=8", "mypy>=1.13", "pyright>=1.1.390", "ruff>=0.8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/linked"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests", "examples"]
+addopts = "-ra --strict-markers --strict-config"
+filterwarnings = ["error"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+files = ["src", "tests", "examples"]
+mypy_path = ["src", "tests", "examples"]
+warn_unreachable = true
+exclude = ["tests/typing_cases/"]
+
+[tool.pyright]
+include = ["src", "examples", "tests/typing_cases/accepted.py"]
+extraPaths = ["src", "examples"]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "N", "C4", "PIE", "PT", "RET", "TC"]
+ignore = [
+    "TC001", "TC002", "TC003", # annotations of shapes are evaluated at run time
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Functions made in a loop are called there.
+"tests/*.py" = ["B023"]
+"tests/typing_cases/refused.py" = ["B018"]
+# Terms have the names of their vocabulary.
+"**/ontologies/*.py" = ["N816"]

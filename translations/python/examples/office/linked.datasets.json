@@ -1,0 +1,19 @@
+{
+  "_comment": "Where the data is. Which shape goes where is in stores.py.",
+  "datasets": {
+    "people": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {
+        "url": "${PEOPLE_URL:-http://localhost:4000}",
+        "token": "${PEOPLE_TOKEN:-}"
+      }
+    },
+    "billing": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {
+        "url": "${BILLING_URL:-http://localhost:4001}",
+        "token": "${BILLING_TOKEN:-}"
+      }
+    }
+  }
+}
