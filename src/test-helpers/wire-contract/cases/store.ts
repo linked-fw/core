@@ -225,18 +225,21 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     store('commit-page', 'any 5xx without the JSON of the server leaves a commit unknown; with it, it is a refusal', [
       ...NOT_THE_SERVER.map((answer) => commit('t-1', answer)),
       ...THE_SERVER.map((answer) => commit('t-1', answer)),
-    ], {note: 'The JSON of the server is an object with a text `error`. 502 and 504 are a gateway even with it (`store.transactions/commit-unknown`).'}),
+      commit('t-1', text(501, 'Not Implemented')),
+    ], {note: 'The JSON of the server is an object with a text `error`. 502 and 504 are a gateway even with it (`store.transactions/commit-unknown`). 501 is a refusal even without it: the method is not there.'}),
     store('write-page', 'and so a write', [
       ...NOT_THE_SERVER.map((answer) => query('create/literals', answer)),
       query('update/several', NOT_THE_SERVER[0]),
       query('delete/several', NOT_THE_SERVER[0]),
       ...THE_SERVER.map((answer) => query('create/literals', answer)),
       query('create/literals', text(404, 'Not Found')),
+      query('create/literals', text(501, 'Not Implemented')),
     ], {note: 'With `outcomeUnknown: false` it was not carried out.'}),
     store('graph-page', 'a query of a whole graph is a write', [
       query('graph-queries/drop', NOT_THE_SERVER[0]),
       query('graph-queries/drop', THE_SERVER[0]),
-    ]),
+      query('graph-queries/drop', text(501, 'Not Implemented')),
+    ], {note: '501 without a code says that the method is not there (`store.graphs/no-method`), so nothing was done.'}),
     store('write-unknown', 'a write outside a transaction that a gateway gave up on', [text(408, 'Request Timeout'), text(502, 'Bad Gateway'), json({error: 'gateway timeout'}, 504), text(524, 'A timeout occurred'), 'closed' as const].map(
       (answer) => query('create/literals', answer),
     ), {note: 'The write may have been carried out; nothing is sent again.'}),
