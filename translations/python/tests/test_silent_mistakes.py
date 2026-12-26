@@ -71,31 +71,38 @@ def where(condition: Any) -> str:
 # --- conditions
 
 
-def test_a_boolean_property_is_a_condition_only_where_core_takes_it() -> None:
-    real: Any = p.is_real_person
-    moa = p.name.equals("Moa")
-    refused(
-        r"write Person\.is_real_person\.equals\(True\)",
-        lambda: Person.select().where(lambda p: real),
-        lambda: Person.select().where(lambda p: moa.and_(real)),
-        lambda: Person.select().where(lambda p: real.and_(moa).or_(real)),
-        lambda: Person.select().where(lambda p: real.not_().and_(real)),
-        lambda: Person.select(lambda p: {"x": moa.or_(real)}),
-        lambda: Person.select().where(
-            lambda p: real.and_(p.friends.some(lambda f: f.name.equals("a")))
-        ),
-        lambda: Person.select().where(lambda p: p.friends.some(lambda f: f.is_real_person)),  # type: ignore[arg-type, return-value]
-        lambda: Person.select(lambda p: p.friends.where(lambda f: f.is_real_person).name),  # type: ignore[arg-type, return-value]
-    )
-    mine: Any = get_query_context("a", Person).is_real_person
-    refused("alone is no condition", lambda: Person.select().where(lambda p: moa.and_(mine)))
-    assert where(moa & (real == True)) == '{"name":"Moa","isRealPerson":true}'  # noqa: E712
-    assert where(moa & real.equals(True)) == '{"name":"Moa","isRealPerson":true}'
+def test_a_boolean_property_is_a_condition() -> None:
+    real, moa = p.is_real_person, p.name.equals("Moa")
+    mine = get_query_context("a", Person).is_real_person
     path, named = '{"@path":"isRealPerson"}', '{"@ctx":"a","@path":"isRealPerson"}'
+    is_moa = '["=",{"@path":"name"},"Moa"]'
+    assert where(real) == f'["and",{path}]'
+    assert where(mine) == f'["and",{named}]'
     assert where(real & real) == f'["and",{path},{path}]'
     assert where(~real) == f'["not",{path}]'
-    assert where(mine & moa) == f'["and",{named},["=",{{"@path":"name"}},"Moa"]]'
+    assert where(moa & mine) == f'["and",{is_moa},{named}]'
+    assert where(mine & moa) == f'["and",{named},{is_moa}]'
     assert where(~mine) == f'["not",{named}]'
+    assert where((real & moa) | real) == f'["or",["and",{path},{is_moa}],{path}]'
+    assert where(moa & real.equals(True)) == '{"name":"Moa","isRealPerson":true}'
+    assert where(real & p.friends.some(lambda f: f.is_real_person)) == (
+        f'{{"and":[{{"friends.some":["and",{path}]}},["and",{path}]]}}'
+    )
+
+
+def test_what_holds_no_truth_is_no_condition() -> None:
+    words: Any = article.word_count
+    refused(
+        "is no condition; compare it",
+        lambda: Person.select().where(lambda p: p.name),  # type: ignore[arg-type, return-value]
+        lambda: Person.select().where(lambda p: p.birth_date),  # type: ignore[arg-type, return-value]
+        lambda: Article.select().where(lambda _: words),
+        lambda: Article.select().where(lambda _: Expr.not_(words)),
+        lambda: Expr.if_then(words, 1, 2),
+        lambda: p.is_real_person.and_(p.birth_date),  # type: ignore[call-overload]
+        lambda: p.friends.some(lambda f: f.name.equals("a")).or_(p.best_friend),  # type: ignore[arg-type]
+    )
+    refused("and no condition", lambda: Person.select().where(lambda p: p.name.ucase()))  # type: ignore[arg-type, return-value]
 
 
 def test_missing_parentheses() -> None:
@@ -498,7 +505,7 @@ def test_a_property_that_would_be_ignored() -> None:
 
 def test_a_sync_does_not_leave_out_what_it_cannot_read() -> None:
     class Partly(Shape):
-        code: One[Missing] = object_property(path=ex.code)  # type: ignore[name-defined]  # noqa: F821
+        code: One[Missing] = object_property(path=ex.code)  # noqa: F821
 
     try:
         for orphans in ("none", "owned_namespaces", "all"):

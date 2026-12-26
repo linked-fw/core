@@ -26,13 +26,13 @@ from typing import (
 from . import _model as m
 from ._values import LITERAL_TYPES, brief, constant, described, listed, node_id, other_day
 from .errors import QueryError, refuses_deep
-from .metadata import TYPES
+from .metadata import TYPES, PropertyInfo
 from .nodes import Node
-from .ontologies import xsd
+from .ontologies import shacl, xsd
 from .query_context import Context
 
 #: A condition: what `where()` takes.
-Predicate: TypeAlias = "Condition | Quantifier"
+Predicate: TypeAlias = "Condition | Quantifier | BoolExpr"
 
 ExprT_co = TypeVar("ExprT_co", bound="LiteralExpr", covariant=True)
 
@@ -648,39 +648,39 @@ class _TruthExpr(LiteralExpr):
     @overload
     def __and__(self, other: Quantifier) -> Quantifier: ...
     @overload
-    def __and__(self, other: Condition | BoolExpr) -> Condition: ...
+    def __and__(self, other: Condition | BoolExpr | TermExpr) -> Condition: ...
     def __and__(self, other: Any) -> Any:
-        if isinstance(other, Quantifier):
-            return other & self  # type: ignore[operator]
-        return Condition(m.Logic("and", operand(self), _right_condition(self, other)))
+        return self.and_(_in_parentheses(other))
 
     @overload
     def __or__(self, other: Quantifier) -> Quantifier: ...
     @overload
-    def __or__(self, other: Condition | BoolExpr) -> Condition: ...
+    def __or__(self, other: Condition | BoolExpr | TermExpr) -> Condition: ...
     def __or__(self, other: Any) -> Any:
-        if isinstance(other, Quantifier):
-            return other | self  # type: ignore[operator]
-        return Condition(m.Logic("or", operand(self), _right_condition(self, other)))
+        return self.or_(_in_parentheses(other))
 
     def __invert__(self) -> Condition:
-        return Condition(m.Not(operand(self)))
+        return Condition(m.Not(part_of(self)))
 
     @overload
     def and_(self, other: Quantifier) -> Quantifier: ...
     @overload
-    def and_(self, other: Condition | BoolExpr) -> Condition: ...
+    def and_(self, other: Condition | BoolExpr | TermExpr) -> Condition: ...
     def and_(self, other: Any) -> Any:
         """Whether both hold. The same as `&`."""
-        return self & other
+        if isinstance(other, Quantifier):
+            return other.and_(self)  # type: ignore[arg-type]
+        return Condition(m.Logic("and", part_of(self), part_of(other)))
 
     @overload
     def or_(self, other: Quantifier) -> Quantifier: ...
     @overload
-    def or_(self, other: Condition | BoolExpr) -> Condition: ...
+    def or_(self, other: Condition | BoolExpr | TermExpr) -> Condition: ...
     def or_(self, other: Any) -> Any:
         """Whether one of the two holds. The same as `|`."""
-        return self | other
+        if isinstance(other, Quantifier):
+            return other.or_(self)  # type: ignore[arg-type]
+        return Condition(m.Logic("or", part_of(self), part_of(other)))
 
     def not_(self) -> Condition:
         """Whether it does not hold. The same as `~`."""
@@ -694,36 +694,59 @@ class Condition(_TruthExpr):
 
 
 class BoolExpr(_TruthExpr):
-    """A boolean property. Inside `.and_()`, `.or_()` and `.not_()` it is a condition by itself."""
+    """A boolean property, which is a condition by itself: `.where(lambda p: p.is_real_person)`."""
 
     __slots__ = ()
 
 
-def _right_condition(left: _TruthExpr, other: object) -> m.Expression:
-    if not isinstance(other, (_TruthExpr, TermExpr)):
-        raise QueryError(f"got {brief(other)}: {PARENTHESES}")
-    # Core takes a property by itself only on the right of another one.
-    if not (_is_property(left) and isinstance(other, BoolExpr)):
-        _refuse_property(other)
-    return operand(other)
+def _in_parentheses(value: Any) -> Any:
+    """`name.equals("a") & hobby == "b"` reads as `(name.equals("a") & hobby) == "b"`. A property
+    that says of itself that it holds true or false can be meant, any other is a mistake."""
+    is_property = isinstance(value, ExpressionNode) and isinstance(value._expression, m.PathValue)
+    if is_property and not isinstance(value, BoolExpr):
+        raise QueryError(PARENTHESES)
+    return value
 
 
-def _is_property(value: ExpressionNode) -> bool:
-    return isinstance(value._expression, m.PathValue)
+def part_of(value: object) -> m.Expression:
+    """What is combined with `.and_()`, `.or_()` and `.not_()`."""
+    if not isinstance(value, ExpressionNode) or isinstance(value, NodeExpr):
+        raise QueryError(f"got {brief(value)}: {PARENTHESES}")
+    _refuse_other_values(value, alone=False)
+    return operand(value)
 
 
-def _refuse_property(value: object) -> None:
-    """A boolean property is no condition where core does not take it as one."""
-    if not isinstance(value, (_TruthExpr, TermExpr)):
-        return
+def _refuse_other_values(value: ExpressionNode, *, alone: bool) -> None:
+    """Refuses a property as a condition, unless it holds true or false. One that states no
+    datatype may, so it can be a part of a condition; `alone` it is more likely a mistake."""
     match value._expression:
         case m.PathValue(path):
-            name = path.in_python()
-        case m.ContextRef(context, path):
-            name = f"get_query_context({context!r}, ...).{path}"
+            prop, name = path.last, path.in_python()
+        case m.ContextRef(context, path) if path is not None:
+            prop, name = path.last, f"get_query_context({context!r}, ...).{path}"
         case _:
+            if isinstance(value, (Condition, BoolExpr, TermExpr)):
+                return
+            raise QueryError(f"{value!r} is a value and no condition; compare it")
+    if prop is not None and (prop.datatype or not _leads_to_nodes(prop)):
+        if prop.datatype == xsd.boolean or (prop.datatype is None and not alone):
             return
-    raise QueryError(f"{name} alone is no condition here; write {name}.equals(True)")
+        what = "states no datatype" if prop.datatype is None else f"holds <{prop.datatype}>"
+    else:
+        what = "leads to nodes"
+    raise QueryError(
+        f"{name} {what}, so it is no condition; compare it, such as with .equals(...) or "
+        ".is_defined(), or use a property that holds true or false"
+    )
+
+
+def _leads_to_nodes(prop: PropertyInfo) -> bool:
+    kind = prop.node_kind
+    return bool(prop.value_shape or prop.class_ or (kind and kind != shacl.Literal))
+
+
+def _model_or_part(value: object) -> m.Condition:
+    return value._quantifier if isinstance(value, Quantifier) else part_of(value)
 
 
 class Quantifier(Symbolic):
@@ -735,10 +758,10 @@ class Quantifier(Symbolic):
         self._quantifier = quantifier
 
     def __and__(self, other: Predicate) -> Quantifier:
-        return Quantifier(self._quantifier.joined("and", condition_model(other)))
+        return self.and_(_in_parentheses(other))
 
     def __or__(self, other: Predicate) -> Quantifier:
-        return Quantifier(self._quantifier.joined("or", condition_model(other)))
+        return self.or_(_in_parentheses(other))
 
     def __invert__(self) -> Quantifier:
         negated = m.negate(self._quantifier)
@@ -747,11 +770,11 @@ class Quantifier(Symbolic):
 
     def and_(self, other: Predicate) -> Quantifier:
         """Whether both hold. The same as `&`."""
-        return self & other
+        return Quantifier(self._quantifier.joined("and", _model_or_part(other)))
 
     def or_(self, other: Predicate) -> Quantifier:
         """Whether one of the two holds. The same as `|`."""
-        return self | other
+        return Quantifier(self._quantifier.joined("or", _model_or_part(other)))
 
     def not_(self) -> Quantifier:
         """Whether it does not hold. The same as `~`."""
@@ -943,8 +966,8 @@ def condition_model(value: object) -> m.Condition:
     """A condition as `where()` and the like take it."""
     if isinstance(value, Quantifier):
         return value._quantifier
-    _refuse_property(value)
-    if isinstance(value, (Condition, TermExpr)):
+    if isinstance(value, ExpressionNode) and not isinstance(value, NodeExpr):
+        _refuse_other_values(value, alone=True)
         return operand(value)
     if callable(value) and not isinstance(value, type):
         raise QueryError("the function gives a function; it gives a condition on its parameter")

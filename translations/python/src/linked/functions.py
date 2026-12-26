@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, overload
 
 from . import _model as m
 from .errors import QueryError
-from .expressions import BoolExpr, Condition, DateExpr, NumExpr, StrExpr, TermExpr, operand
+from .expressions import (
+    BoolExpr,
+    Condition,
+    DateExpr,
+    NumExpr,
+    Quantifier,
+    StrExpr,
+    TermExpr,
+    operand,
+    part_of,
+)
 from .metadata import ROOT_SHAPE
 
 if TYPE_CHECKING:
@@ -38,14 +48,30 @@ class Expr:
         return TermExpr(_joined("first_defined", "COALESCE", values))
 
     @staticmethod
-    def if_then(condition: Condition | BoolExpr, then: object, otherwise: object) -> TermExpr:
+    def if_then(
+        condition: Condition | BoolExpr | TermExpr, then: object, otherwise: object
+    ) -> TermExpr:
         """One value or the other: `Expr.if_then(p.age.gt(17), "adult", "child")`."""
-        if not isinstance(condition, (Condition, BoolExpr, TermExpr)):
+        given: Any = condition
+        if isinstance(given, Quantifier):
             raise QueryError(
                 f"if_then() needs a condition on the node itself, got {condition!r}; "
                 "for the members of a relation use .size().gt(0)"
             )
-        return TermExpr(m.Call("IF", (operand(condition), operand(then), operand(otherwise))))
+        return TermExpr(m.Call("IF", (part_of(condition), operand(then), operand(otherwise))))
+
+    @overload
+    @staticmethod
+    def not_(condition: Quantifier) -> Quantifier: ...
+    @overload
+    @staticmethod
+    def not_(condition: Condition | BoolExpr | TermExpr) -> Condition: ...
+    @staticmethod
+    def not_(condition: Any) -> Any:
+        """Whether a condition does not hold. The same as `condition.not_()`."""
+        if isinstance(condition, Quantifier):
+            return ~condition
+        return Condition(m.Not(part_of(condition)))
 
 
 def _joined(method: str, name: str, values: tuple[object, ...]) -> m.Call:

@@ -305,9 +305,9 @@ class ShapeMeta(type):
 
     def some(  # type: ignore[misc]
         cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
-        condition: Callable[[type[ShapeT]], Predicate],
+        condition: Callable[[type[ShapeT]], Predicate] | None = None,
     ) -> Quantifier:
-        """Whether at least one member meets the condition."""
+        """Whether at least one member meets the condition; without one, whether there is any."""
         raise _for_nodes(cls, "some")
 
     def every(  # type: ignore[misc]
@@ -319,9 +319,9 @@ class ShapeMeta(type):
 
     def none(  # type: ignore[misc]
         cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
-        condition: Callable[[type[ShapeT]], Predicate],
+        condition: Callable[[type[ShapeT]], Predicate] | None = None,
     ) -> Quantifier:
-        """Whether no member meets the condition."""
+        """Whether no member meets the condition; without one, whether there is none."""
         raise _for_nodes(cls, "none")
 
     def size(cls) -> NumExpr:

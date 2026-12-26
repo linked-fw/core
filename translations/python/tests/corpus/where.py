@@ -7,6 +7,7 @@ from fixtures import entity
 from fixtures.field_notes import Article, Notice, PressReleaseShape, Topic, field
 from fixtures.path_node import PathNode
 from fixtures.people import Dog, Employee, Metric, Person, Pet
+from linked import Expr
 from linked.expressions import Predicate
 from linked.select import Select
 
@@ -15,6 +16,10 @@ from . import cases, refused, turned_around
 
 def people(condition: Callable[[type[Person]], Predicate]) -> Select[Person, Person]:
     return Person.select(lambda p: p.name).where(condition)
+
+
+def articles(condition: Callable[[type[Article]], Predicate]) -> Select[Article, Article]:
+    return Article.select(lambda a: a.title).where(condition)
 
 
 def metrics(condition: Callable[[type[Metric]], Predicate]) -> Select[Metric, Metric]:
@@ -183,18 +188,40 @@ cases(
         "boolean-property-not-and": lambda: people(
             lambda p: p.name.equals("Moa").and_(p.is_real_person.not_())
         ),
-    },
-)
-refused(
-    "where.logic",
-    {
-        "boolean-property-alone": lambda: people(lambda p: p.is_real_person),  # type: ignore[arg-type, return-value]
+        "boolean-property-alone": lambda: people(lambda p: p.is_real_person),
         "boolean-property-last": lambda: people(
             lambda p: p.name.equals("Moa").and_(p.is_real_person)
         ),
         "boolean-property-last-or": lambda: people(
             lambda p: p.name.equals("Moa").or_(p.is_real_person)
         ),
+        "boolean-property-both": lambda: articles(lambda a: a.published.and_(a.published.not_())),
+        "boolean-property-path": lambda: people(lambda p: p.best_friend.is_real_person),
+        # A text by its type here, though the property states no datatype.
+        "untyped-property": lambda: articles(
+            lambda a: a.title.equals("Dikes").and_(a.legacy_id)  # type: ignore[call-overload]
+        ),
+        "untyped-property-not": lambda: articles(
+            lambda a: Expr.not_(a.legacy_id)  # type: ignore[call-overload]
+        ),
+    },
+)
+refused(
+    "where.logic",
+    {
+        "untyped-property-alone": lambda: articles(lambda a: a.legacy_id),  # type: ignore[arg-type, return-value]
+        "other-datatype": lambda: articles(lambda a: a.published_on),  # type: ignore[arg-type, return-value]
+        "other-datatype-last": lambda: articles(
+            lambda a: a.published.and_(a.published_on)  # type: ignore[call-overload]
+        ),
+        "other-datatype-not": lambda: articles(
+            lambda a: Expr.not_(a.published_on)  # type: ignore[call-overload]
+        ),
+        "relation": lambda: people(lambda p: p.friends),  # type: ignore[arg-type, return-value]
+        "relation-last": lambda: people(
+            lambda p: p.is_real_person.and_(p.best_friend)  # type: ignore[call-overload]
+        ),
+        "node": lambda: people(lambda p: p),  # type: ignore[arg-type, return-value]
     },
 )
 
@@ -279,6 +306,12 @@ refused(
 cases(
     "where.quantifiers",
     {
+        "boolean-property-alone": lambda: people(
+            lambda p: p.friends.some(lambda f: f.is_real_person)
+        ),
+        "boolean-property-every-one": lambda: people(
+            lambda p: p.friends.every(lambda f: f.is_real_person)
+        ),
         "some": lambda: people(lambda p: p.friends.some(lambda f: f.name.equals("Moa"))),
         "untyped-relation": lambda: Article.select(lambda p: p.title).where(
             lambda p: p.sources.some(lambda s: s.label.equals("Archive"))  # type: ignore[attr-defined]
@@ -366,9 +399,20 @@ cases(
         ),
     },
 )
+cases(
+    "where.quantifier-bare",
+    {
+        "some": lambda: people(lambda p: p.friends.some()),
+        "none": lambda: people(lambda p: p.friends.none()),
+        "filtered-some": lambda: people(lambda p: chess_friends(p).some()),
+        "filtered-none": lambda: people(lambda p: chess_friends(p).none()),
+        "nested": lambda: people(lambda p: p.friends.some(lambda f: f.pets.none())),
+    },
+)
 refused(
     "where.quantifiers",
     {
+        "relation-alone": lambda: people(lambda p: p.friends.some(lambda f: f.friends)),  # type: ignore[arg-type, return-value]
         "not-a-condition": lambda: people(lambda p: p.friends.some(lambda f: f.name)),  # type: ignore[arg-type, return-value]
         "outer-path": lambda: people(
             lambda p: p.friends.some(lambda f: f.name.equals(p.best_friend.name))
@@ -385,6 +429,9 @@ refused(
 cases(
     "where.quantifier-logic",
     {
+        "and-boolean-property": lambda: people(
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).and_(p.is_real_person)
+        ),
         "and-condition": lambda: people(
             lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).and_(p.name.equals("Semmy"))
         ),
@@ -473,6 +520,14 @@ cases(
                 .not_()
                 .not_()
             )
+        ),
+    },
+)
+refused(
+    "where.quantifier-logic",
+    {
+        "and-relation": lambda: people(
+            lambda p: p.friends.some(lambda f: f.name.equals("Jinx")).and_(p.best_friend)  # type: ignore[arg-type]
         ),
     },
 )
