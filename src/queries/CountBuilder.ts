@@ -69,7 +69,8 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
   private readonly _catalog: ShapeCatalog | undefined;
 
   private constructor(spec: CountSpec) {
-    this._spec = spec;
+    // An empty `.forAll([])` is nobody, never everyone.
+    this._spec = spec.subjects?.length === 0 ? {...spec, nullSubject: true} : spec;
     this._catalog = 'catalog' in spec ? spec.catalog : captureCatalog(spec.shapeClass);
   }
 
@@ -162,7 +163,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     } else if (subject && typeof subject === 'object' && 'id' in subject) {
       json.subject = (subject as NodeReferenceValue).id;
     }
-    if (subjects && subjects.length > 0) {
+    if (subjects) {
       json.subjects = subjects.map(resolvedId);
     }
     if (where) {
@@ -199,7 +200,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
         ? new PendingQueryContext(json.subject['@ctx'])
         : {id: json.subject as string};
     }
-    if (json.subjects && json.subjects.length > 0) {
+    if (json.subjects) {
       spec.subjects = json.subjects.map((id) => ({id}));
     }
     if (json.where) {
@@ -217,7 +218,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     return new CountBuilder(spec);
   }
 
-  /** Whether the query is `.for(null)` (`answerForNobody`). */
+  /** Whether the query is `.for(null)` or `.forAll([])` (`answerForNobody`). */
   _readsNobody(): boolean {
     return !!this._spec.nullSubject;
   }

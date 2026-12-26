@@ -125,7 +125,7 @@ export function selectInstances(
  */
 export function isUnbound(index: LiveIndexes, inst: Instance): boolean {
   if (inst.template.kind === 'select') {
-    return !(inst.params.subject || inst.params.contextName || (inst.params.subjects && inst.params.subjects.length));
+    return !(inst.params.subject || inst.params.contextName || inst.params.subjects);
   }
   return index.depsOf(inst.template).unbound;
 }

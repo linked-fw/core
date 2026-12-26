@@ -109,10 +109,10 @@ treating it as a select). Only `v` and `shape` are always present; everything el
   "limit": 10, "offset": 0,
   "sortBy": [ { "name": "ASC" } ],                  // array — element order is sort precedence
   "subject": "https://ex.org/p1",                   // .for(id) — id, {@ctx}, or omitted
-  "subjects": ["https://ex.org/p1"],                // .forAll([...])
+  "subjects": ["https://ex.org/p1"],                // .forAll([...]); .forAll([]) is [] with "nullSubject": nobody
   "one": true,                                      // .one()
   "minus": [ { "shape": "Employee" } ],             // .minus(...)
-  "nullSubject": true                               // .for(null) — resolves to no results
+  "nullSubject": true                               // .for(null), .forAll([]) — resolves to no results
 }
 ```
 

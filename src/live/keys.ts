@@ -81,7 +81,7 @@ export function splitQuery(query: LiveBuilder): SplitQuery {
     const j = json as QueryBuilderJSON;
     const subject = liftContext(j.subject);
     if (subject) params.subject = subject;
-    if (j.subjects && j.subjects.length) params.subjects = [...j.subjects];
+    if (j.subjects) params.subjects = [...j.subjects];
     // `.for(id)` / `.for(ctx)` imply `one`; it is only a param for a subject-less `.one()`.
     if (j.one && !subject && !params.contextName) params.one = true;
     if (j.limit !== undefined) params.limit = j.limit;

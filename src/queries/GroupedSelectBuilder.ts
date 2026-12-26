@@ -29,6 +29,7 @@ import type {
 import type {IRExpression} from './IntermediateRepresentation.js';
 import {containsAggregate} from './irExpressions.js';
 import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
+import {answerForNobody} from './readQuery.js';
 import {assertQuerySupported, getQueryDispatch, resolveRead} from './queryDispatch.js';
 import {UnresolvedContextError} from './QueryContext.js';
 import {
@@ -375,6 +376,11 @@ export class GroupedSelectBuilder<S extends Shape = Shape, Row = any>
     ), extensionFeaturesOfRead(() => this._base.toRawInput())));
   }
 
+  /** Whether the select is of nobody (`.forAll([])`), so that there is no group (`answerForNobody`). */
+  _readsNobody(): boolean | 'several' {
+    return this._base._readsNobody();
+  }
+
   /** The raw pipeline input: the select's, plus its grouping. */
   toRawInput(): RawSelectInput {
     return {
@@ -438,6 +444,8 @@ export class GroupedSelectBuilder<S extends Shape = Shape, Row = any>
    * the dataset does not declare the features it needs (`IDataset.supports`).
    */
   async exec(target?: IDataset): Promise<Row[]> {
+    const nobody = answerForNobody(this);
+    if (nobody) return nobody.answer as Row[];
     const dispatch = target ?? getQueryDispatch();
     assertQuerySupported(dispatch, this);
     try {

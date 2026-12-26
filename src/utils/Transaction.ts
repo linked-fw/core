@@ -17,7 +17,7 @@ import type {
   UpdateResult,
 } from '../queries/IntermediateRepresentation.js';
 import {ALL_QUERY_FEATURES, type QueryFeature} from '../queries/queryFeatures.js';
-import {readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
+import {answerForNobody, readKindOf, type ReadQuery, type ReadResult} from '../queries/readQuery.js';
 import {inTransaction} from '../queries/transactionQuery.js';
 import {notifyCommittedWrites, type CommittedWrite} from '../queries/queryDispatch.js';
 import {brandLinkedClass, brandLinkedError, isLinkedError} from './linkedError.js';
@@ -175,6 +175,9 @@ export class Transaction implements IDataset {
         new Error('A terms read does not run in a transaction: send it with whichExist() or whichExist(dataset).'),
       );
     }
+    // Nobody is asked for: no store is reached for it.
+    const nobody = this._state === 'open' && !this.ending && answerForNobody(query);
+    if (nobody) return Promise.resolve(nobody.answer as ReadResult<Q>);
     return this.run(query as SelectQuery | CountQuery | AskQuery, (q) => this.router.readQuery(q)) as Promise<
       ReadResult<Q>
     >;
