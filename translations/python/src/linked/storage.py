@@ -207,8 +207,8 @@ def execute(query: Query[Any], target: Dataset | Transaction | None) -> Any:
 
 def _execute(query: Query[Any], target: Dataset | Transaction | None) -> Any:
     model = query._model
-    if getattr(model, "no_subject", False):
-        return None
+    if isinstance(model, m.SelectQuery) and model.no_subject:
+        return None if model.one else []
     if isinstance(model, m.TallyQuery) and model.select.no_subject:
         return 0 if model.operation == "count" else False
     if target is None:

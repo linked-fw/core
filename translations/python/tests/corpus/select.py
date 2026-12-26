@@ -571,6 +571,10 @@ cases(
         "several": lambda: Person.select(lambda p: p.name).for_all([entity.p1, entity.p2]),
         "several-strings": lambda: Person.select(lambda p: p.name).for_all(["ex:p1", entity.p2]),
         "several-none": lambda: Person.select(lambda p: p.name).for_all([]),
+        "one-after-none": lambda: Person.select(lambda p: p.name).for_all([]).for_(entity.p1),
+        "all-after-none": lambda: Person.select(lambda p: p.name).for_all([]).for_all(),
+        "null-after-none": lambda: Person.select(lambda p: p.name).for_all([]).for_(None),
+        "none-first": lambda: Person.select(lambda p: p.name).for_all([]).one(),
         "all-after-one": lambda: Person.select(lambda p: p.name).for_(entity.p1).for_all(),
         "one-after-several": lambda: (
             Person.select(lambda p: p.name).for_all([entity.p1]).for_(entity.p2)

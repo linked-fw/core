@@ -281,6 +281,13 @@ refused(
         "remove-literals": lambda: Person.update(nick_names=change(remove=["Mo"])).for_(entity.p1),  # type: ignore[list-item]
     },
 )
+not_expressible(
+    "update.bulk",
+    {
+        "all-list": "for_all() of an update has no parameter, so Python refuses the list",
+        "all-empty-list": "for_all() of an update has no parameter, so Python refuses the list",
+    },
+)
 not_expressible("update.set-change", {"other-key": "change() takes add and remove only"})
 
 cases(
@@ -345,6 +352,8 @@ not_expressible(
         "no-mode": "a delete starts as delete(...), delete_where(...) or delete_all()",
         "all-after-where": "a delete starts as delete_all(); no step makes it one",
         "into": NO_GRAPH,
+        "all-list": "delete_all() has no parameter, so Python refuses the list",
+        "all-builder-list": "delete_all() has no parameter, so Python refuses the list",
     },
 )
 

@@ -408,6 +408,25 @@ def test_conditions_add_up() -> None:
         assert where(moa | go).where(lambda _: go).to_json() == where((moa | go) & go).to_json()
 
 
+def test_an_empty_list_is_nobody() -> None:
+    nobody = Person.select(lambda p: p.name).for_all([])
+    store = Stub()  # it fails when anything is sent
+    assert nobody.exec(store) == []
+    assert nobody.one().exec(store) is None
+    assert nobody.count().exec(store) == 0
+    assert nobody.exists().exec(store) is False
+    named = Person.select(lambda p: {"hobby": p.hobby}).for_all([])
+    assert named.group_by("hobby").exec(store) == []
+    assert '"subjects"' not in nobody.for_all().to_json()
+
+
+def test_a_write_to_every_node_takes_no_list() -> None:
+    for write in (Person.update(hobby="x").for_all, Person.delete_all):
+        for nodes in ([], [entity.p1]):
+            with pytest.raises(TypeError):
+                write(nodes)  # type: ignore[call-arg]
+
+
 def test_a_write_has_a_target_or_a_condition() -> None:
     moa, update = (p.name.equals("Moa")), Person.update(hobby="x")
     for query in (update.for_(entity.p1), Person.delete(entity.p1)):

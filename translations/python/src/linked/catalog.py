@@ -16,7 +16,7 @@ from ._shape_reader import id_of, parent_of, read_shape
 from .errors import ShapeError
 from .metadata import PropertyInfo, ShapeInfo
 from .nodes import Node
-from .properties import Options, Property
+from .properties import Options, Property, problem_in_data
 from .registry import CatalogIri
 from .shape import TAKEN, Shape, class_of_data
 
@@ -61,6 +61,8 @@ class ShapeCatalog(Mapping[str, Any]):
         given = {id_of(data): data for data in shapes}
         for iri in given:
             catalog._add(iri, given)
+        for iri in given:
+            _warn_of_overrides(catalog._shapes[iri].__shape__)
         return catalog
 
     name: str | None
@@ -156,6 +158,14 @@ def _with_attributes(
             used.add(attribute)
         named.append(replace(prop, attribute=attribute))
     return tuple(named)
+
+
+def _warn_of_overrides(shape: ShapeInfo) -> None:
+    for prop in shape.properties:
+        inherited = shape.parent.find(prop.label) if shape.parent else None
+        problem = inherited and problem_in_data(shape, prop, inherited)
+        if problem:
+            warn(f"<{shape.id}>: {prop.label} overrides an inherited property: {problem}")
 
 
 def _properties(shape: ShapeInfo) -> dict[str, Property]:

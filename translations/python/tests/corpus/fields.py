@@ -137,6 +137,11 @@ def hobby_groups() -> GroupedSelect:
 cases(
     "group-by",
     {
+        "nobody": lambda: (
+            Person.select(lambda p: {"hobby": p.hobby, "n": Expr.count()})
+            .for_all([])
+            .group_by("hobby")
+        ),
         "count": lambda: Person.select(lambda p: {"hobby": p.hobby, "n": Expr.count()}).group_by(
             "hobby"
         ),

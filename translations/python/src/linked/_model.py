@@ -421,7 +421,8 @@ class SelectQuery:
     limit: int | None = None
     offset: int | None = None
     subject: NodeRef | ContextRef | None = None
-    subjects: tuple[NodeRef | ContextRef, ...] = ()
+    #: `None` is every node, and none at all is nobody.
+    subjects: tuple[NodeRef | ContextRef, ...] | None = None
     one: bool = False
     no_subject: bool = False
     exclusions: tuple[Exclusion, ...] = ()

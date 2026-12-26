@@ -21,6 +21,7 @@ from linked import (
     ShapesGraph,
     TriplesBuilder,
     change,
+    disallowed,
     get_query_context,
     linked_property,
     literal_property,
@@ -36,6 +37,7 @@ from . import cases, refused
 cases(
     "ask",
     {
+        "nobody-list": lambda: Person.select().for_all([]).exists(),
         "by-id": lambda: Person.exists(entity.p1),
         "by-string": lambda: Person.exists("ex:p1"),
         "where": lambda: Person.select().where(lambda p: p.name.equals("Semmy")).exists(),
@@ -74,6 +76,7 @@ refused("ask", {"no-graphs": lambda: Shape.exists(entity.p1).from_([])})
 cases(
     "count",
     {
+        "nobody-list": lambda: Person.select().for_all([]).count(),
         "shape": lambda: Person.select().count(),
         "where": lambda: Person.select().where(lambda p: p.name.equals("Semmy")).count(),
         "to-count": lambda: Person.select().where(lambda p: p.name.equals("Semmy")).count(),
@@ -577,6 +580,37 @@ def deactivates() -> None:
         hobby: One[str] = literal_property(deactivated=True)
 
 
+def disallows_required() -> None:
+    class DisallowRequired(Section):
+        heading = disallowed()
+
+
+def disallows_required_above() -> None:
+    class PlainSection(Section):
+        pass
+
+    class DisallowRequiredAbove(PlainSection):
+        heading = disallowed()
+
+
+def max_below_min() -> None:
+    class MaxBelowMin(Section):
+        heading: One[str] = literal_property(path=field.heading, max_count=0)
+
+
+def min_above_max() -> None:
+    class MinAboveMax(Section):
+        position: One[int] = literal_property(path=field.position, min_count=2)
+
+
+def requires_disallowed() -> None:
+    class WithoutPosition(Section):
+        position = disallowed()
+
+    class RequireDisallowed(WithoutPosition):
+        position: Many[int] = literal_property(path=field.position, min_count=1)
+
+
 def same_path() -> None:
     class SamePath(Person):
         pastime: One[str] = literal_property(path="https://example.org/props/hobby")
@@ -595,6 +629,11 @@ refused(
         "list": now_a_list,
         "deactivate": deactivates,
         "same-path": same_path,
+        "disallow-required": disallows_required,
+        "disallow-required-above": disallows_required_above,
+        "max-below-min": max_below_min,
+        "min-above-max": min_above_max,
+        "require-disallowed": requires_disallowed,
     },
 )
 

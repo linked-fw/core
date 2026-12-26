@@ -328,6 +328,15 @@ _MIXED_KINDS: dict[frozenset[Node | None], Node] = {
 }
 
 
+#: What is left of a property that asks for a value, when it may have none.
+_WITHOUT_A_VALUE: dict[str, Any] = {
+    "deactivated": False,
+    "min_count": None,
+    "has_value": None,
+    "equals": None,
+}
+
+
 def _node_kind(kind: Node | Sequence[Node]) -> Node:
     if isinstance(kind, Node):
         return kind
@@ -448,9 +457,13 @@ def property_info(
     if options.disallowed:
         if inherited is None:
             raise ShapeError(f"{owner.name}.{label} is disallowed but no parent shape has it")
-        return replace(
-            inherited, id=f"{owner.id}.{label}", max_count=0, attribute=property_.attribute
+        # One that was switched off is active again, or nothing would be disallowed.
+        needs = _WITHOUT_A_VALUE if inherited.deactivated else {}
+        info = replace(
+            inherited, id=f"{owner.id}.{label}", max_count=0, attribute=property_.attribute, **needs
         )
+        _refuse(owner, info, _conflict(owner, info))
+        return info
     unknown = [member for member in declared.value_types if not _is_value_type(member)]
     if unknown:
         raise ShapeError(
@@ -561,10 +574,58 @@ def _narrowed(
     if info.is_list and info.list_member_kind is None:
         taken["list_member_kind"] = inherited.list_member_kind
     override = replace(info, **taken)
-    problem = _widening(override, inherited)
-    if problem:
-        raise ShapeError(f"{owner.name}.{info.label} overrides an inherited property: {problem}")
+    _refuse(owner, override, _widening(override, inherited) or _conflict(owner, override))
     return override
+
+
+def _refuse(owner: ShapeInfo, override: PropertyInfo, problem: str | None) -> None:
+    if problem:
+        raise ShapeError(
+            f"{owner.name}.{override.label} overrides an inherited property: {problem}"
+        )
+
+
+def problem_in_data(owner: ShapeInfo, prop: PropertyInfo, inherited: PropertyInfo) -> str | None:
+    """What is wrong with an override in a shape that is given as data, which is kept anyway. What
+    the data leaves out is not wrong."""
+    shapes = (prop.value_shape, inherited.value_shape)
+    shapes_known = all(shape and registry.is_known(shape) for shape in shapes)
+    left_out: dict[str, Any] = {
+        "path": inherited.path,
+        "min_count": inherited.min_count if prop.min_count is None else prop.min_count,
+        "contains": prop.contains or inherited.contains,
+        "is_list": prop.is_list or inherited.is_list,
+        "list_member_kind": prop.list_member_kind or inherited.list_member_kind,
+        "value_shape": prop.value_shape if shapes_known else None,
+    }
+    return _widening(replace(prop, **left_out), inherited) or _conflict(owner, prop)
+
+
+def _conflict(owner: ShapeInfo, override: PropertyInfo) -> str | None:
+    """The counts that no node can meet beside those of a shape above. All of them are looked at:
+    the nearest may only have inherited its count."""
+    above = [
+        (shape.name, own)
+        for shape in list(owner.lineage())[1:]
+        for own in shape.properties
+        if own.label == override.label and not own.deactivated
+    ]
+    fewest, most = override.min_count or 0, override.max_count
+    # The furthest one tells where the count was stated.
+    for name, own in reversed(above):
+        if most is not None and (own.min_count or 0) > most:
+            what = "make it optional" if most == 0 else "lower its min_count"
+            return (
+                f"max_count {most} is below the min_count {own.min_count} of {name}, which "
+                f"requires it; {what} in {name}, or do not extend {name}"
+            )
+        if own.max_count is not None and fewest > own.max_count:
+            what = "allow it" if own.max_count == 0 else "raise its max_count"
+            return (
+                f"min_count {fewest} is above the max_count {own.max_count} of {name}; "
+                f"{what} in {name}, or do not extend {name}"
+            )
+    return None
 
 
 _ATOMIC_KINDS: dict[Node | None, frozenset[Node | None]] = {

@@ -173,18 +173,19 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
         """Only this node, read as one object. `None` is nobody: the result is `None`."""
         self._refuse_nested("for_")
         if node is None:
-            return self._as(SelectOne, subject=None, subjects=(), one=True, no_subject=True)
+            return self._as(SelectOne, subject=None, subjects=None, one=True, no_subject=True)
         target = subject(node)
-        return self._as(SelectOne, subject=target, subjects=(), one=True, no_subject=False)
+        return self._as(SelectOne, subject=target, subjects=None, one=True, no_subject=False)
 
-    def for_all(self, nodes: Iterable[Target] = ()) -> Select[ShapeT_co, RowT]:
-        """Only these nodes, or every node of the shape again. Beware: as in core, an empty list
-        is no restriction and reads every node; check for it first."""
+    def for_all(self, nodes: Iterable[Target] | None = None) -> Select[ShapeT_co, RowT]:
+        """Only these nodes; an empty list is nobody. Without a list every node of the shape
+        again."""
         self._refuse_nested("for_all")
         if isinstance(nodes, (str, Node)) or described(nodes):
             raise QueryError("for_all() takes a list of nodes; for one node use for_()")
-        subjects = tuple(map(subject, listed(nodes)))
-        return self._as(Select, subject=None, subjects=subjects, one=False, no_subject=False)
+        subjects = None if nodes is None else tuple(map(subject, listed(nodes)))
+        nobody = subjects == ()
+        return self._as(Select, subject=None, subjects=subjects, one=False, no_subject=nobody)
 
     def from_(self, graphs: Node | str | Iterable[Node | str]) -> Self:
         """Reads from this named graph only, or from these."""

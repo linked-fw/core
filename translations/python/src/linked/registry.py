@@ -220,6 +220,11 @@ def shape_of(iri: str) -> type[Shape]:
     return shape
 
 
+def is_known(iri: str) -> bool:
+    catalog = catalog_of(iri)
+    return iri in (_shapes if catalog is None else catalog._shapes)
+
+
 def shape_info(iri: str) -> ShapeInfo:
     return shape_of(iri).__shape__
 

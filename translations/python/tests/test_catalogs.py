@@ -372,6 +372,21 @@ def test_the_dataset_of_a_shape_of_a_catalog() -> None:
     assert of(part[IRI + "Other"]) is others
 
 
+def test_a_catalog_warns_of_an_override_that_no_node_can_meet() -> None:
+    def shape(name: str, extends: str | None = None, **counts: Any) -> dict[str, Any]:
+        prop = {"id": f"{IRI}{name}.a", "label": "a", "path": {"id": "https://ex.org/a"}, **counts}
+        above = {"extends": {"id": IRI + extends}} if extends else {}
+        return data(name) | above | {"propertyShapes": [prop]}
+
+    required, copy = shape("Required", minCount=1), shape("Copy", "Required", minLength=3)
+    with pytest.warns(UserWarning, match=r"max_count 0 is below the min_count 1 of Required"):
+        made = ShapeCatalog.from_([required, copy, shape("Without", "Copy", maxCount=0)])
+    assert IRI + "Without" in made
+    ShapeCatalog.from_([required, copy])  # what the data leaves out is no widening
+    off = shape("Required", minCount=1, deactivated=True)
+    ShapeCatalog.from_([off, shape("Without", "Required", maxCount=0, deactivated=False)])
+
+
 def test_declared_shapes_work_as_ever_inside_a_block() -> None:
     query = Topic.select(lambda t: [t.label])
     with shape_catalog(ShapeCatalog.from_([])):
