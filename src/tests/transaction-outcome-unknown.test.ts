@@ -88,6 +88,7 @@ describe('isOutcomeUnknown', () => {
     ['a refusal with a status', refused()],
     ['a 500 in the words of the server', http(500, {detail: 'internal server error'})],
     ['a 404', http(404)],
+    ['a 501 without the words of the server: it has no such method, so nothing ran', http(501)],
     ['a redirect', http(302)],
     ['no url, so nothing was sent', http(0, {url: ''})],
     ['any other error', new Error('conflict')],

@@ -3,6 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
+import {asContextRef} from './QueryContext.js';
 import type {IRExpression} from './IntermediateRepresentation.js';
 import {extensionOfCall, isQueryExtension, queryExtensionNames, type ExtensionName} from '../extensions/queryExtensions.js';
 
@@ -94,6 +95,8 @@ export function featuresOfExpressions(
   const visit = (expr: unknown): void => {
     if (!expr || typeof expr !== 'object' || seen.has(expr)) return;
     seen.add(expr);
+    // The data of a write may hold a query context: no expression, and its proxy refuses to be read as one.
+    if (asContextRef(expr)) return;
     if (Array.isArray(expr)) {
       expr.forEach(visit);
       return;

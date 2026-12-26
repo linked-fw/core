@@ -18,7 +18,7 @@ const CONNECTION_CODE = /^(ECONN|ETIMEDOUT|ESOCKET|EPIPE|EHOST|ENET|ENOTFOUND|EA
  *
  * - with a `status`: 0 (no answer; not when `url` is empty, since nothing was sent then), 408, 502,
  *   504, 524, a 2xx (an answer that could not be read), and any other 5xx without a `detail`, the
- *   server's own words;
+ *   server's own words. A 501 is a refusal without them too: there is no such method, so nothing ran;
  * - without one: a timeout, an abort, or a connection that failed.
  *
  * Any other error is a refusal.
@@ -35,7 +35,7 @@ export function isOutcomeUnknown(err: unknown): boolean {
     if (typeof outcomeUnknown === 'boolean') return outcomeUnknown;
     if (typeof status === 'number') {
       if (status === 0) return url !== '';
-      return GATEWAY_STATUSES.has(status) || (status >= 200 && status < 300) || (status >= 500 && typeof detail !== 'string');
+      return GATEWAY_STATUSES.has(status) || (status >= 200 && status < 300) || (status >= 500 && status !== 501 && typeof detail !== 'string');
     }
     if (name === 'AbortError' || name === 'TimeoutError') return true;
     if (typeof code === 'string' && CONNECTION_CODE.test(code)) return true;

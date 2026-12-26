@@ -11,7 +11,7 @@ import {InMemoryDataset} from '../memory/InMemoryDataset';
 import {setShapeGraphs} from '../utils/graphRouting';
 import {OxigraphStore} from '../test-helpers/OxigraphStore';
 import {FusekiStore} from '../test-helpers/FusekiStore';
-import {DATASET_NAME, FUSEKI_BASE_URL, clearAllData, createTestDataset, executeSparqlQuery, executeSparqlUpdate} from '../test-helpers/fuseki-test-store';
+import {DATASET_NAME, FUSEKI_BASE_URL, createTestDataset, executeSparqlQuery, executeSparqlUpdate} from '../test-helpers/fuseki-test-store';
 import {lower} from '../queries/lower';
 import {updateToSparql} from '../sparql/irToAlgebra';
 import {describeFuseki} from '../test-helpers/fuseki-live';
@@ -162,11 +162,12 @@ describe('a computed update without a result keeps the old value (oxigraph)', ()
 describeFuseki('a computed update without a result keeps the old value', () => {
   const store = new FusekiStore(FUSEKI_BASE_URL, DATASET_NAME);
   beforeAll(async () => { await createTestDataset(); });
-  afterAll(async () => { await clearAllData(); });
+  afterAll(async () => { await executeSparqlUpdate('DROP ALL'); });
   suite(() => ({
     store,
     load: async (graph) => {
-      await clearAllData();
+      // `clearAllData` empties the default graph only.
+      await executeSparqlUpdate('DROP ALL');
       await executeSparqlUpdate(insert(graph));
     },
     rows: async () => (await executeSparqlQuery(READ)).results.bindings.map((row: any) => rowOf([row.s, row.p, row.o])),
