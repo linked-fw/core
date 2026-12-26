@@ -332,7 +332,19 @@ $titles->where(fn($b) => $b->title->matches('^north', 'i'));
 $titles->where(fn($b) => $b->published->lt(new \DateTimeImmutable('2020-01-01')));
 ```
 
-A boolean property is compared like any other: `$b->inPrint->equals(true)`. A plain string is a literal, also where a node is
+A boolean property is a condition by itself, alone or as a part of another. Its `not()` holds for `false` and for a missing
+value; to find only `false`, compare it:
+
+```php
+use Bookshop\Shapes\Review;
+
+$stars = Review::select(fn($r) => $r->stars);
+$stars->where(fn($r) => $r->recommended);
+$stars->where(fn($r) => $r->recommended->not());
+$stars->where(fn($r) => $r->recommended->equals(false)->and($r->stars->gt(3)));
+```
+
+A plain string is a literal, also where a node is
 meant: in data and conditions a node is a `Node` or a term. Where only a node can stand, as in `for()` and `delete()`, a
 string is its IRI or prefixed name.
 
@@ -383,8 +395,6 @@ A review has a book, and a book does not know its reviews. `match()` on a shape 
 the node around it can be used. What comes back is used like a relation with many values:
 
 ```php
-use Bookshop\Shapes\Review;
-
 Book::select(fn($b) => [
     'title' => $b->title,
     'reviews' => Review::match(fn($r) => $r->book->equals($b))->select(fn($r) => [$r->stars]),
@@ -646,6 +656,9 @@ Shape::delete('https://bookshop.example/data/old')->exec();   // whatever it is
 After `add` or `remove`, the answer has what was given and not which values there are now. `$row->change('wishes')->added` and
 `->removed` have those; reading `$row->wishes` throws. Read the node again to see what is in the store.
 
+An upsert takes plain values. One that computes a value from the node is sent, and refused by the data server, also in core: the
+node may not be there yet. When it is, use an update.
+
 An update, an upsert and a delete are told once which nodes they are for: a second `for()` or `forAll()`, or a `where()`
 beside a node, is an error, since forgetting either could change far more than was meant. Every query on the way stays as it
 was: `where()` gives a new one.
@@ -875,6 +888,14 @@ A literal of a datatype that PHP has no value for is a `TypedLiteral`: its text 
     /** The pages it is about. The class says which datatype that is. */
     #[LiteralProperty(path: Shop::about)]
     public ?PageRange $about;
+
+    /**
+     * An array does not say of what it is, so the datatype has to be named.
+     *
+     * @var list<PageRange>
+     */
+    #[LiteralProperty(path: Shop::skipped, datatype: Shop::PageRange)]
+    public array $skipped;
 ```
 
 ```php
@@ -885,7 +906,15 @@ $reviews->where(fn($r) => $r->edition->equals(new TypedLiteral('2nd', Shop::Edit
 Review::create(['book' => $book, 'stars' => 4, 'edition' => new TypedLiteral('2nd', Shop::EditionCode)]);
 ```
 
-Such a property takes no plain text and no other datatype. It can be compared and sorted; nothing here knows more about it.
+Such a property takes no plain text and no other datatype. `equals()`, `oneOf()` and `isDefined()` work on it. **`notEquals()`,
+`notOneOf()`, `gt()` and the like find nobody**: in SPARQL, a store that does not know the datatype has no answer to them. Negate
+the equality instead:
+
+```php
+$second = new TypedLiteral('2nd', Shop::EditionCode);
+$reviews->where(fn($r) => $r->edition->equals($second)->not());                                        // others, and those without one
+$reviews->where(fn($r) => $r->edition->equals($second)->not()->and($r->edition->isDefined()));         // others
+```
 
 An **extension** does. It gives a datatype a class, and the query language functions that a store has for it. The value is a class
 that reads the text:
@@ -1036,7 +1065,7 @@ Author: name, website, label, type
 Book: title, isbn, price, published, author, genre, chapters, label, type
 Chapter: title, pages, label, type
 Customer: name, email, wishes, label, type
-Review: book, stars, edition, about, label, type
+Review: book, stars, edition, about, skipped, recommended, label, type
 ```
 
 A shape is known to the program once it is used. To list or sync them, all have to be registered at start-up:

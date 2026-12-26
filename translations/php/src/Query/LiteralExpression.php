@@ -6,6 +6,7 @@ namespace Linked\Query;
 
 use Linked\Exception\QueryException;
 use Linked\Meta\LiteralType;
+use Linked\Meta\PropertyShape;
 use Linked\Model\ComputedField;
 use Linked\Model\Count;
 use Linked\Model\Field;
@@ -29,6 +30,9 @@ abstract class LiteralExpression implements Operand, Selectable
 
     /** @use ComparesTerms<TValue|TypedLiteral|\BackedEnum|Operand> */
     use ComparesTerms;
+
+    /** @internal */
+    final public const ADVICE_ON_DATATYPE = ' Its shape does not say of what datatype it is, and an `array` or `mixed` property does not either. For the methods of a type, that of an extension too, name it: `datatype: …`.';
 
     /**
      * @internal
@@ -147,6 +151,21 @@ abstract class LiteralExpression implements Operand, Selectable
     }
 
     abstract protected function type(): LiteralType;
+
+    protected function advise(string $method): string
+    {
+        return $this->value instanceof Path && self::lacksDatatype($this->value->last()) ? self::ADVICE_ON_DATATYPE : '';
+    }
+
+    /**
+     * Whether its shape does not say what its literals are, so that nothing here can.
+     *
+     * @internal
+     */
+    final public static function lacksDatatype(?PropertyShape $property): bool
+    {
+        return $property !== null && $property->datatype === null && $property->literalType === LiteralType::Any;
+    }
 
     protected function describe(): string
     {

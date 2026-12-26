@@ -217,7 +217,7 @@ PHP 8.2 or later; no dependencies. Only the sync of ontologies needs one, the Tu
 `composer check`:
 
 - PHP-CS-Fixer: nothing to fix. PHPStan at level max, on source, tests and example, for PHP 8.2 to 8.5: no errors.
-- PHPUnit: `OK (2977 tests, 10538 assertions)`, with `1226 cases produce the same JSON, 231 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `182 cases give the same`. No test is skipped.
+- PHPUnit: `OK (2978 tests, 10542 assertions)`, with `1226 cases produce the same JSON, 231 are refused, 2 refusals are met by taking either order, 1 not expressible` and, for the shapes, `182 cases give the same`. No test is skipped.
 
 Against the contract's reference server, which runs core's SPARQL store:
 
@@ -477,6 +477,8 @@ Core writes something for each of these, but not what was asked, or something th
 
 ### Limits
 
+- `notEquals()`, `notOneOf()` and `gt()` with a literal of a datatype that a SPARQL store does not know find nobody, in core too: such a comparison is an error in SPARQL. `equals($x)->not()` finds the others. Checked against the reference server; the README says it.
+- An upsert that computes a value is written and sent, as in core, and refused by the data server.
 - The timeout of a request does not cover the function for its headers, which PHP cannot interrupt.
 - A query can be nested 20,000 deep; what is deeper is refused.
 - The helper file was checked for valid PHP and for its content, not in PhpStorm or Intelephense.

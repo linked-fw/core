@@ -28,4 +28,15 @@ final class Review extends Shape
     /** The pages it is about. The class says which datatype that is. */
     #[LiteralProperty(path: Shop::about)]
     public ?PageRange $about;
+
+    /**
+     * An array does not say of what it is, so the datatype has to be named.
+     *
+     * @var list<PageRange>
+     */
+    #[LiteralProperty(path: Shop::skipped, datatype: Shop::PageRange)]
+    public array $skipped;
+
+    #[LiteralProperty(path: Shop::recommended)]
+    public ?bool $recommended;
 }

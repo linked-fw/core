@@ -17,6 +17,7 @@ use Linked\Shapes;
 use Linked\Testing\RecordingDataset;
 use Linked\Tests\Fixtures\FieldNotes\Booking;
 use Linked\Tests\Fixtures\FieldNotes\Span;
+use Linked\Tests\Fixtures\Untold;
 use Linked\TypedLiteral;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -82,6 +83,21 @@ final class ExtensionTest extends TestCase
         $this->expectException(QueryException::class);
         $this->expectExceptionMessageMatches('/Only an aggregate can be called on them all/');
         $set->measure();
+    }
+
+    #[Test]
+    public function a_method_that_is_missing_for_want_of_a_datatype_says_so(): void
+    {
+        foreach (['tags', 'note'] as $name) {
+            try {
+                Untold::select(static fn($u) => $u->{$name}->hull()); // @phpstan-ignore method.notFound (this is the mistake)
+            } catch (QueryException $error) {
+                self::assertStringContainsString('has no method hull()', $error->getMessage());
+                self::assertStringContainsString('name it: `datatype: …`', $error->getMessage());
+                continue;
+            }
+            self::fail($name . ' has the method.');
+        }
     }
 
     #[Test]

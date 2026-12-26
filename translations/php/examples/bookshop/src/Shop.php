@@ -45,6 +45,8 @@ enum Shop: string implements Term
     case pages = self::NS . 'pages';
     case price = self::NS . 'price';
     case published = self::NS . 'published';
+    case recommended = self::NS . 'recommended';
+    case skipped = self::NS . 'skipped';
     case stars = self::NS . 'stars';
     case title = self::NS . 'title';
     case tracks = self::NS . 'tracks';

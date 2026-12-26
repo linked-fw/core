@@ -118,6 +118,10 @@ class LiteralSet implements Operand, Selectable
         $last = array_pop($segments);
         $names = array_map(static fn(PropertyShape $segment) => $segment->member, $segments);
 
+        if (LiteralExpression::lacksDatatype($last)) {
+            return LiteralExpression::ADVICE_ON_DATATYPE;
+        }
+
         return $last === null || $last->isMany() || !(new Path($segments))->isMany() ? '' : \sprintf(
             ' To ask it of each node, write $p->%s->some(fn ($x) => $x->%s->%s(…)).',
             implode('->', $names),
