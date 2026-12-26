@@ -1,0 +1,270 @@
+{
+  "feature": "results.writes",
+  "title": "What a write answers",
+  "cases": [
+    {
+      "id": "results.writes/create",
+      "title": "the new node: its id and the fields as they were given",
+      "query": "create/with-id",
+      "answer": "{\"id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}",
+      "value": {
+        "id": "https://data.example.org/moa",
+        "name": "Moa"
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/create-prefixed",
+      "title": "nested nodes, and ids as they were written",
+      "query": "create/prefixed-ids",
+      "answer": "{\"id\":\"ex:moa\",\"name\":\"Moa\",\"bestFriend\":{\"id\":\"ex:jinx\"},\"friends\":[{\"id\":\"ex:quinn\",\"name\":\"Quinn\"}]}",
+      "value": {
+        "id": "ex:moa",
+        "name": "Moa",
+        "bestFriend": {
+          "id": "ex:jinx"
+        },
+        "friends": [
+          {
+            "id": "ex:quinn",
+            "name": "Quinn"
+          }
+        ]
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update",
+      "title": "the fields that were given",
+      "query": "update/several",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "hobby": "Chess",
+        "name": "Moa",
+        "isRealPerson": false
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-date",
+      "title": "a date comes back as it was given",
+      "query": "update/date",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"birthDate\":{\"__dt\":\"2020-01-01T00:00:00.000Z\"}}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "birthDate": {
+          "@type": "xsd:dateTime",
+          "@value": "2020-01-01T00:00:00.000Z"
+        }
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-unset",
+      "title": "a field that was cleared is `null`",
+      "query": "update/unset-null",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"hobby\":null}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "hobby": null
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-replace",
+      "title": "a list that was replaced",
+      "query": "update/replace-set",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p2\"}]}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "friends": [
+          {
+            "id": "linked://tmp/entities/p2"
+          }
+        ]
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-replace-texts",
+      "title": "a list of texts that was replaced",
+      "query": "update/replace-literals",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"nickNames\":[\"Mo\",\"M\"]}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "nickNames": [
+          "Mo",
+          "M"
+        ]
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-empty",
+      "title": "a list that was emptied",
+      "query": "update/replace-empty",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"friends\":[]}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "friends": []
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-add-remove",
+      "title": "members that were added and removed: both, always as lists",
+      "query": "update.set-change/both",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"friends\":{\"added\":[{\"id\":\"linked://tmp/entities/p2\"}],\"removed\":[{\"id\":\"linked://tmp/entities/p3\"}]}}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "friends": {
+          "added": [
+            {
+              "id": "linked://tmp/entities/p2"
+            }
+          ],
+          "removed": [
+            {
+              "id": "linked://tmp/entities/p3"
+            }
+          ]
+        }
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-computed",
+      "title": "a computed field is `null`: the new value is not read back",
+      "query": "update.expression/mixed",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Bob\",\"hobby\":null}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "name": "Bob",
+        "hobby": null
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-no-match",
+      "title": "a node that is not there: the same answer, nothing is written",
+      "query": "update/string-id",
+      "answer": "{\"id\":\"https://data.example.org/p1\",\"hobby\":\"Chess\"}",
+      "value": {
+        "id": "https://data.example.org/p1",
+        "hobby": "Chess"
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-all",
+      "title": "an update of every match has the empty id",
+      "query": "update.bulk/all",
+      "answer": "{\"id\":\"\"}",
+      "value": {
+        "id": ""
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/update-list",
+      "title": "an ordered list",
+      "query": "mutation.lists/mixed",
+      "answer": "{\"id\":\"linked://tmp/entities/a1\",\"references\":[\"Atlas\",{\"id\":\"linked://tmp/entities/p1\"}]}",
+      "value": {
+        "id": "linked://tmp/entities/a1",
+        "references": [
+          "Atlas",
+          {
+            "id": "linked://tmp/entities/p1"
+          }
+        ]
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/upsert",
+      "title": "an upsert answers like an update",
+      "query": "upsert/one",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Moa\"}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "name": "Moa"
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/delete",
+      "title": "the ids that were given",
+      "query": "delete/several",
+      "answer": "{\"deleted\":[{\"id\":\"linked://tmp/entities/p1\"},{\"id\":\"linked://tmp/entities/p2\"}],\"count\":2}",
+      "value": {
+        "deleted": [
+          {
+            "id": "linked://tmp/entities/p1"
+          },
+          {
+            "id": "linked://tmp/entities/p2"
+          }
+        ],
+        "count": 2
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/delete-no-match",
+      "title": "also those that are not there",
+      "query": "delete/string",
+      "answer": "{\"deleted\":[{\"id\":\"https://data.example.org/p1\"}],\"count\":1}",
+      "value": {
+        "deleted": [
+          {
+            "id": "https://data.example.org/p1"
+          }
+        ],
+        "count": 1
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/delete-all",
+      "title": "a delete of every node counts nothing",
+      "query": "delete/all",
+      "answer": "{\"deleted\":[],\"count\":0}",
+      "value": {
+        "deleted": [],
+        "count": 0
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/delete-where",
+      "title": "nor does one with a condition",
+      "query": "delete/where",
+      "answer": "{\"deleted\":[],\"count\":0}",
+      "value": {
+        "deleted": [],
+        "count": 0
+      },
+      "reference": true
+    },
+    {
+      "id": "results.writes/delete-shapeless",
+      "title": "without a shape",
+      "query": "delete.shapeless/several",
+      "answer": "{\"deleted\":[{\"id\":\"linked://tmp/entities/p1\"},{\"id\":\"linked://tmp/entities/p2\"}],\"count\":2}",
+      "value": {
+        "deleted": [
+          {
+            "id": "linked://tmp/entities/p1"
+          },
+          {
+            "id": "linked://tmp/entities/p2"
+          }
+        ],
+        "count": 2
+      },
+      "reference": true
+    }
+  ]
+}

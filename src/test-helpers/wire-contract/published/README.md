@@ -1,0 +1,3 @@
+`shapes/quadstores/RemoteDataset.js` is the store of `@_linked/server` as that package is built, copied without a change: the wire contract records what it sends, and core cannot depend on the package, which depends on core. It is the build of the commit `../store.ts` names, which no release has yet. To take a newer one, replace the file with the one of the package, state the version, commit and hash there, and run `npm run contract:update`.
+
+`server-utils/JSONParser.js` and `server-utils/ServerCallError.js`, which read the answers, are copies from `@_linked/server-utils` 2.1.1 (`lib/esm/utils/`), also checked by their hash. `server-utils/Server.js` and `package.js` are not copies: they stand in for what a store with a url does not use.

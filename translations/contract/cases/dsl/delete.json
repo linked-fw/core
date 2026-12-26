@@ -1,0 +1,174 @@
+{
+  "feature": "delete",
+  "title": "Deleting nodes",
+  "cases": [
+    {
+      "id": "delete/one",
+      "title": "one node: `ids` is a list",
+      "kind": "delete",
+      "ts": "Person.delete(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"]}"
+    },
+    {
+      "id": "delete/several",
+      "title": "several nodes",
+      "kind": "delete",
+      "ts": "Person.delete([entity('p1'), entity('p2')])",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}"
+    },
+    {
+      "id": "delete/strings",
+      "title": "ids as strings, prefixes expanded",
+      "kind": "delete",
+      "ts": "Person.delete(['ex:p1', 'https://data.example.org/p2'])",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/p1\",\"https://data.example.org/p2\"]}"
+    },
+    {
+      "id": "delete/string",
+      "title": "one string",
+      "kind": "delete",
+      "ts": "Person.delete('ex:p1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"https://data.example.org/p1\"]}"
+    },
+    {
+      "id": "delete/prefixed-reference",
+      "title": "an `{id}` is taken as it is",
+      "kind": "delete",
+      "ts": "Person.delete({id: 'ex:p1'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"ex:p1\"]}"
+    },
+    {
+      "id": "delete/duplicate",
+      "title": "repeats are kept",
+      "kind": "delete",
+      "ts": "Person.delete([entity('p1'), entity('p1')])",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p1\"]}"
+    },
+    {
+      "id": "delete/all",
+      "title": "every instance",
+      "kind": "delete",
+      "ts": "Person.deleteAll()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}"
+    },
+    {
+      "id": "delete/all-builder",
+      "title": "the same on the builder",
+      "kind": "delete",
+      "ts": "DeleteBuilder.from(Person).all()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}"
+    },
+    {
+      "id": "delete/all-list",
+      "title": "`deleteAll` takes no list: it would delete every instance",
+      "ts": "(Person as any).deleteAll([entity('p1')])",
+      "error": {
+        "name": "Error",
+        "message": "deleteAll() takes no argument: it reaches every instance. To delete some, use .delete(ids).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "delete/all-builder-list",
+      "title": "nor does the builder",
+      "ts": "(DeleteBuilder.from(Person) as any).all([])",
+      "error": {
+        "name": "Error",
+        "message": "all() takes no argument: it reaches every instance. To delete some, use .delete(ids).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "delete/where",
+      "title": "those that match",
+      "kind": "delete",
+      "ts": "Person.deleteWhere((p) => p.hobby.equals('Chess'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"hobby\":\"Chess\"}}"
+    },
+    {
+      "id": "delete/where-builder",
+      "title": "the same on the builder",
+      "kind": "delete",
+      "ts": "DeleteBuilder.from(Person).where((p) => p.name.strlen().gt(3))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":[\">\",[\"STRLEN\",{\"@path\":\"name\"}],3]}"
+    },
+    {
+      "id": "delete/where-quantifier",
+      "title": "with a quantifier",
+      "kind": "delete",
+      "ts": "Person.deleteWhere((p) => p.friends.none((f) => f.name.isDefined()))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"friends.none\":[\"BOUND\",{\"@path\":\"name\"}]}}"
+    },
+    {
+      "id": "delete/builder-ids",
+      "title": "ids on the builder",
+      "kind": "delete",
+      "ts": "DeleteBuilder.from(Person, [entity('p1')])",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"]}"
+    },
+    {
+      "id": "delete/none",
+      "title": "an empty list",
+      "ts": "Person.delete([])",
+      "error": {
+        "name": "Error",
+        "message": "DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON().",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "delete/no-mode",
+      "title": "neither ids, all nor where",
+      "ts": "DeleteBuilder.from(Person)",
+      "error": {
+        "name": "Error",
+        "message": "DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON().",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "delete/into",
+      "title": "a delete from one graph has no JSON form",
+      "ts": "Person.delete(entity('p1')).into('urn:graph:a')",
+      "error": {
+        "name": "Error",
+        "message": "DeleteBuilder.toJSON(): this mutation names its graph with .into(<urn:graph:a>), which DSL-JSON never carries (the receiving store picks the graph from its routing). Run it on a server-side store, or leave out .into().",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "delete/where-twice",
+      "title": "a second `where` adds its condition",
+      "kind": "delete",
+      "ts": "DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).where((p) => p.hobby.equals('Go'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"name\":\"Moa\",\"hobby\":\"Go\"}}"
+    },
+    {
+      "id": "delete/where-after-all",
+      "title": "a filter after `all` is that filter",
+      "kind": "delete",
+      "ts": "DeleteBuilder.from(Person).all().where((p) => p.name.equals('Moa'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"where\",\"where\":{\"name\":\"Moa\"}}"
+    },
+    {
+      "id": "delete/where-after-ids",
+      "title": "a filter after ids",
+      "ts": "DeleteBuilder.from(Person, [entity('p1')]).where((p) => p.name.equals('Moa'))",
+      "error": {
+        "name": "Error",
+        "message": ".where() cannot follow ids on this delete: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "delete/all-after-where",
+      "title": "`all` after a filter",
+      "ts": "DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).all()",
+      "error": {
+        "name": "Error",
+        "message": ".all() cannot follow .where() on this delete: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
+        "when": "build"
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "feature": "turtle.refused",
+  "title": "A file that is no Turtle",
+  "cases": [
+    {
+      "id": "turtle.refused/no-dot",
+      "title": "the last dot is missing",
+      "files": [
+        "<urn:a> <urn:b> <urn:c>"
+      ],
+      "hash": "6235bc1f75d8c372a2af281e1f6500b236f4a2289fcc64841a85283e19fa220a",
+      "refused": true
+    },
+    {
+      "id": "turtle.refused/unknown-prefix",
+      "title": "a prefix nobody declared",
+      "files": [
+        "ex:a a ex:b ."
+      ],
+      "hash": "b5c1086c072f89b65e4eda484b3a58d65eb407ada9869c599544db4db0d861c9",
+      "refused": true
+    },
+    {
+      "id": "turtle.refused/open-text",
+      "title": "a text without an end",
+      "files": [
+        "<urn:a> <urn:b> \"c ."
+      ],
+      "hash": "05c61e64eaef4e3518920aecd789e0ec578ea083f53b7ec1b2cf75cc7b2583d6",
+      "refused": true
+    },
+    {
+      "id": "turtle.refused/second-file",
+      "title": "one wrong file of two",
+      "files": [
+        "<urn:a> <urn:b> <urn:c> .",
+        "birds"
+      ],
+      "hash": "41b5124fc6b412219489ea5601affd88b1a68022a05e69bf66b8fee056baf786",
+      "refused": true
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "feature": "fieldset",
+  "title": "Reusable selections (`FieldSet`)",
+  "cases": [
+    {
+      "id": "fieldset/labels",
+      "title": "by label: `{shape, fields}`",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name', 'friends'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends\"]}"
+    },
+    {
+      "id": "fieldset/callback",
+      "title": "by callback",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, (p) => [p.name, p.friends.name])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends.name\"]}"
+    },
+    {
+      "id": "fieldset/shape-iri",
+      "title": "by shape IRI",
+      "kind": "fieldset",
+      "ts": "FieldSet.for('https://linked.cm/shape/core/Person', ['name'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}"
+    },
+    {
+      "id": "fieldset/dotted",
+      "title": "a dotted path",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name', 'friends.name', 'bestFriend.friends.hobby'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends.name\",\"bestFriend.friends.hobby\"]}"
+    },
+    {
+      "id": "fieldset/nested-object",
+      "title": "an object of nested labels is written as dotted paths",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, [{friends: ['name', 'hobby']}])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.name\",\"friends.hobby\"]}"
+    },
+    {
+      "id": "fieldset/nested-fieldset",
+      "title": "a FieldSet under a relation",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, [{bestFriend: FieldSet.for(Person, ['name', 'hobby'])}])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.name\",\"bestFriend.hobby\"]}"
+    },
+    {
+      "id": "fieldset/fieldset-in-list",
+      "title": "a FieldSet in the list",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, [FieldSet.for(Person, ['name']) as any, 'hobby'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\"]}"
+    },
+    {
+      "id": "fieldset/path-object",
+      "title": "a path taken from another FieldSet",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, [FieldSet.for(Person, ['bestFriend.name']).paths()[0], 'hobby'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.name\",\"hobby\"]}"
+    },
+    {
+      "id": "fieldset/type",
+      "title": "the node types",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name', '$type', 'bestFriend.$type'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"$type\",\"bestFriend.$type\"]}"
+    },
+    {
+      "id": "fieldset/subselect",
+      "title": "a sub-select in the callback",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, (p) => ({friends: p.friends.select((f: any) => [f.name])}))",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"customKey\":\"friends\",\"fields\":[\"name\"]}}]}"
+    },
+    {
+      "id": "fieldset/computed",
+      "title": "a computed field in the callback",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, (p) => ({len: p.name.strlen()}))",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"len\"}]}"
+    },
+    {
+      "id": "fieldset/cast",
+      "title": "a cast in the callback",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, (p) => [p.pets.as(Dog).guardDogLevel])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"pets.as(Dog).guardDogLevel\"]}"
+    },
+    {
+      "id": "fieldset/unknown-label",
+      "title": "an unknown label",
+      "ts": "FieldSet.for(Person, ['nope'])",
+      "error": {
+        "name": "Error",
+        "message": "Property 'nope' not found on shape 'Person' while resolving path 'nope'",
+        "when": "build"
+      }
+    },
+    {
+      "id": "fieldset/unknown-nested",
+      "title": "an unknown label further on",
+      "ts": "FieldSet.for(Person, ['friends.nope'])",
+      "error": {
+        "name": "Error",
+        "message": "Property 'nope' not found on shape 'Person' while resolving path 'friends.nope'",
+        "when": "build"
+      }
+    },
+    {
+      "id": "fieldset/through-literal",
+      "title": "a path through a literal",
+      "ts": "FieldSet.for(Person, ['name.length'])",
+      "error": {
+        "name": "Error",
+        "message": "Property 'name' on shape 'Person' has no valueShape; cannot traverse further in path 'name.length'",
+        "when": "build"
+      }
+    },
+    {
+      "id": "fieldset/unknown-shape",
+      "title": "an unknown shape",
+      "ts": "FieldSet.for('https://example.org/shape/Unknown', ['name'])",
+      "error": {
+        "name": "Error",
+        "message": "Cannot resolve shape for 'https://example.org/shape/Unknown'",
+        "when": "build"
+      }
+    }
+  ]
+}

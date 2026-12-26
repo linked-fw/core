@@ -1,0 +1,273 @@
+{
+  "feature": "prefixes.expand",
+  "title": "From a prefixed name to an IRI",
+  "cases": [
+    {
+      "id": "prefixes.expand/expands",
+      "title": "a prefixed name",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "ex:Person",
+          "result": "https://example.org/Person"
+        },
+        {
+          "call": "toFull",
+          "value": "ex:",
+          "result": "https://example.org/"
+        },
+        {
+          "call": "toFull",
+          "value": "ex:a/b#c",
+          "result": "https://example.org/a/b#c"
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.expand/first-colon",
+      "title": "the first colon separates",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "ex:a:b",
+          "result": "https://example.org/a:b"
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.expand/full-iri",
+      "title": "a full IRI stays",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "https://other.example.org/x",
+          "result": "https://other.example.org/x"
+        },
+        {
+          "call": "toFull",
+          "value": "urn:isbn:1",
+          "result": "urn:isbn:1"
+        },
+        {
+          "call": "toFull",
+          "value": "MAILTO:a@example.org",
+          "result": "MAILTO:a@example.org"
+        },
+        {
+          "call": "toFull",
+          "value": "data:,x",
+          "result": "data:,x"
+        },
+        {
+          "call": "toFull",
+          "value": "linked://tmp/a",
+          "result": "linked://tmp/a"
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.expand/scheme-as-prefix",
+      "title": "a name of a scheme is no prefix",
+      "prefixes": {
+        "urn": "https://example.org/urn/",
+        "http": "https://example.org/http/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "urn:a",
+          "result": "urn:a"
+        },
+        {
+          "call": "toFull",
+          "value": "http:a",
+          "result": "http:a"
+        }
+      ],
+      "loaded": {
+        "urn": "https://example.org/urn/",
+        "http": "https://example.org/http/"
+      }
+    },
+    {
+      "id": "prefixes.expand/unknown",
+      "title": "an unknown prefix is refused, never read as an IRI",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "foaf:name",
+          "unknownPrefix": {
+            "prefix": "foaf",
+            "value": "foaf:name"
+          }
+        },
+        {
+          "call": "toFull",
+          "value": "EX:a",
+          "unknownPrefix": {
+            "prefix": "EX",
+            "value": "EX:a"
+          }
+        },
+        {
+          "call": "toFull",
+          "value": "tel:1",
+          "unknownPrefix": {
+            "prefix": "tel",
+            "value": "tel:1"
+          }
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.expand/no-colon",
+      "title": "a name without a colon is refused as a prefix",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "Person",
+          "unknownPrefix": {
+            "prefix": "Person",
+            "value": "Person"
+          }
+        },
+        {
+          "call": "toFull",
+          "value": "",
+          "unknownPrefix": {
+            "prefix": "",
+            "value": ""
+          }
+        },
+        {
+          "call": "toFull",
+          "value": "ex",
+          "unknownPrefix": {
+            "prefix": "ex",
+            "value": "ex"
+          }
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.expand/object-members",
+      "title": "a name every JavaScript object has is no prefix",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toFull",
+          "value": "constructor:a",
+          "unknownPrefix": {
+            "prefix": "constructor",
+            "value": "constructor:a"
+          }
+        },
+        {
+          "call": "toFull",
+          "value": "toString:a",
+          "unknownPrefix": {
+            "prefix": "toString",
+            "value": "toString:a"
+          }
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.expand/is-full-iri",
+      "title": "what counts as a full IRI",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "isFullIri",
+          "value": "https://a",
+          "result": true
+        },
+        {
+          "call": "isFullIri",
+          "value": "x://y",
+          "result": true
+        },
+        {
+          "call": "isFullIri",
+          "value": "urn:a",
+          "result": true
+        },
+        {
+          "call": "isFullIri",
+          "value": "URN:a",
+          "result": true
+        },
+        {
+          "call": "isFullIri",
+          "value": "ex:a",
+          "result": false
+        },
+        {
+          "call": "isFullIri",
+          "value": "tel:1",
+          "result": false
+        },
+        {
+          "call": "isFullIri",
+          "value": ":a",
+          "result": false
+        },
+        {
+          "call": "isFullIri",
+          "value": "",
+          "result": false
+        },
+        {
+          "call": "isFullIri",
+          "value": "a://",
+          "result": true
+        },
+        {
+          "call": "isFullIri",
+          "value": "ex:http://a",
+          "result": true
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    }
+  ]
+}

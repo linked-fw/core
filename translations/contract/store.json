@@ -1,0 +1,27 @@
+{
+  "source": {
+    "package": "@_linked/server",
+    "version": "4.0.2",
+    "commit": "f570a573606b1e848db659998efbb528458c388f",
+    "file": "lib/esm/shapes/quadstores/RemoteDataset.js",
+    "sha256": "7baeb78b3acbac9514dfe3a5e1a10713e74d0be2d2de14a7013357deedfa12ed"
+  },
+  "supports": {
+    "always": [
+      "ask",
+      "groupBy",
+      "min",
+      "max"
+    ],
+    "whenListedByPing": [
+      "transactions"
+    ]
+  },
+  "headers": [
+    "content-type",
+    "accept",
+    "authorization",
+    "x-linked-user-token",
+    "dpop"
+  ]
+}

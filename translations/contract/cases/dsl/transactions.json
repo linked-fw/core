@@ -1,0 +1,96 @@
+{
+  "feature": "transactions",
+  "title": "Queries that run in a store transaction",
+  "cases": [
+    {
+      "id": "transactions/select",
+      "title": "`txId` is the last key",
+      "kind": "select",
+      "ts": "inTransaction(Person.select((p) => p.name).from('urn:graph:a'), 't-1')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"graphs\":[\"urn:graph:a\"],\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/create",
+      "title": "a create",
+      "kind": "create",
+      "ts": "inTransaction(Person.create({name: 'Moa'}), 't-1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\"},\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/update",
+      "title": "an update",
+      "kind": "update",
+      "ts": "inTransaction(Person.update({name: 'Moa'}).for(entity('p1')), 't-1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/delete",
+      "title": "a delete",
+      "kind": "delete",
+      "ts": "inTransaction(Person.delete(entity('p1')), 't-1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"],\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/count",
+      "title": "a count",
+      "kind": "count",
+      "ts": "inTransaction(Person.select().toCount(), 't-1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/count-after",
+      "title": "a count made of it stays in it",
+      "kind": "count",
+      "ts": "inTransaction(Person.select((p) => p.name), 't-1').toCount()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/exists-after",
+      "title": "and so does an ask",
+      "kind": "ask",
+      "ts": "inTransaction(Person.select((p) => p.name), 't-1').exists()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/same-again",
+      "title": "the same id again changes nothing",
+      "kind": "select",
+      "ts": "inTransaction(inTransaction(Person.select((p) => p.name), 't-1'), 't-1')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/other-id",
+      "title": "a second, different id",
+      "ts": "inTransaction(inTransaction(Person.select((p) => p.name), 't-1'), 't-2')",
+      "error": {
+        "name": "Error",
+        "message": "This query already runs in transaction \"t-1\"; it cannot be sent in \"t-2\" as well.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "transactions/empty-id",
+      "title": "an empty id",
+      "ts": "inTransaction(Person.select((p) => p.name), '')",
+      "error": {
+        "name": "Error",
+        "message": "A transaction id must be a non-empty string.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "transactions/step-after",
+      "title": "a step after it stays in the transaction",
+      "kind": "select",
+      "ts": "inTransaction(Person.select((p) => p.name), 't-1').limit(3)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":3,\"txId\":\"t-1\"}"
+    },
+    {
+      "id": "transactions/target-after",
+      "title": "also on an update",
+      "kind": "update",
+      "ts": "inTransaction(Person.update({name: 'Moa'}), 't-1').for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"t-1\"}"
+    }
+  ]
+}

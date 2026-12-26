@@ -1,0 +1,411 @@
+{
+  "feature": "ontology-sync.orphans",
+  "title": "Graphs of packages that are gone",
+  "cases": [
+    {
+      "id": "ontology-sync.orphans/kept",
+      "title": "they stay",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "stores": {
+        "main": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            },
+            {
+              "id": "https://linked.cm/pkg/trees/graph/ontology",
+              "package": "@example/trees",
+              "contentHash": "40aa101f91c01a79928b3a6513c0502def698fdfe0394a16af5af28e0ecceee0"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                },
+                {
+                  "id": "https://linked.cm/pkg/trees/graph/ontology",
+                  "package": "@example/trees",
+                  "contentHash": "40aa101f91c01a79928b3a6513c0502def698fdfe0394a16af5af28e0ecceee0"
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/birds"
+            ],
+            "pruned": [],
+            "target": "package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ontology-sync.orphans/all",
+      "title": "`all` drops them, by the IRI of the graph",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "stores": {
+        "main": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/trees/graph/ontology",
+              "package": "@example/trees",
+              "contentHash": "40aa101f91c01a79928b3a6513c0502def698fdfe0394a16af5af28e0ecceee0"
+            },
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            },
+            {
+              "id": "https://example.org/graph/a",
+              "package": "@example/old",
+              "contentHash": "old-hash"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "orphanScope": "all"
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/trees/graph/ontology",
+                  "package": "@example/trees",
+                  "contentHash": "40aa101f91c01a79928b3a6513c0502def698fdfe0394a16af5af28e0ecceee0"
+                },
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                },
+                {
+                  "id": "https://example.org/graph/a",
+                  "package": "@example/old",
+                  "contentHash": "old-hash"
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://example.org/graph/a\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://example.org/graph/a",
+                "changed": true
+              }
+            },
+            {
+              "method": "graphQuery",
+              "wire": "{\"kind\":\"graph_drop\",\"graph\":\"https://linked.cm/pkg/trees/graph/ontology\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\"}",
+              "answer": {
+                "graph": "https://linked.cm/pkg/trees/graph/ontology",
+                "changed": true
+              }
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/birds"
+            ],
+            "pruned": [
+              "@example/old",
+              "@example/trees"
+            ],
+            "target": "package"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ontology-sync.orphans/without-package",
+      "title": "a graph without a package, and a shared one, stay",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "stores": {
+        "main": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            },
+            {
+              "id": "urn:graph:o",
+              "contentHash": "old-hash"
+            },
+            {
+              "id": "https://example.org/graph/ontology",
+              "contentHash": "f4c93255f2353160d7f89e2ad4a8d818cfa0eb4a214466b5ec4e81516a80a44c",
+              "packageHashes": [
+                "@example/trees 40aa101f91c01a79928b3a6513c0502def698fdfe0394a16af5af28e0ecceee0"
+              ],
+              "package": "@example/old"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "orphanScope": "all"
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                },
+                {
+                  "id": "urn:graph:o",
+                  "contentHash": "old-hash"
+                },
+                {
+                  "id": "https://example.org/graph/ontology",
+                  "package": "@example/old",
+                  "contentHash": "f4c93255f2353160d7f89e2ad4a8d818cfa0eb4a214466b5ec4e81516a80a44c",
+                  "packageHashes": [
+                    "@example/trees 40aa101f91c01a79928b3a6513c0502def698fdfe0394a16af5af28e0ecceee0"
+                  ]
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/birds"
+            ],
+            "pruned": [],
+            "target": "package"
+          },
+          "warnings": [
+            "[syncOntologies] ontologyGraph is 'package', but the dataset also holds shared ontology graphs: <https://example.org/graph/ontology>. The sync leaves it as it is and never copies it: clear it to switch modes (see \"Ontology and shape graphs\" in @_linked/core's README)."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ontology-sync.orphans/unreadable",
+      "title": "a registered package that cannot be read is not gone",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        },
+        {
+          "package": "@example/lost",
+          "name": "lost",
+          "namespace": "https://example.org/ont/lost/",
+          "files": {
+            "../data/lost.ttl": ""
+          },
+          "unreadable": true
+        }
+      ],
+      "stores": {
+        "main": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            },
+            {
+              "id": "https://linked.cm/pkg/lost/graph/ontology",
+              "package": "@example/lost",
+              "contentHash": "old-hash"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "orphanScope": "all"
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                },
+                {
+                  "id": "https://linked.cm/pkg/lost/graph/ontology",
+                  "package": "@example/lost",
+                  "contentHash": "old-hash"
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/birds",
+              "@example/lost"
+            ],
+            "pruned": [],
+            "target": "package"
+          },
+          "warnings": [
+            "[linked] Could not read the ontology data of @example/lost (lost, ../data/lost.ttl); the package is skipped: no such file"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ontology-sync.orphans/with-packages",
+      "title": "with `packages` nothing is dropped",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "stores": {
+        "main": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            },
+            {
+              "id": "https://linked.cm/pkg/trees/graph/ontology",
+              "package": "@example/trees",
+              "contentHash": "40aa101f91c01a79928b3a6513c0502def698fdfe0394a16af5af28e0ecceee0"
+            }
+          ]
+        }
+      },
+      "runs": [
+        {
+          "options": {
+            "orphanScope": "all",
+            "packages": [
+              "@example/birds"
+            ]
+          },
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                },
+                {
+                  "id": "https://linked.cm/pkg/trees/graph/ontology",
+                  "package": "@example/trees",
+                  "contentHash": "40aa101f91c01a79928b3a6513c0502def698fdfe0394a16af5af28e0ecceee0"
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": []
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/birds"
+            ],
+            "pruned": [],
+            "target": "package"
+          }
+        }
+      ]
+    }
+  ]
+}

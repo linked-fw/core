@@ -1,0 +1,116 @@
+{
+  "feature": "mutation.lists",
+  "title": "List properties",
+  "cases": [
+    {
+      "id": "mutation.lists/literals",
+      "title": "an ordered list of literals",
+      "kind": "update",
+      "ts": "Article.update({keywords: ['b', 'a', 'b']}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"keywords\":{\"@list\":[\"b\",\"a\",\"b\"]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "mutation.lists/nodes",
+      "title": "an ordered list of nodes",
+      "kind": "update",
+      "ts": "Article.update({contributors: [entity('p2'), entity('p1')]}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"contributors\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"},{\"@id\":\"linked://tmp/entities/p1\"}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "mutation.lists/mixed",
+      "title": "literals and nodes",
+      "kind": "update",
+      "ts": "Article.update({references: ['Atlas', entity('p1')]}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"references\":{\"@list\":[\"Atlas\",{\"@id\":\"linked://tmp/entities/p1\"}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "mutation.lists/numbers",
+      "title": "numbers and booleans keep their type",
+      "kind": "update",
+      "ts": "Article.update({references: [1, 2.5, true] as any}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"references\":{\"@list\":[1,2.5,true]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "mutation.lists/empty",
+      "title": "an empty list",
+      "kind": "update",
+      "ts": "Article.update({keywords: []}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"keywords\":{\"@list\":[]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "mutation.lists/unset",
+      "title": "no list",
+      "kind": "update",
+      "ts": "Article.update({keywords: undefined}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"keywords\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "mutation.lists/chain",
+      "title": "`rdfList` spells out the cells of a list",
+      "kind": "update",
+      "ts": "Article.update({extra: rdfList(['a', entity('p1')])}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"extra\":{\"__shape\":\"https://linked.cm/shape/core/List\",\"first\":\"a\",\"rest\":{\"first\":{\"@id\":\"linked://tmp/entities/p1\"},\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "mutation.lists/chain-base",
+      "title": "with ids of their own",
+      "kind": "update",
+      "ts": "Article.update({extra: rdfList(['a', 'b'], {base: 'https://data.example.org/list'})}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"extra\":{\"__id\":\"https://data.example.org/list.0\",\"__shape\":\"https://linked.cm/shape/core/List\",\"first\":\"a\",\"rest\":{\"__id\":\"https://data.example.org/list.1\",\"first\":\"b\",\"rest\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}}}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "mutation.lists/chain-empty",
+      "title": "the empty list is rdf:nil",
+      "kind": "update",
+      "ts": "Article.update({extra: rdfList([])}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"extra\":{\"@id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "mutation.lists/not-a-list",
+      "title": "one value where a list belongs",
+      "ts": "Article.update({keywords: 'a' as any}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'keywords' is a list: give it the array of its members, in order.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "mutation.lists/add",
+      "title": "a list is replaced, never added to",
+      "ts": "Article.update({keywords: {add: ['a']} as any}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'keywords' is a list: give it the array of its members, in order.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "mutation.lists/node-in-literals",
+      "title": "a node in a list of literals",
+      "ts": "Article.update({keywords: [entity('p1')] as any}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "A member of the list 'keywords' must be a literal, got {\"id\":\"linked://tmp/entities/p1\"}.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "mutation.lists/literal-in-nodes",
+      "title": "a literal in a list of nodes",
+      "ts": "Article.update({contributors: ['p1'] as any}).for(entity('a1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "A member of the list 'contributors' must be an {id} reference, got \"p1\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "mutation.lists/date-member",
+      "title": "dates too",
+      "kind": "update",
+      "ts": "Article.update({references: [new Date('2020-01-01')] as any}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"references\":{\"@list\":[{\"@date\":\"2020-01-01T00:00:00.000Z\"}]}},\"targetId\":\"linked://tmp/entities/a1\"}"
+    }
+  ]
+}

@@ -1,0 +1,203 @@
+{
+  "feature": "update",
+  "title": "Updating nodes",
+  "cases": [
+    {
+      "id": "update/one",
+      "title": "one node",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/string-id",
+      "title": "the node as a string",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).for('https://data.example.org/p1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"https://data.example.org/p1\"}"
+    },
+    {
+      "id": "update/prefixed-id",
+      "title": "a prefixed name is expanded",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).for('ex:p1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"https://data.example.org/p1\"}"
+    },
+    {
+      "id": "update/blank-id",
+      "title": "a blank node label stays as it is",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).for('_:b1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"_:b1\"}"
+    },
+    {
+      "id": "update/plain-id",
+      "title": "an id without a colon too",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).for('p1')",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"p1\"}"
+    },
+    {
+      "id": "update/several",
+      "title": "several properties",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess', name: 'Moa', isRealPerson: false}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/unset-undefined",
+      "title": "undefined removes the values",
+      "kind": "update",
+      "ts": "Person.update({hobby: undefined}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/unset-null",
+      "title": "so does null",
+      "kind": "update",
+      "ts": "Person.update({hobby: null}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/unset-set",
+      "title": "also of a multi-valued property",
+      "kind": "update",
+      "ts": "Person.update({friends: undefined}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@unset\":true}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/replace-set",
+      "title": "a list replaces all values",
+      "kind": "update",
+      "ts": "Person.update({friends: [entity('p2')]}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@list\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/replace-empty",
+      "title": "an empty list too",
+      "kind": "update",
+      "ts": "Person.update({friends: []}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@list\":[]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/replace-literals",
+      "title": "a list of literals",
+      "kind": "update",
+      "ts": "Person.update({nickNames: ['Mo', 'M']}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"nickNames\":{\"@list\":[\"Mo\",\"M\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/nested",
+      "title": "a nested description",
+      "kind": "update",
+      "ts": "Person.update({bestFriend: {name: 'Bestie'}}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"name\":\"Bestie\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/nested-id",
+      "title": "with a chosen id",
+      "kind": "update",
+      "ts": "Person.update({bestFriend: {id: 'https://data.example.org/bestie', name: 'Bestie'}}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"__id\":\"https://data.example.org/bestie\",\"name\":\"Bestie\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/reference",
+      "title": "a reference",
+      "kind": "update",
+      "ts": "Person.update({bestFriend: entity('p2')}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p2\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/date",
+      "title": "a date",
+      "kind": "update",
+      "ts": "Person.update({birthDate: new Date('2020-01-01')}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"birthDate\":{\"@date\":\"2020-01-01T00:00:00.000Z\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/nothing",
+      "title": "an empty change",
+      "kind": "update",
+      "ts": "Person.update({}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/partial",
+      "title": "required properties may be absent: an update is checked as a part",
+      "kind": "update",
+      "ts": "Article.update({status: 'published'}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"status\":\"published\"},\"targetId\":\"linked://tmp/entities/a1\"}"
+    },
+    {
+      "id": "update/builder",
+      "title": "on the builder, target first",
+      "kind": "update",
+      "ts": "UpdateBuilder.from(Person).for(entity('p1')).set({hobby: 'Chess'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "update/last-target-wins",
+      "title": "the last target wins",
+      "kind": "update",
+      "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).for(entity('p2'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p2\"}"
+    },
+    {
+      "id": "update/no-target",
+      "title": "without a target",
+      "ts": "Person.update({hobby: 'Chess'})",
+      "error": {
+        "name": "Error",
+        "message": "UpdateBuilder requires .for(id), .forAll(), or .where() before .toJSON().",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "update/no-data",
+      "title": "without data",
+      "ts": "UpdateBuilder.from(Person).for(entity('p1'))",
+      "error": {
+        "name": "Error",
+        "message": "UpdateBuilder requires .set(data) before .toJSON().",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "update/top-level-id",
+      "title": "an id in the payload",
+      "ts": "Person.update({id: 'https://data.example.org/p1', hobby: 'Chess'} as any).for(entity('p1'))",
+      "error": {
+        "name": "Error",
+        "message": "You cannot use id in the top level of an update object",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "update/prefixed-references",
+      "title": "a target or value given as `{id}` is not expanded",
+      "kind": "update",
+      "ts": "Person.update({bestFriend: {id: 'ex:p2'}, friends: {add: [{id: 'ex:p3'}], remove: [{id: 'ex:p4'}]}}).for({id: 'ex:p1'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"ex:p2\"},\"friends\":{\"@add\":[{\"@id\":\"ex:p3\"}],\"@remove\":[\"ex:p4\"]}},\"targetId\":\"ex:p1\"}"
+    },
+    {
+      "id": "update/unknown-prefix",
+      "title": "an unknown prefix",
+      "ts": "Person.update({hobby: 'Chess'}).for('nope:p1')",
+      "error": {
+        "name": "UnknownPrefixError",
+        "message": "Unknown prefix \"nope\" in \"nope:p1\": the prefix map in use has no \"nope\". Add it to the app's prefix map (linked.app.json \"prefixes\"), pass the map that has it, or write the full IRI.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "update/into",
+      "title": "a write into one graph has no JSON form",
+      "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).into('urn:graph:a')",
+      "error": {
+        "name": "Error",
+        "message": "UpdateBuilder.toJSON(): this mutation names its graph with .into(<urn:graph:a>), which DSL-JSON never carries (the receiving store picks the graph from its routing). Run it on a server-side store, or leave out .into().",
+        "when": "serialize"
+      }
+    }
+  ]
+}

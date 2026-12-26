@@ -1,0 +1,587 @@
+{
+  "feature": "store.graphs",
+  "title": "Queries of whole graphs",
+  "cases": [
+    {
+      "id": "store.graphs/create",
+      "title": "a create",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/create",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_create\",\"graph\":\"urn:graph:o\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/x\",\"version\":\"1.0.0\"}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"graph\":\"https://example.org/g\",\"changed\":true}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "graph": "https://example.org/g",
+            "changed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.graphs/patch",
+      "title": "a patch",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/patch-both",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_patch\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"patch\":{\"insert\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"},\"delete\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 2 .\"}}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"graph\":\"https://example.org/g\",\"changed\":true}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "graph": "https://example.org/g",
+            "changed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.graphs/replace",
+      "title": "a replace",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/replace",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_replace\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\",\"content\":{\"mediaType\":\"text/turtle\",\"text\":\"<urn:a> <urn:b> 1 .\"}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"graph\":\"https://example.org/g\",\"changed\":false}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "graph": "https://example.org/g",
+            "changed": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.graphs/drop",
+      "title": "a drop",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"graph\":\"https://example.org/g\",\"changed\":true}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "graph": "https://example.org/g",
+            "changed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.graphs/refused",
+      "title": "the codes that are a refusal of the graph query",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 400,
+                "body": "{\"error\":\"refused\",\"code\":\"graph-not-registered\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 400 (graph-not-registered): refused",
+            "code": "graph-not-registered",
+            "graph": "urn:graph:d",
+            "cause": {
+              "name": "RemoteDatasetError",
+              "status": 400
+            }
+          },
+          "outcomeUnknown": false
+        },
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 400,
+                "body": "{\"error\":\"refused\",\"code\":\"graph-name-read-only\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 400 (graph-name-read-only): refused",
+            "code": "graph-name-read-only",
+            "graph": "urn:graph:d",
+            "cause": {
+              "name": "RemoteDatasetError",
+              "status": 400
+            }
+          },
+          "outcomeUnknown": false
+        },
+        {
+          "call": "query",
+          "query": "graph-queries/create",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_create\",\"graph\":\"urn:graph:o\",\"recordClass\":\"https://linked.cm/ont/core/OntologyGraph\",\"record\":{\"package\":\"@example/x\",\"version\":\"1.0.0\"}}]}"
+              },
+              "answer": {
+                "status": 409,
+                "body": "{\"error\":\"refused\",\"code\":\"graph-exists\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 409 (graph-exists): refused",
+            "code": "graph-exists",
+            "graph": "urn:graph:o",
+            "cause": {
+              "name": "RemoteDatasetError",
+              "status": 409
+            }
+          },
+          "outcomeUnknown": false
+        },
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 400,
+                "body": "{\"error\":\"refused\",\"code\":\"graph-not-routed\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 400 (graph-not-routed): refused",
+            "code": "graph-not-routed",
+            "graph": "urn:graph:d",
+            "cause": {
+              "name": "RemoteDatasetError",
+              "status": 400
+            }
+          },
+          "outcomeUnknown": false
+        },
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 501,
+                "body": "{\"error\":\"refused\",\"code\":\"unsupported-query-kind\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 501 (unsupported-query-kind): refused",
+            "code": "unsupported-query-kind",
+            "graph": "urn:graph:d",
+            "cause": {
+              "name": "RemoteDatasetError",
+              "status": 501
+            }
+          },
+          "outcomeUnknown": false
+        }
+      ]
+    },
+    {
+      "id": "store.graphs/no-method",
+      "title": "404 or 501 without a code: the server has no graph queries",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 404,
+                "headers": {
+                  "content-type": "text/plain"
+                },
+                "body": "Not Found"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "This dataset does not support graph queries (graph_drop on <urn:graph:d>): RemoteDataset: the data server at {base} answered graphQuery with 404: Not Found",
+            "code": "unsupported-query-kind",
+            "graph": "urn:graph:d",
+            "cause": {
+              "name": "RemoteDatasetError",
+              "status": 404
+            }
+          },
+          "outcomeUnknown": false
+        },
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 501,
+                "body": "{\"error\":\"no such method\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "GraphQueryError",
+            "message": "This dataset does not support graph queries (graph_drop on <urn:graph:d>): RemoteDataset: the data server at {base} answered graphQuery with 501: no such method",
+            "code": "unsupported-query-kind",
+            "graph": "urn:graph:d",
+            "cause": {
+              "name": "RemoteDatasetError",
+              "status": 501
+            }
+          },
+          "outcomeUnknown": false
+        }
+      ]
+    },
+    {
+      "id": "store.graphs/other-code",
+      "title": "another code is an ordinary error",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 404,
+                "body": "{\"error\":\"refused\",\"code\":\"other\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 404 (other): refused",
+            "url": "{base}",
+            "status": 404,
+            "code": "other",
+            "detail": "refused"
+          },
+          "outcomeUnknown": false
+        }
+      ]
+    },
+    {
+      "id": "store.graphs/unauthorized",
+      "title": "a refused token stays that",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 403,
+                "body": "{\"error\":\"refused\",\"code\":\"no-access\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnauthorizedError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 403 (no-access): refused",
+            "url": "{base}",
+            "status": 403,
+            "code": "no-access",
+            "detail": "refused"
+          },
+          "outcomeUnknown": false
+        }
+      ]
+    },
+    {
+      "id": "store.graphs/failed",
+      "title": "a failing server",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "graph-queries/drop",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/graphQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"kind\":\"graph_drop\",\"graph\":\"urn:graph:d\",\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}]}"
+              },
+              "answer": {
+                "status": 500,
+                "body": "{\"error\":\"internal server error\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered graphQuery with 500: internal server error",
+            "url": "{base}",
+            "status": 500,
+            "detail": "internal server error"
+          },
+          "outcomeUnknown": false
+        }
+      ]
+    }
+  ]
+}

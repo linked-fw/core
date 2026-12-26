@@ -1,0 +1,399 @@
+{
+  "feature": "store.config",
+  "title": "Url and token",
+  "cases": [
+    {
+      "id": "store.config/path",
+      "title": "a url with a path",
+      "config": {
+        "url": "{base}/data/api"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/data/api/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.config/slashes",
+      "title": "slashes at the end are dropped",
+      "config": {
+        "url": "{base}/data///"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/data/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.config/spaces",
+      "title": "so is white space around it",
+      "config": {
+        "url": " \t{base}/data/ \n"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/data/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.config/empty",
+      "title": "an empty url: nothing is sent, and it says so",
+      "config": {
+        "url": ""
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot ping",
+            "url": "",
+            "status": 0
+          }
+        },
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot readQuery",
+            "url": "",
+            "status": 0
+          }
+        },
+        {
+          "call": "query",
+          "query": "create/literals",
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot createQuery",
+            "url": "",
+            "status": 0
+          },
+          "outcomeUnknown": false
+        },
+        {
+          "call": "beginTransaction",
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot beginTransaction",
+            "url": "",
+            "status": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.config/blank",
+      "title": "also when only spaces and slashes are left",
+      "config": {
+        "url": " // "
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetUnreachableError",
+            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot ping",
+            "url": "",
+            "status": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "store.config/token",
+      "title": "a token",
+      "config": {
+        "url": "{base}",
+        "token": "secret-1"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json",
+                  "authorization": "Bearer secret-1"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"ok\":true,\"supports\":[\"transactions\"]}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max",
+            "transactions"
+          ],
+          "value": {
+            "ok": true,
+            "supports": [
+              "transactions"
+            ]
+          }
+        },
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json",
+                  "authorization": "Bearer secret-1"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max",
+            "transactions"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.config/token-trimmed",
+      "title": "white space around the token",
+      "config": {
+        "url": "{base}",
+        "token": " secret-1\n"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json",
+                  "authorization": "Bearer secret-1"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.config/token-blank",
+      "title": "an empty token is none",
+      "config": {
+        "url": "{base}",
+        "token": "  "
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "select.fields/literal",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

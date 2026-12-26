@@ -1,0 +1,16 @@
+{
+  "feature": "shape.owned-refusals",
+  "title": "Ownership needs a shape",
+  "cases": [
+    {
+      "id": "shape.owned-refusals/without-shape",
+      "title": "`contains` without a shape",
+      "ts": "class OwnsNothing extends Shape {\n  @objectProperty({path: field('x7'), contains: true})\n  get parts(): any {\n    return null;\n  }\n}\nlinkedShape(OwnsNothing);",
+      "error": {
+        "name": "Error",
+        "message": "The contains property \"parts\" needs a `shape`: ownership follows the value shape to what it owns in turn. Declare the value's shape, or drop `contains` (a blank value is deleted through a blank-capable `nodeKind` without it).",
+        "when": "build"
+      }
+    }
+  ]
+}

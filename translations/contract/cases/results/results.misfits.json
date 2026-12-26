@@ -1,0 +1,150 @@
+{
+  "feature": "results.misfits",
+  "title": "Answers that do not fit the query",
+  "cases": [
+    {
+      "id": "results.misfits/text-for-number",
+      "title": "a text where the property holds an integer",
+      "query": "select.fields/every-datatype",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"count\":\"twelve\"}]",
+      "misfit": "count",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/fraction-for-integer",
+      "title": "a fraction where the property holds an integer",
+      "query": "select.fields/every-datatype",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"count\":1.5}]",
+      "misfit": "count",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/number-for-text",
+      "title": "a number where the property holds a text",
+      "query": "select.fields/every-datatype",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"joinedOn\":20240229}]",
+      "misfit": "joinedOn",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/no-date",
+      "title": "a text that is no date",
+      "query": "select.fields/literals",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"birthDate\":{\"__dt\":\"yesterday\"}}]",
+      "misfit": "birthDate",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/text-for-boolean",
+      "title": "a text where the property holds a boolean",
+      "query": "select.fields/literals",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"isRealPerson\":\"true\"}]",
+      "misfit": "isRealPerson",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/one-for-list",
+      "title": "one value where a list belongs",
+      "query": "select.fields/literal-set",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"nickNames\":\"Sem\"}]",
+      "misfit": "nickNames",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/list-for-one",
+      "title": "a list where one value belongs",
+      "query": "select.fields/literal",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":[\"Semmy\"]}]",
+      "misfit": "name",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/text-for-node",
+      "title": "a text where a node belongs",
+      "query": "select.fields/relation",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"bestFriend\":\"Moa\"}]",
+      "misfit": "bestFriend",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/nested",
+      "title": "in a nested row",
+      "query": "select.combinations/subselect-three",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"hobby\":null,\"birthDate\":5}]}]",
+      "misfit": "birthDate",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/object-for-list",
+      "title": "an object where a list belongs",
+      "query": "select.fields/literal-set",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"nickNames\":{}}]",
+      "misfit": "nickNames",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/object-for-rows",
+      "title": "an object where the rows belong",
+      "query": "select.fields/literal",
+      "answer": "{}",
+      "misfit": "",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/too-large",
+      "title": "a number no double can hold",
+      "query": "select.fields/every-datatype",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"rating\":1e400}]",
+      "misfit": "rating",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is. JavaScript reads it as infinity."
+    },
+    {
+      "id": "results.misfits/no-count",
+      "title": "a grouped row without its count",
+      "query": "group-by/count",
+      "answer": "[{\"hobby\":\"Chess\"}]",
+      "misfit": "n",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is. A count is never missing, unlike a property (`results.lenient/missing-key`)."
+    },
+    {
+      "id": "results.misfits/null-count",
+      "title": "nor is it `null`",
+      "query": "group-by/count",
+      "answer": "[{\"hobby\":\"Chess\",\"n\":null}]",
+      "misfit": "n",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.misfits/null-delete",
+      "title": "no answer to a delete by id",
+      "query": "delete/several",
+      "answer": "null",
+      "misfit": "",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is. A server says which nodes it deleted; `null` leaves open whether it did anything."
+    },
+    {
+      "id": "results.misfits/no-id",
+      "title": "a row without an id",
+      "query": "select.fields/literal",
+      "answer": "[{\"name\":\"Semmy\"}]",
+      "misfit": "id",
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "feature": "expr.null",
+  "title": "Missing values",
+  "cases": [
+    {
+      "id": "expr.null/defined",
+      "title": "`isDefined`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.hobby.isDefined()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"BOUND\",{\"@path\":\"hobby\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.null/not-defined",
+      "title": "`isNotDefined`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.hobby.isNotDefined()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"not\",[\"BOUND\",{\"@path\":\"hobby\"}]],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.null/relation-defined",
+      "title": "of a relation",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.bestFriend.isDefined(), y: p.bestFriend.isNotDefined()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"BOUND\",{\"@path\":\"bestFriend\"}],\"customKey\":\"x\"},{\"value\":[\"not\",[\"BOUND\",{\"@path\":\"bestFriend\"}]],\"customKey\":\"y\"}]}"
+    },
+    {
+      "id": "expr.null/default",
+      "title": "`defaultTo`",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.hobby.defaultTo('none')}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"COALESCE\",{\"@path\":\"hobby\"},\"none\"],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.null/default-path",
+      "title": "the default is another property",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.hobby.defaultTo(p.name as any)}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"COALESCE\",{\"@path\":\"hobby\"},{\"@path\":\"name\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.null/default-where",
+      "title": "in a condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.hobby.defaultTo('none').equals('none'))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"=\",[\"COALESCE\",{\"@path\":\"hobby\"},\"none\"],\"none\"]}"
+    }
+  ]
+}

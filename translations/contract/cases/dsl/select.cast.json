@@ -1,0 +1,132 @@
+{
+  "feature": "select.cast",
+  "title": "Reading a relation as a sub-shape (`as`)",
+  "cases": [
+    {
+      "id": "select.cast/set",
+      "title": "on a multi-valued relation: `as(…)` is a segment of the path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).guardDogLevel)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"pets.as(Dog).guardDogLevel\"]}"
+    },
+    {
+      "id": "select.cast/single",
+      "title": "on a single-valued relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.firstPet.as(Dog).guardDogLevel)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"firstPet.as(Dog).guardDogLevel\"]}"
+    },
+    {
+      "id": "select.cast/inherited-property",
+      "title": "a property the declared shape has too needs no cast segment",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).bestFriend)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"pets.bestFriend\"]}"
+    },
+    {
+      "id": "select.cast/same-shape",
+      "title": "a cast to the shape the relation has",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.as(Person).name.equals('Moa'))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.name\":\"Moa\"}}"
+    },
+    {
+      "id": "select.cast/behind-set",
+      "title": "on a relation of a relation, both with several values",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => a.related.topics.as(Topic).some((t: any) => t.name.equals('Birds')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"related.topics.some\":{\"name\":\"Birds\"}}}"
+    },
+    {
+      "id": "select.cast/alone",
+      "title": "a cast without a property is only the relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"pets\"]}"
+    },
+    {
+      "id": "select.cast/nested",
+      "title": "in the middle of a path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.bestFriend.firstPet.as(Dog).guardDogLevel)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.firstPet.as(Dog).guardDogLevel\"]}"
+    },
+    {
+      "id": "select.cast/to-employee",
+      "title": "the segment names the shape that declares the property",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.as(Employee).department)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.as(Employee).department\"]}"
+    },
+    {
+      "id": "select.cast/declaring-shape",
+      "title": "cast two levels down, read a property of the level between: the segment names that level",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.entries.as(PressReleaseShape).status)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"entries.as(Article).status\"]}"
+    },
+    {
+      "id": "select.cast/deeper-shape",
+      "title": "cast to a sub-shape, read a property it declares",
+      "kind": "select",
+      "ts": "Article.select((a) => a.related.as(PressReleaseShape).contacts)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"related.as(PressRelease).contacts\"]}"
+    },
+    {
+      "id": "select.cast/unrelated-base",
+      "title": "cast to a shape the declared one does not extend",
+      "kind": "select",
+      "ts": "Article.select((a) => a.license.as(Topic).name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"license.as(Topic).name\"]}"
+    },
+    {
+      "id": "select.cast/subselect",
+      "title": "with a sub-select: the shape is written in the entry",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).select((d) => [d.guardDogLevel, d.bestFriend]))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"shape\":\"https://linked.cm/shape/core/Dog\",\"fields\":[\"guardDogLevel\",\"bestFriend\"]}}]}"
+    },
+    {
+      "id": "select.cast/subselect-empty",
+      "title": "an empty sub-select is the bare relation: the cast is gone",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).select(() => []))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"pets\"]}"
+    },
+    {
+      "id": "select.cast/subselect-empty-limit",
+      "title": "also beside a limit",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).select(() => []).limit(2))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"limit\":2}}]}"
+    },
+    {
+      "id": "select.cast/subselect-named",
+      "title": "named",
+      "kind": "select",
+      "ts": "Person.select((p) => ({dogs: p.pets.as(Dog).select((d) => ({level: d.guardDogLevel}))}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"shape\":\"https://linked.cm/shape/core/Dog\",\"customKey\":\"dogs\",\"fields\":[{\"guardDogLevel\":{\"customKey\":\"level\"}}]}}]}"
+    },
+    {
+      "id": "select.cast/filter",
+      "title": "with an inline filter",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).where((d) => d.guardDogLevel.gt(2)).guardDogLevel)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets.as(Dog).guardDogLevel\":{\"where\":{\"as(Dog).guardDogLevel\":{\">\":2}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.cast/filter-then-subselect",
+      "title": "with a filter and a sub-select",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).where((d) => d.guardDogLevel.gt(2)).select((d) => [d.guardDogLevel]))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"shape\":\"https://linked.cm/shape/core/Dog\",\"where\":{\"as(Dog).guardDogLevel\":{\">\":2}},\"whereIndex\":0,\"fields\":[\"guardDogLevel\"]}}]}"
+    },
+    {
+      "id": "select.cast/two-casts",
+      "title": "two casts in one path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.bestFriend.as(Employee).firstPet.as(Dog).guardDogLevel)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"bestFriend.firstPet.as(Dog).guardDogLevel\"]}"
+    }
+  ]
+}

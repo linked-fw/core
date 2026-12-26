@@ -1,0 +1,4322 @@
+{
+  "feature": "routing.transactions",
+  "title": "Transactions",
+  "cases": [
+    {
+      "id": "routing.transactions/commit",
+      "title": "the store hears of it with the first query",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"txId\":\"tx-a\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"txId\":\"tx-a\"}",
+              "answer": 0
+            }
+          ],
+          "value": 0,
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "delete/one",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"],\"txId\":\"tx-a\"}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "linked://tmp/entities/p1"
+                  }
+                ],
+                "count": 1
+              }
+            }
+          ],
+          "value": {
+            "deleted": [
+              {
+                "id": "linked://tmp/entities/p1"
+              }
+            ],
+            "count": 1
+          },
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "committed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/rollback",
+      "title": "rolled back",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/empty",
+      "title": "without a query nothing is sent",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "state": "committed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/own-id",
+      "title": "a query with a transaction id of its own is refused; the transaction goes on",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "transactions/create",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "This query runs in transaction \"t-1\", and the dataset it was sent to (Transaction) does not declare 'transactions' in `supports`. It is refused rather than run outside its transaction."
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/two-stores",
+      "title": "each store has its own, committed in the order they were reached",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] This transaction now reaches a as well as b: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "commit",
+              "txId": "tx-b"
+            },
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "committed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported",
+      "title": "a store without transactions runs the queries at once",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "update/several",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "answer": {
+                "id": "linked://tmp/entities/p1"
+              }
+            }
+          ],
+          "value": {
+            "id": "linked://tmp/entities/p1"
+          },
+          "state": "open"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "failed"
+        }
+      ],
+      "note": "The warning appears once for each store. What was written stays."
+    },
+    {
+      "id": "routing.transactions/unsupported-commit",
+      "title": "a commit has nothing to send there",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "state": "committed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-reads",
+      "title": "nothing was written there, so nothing is kept",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-fails",
+      "title": "a failed query after a write there",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "update/several",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "fails": "out of order"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-fails-first",
+      "title": "the first write there is refused: nothing is kept",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "fails": "out of order"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-block",
+      "title": "a function that throws after a write there",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "warnings": [
+                "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+              ],
+              "state": "open"
+            }
+          ],
+          "throws": "no",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "no"
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/mixed-rollback",
+      "title": "one store rolls back, the other has kept its write",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/mixed-rollback-read",
+      "title": "the store without transactions was only read",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] store b does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one.",
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/mixed-commit-fails",
+      "title": "the commit of the other store fails",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "commit",
+              "txId": "tx-b",
+              "fails": "conflict"
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "conflict"
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/mixed",
+      "title": "one store with transactions and one without",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] store b does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one.",
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "committed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/query-fails",
+      "title": "a failed query rolls back in every store and ends the transaction",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "fails": "out of order"
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          },
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "rolledBack"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (out of order); you cannot run a query in it."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (out of order); you cannot commit() it."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/refused-query",
+      "title": "so does one that is refused before it is sent",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "group-by/count",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "This query uses 'groupBy', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/invalid-create",
+      "title": "a create that is not valid ends it as well, though it never reaches the store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "validation.patterns/digits",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "ShapeValidationError",
+            "message": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (Property 'digits' must match /^\\d+$/, but was given \"٣\".); you cannot commit() it."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "rolledBack"
+        }
+      ],
+      "note": "The application catches the error and goes on."
+    },
+    {
+      "id": "routing.transactions/invalid-update",
+      "title": "an update that is not valid",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "validation/min-inclusive",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "ShapeValidationError",
+            "message": "Property 'rating' must be at least 0, but was given -1."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (Property 'rating' must be at least 0, but was given -1.); you cannot run a query in it."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (Property 'rating' must be at least 0, but was given -1.); you cannot commit() it."
+          },
+          "state": "rolledBack"
+        }
+      ],
+      "note": "The application catches the error and goes on."
+    },
+    {
+      "id": "routing.transactions/invalid-delete",
+      "title": "a delete without an id",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "delete/none",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON()."
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON().); you cannot commit() it."
+          },
+          "state": "rolledBack"
+        }
+      ],
+      "note": "The application catches the error and goes on."
+    },
+    {
+      "id": "routing.transactions/invalid-block",
+      "title": "a function that goes on after a create that is not valid",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "state": "open"
+            },
+            {
+              "do": "send",
+              "query": "validation.patterns/digits",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "rollback",
+                  "txId": "tx-a"
+                }
+              ],
+              "error": {
+                "name": "ShapeValidationError",
+                "message": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
+              },
+              "state": "rolledBack"
+            }
+          ],
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "The transaction was rolled back after a failed query (Property 'digits' must match /^\\d+$/, but was given \"٣\".), and fn returned as if it had succeeded: nothing it wrote was committed.",
+            "cause": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
+          },
+          "state": "rolledBack"
+        }
+      ],
+      "note": "The application catches the error and goes on."
+    },
+    {
+      "id": "routing.transactions/unset-context",
+      "title": "the exception: a query context without a value; the transaction goes on",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "context/update-value",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
+              "unset": "user"
+            }
+          ],
+          "error": {
+            "name": "UnresolvedContextError",
+            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "context/where",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@ctx\":\"user\"}},\"txId\":\"tx-a\"}",
+              "unset": "user"
+            }
+          ],
+          "value": null,
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "context/remove-unset",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "UnresolvedContextError",
+            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "committed"
+        }
+      ],
+      "note": "`unset`: the store cannot run the query, since that context has no value. The store of section 28 finds it before it sends."
+    },
+    {
+      "id": "routing.transactions/begin-fails",
+      "title": "the store cannot begin",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "fails": "out of order"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "out of order"
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back after a failed query (out of order); you cannot commit() it."
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/begin-without-id",
+      "title": "nor without an id",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": ""
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "a.beginTransaction() must answer a non-empty string; got string."
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/commit-fails",
+      "title": "the first store refuses the commit: all are rolled back",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "fails": "conflict"
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "conflict"
+          },
+          "state": "rolledBack"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/commit-fails-later",
+      "title": "a later store refuses it: the first keeps its writes",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "answer": null
+            },
+            {
+              "store": "b",
+              "method": "commit",
+              "txId": "tx-b",
+              "fails": "conflict"
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "The transaction committed in a and failed in b: conflict. The stores together were not atomic.",
+            "cause": "conflict"
+          },
+          "state": "failed"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction failed to commit in every store; you cannot rollback() it."
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/commit-unknown",
+      "title": "no clear answer to the commit: `unknown`, and a rollback does nothing",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "unknown"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction may or may not have been committed: no clear answer came to its commit (no answer); you cannot run a query in it."
+          },
+          "state": "unknown"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction may or may not have been committed: no clear answer came to its commit (no answer); you cannot commit() it."
+          },
+          "state": "unknown"
+        }
+      ],
+      "note": "The rollback that goes to the store proves nothing: one that committed ignores it."
+    },
+    {
+      "id": "routing.transactions/commit-unknown-first",
+      "title": "the stores after it are rolled back",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/commit-unknown-later",
+      "title": "after another store has committed: `failed`, since something was kept",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "answer": null
+            },
+            {
+              "store": "b",
+              "method": "commit",
+              "txId": "tx-b",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "The transaction committed in a and got no clear answer from b, which may have committed too: no answer. The stores together were not atomic.",
+            "cause": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/commit-unknown-kept",
+      "title": "so it is when a store without transactions kept a write",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "commit",
+              "txId": "tx-b",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block-unknown",
+      "title": "a function whose commit got no clear answer",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "state": "open"
+            }
+          ],
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/query-unknown",
+      "title": "a write in a store with transactions: rolled back, so its outcome is known",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            },
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer"
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/begin-unknown",
+      "title": "so is a begin without a clear answer",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer"
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block-query-unknown",
+      "title": "and in a function",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "fails": "no answer",
+                  "outcomeUnknown": true
+                },
+                {
+                  "store": "a",
+                  "method": "rollback",
+                  "txId": "tx-a"
+                }
+              ],
+              "error": {
+                "name": "Error",
+                "message": "no answer"
+              },
+              "state": "rolledBack"
+            }
+          ],
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "The transaction was rolled back after a failed query (no answer), and fn returned as if it had succeeded: nothing it wrote was committed.",
+            "cause": "no answer"
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-unknown",
+      "title": "a write in a store without transactions got no clear answer: it may have been kept",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "unknown"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-unknown-later",
+      "title": "after a write that was kept: `failed`, and the outcome is unknown",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "update/several",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "failed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-unknown-read",
+      "title": "a read without a clear answer keeps nothing",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/literal",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "fails": "no answer",
+              "outcomeUnknown": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no answer"
+          },
+          "warnings": [
+            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+          ],
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-block-unknown",
+      "title": "in a function",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+                  "fails": "no answer",
+                  "outcomeUnknown": true
+                }
+              ],
+              "error": {
+                "name": "Error",
+                "message": "no answer",
+                "outcomeUnknown": true
+              },
+              "warnings": [
+                "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+              ],
+              "state": "unknown"
+            }
+          ],
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "The transaction was rolled back after a failed query (no answer), except in a, which gave no clear answer to a write and may have kept it, and fn returned as if it had succeeded.",
+            "cause": "no answer",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/unsupported-block-throws",
+      "title": "a function that catches it and throws an error of its own",
+      "stores": {
+        "a": {
+          "supports": [
+            "ask"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+                  "fails": "no answer",
+                  "outcomeUnknown": true
+                }
+              ],
+              "error": {
+                "name": "Error",
+                "message": "no answer",
+                "outcomeUnknown": true
+              },
+              "warnings": [
+                "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
+              ],
+              "state": "unknown"
+            }
+          ],
+          "throws": "no",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "no",
+            "outcomeUnknown": true
+          },
+          "state": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block-outside-unknown",
+      "title": "a write that a function sends outside its transaction may have been kept, though all else is rolled back",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "state": "open"
+            },
+            {
+              "do": "send",
+              "query": "update/several",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "updateQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+                  "fails": "no answer",
+                  "outcomeUnknown": true
+                }
+              ],
+              "error": {
+                "name": "Error",
+                "message": "no answer",
+                "outcomeUnknown": true
+              }
+            }
+          ],
+          "throws": "no",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no"
+          },
+          "state": "rolledBack"
+        }
+      ],
+      "note": "Here the function catches that error and throws its own. The flag belongs to the error of the write; had the function passed that one on, the call would have it."
+    },
+    {
+      "id": "routing.transactions/nobody",
+      "title": "a read of nobody reaches no store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.target/several-none",
+          "in": "tx",
+          "sent": [],
+          "value": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "count/nobody",
+          "in": "tx",
+          "sent": [],
+          "value": 0,
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "state": "committed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/rollback-fails",
+      "title": "a store that cannot roll back is reported, not thrown",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "select.fields/every-datatype",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "b",
+              "method": "beginTransaction",
+              "answer": "tx-b"
+            },
+            {
+              "store": "b",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"],\"txId\":\"tx-b\"}",
+              "answer": []
+            }
+          ],
+          "value": [],
+          "warnings": [
+            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
+          ],
+          "state": "open"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a",
+              "fails": "out of order"
+            },
+            {
+              "store": "b",
+              "method": "rollback",
+              "txId": "tx-b"
+            }
+          ],
+          "warnings": [
+            "[linked] rolling back transaction tx-a in a failed; it expires there instead."
+          ],
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/after-commit",
+      "title": "after a commit it is over",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "committed"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was committed; you cannot run a query in it."
+          },
+          "state": "committed"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was committed; you cannot commit() it."
+          },
+          "state": "committed"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was committed; you cannot rollback() it."
+          },
+          "state": "committed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/rollback-twice",
+      "title": "a second rollback does nothing",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "rolledBack"
+        },
+        {
+          "do": "rollback",
+          "tx": "tx",
+          "sent": [],
+          "state": "rolledBack"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "This transaction was rolled back; you cannot run a query in it."
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/nested",
+      "title": "a transaction in a transaction is refused",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "nest",
+          "tx": "tx",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "Nested transactions are refused: this is a transaction already. Run the queries in it (exec(tx)), or commit it before you begin another."
+          },
+          "state": "open"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/not-for",
+      "title": "triples, terms and whole graphs are refused; the transaction goes on",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "triples/node",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "The dataset this triples read was sent to (Transaction) does not declare 'triples' in `supports`, so a triples read (a graph, node or predicate read) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "triples.terms/objects",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "The dataset this terms read was sent to (Transaction) does not declare 'triplesTerms' in `supports`, so a terms read (TriplesBuilder.whichExist()) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "graph-queries/drop",
+          "in": "tx",
+          "sent": [],
+          "error": {
+            "name": "Error",
+            "message": "A graph query does not run in a transaction: send it with exec() or exec(dataset)."
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/shapeless",
+      "title": "without a shape: with one store",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
+              "answer": true
+            }
+          ],
+          "value": true,
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "delete.shapeless/one",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "deleteQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"],\"txId\":\"tx-a\"}",
+              "answer": {
+                "deleted": [
+                  {
+                    "id": "linked://tmp/entities/p1"
+                  }
+                ],
+                "count": 1
+              }
+            }
+          ],
+          "value": {
+            "deleted": [
+              {
+                "id": "linked://tmp/entities/p1"
+              }
+            ],
+            "count": 1
+          },
+          "state": "open"
+        },
+        {
+          "do": "commit",
+          "tx": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a"
+            }
+          ],
+          "state": "committed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/shapeless-two-stores",
+      "title": "with two there is no store to run in",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        },
+        "b": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "pin",
+          "store": "b",
+          "shapes": [
+            "Metric"
+          ],
+          "sent": []
+        },
+        {
+          "do": "begin",
+          "tx": "tx",
+          "sent": [],
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "create/with-id",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "beginTransaction",
+              "answer": "tx-a"
+            },
+            {
+              "store": "a",
+              "method": "createQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+              "answer": {
+                "id": "https://data.example.org/moa"
+              }
+            }
+          ],
+          "value": {
+            "id": "https://data.example.org/moa"
+          },
+          "state": "open"
+        },
+        {
+          "do": "send",
+          "query": "ask/shapeless",
+          "in": "tx",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "A query without a shape has no store to run in, in a transaction: LinkedStorage knows 2 datasets. Ask through a shape, or send it with exec(dataset)."
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block",
+      "title": "a function: committed when it returns",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "state": "open"
+            },
+            {
+              "do": "send",
+              "query": "update/several",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "updateQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "linked://tmp/entities/p1"
+                  }
+                }
+              ],
+              "value": {
+                "id": "linked://tmp/entities/p1"
+              },
+              "state": "open"
+            }
+          ],
+          "sent": [
+            {
+              "store": "a",
+              "method": "commit",
+              "txId": "tx-a"
+            }
+          ],
+          "value": "done",
+          "state": "committed"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block-throws",
+      "title": "rolled back when it throws",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "state": "open"
+            }
+          ],
+          "throws": "no",
+          "sent": [
+            {
+              "store": "a",
+              "method": "rollback",
+              "txId": "tx-a"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "no"
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block-failed",
+      "title": "a function that goes on after a failed query",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "fails": "out of order"
+                },
+                {
+                  "store": "a",
+                  "method": "rollback",
+                  "txId": "tx-a"
+                }
+              ],
+              "error": {
+                "name": "Error",
+                "message": "out of order"
+              },
+              "state": "rolledBack"
+            }
+          ],
+          "sent": [],
+          "error": {
+            "name": "TransactionEndedError",
+            "message": "The transaction was rolled back after a failed query (out of order), and fn returned as if it had succeeded: nothing it wrote was committed.",
+            "cause": "out of order"
+          },
+          "state": "rolledBack"
+        }
+      ]
+    },
+    {
+      "id": "routing.transactions/block-ended",
+      "title": "a function that ends it itself",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "transaction",
+          "tx": "tx",
+          "steps": [
+            {
+              "do": "send",
+              "query": "create/with-id",
+              "in": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "beginTransaction",
+                  "answer": "tx-a"
+                },
+                {
+                  "store": "a",
+                  "method": "createQuery",
+                  "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"},\"txId\":\"tx-a\"}",
+                  "answer": {
+                    "id": "https://data.example.org/moa"
+                  }
+                }
+              ],
+              "value": {
+                "id": "https://data.example.org/moa"
+              },
+              "state": "open"
+            },
+            {
+              "do": "rollback",
+              "tx": "tx",
+              "sent": [
+                {
+                  "store": "a",
+                  "method": "rollback",
+                  "txId": "tx-a"
+                }
+              ],
+              "state": "rolledBack"
+            }
+          ],
+          "sent": [],
+          "value": "done",
+          "state": "rolledBack"
+        }
+      ]
+    }
+  ]
+}

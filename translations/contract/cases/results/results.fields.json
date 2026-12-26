@@ -1,0 +1,569 @@
+{
+  "feature": "results.fields",
+  "title": "Selected fields",
+  "cases": [
+    {
+      "id": "results.fields/nothing",
+      "title": "no field: the ids",
+      "query": "select.fields/none",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\"},{\"id\":\"linked://tmp/entities/p2\"},{\"id\":\"linked://tmp/entities/p3\"},{\"id\":\"linked://tmp/entities/p4\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1"
+        },
+        {
+          "id": "linked://tmp/entities/p2"
+        },
+        {
+          "id": "linked://tmp/entities/p3"
+        },
+        {
+          "id": "linked://tmp/entities/p4"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/one",
+      "title": "one text",
+      "query": "select.fields/literal",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/several",
+      "title": "texts, a date and a boolean, some missing",
+      "query": "select.fields/literals",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"hobby\":\"Chess\",\"name\":\"Semmy\",\"birthDate\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"},\"isRealPerson\":true},{\"id\":\"linked://tmp/entities/p2\",\"hobby\":\"Jogging\",\"name\":\"Moa\",\"birthDate\":null,\"isRealPerson\":false},{\"id\":\"linked://tmp/entities/p3\",\"hobby\":\"Chess\",\"name\":\"Jinx\",\"birthDate\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"},\"isRealPerson\":null},{\"id\":\"linked://tmp/entities/p4\",\"hobby\":null,\"name\":\"Zoë \\\"Q\\\" 😀\",\"birthDate\":null,\"isRealPerson\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "hobby": "Chess",
+          "name": "Semmy",
+          "birthDate": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          },
+          "isRealPerson": true
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "hobby": "Jogging",
+          "name": "Moa",
+          "birthDate": null,
+          "isRealPerson": false
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "hobby": "Chess",
+          "name": "Jinx",
+          "birthDate": {
+            "@type": "xsd:dateTime",
+            "@value": "1985-01-01T00:00:00.000Z"
+          },
+          "isRealPerson": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "hobby": null,
+          "name": "Zoë \"Q\" 😀",
+          "birthDate": null,
+          "isRealPerson": null
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/multi-valued",
+      "title": "a multi-valued property is a list, empty without values",
+      "query": "select.fields/literal-set",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"nickNames\":[\"S\",\"Sem\"]},{\"id\":\"linked://tmp/entities/p2\",\"nickNames\":[]},{\"id\":\"linked://tmp/entities/p3\",\"nickNames\":[]},{\"id\":\"linked://tmp/entities/p4\",\"nickNames\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "nickNames": [
+            "S",
+            "Sem"
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "nickNames": []
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "nickNames": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "nickNames": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/relation",
+      "title": "a relation to one node is `{id}`, or `null`",
+      "query": "select.fields/relation",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p2\"}},{\"id\":\"linked://tmp/entities/p2\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p3\"}},{\"id\":\"linked://tmp/entities/p3\",\"bestFriend\":null},{\"id\":\"linked://tmp/entities/p4\",\"bestFriend\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "bestFriend": {
+            "id": "linked://tmp/entities/p2"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "bestFriend": {
+            "id": "linked://tmp/entities/p3"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "bestFriend": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "bestFriend": null
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/relation-set",
+      "title": "a relation to several nodes",
+      "query": "select.fields/relation-set",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\"},{\"id\":\"linked://tmp/entities/p2\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\"}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3"
+            },
+            {
+              "id": "linked://tmp/entities/p2"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/every-datatype",
+      "title": "decimal, double, long, integer, date, and a list of decimals",
+      "query": "select.fields/every-datatype",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"score\":4.5,\"rating\":1.5e-7,\"views\":9007199254740991,\"count\":12,\"joinedOn\":{\"__dt\":\"2024-02-29T00:00:00.000Z\"},\"scores\":[-0.25,2.5,1]},{\"id\":\"linked://tmp/entities/m2\",\"score\":10,\"rating\":1e+21,\"views\":null,\"count\":0,\"joinedOn\":null,\"scores\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/m1",
+          "score": {
+            "@type": "xsd:decimal",
+            "@value": "4.5"
+          },
+          "rating": {
+            "@type": "xsd:double",
+            "@value": "1.5e-7"
+          },
+          "views": {
+            "@type": "xsd:integer",
+            "@value": "9007199254740991"
+          },
+          "count": {
+            "@type": "xsd:integer",
+            "@value": "12"
+          },
+          "joinedOn": {
+            "@type": "xsd:date",
+            "@value": "2024-02-29"
+          },
+          "scores": [
+            {
+              "@type": "xsd:decimal",
+              "@value": "-0.25"
+            },
+            {
+              "@type": "xsd:decimal",
+              "@value": "2.5"
+            },
+            {
+              "@type": "xsd:decimal",
+              "@value": "1"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/m2",
+          "score": {
+            "@type": "xsd:decimal",
+            "@value": "10"
+          },
+          "rating": {
+            "@type": "xsd:double",
+            "@value": "1e+21"
+          },
+          "views": null,
+          "count": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          },
+          "joinedOn": null,
+          "scores": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/all",
+      "title": "every property",
+      "query": "select.all/shape",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\",\"hobby\":\"Chess\",\"birthDate\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"},\"isRealPerson\":true,\"bestFriend\":{\"id\":\"linked://tmp/entities/p2\"},\"firstPet\":{\"id\":\"linked://tmp/entities/d1\"},\"label\":null,\"nickNames\":[\"S\",\"Sem\"],\"friends\":[{\"id\":\"linked://tmp/entities/p3\"},{\"id\":\"linked://tmp/entities/p2\"}],\"pets\":[{\"id\":\"linked://tmp/entities/d1\"}],\"pluralTestProp\":[],\"type\":[{\"id\":\"https://example.org/types/Person\"}]},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"hobby\":\"Jogging\",\"birthDate\":null,\"isRealPerson\":false,\"bestFriend\":{\"id\":\"linked://tmp/entities/p3\"},\"firstPet\":{\"id\":\"linked://tmp/entities/d2\"},\"label\":null,\"nickNames\":[],\"friends\":[{\"id\":\"linked://tmp/entities/p3\"}],\"pets\":[{\"id\":\"linked://tmp/entities/d2\"}],\"pluralTestProp\":[],\"type\":[{\"id\":\"https://example.org/types/Person\"}]},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"hobby\":\"Chess\",\"birthDate\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"},\"isRealPerson\":null,\"bestFriend\":null,\"firstPet\":null,\"label\":null,\"nickNames\":[],\"friends\":[],\"pets\":[],\"pluralTestProp\":[],\"type\":[{\"id\":\"https://example.org/types/Person\"}]},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\",\"hobby\":null,\"birthDate\":null,\"isRealPerson\":null,\"bestFriend\":null,\"firstPet\":null,\"label\":null,\"nickNames\":[],\"friends\":[],\"pets\":[],\"pluralTestProp\":[],\"type\":[{\"id\":\"https://example.org/types/Person\"}]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy",
+          "hobby": "Chess",
+          "birthDate": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          },
+          "isRealPerson": true,
+          "bestFriend": {
+            "id": "linked://tmp/entities/p2"
+          },
+          "firstPet": {
+            "id": "linked://tmp/entities/d1"
+          },
+          "label": null,
+          "nickNames": [
+            "S",
+            "Sem"
+          ],
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3"
+            },
+            {
+              "id": "linked://tmp/entities/p2"
+            }
+          ],
+          "pets": [
+            {
+              "id": "linked://tmp/entities/d1"
+            }
+          ],
+          "pluralTestProp": [],
+          "type": [
+            {
+              "id": "https://example.org/types/Person"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa",
+          "hobby": "Jogging",
+          "birthDate": null,
+          "isRealPerson": false,
+          "bestFriend": {
+            "id": "linked://tmp/entities/p3"
+          },
+          "firstPet": {
+            "id": "linked://tmp/entities/d2"
+          },
+          "label": null,
+          "nickNames": [],
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3"
+            }
+          ],
+          "pets": [
+            {
+              "id": "linked://tmp/entities/d2"
+            }
+          ],
+          "pluralTestProp": [],
+          "type": [
+            {
+              "id": "https://example.org/types/Person"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx",
+          "hobby": "Chess",
+          "birthDate": {
+            "@type": "xsd:dateTime",
+            "@value": "1985-01-01T00:00:00.000Z"
+          },
+          "isRealPerson": null,
+          "bestFriend": null,
+          "firstPet": null,
+          "label": null,
+          "nickNames": [],
+          "friends": [],
+          "pets": [],
+          "pluralTestProp": [],
+          "type": [
+            {
+              "id": "https://example.org/types/Person"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀",
+          "hobby": null,
+          "birthDate": null,
+          "isRealPerson": null,
+          "bestFriend": null,
+          "firstPet": null,
+          "label": null,
+          "nickNames": [],
+          "friends": [],
+          "pets": [],
+          "pluralTestProp": [],
+          "type": [
+            {
+              "id": "https://example.org/types/Person"
+            }
+          ]
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/all-datatypes",
+      "title": "every property of the shape with all datatypes",
+      "query": "select.all/builder",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"score\":4.5,\"rating\":1.5e-7,\"views\":9007199254740991,\"count\":12,\"joinedOn\":{\"__dt\":\"2024-02-29T00:00:00.000Z\"},\"label\":null,\"scores\":[-0.25,2.5,1],\"type\":[{\"id\":\"https://example.org/types/Metric\"}]},{\"id\":\"linked://tmp/entities/m2\",\"score\":10,\"rating\":1e+21,\"views\":null,\"count\":0,\"joinedOn\":null,\"label\":null,\"scores\":[],\"type\":[{\"id\":\"https://example.org/types/Metric\"}]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/m1",
+          "score": {
+            "@type": "xsd:decimal",
+            "@value": "4.5"
+          },
+          "rating": {
+            "@type": "xsd:double",
+            "@value": "1.5e-7"
+          },
+          "views": {
+            "@type": "xsd:integer",
+            "@value": "9007199254740991"
+          },
+          "count": {
+            "@type": "xsd:integer",
+            "@value": "12"
+          },
+          "joinedOn": {
+            "@type": "xsd:date",
+            "@value": "2024-02-29"
+          },
+          "label": null,
+          "scores": [
+            {
+              "@type": "xsd:decimal",
+              "@value": "-0.25"
+            },
+            {
+              "@type": "xsd:decimal",
+              "@value": "2.5"
+            },
+            {
+              "@type": "xsd:decimal",
+              "@value": "1"
+            }
+          ],
+          "type": [
+            {
+              "id": "https://example.org/types/Metric"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/m2",
+          "score": {
+            "@type": "xsd:decimal",
+            "@value": "10"
+          },
+          "rating": {
+            "@type": "xsd:double",
+            "@value": "1e+21"
+          },
+          "views": null,
+          "count": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          },
+          "joinedOn": null,
+          "label": null,
+          "scores": [],
+          "type": [
+            {
+              "id": "https://example.org/types/Metric"
+            }
+          ]
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/list",
+      "title": "a list property keeps its order and repeats",
+      "query": "select.fields/list",
+      "answer": "[{\"id\":\"linked://tmp/entities/a1\",\"keywords\":[\"b\",\"a\",\"b\"],\"contributors\":[{\"id\":\"linked://tmp/entities/p2\"},{\"id\":\"linked://tmp/entities/p1\"}],\"references\":[\"Atlas\",{\"id\":\"linked://tmp/entities/p1\"},\"Atlas\"]},{\"id\":\"linked://tmp/entities/a2\",\"keywords\":[],\"contributors\":[],\"references\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/a1",
+          "keywords": [
+            "b",
+            "a",
+            "b"
+          ],
+          "contributors": [
+            {
+              "id": "linked://tmp/entities/p2"
+            },
+            {
+              "id": "linked://tmp/entities/p1"
+            }
+          ],
+          "references": [
+            "Atlas",
+            {
+              "id": "linked://tmp/entities/p1"
+            },
+            "Atlas"
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/a2",
+          "keywords": [],
+          "contributors": [],
+          "references": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/type",
+      "title": "the types of a node",
+      "query": "select.type/subject",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\",\"$type\":[{\"id\":\"https://example.org/types/Person\"}]},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"$type\":[{\"id\":\"https://example.org/types/Person\"}]},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"$type\":[{\"id\":\"https://example.org/types/Person\"}]},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\",\"$type\":[{\"id\":\"https://example.org/types/Person\"}]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy",
+          "$type": [
+            {
+              "id": "https://example.org/types/Person"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa",
+          "$type": [
+            {
+              "id": "https://example.org/types/Person"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx",
+          "$type": [
+            {
+              "id": "https://example.org/types/Person"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀",
+          "$type": [
+            {
+              "id": "https://example.org/types/Person"
+            }
+          ]
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.fields/subject",
+      "title": "the node itself as a field",
+      "query": "select.object/subject",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"person\":{\"id\":\"linked://tmp/entities/p1\"},\"name\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"person\":{\"id\":\"linked://tmp/entities/p2\"},\"name\":\"Moa\"},{\"id\":\"linked://tmp/entities/p3\",\"person\":{\"id\":\"linked://tmp/entities/p3\"},\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p4\",\"person\":{\"id\":\"linked://tmp/entities/p4\"},\"name\":\"Zoë \\\"Q\\\" 😀\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "person": {
+            "id": "linked://tmp/entities/p1"
+          },
+          "name": "Semmy"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "person": {
+            "id": "linked://tmp/entities/p2"
+          },
+          "name": "Moa"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "person": {
+            "id": "linked://tmp/entities/p3"
+          },
+          "name": "Jinx"
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "person": {
+            "id": "linked://tmp/entities/p4"
+          },
+          "name": "Zoë \"Q\" 😀"
+        }
+      ],
+      "reference": true
+    }
+  ]
+}

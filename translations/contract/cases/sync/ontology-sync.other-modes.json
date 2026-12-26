@@ -1,0 +1,183 @@
+{
+  "feature": "ontology-sync.other-modes",
+  "title": "What another mode left is reported, never moved",
+  "cases": [
+    {
+      "id": "ontology-sync.other-modes/package",
+      "title": "a shared graph and the default graph, found by `package`",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "stores": {
+        "main": {
+          "ontologyGraphs": [
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            },
+            {
+              "id": "https://example.org/graph/ontology",
+              "contentHash": "cd863daa7e7a7991471cb36cc1efec762a5997a92c85f006919459ec58277d00",
+              "packageHashes": [
+                "@example/birds 6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+              ]
+            }
+          ],
+          "defaultGraphOntology": "old-hash"
+        }
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                },
+                {
+                  "id": "https://example.org/graph/ontology",
+                  "contentHash": "cd863daa7e7a7991471cb36cc1efec762a5997a92c85f006919459ec58277d00",
+                  "packageHashes": [
+                    "@example/birds 6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                  ]
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/core/ontology-sync/default-graph",
+                  "ontologyHash": "old-hash"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/birds"
+            ],
+            "pruned": [],
+            "target": "package"
+          },
+          "warnings": [
+            "[syncOntologies] ontologyGraph is 'package', but the dataset also holds shared ontology graphs: <https://example.org/graph/ontology>; the ontology in the default graph (the 'default' mode, <https://linked.cm/pkg/core/ontology-sync/default-graph>). The sync leaves it as it is and never copies it: clear it to switch modes (see \"Ontology and shape graphs\" in @_linked/core's README)."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ontology-sync.other-modes/shared",
+      "title": "graphs of packages, another shared graph and the default graph, found by a shared one",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "targets": {
+        "ontologyGraph": "https://example.org/graph/ontology"
+      },
+      "stores": {
+        "main": {
+          "ontologyGraphs": [
+            {
+              "id": "https://example.org/graph/ontology",
+              "contentHash": "cd863daa7e7a7991471cb36cc1efec762a5997a92c85f006919459ec58277d00",
+              "packageHashes": [
+                "@example/birds 6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+              ]
+            },
+            {
+              "id": "https://linked.cm/pkg/birds/graph/ontology",
+              "package": "@example/birds",
+              "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+            },
+            {
+              "id": "urn:graph:other",
+              "contentHash": "cd863daa7e7a7991471cb36cc1efec762a5997a92c85f006919459ec58277d00",
+              "packageHashes": [
+                "@example/birds 6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+              ]
+            }
+          ],
+          "defaultGraphOntology": "old-hash"
+        }
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "answer": [
+                {
+                  "id": "https://example.org/graph/ontology",
+                  "contentHash": "cd863daa7e7a7991471cb36cc1efec762a5997a92c85f006919459ec58277d00",
+                  "packageHashes": [
+                    "@example/birds 6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                  ]
+                },
+                {
+                  "id": "https://linked.cm/pkg/birds/graph/ontology",
+                  "package": "@example/birds",
+                  "contentHash": "6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                },
+                {
+                  "id": "urn:graph:other",
+                  "contentHash": "cd863daa7e7a7991471cb36cc1efec762a5997a92c85f006919459ec58277d00",
+                  "packageHashes": [
+                    "@example/birds 6ce9152e75ac68cd6c5cc88b4ed06c6320618ba1dde8c0d4b76a5e998ecdacd9"
+                  ]
+                }
+              ]
+            },
+            {
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologySync\",\"fields\":[\"ontologyHash\"]}",
+              "answer": [
+                {
+                  "id": "https://linked.cm/pkg/core/ontology-sync/default-graph",
+                  "ontologyHash": "old-hash"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "written": [],
+            "skipped": [
+              "@example/birds"
+            ],
+            "pruned": [],
+            "target": "https://example.org/graph/ontology"
+          },
+          "warnings": [
+            "[syncOntologies] ontologyGraph is <https://example.org/graph/ontology>, but the dataset also holds package ontology graphs (the 'package' mode): <https://linked.cm/pkg/birds/graph/ontology>; shared ontology graphs: <urn:graph:other>; the ontology in the default graph (the 'default' mode, <https://linked.cm/pkg/core/ontology-sync/default-graph>). The sync leaves it as it is and never copies it: clear it to switch modes (see \"Ontology and shape graphs\" in @_linked/core's README)."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "feature": "select.sort",
+  "title": "Sorting",
+  "cases": [
+    {
+      "id": "select.sort/ascending",
+      "title": "ascending unless stated",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"name\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.sort/descending",
+      "title": "descending",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.name, 'DESC')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"name\":\"DESC\"}]}"
+    },
+    {
+      "id": "select.sort/several",
+      "title": "several keys share one direction",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => [p.hobby, p.name], 'DESC')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"hobby\":\"DESC\"},{\"name\":\"DESC\"}]}"
+    },
+    {
+      "id": "select.sort/nested",
+      "title": "by a nested path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.bestFriend.name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"bestFriend.name\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.sort/relation",
+      "title": "by a relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.bestFriend)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"bestFriend\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.sort/subject",
+      "title": "by the subject: the empty path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.sort/subject-last",
+      "title": "the subject as the last key",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => [p.name, p])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"name\":\"ASC\"},{\"\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.sort/old-name",
+      "title": "under its old name",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).sortBy((p) => p.name, 'DESC')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"name\":\"DESC\"}]}"
+    },
+    {
+      "id": "select.sort/expression",
+      "title": "by a computed value",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.hobby.strlen(), 'DESC')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"STRLEN\",{\"@path\":\"hobby\"}],\"direction\":\"DESC\"}]}"
+    },
+    {
+      "id": "select.sort/expression-and-path",
+      "title": "paths and computed values mixed",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => [p.hobby.lcase(), p.name])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"LCASE\",{\"@path\":\"hobby\"}],\"direction\":\"ASC\"},{\"name\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.sort/filtered",
+      "title": "by a filtered path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.friends.where((f) => f.name.equals('Anna')).hobby)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"friends.hobby\":{\"direction\":\"ASC\",\"where\":{\"name\":\"Anna\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.sort/filtered-second",
+      "title": "filtered on the second segment",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.bestFriend.friends.where((f) => f.name.equals('Anna')).hobby, 'DESC')",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"bestFriend.friends.hobby\":{\"direction\":\"DESC\",\"where\":{\"name\":\"Anna\"},\"whereIndex\":1}}]}"
+    },
+    {
+      "id": "select.sort/filtered-and",
+      "title": "filtered by two conditions",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.friends.where((f) => f.name.equals('Anna').and(f.hobby.equals('Chess'))).birthDate)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"friends.birthDate\":{\"direction\":\"ASC\",\"where\":{\"name\":\"Anna\",\"hobby\":\"Chess\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.sort/filtered-cast",
+      "title": "filtered on a cast",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.pets.as(Dog).where((d) => d.guardDogLevel.gt(1)).guardDogLevel)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"pets.as(Dog).guardDogLevel\":{\"direction\":\"ASC\",\"where\":{\"as(Dog).guardDogLevel\":{\">\":1}},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.sort/filtered-class-relation",
+      "title": "filtered on a relation with only a `class`: the condition starts from the shape for that class",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).orderBy((a) => a.topics.as(Topic).where((t) => t.name.equals('Birds')).name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"sortBy\":[{\"topics.as(Topic).name\":{\"direction\":\"ASC\",\"where\":{\"name\":\"Birds\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.sort/cast",
+      "title": "by a cast path",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.firstPet.as(Dog).guardDogLevel)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"firstPet.as(Dog).guardDogLevel\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.sort/replaced",
+      "title": "a second `orderBy` replaces the first",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.hobby).orderBy((p) => p.name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"name\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.sort/aggregate",
+      "title": "a count is no sort key",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.friends.size() as never)",
+      "error": {
+        "name": "Error",
+        "message": "orderBy() on a select sorts by property paths and expressions; it cannot sort by an aggregate (`.size()`, `.max()`, `Expr.count()`, …), which it would read as the path itself. Group the select and sort the groups: `Shape.select((s) => ({node: s, n: s.items.size()})).groupBy('node').orderBy('n', 'DESC')`.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.sort/string",
+      "title": "nor is a string",
+      "ts": "Person.select((p) => p.name).orderBy(() => 'name' as never)",
+      "error": {
+        "name": "Error",
+        "message": "orderBy(): the callback must return a property path, an expression (`p.name.strlen()`) or an array of them; it returned string.",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "select.sort/nothing",
+      "title": "nor is nothing",
+      "ts": "Person.select((p) => p.name).orderBy(() => undefined as never)",
+      "error": {
+        "name": "Error",
+        "message": "orderBy(): the callback must return a property path, an expression (`p.name.strlen()`) or an array of them; it returned undefined.",
+        "when": "serialize"
+      }
+    }
+  ]
+}

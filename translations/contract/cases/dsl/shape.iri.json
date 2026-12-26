@@ -1,0 +1,27 @@
+{
+  "feature": "shape.iri",
+  "title": "The IRIs of shapes",
+  "cases": [
+    {
+      "id": "shape.iri/package",
+      "title": "a package of a scope",
+      "kind": "select",
+      "ts": "Article.select()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\"}"
+    },
+    {
+      "id": "shape.iri/own-root",
+      "title": "a package with a root of its own",
+      "kind": "select",
+      "ts": "Part.select()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://acme.example.org/shape/acme-inventory/Part\"}"
+    },
+    {
+      "id": "shape.iri/explicit-name",
+      "title": "a shape named apart from its class",
+      "kind": "select",
+      "ts": "PressReleaseShape.select()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/PressRelease\"}"
+    }
+  ]
+}

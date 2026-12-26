@@ -1,0 +1,223 @@
+{
+  "feature": "validation.patterns",
+  "title": "What a pattern matches: the rules of JavaScript",
+  "cases": [
+    {
+      "id": "validation.patterns/blank-no-break",
+      "title": "`\\s` matches a no-break space",
+      "kind": "create",
+      "ts": "Notice.create({blank: '\\u00a0'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"blank\":\" \"}}"
+    },
+    {
+      "id": "validation.patterns/blank-byte-order-mark",
+      "title": "and U+FEFF",
+      "kind": "create",
+      "ts": "Notice.create({blank: '\\ufeff'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"blank\":\"﻿\"}}"
+    },
+    {
+      "id": "validation.patterns/blank-line-separator",
+      "title": "and U+2028",
+      "kind": "create",
+      "ts": "Notice.create({blank: '\\u2028'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"blank\":\" \"}}"
+    },
+    {
+      "id": "validation.patterns/blank-next-line",
+      "title": "but not U+0085",
+      "ts": "Notice.create({blank: '\\u0085'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'blank' must match /^\\s$/, but was given \"\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/blank-separator",
+      "title": "nor the ASCII separators",
+      "ts": "Notice.create({blank: '\\u001c'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'blank' must match /^\\s$/, but was given \"\u001c\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/digits",
+      "title": "`\\d` is an ASCII digit",
+      "ts": "Notice.create({digits: '\\u0663'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'digits' must match /^\\d+$/, but was given \"٣\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/digits-line-end",
+      "title": "`$` is the very end, not before a last line end",
+      "ts": "Notice.create({digits: '12\\n'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'digits' must match /^\\d+$/, but was given \"12\n\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/word",
+      "title": "`\\w` is ASCII too",
+      "ts": "Notice.create({word: '\\u00e9'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'word' must match /^\\w+$/, but was given \"é\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/unit",
+      "title": "`.` is one UTF-16 unit: an emoji has two",
+      "ts": "Notice.create({unit: '🎻'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'unit' must match /^.$/, but was given \"🎻\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/unit-next-line",
+      "title": "`.` matches U+0085",
+      "kind": "create",
+      "ts": "Notice.create({unit: '\\u0085'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"unit\":\"\"}}"
+    },
+    {
+      "id": "validation.patterns/unit-line-separator",
+      "title": "but not U+2028",
+      "ts": "Notice.create({unit: '\\u2028'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'unit' must match /^.$/, but was given \" \".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/unit-return",
+      "title": "nor a carriage return",
+      "ts": "Notice.create({unit: '\\r'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'unit' must match /^.$/, but was given \"\r\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/point",
+      "title": "with the flag `u` it is one code point",
+      "kind": "create",
+      "ts": "Notice.create({point: '🎻'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"point\":\"🎻\"}}"
+    },
+    {
+      "id": "validation.patterns/dashed",
+      "title": "`[\\d-x]` holds digits, `-` and `x`",
+      "kind": "create",
+      "ts": "Notice.create({dashed: '1-x'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"dashed\":\"1-x\"}}"
+    },
+    {
+      "id": "validation.patterns/dashed-other",
+      "title": "and nothing between",
+      "ts": "Notice.create({dashed: 'a'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'dashed' must match /^[\\d-x]+$/, but was given \"a\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/letter",
+      "title": "the flag `i`",
+      "kind": "create",
+      "ts": "Notice.create({letter: 'S'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"letter\":\"S\"}}"
+    },
+    {
+      "id": "validation.patterns/letter-kelvin",
+      "title": "does not fold the Kelvin sign to `k`",
+      "ts": "Notice.create({letter: '\\u212a'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'letter' must match /^[ks]$/i, but was given \"K\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/letter-long-s",
+      "title": "nor the long s to `s`",
+      "ts": "Notice.create({letter: '\\u017f'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'letter' must match /^[ks]$/i, but was given \"ſ\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/folded-long-s",
+      "title": "with `i` and `u` together `\\w` matches the long s",
+      "kind": "create",
+      "ts": "Notice.create({folded: '\\u017f'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"folded\":\"ſ\"}}"
+    },
+    {
+      "id": "validation.patterns/folded-kelvin",
+      "title": "and the Kelvin sign",
+      "kind": "create",
+      "ts": "Notice.create({folded: '\\u212a'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"folded\":\"K\"}}"
+    },
+    {
+      "id": "validation.patterns/folded-other",
+      "title": "but no other letter",
+      "ts": "Notice.create({folded: '\\u00e9'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'folded' must match /^\\w$/iu, but was given \"é\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/edge-long-s",
+      "title": "so there is no `\\b` between the long s and a letter",
+      "ts": "Notice.create({edge: '\\u017fx'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'edge' must match /\\bx/iu, but was given \"ſx\".",
+        "when": "serialize"
+      }
+    },
+    {
+      "id": "validation.patterns/edge-other",
+      "title": "but there is after another letter",
+      "kind": "create",
+      "ts": "Notice.create({edge: '\\u00e9x'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"edge\":\"éx\"}}"
+    },
+    {
+      "id": "validation.patterns/line",
+      "title": "the flag `m`: `^` and `$` at every line end",
+      "kind": "create",
+      "ts": "Notice.create({line: 'no\\u2028ok'})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"data\":{\"line\":\"no ok\"}}"
+    },
+    {
+      "id": "validation.patterns/line-other",
+      "title": "not elsewhere",
+      "ts": "Notice.create({line: 'nok'})",
+      "error": {
+        "name": "ShapeValidationError",
+        "message": "Property 'line' must match /^ok$/m, but was given \"nok\".",
+        "when": "serialize"
+      }
+    }
+  ]
+}

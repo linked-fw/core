@@ -1,0 +1,1947 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linked.cm/schema/dsl-json-1.11.json",
+  "title": "DSL-JSON 1.11",
+  "description": "Every envelope core writes for a query. The key order, which a schema cannot state, is in SPEC.md.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/select"
+    },
+    {
+      "$ref": "#/$defs/count"
+    },
+    {
+      "$ref": "#/$defs/ask"
+    },
+    {
+      "$ref": "#/$defs/create"
+    },
+    {
+      "$ref": "#/$defs/update"
+    },
+    {
+      "$ref": "#/$defs/delete"
+    },
+    {
+      "$ref": "#/$defs/triples"
+    },
+    {
+      "$ref": "#/$defs/triplesTerms"
+    },
+    {
+      "$ref": "#/$defs/graphQuery"
+    },
+    {
+      "$ref": "#/$defs/fieldSet"
+    }
+  ],
+  "$defs": {
+    "version": {
+      "description": "The wire version, `version.json#wireVersion`.",
+      "const": "1.11"
+    },
+    "iri": {
+      "description": "An IRI, a prefixed name or a blank-node label: written as the caller gave it.",
+      "type": "string",
+      "minLength": 1
+    },
+    "graphName": {
+      "description": "An absolute IRI.",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>\"{}|^`\\\\]*$"
+    },
+    "writableGraph": {
+      "description": "An absolute IRI, and none of the portable names, which can only be read.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/graphName"
+        },
+        {
+          "not": {
+            "enum": [
+              "https://linked.cm/pkg/core/graph/default",
+              "https://linked.cm/pkg/core/graph/union",
+              "https://linked.cm/pkg/core/graph/all-ontologies",
+              "https://linked.cm/pkg/core/graph/all-shapes",
+              "https://linked.cm/pkg/core/graph/registry"
+            ]
+          }
+        }
+      ]
+    },
+    "txId": {
+      "description": "The transaction the query runs in. Always the last key.",
+      "type": "string",
+      "minLength": 1
+    },
+    "direction": {
+      "enum": [
+        "ASC",
+        "DESC"
+      ]
+    },
+    "graphs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/graphName"
+      },
+      "minItems": 1
+    },
+    "contextRef": {
+      "description": "A node known by name where the query runs.",
+      "type": "object",
+      "properties": {
+        "@ctx": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "@ctx"
+      ],
+      "additionalProperties": false
+    },
+    "value": {
+      "description": "A literal, a tagged value, a path or a computed value.",
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "@date": {
+              "description": "As JavaScript writes a date: to the millisecond, in UTC; a year outside 0000–9999 has a sign and six digits.",
+              "type": "string",
+              "pattern": "^(\\d{4}|[+-]\\d{6})-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+            }
+          },
+          "required": [
+            "@date"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A literal with its datatype.",
+          "type": "object",
+          "properties": {
+            "@value": {
+              "type": "string"
+            },
+            "@type": {
+              "$ref": "#/$defs/iri"
+            }
+          },
+          "required": [
+            "@value",
+            "@type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "@id": {
+              "$ref": "#/$defs/iri"
+            }
+          },
+          "required": [
+            "@id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "@ctx": {
+              "type": "string"
+            },
+            "@path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "@ctx"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "@path": {
+              "type": "string",
+              "description": "A path: labels joined by `.`, casts `as(Shape)`, `match(Shape)` as the first segment, and in front a `^.` for each node further out (`^` alone is that node)."
+            }
+          },
+          "required": [
+            "@path"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/expression"
+        }
+      ]
+    },
+    "expression": {
+      "description": "A computed value: `[head, ...arguments]`.",
+      "anyOf": [
+        {
+          "description": "Without arguments.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "NOW"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 1,
+          "maxItems": 1
+        },
+        {
+          "description": "Of the node itself, or of a path.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "count",
+                "min",
+                "max"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        {
+          "description": "Of one value.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "not",
+                "ABS",
+                "ROUND",
+                "CEIL",
+                "FLOOR",
+                "UCASE",
+                "LCASE",
+                "STRLEN",
+                "ENCODE_FOR_URI",
+                "YEAR",
+                "MONTH",
+                "DAY",
+                "HOURS",
+                "MINUTES",
+                "SECONDS",
+                "TIMEZONE",
+                "TZ",
+                "BOUND",
+                "LANG",
+                "DATATYPE",
+                "STR",
+                "IRI",
+                "isIRI",
+                "isLiteral",
+                "isBlank",
+                "isNumeric",
+                "MD5",
+                "SHA256",
+                "SHA512"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "description": "Of two values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "=",
+                "!=",
+                ">",
+                ">=",
+                "<",
+                "<=",
+                "+",
+                "-",
+                "*",
+                "/",
+                "CONTAINS",
+                "STRSTARTS",
+                "STRENDS",
+                "STRBEFORE",
+                "STRAFTER"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "description": "Of two or three values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "SUBSTR",
+                "REGEX"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 3,
+          "maxItems": 4
+        },
+        {
+          "description": "Of three values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "IF"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        {
+          "description": "Of three or four values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "REPLACE"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 4,
+          "maxItems": 5
+        },
+        {
+          "description": "Of two or more values.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "CONCAT",
+                "COALESCE"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 3
+        },
+        {
+          "description": "Two values; an `and` of one is a boolean property that is a whole condition.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "and",
+                "or"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 2
+        },
+        {
+          "description": "A value and the list it is, or is not, in.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "in",
+                "not-in"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 2
+        },
+        {
+          "description": "A function or an aggregate of a query extension, `<extension>.<name>`: the extension says what it takes.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][A-Za-z0-9]*\\.[A-Za-z][A-Za-z0-9]*$"
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "operand": {
+      "description": "What a path is compared with: a value (equals), one operator, or a list.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/value"
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "!=": {
+              "$ref": "#/$defs/value"
+            },
+            ">": {
+              "$ref": "#/$defs/value"
+            },
+            ">=": {
+              "$ref": "#/$defs/value"
+            },
+            "<": {
+              "$ref": "#/$defs/value"
+            },
+            "<=": {
+              "$ref": "#/$defs/value"
+            },
+            "oneOf": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            "notOneOf": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "condition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/expression"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "and": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "minItems": 2
+            }
+          },
+          "required": [
+            "and"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "or": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "minItems": 2
+            }
+          },
+          "required": [
+            "or"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Conditions by path, all of which must hold; a key that ends in a quantifier holds a condition on the members.",
+          "type": "object",
+          "minProperties": 1,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "and"
+                ]
+              },
+              {
+                "required": [
+                  "or"
+                ]
+              },
+              {
+                "required": [
+                  "not"
+                ]
+              }
+            ]
+          },
+          "patternProperties": {
+            "\\.(some|every|none)$": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/operand"
+          }
+        }
+      ]
+    },
+    "field": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "description": "A computed field.",
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/value"
+            },
+            "customKey": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "`{path: [fields]}` or `{path: options}`.",
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/field"
+                }
+              },
+              {
+                "$ref": "#/$defs/fieldOptions"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "fieldOptions": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "$ref": "#/$defs/iri"
+        },
+        "aggregation": {
+          "const": "count"
+        },
+        "customKey": {
+          "type": "string"
+        },
+        "sharedAs": {
+          "description": "The paths of a select that have the same name here end at one node.",
+          "type": "string",
+          "minLength": 1
+        },
+        "where": {
+          "$ref": "#/$defs/condition"
+        },
+        "whereIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "orderBy": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "additionalProperties": {
+              "$ref": "#/$defs/direction"
+            }
+          },
+          "minItems": 1
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "sortEntry": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/value"
+            },
+            "direction": {
+              "$ref": "#/$defs/direction"
+            }
+          },
+          "required": [
+            "value",
+            "direction"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/direction"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "direction": {
+                    "$ref": "#/$defs/direction"
+                  },
+                  "where": {
+                    "$ref": "#/$defs/condition"
+                  },
+                  "whereIndex": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "direction",
+                  "where",
+                  "whereIndex"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "minusEntry": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "shapeId": {
+              "$ref": "#/$defs/iri"
+            }
+          },
+          "required": [
+            "shapeId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "where": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "where"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "propertyPaths": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/iri"
+                },
+                "minItems": 1
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "propertyPaths"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "listItem": {
+      "description": "A value of a list: never a list itself.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/value"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "@unset": {
+              "const": true
+            }
+          },
+          "required": [
+            "@unset"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/nodeData"
+        }
+      ]
+    },
+    "mutationValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/listItem"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "@list": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/listItem"
+              }
+            }
+          },
+          "required": [
+            "@list"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "@add": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/listItem"
+              }
+            },
+            "@remove": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/iri"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rootData": {
+      "description": "The node a write is about, by property label. Every key is a label but `__id` and `__shape`: only in a nested node do the tags (`@id` and the like) have a meaning.",
+      "type": "object",
+      "properties": {
+        "__id": {
+          "$ref": "#/$defs/iri"
+        },
+        "__shape": {
+          "$ref": "#/$defs/iri"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/mutationValue"
+      }
+    },
+    "nodeData": {
+      "description": "A node by property label. `__id` names it, `__shape` states its shape when that is not the one the property declares.",
+      "type": "object",
+      "properties": {
+        "__id": {
+          "$ref": "#/$defs/iri"
+        },
+        "__shape": {
+          "$ref": "#/$defs/iri"
+        }
+      },
+      "patternProperties": {
+        "^@(id|ctx|path|date|value|list|unset|add|remove)$": false
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/mutationValue"
+      }
+    },
+    "content": {
+      "type": "object",
+      "properties": {
+        "mediaType": {
+          "enum": [
+            "text/turtle",
+            "application/n-triples"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mediaType",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "description": "The fields of the graph's record; the four that core fills in are refused.",
+      "type": "object",
+      "properties": {
+        "id": false,
+        "name": false,
+        "contentHash": false,
+        "modified": false
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": [
+              "string",
+              "boolean",
+              "null"
+            ]
+          },
+          {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "boolean"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/iri"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/iri"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "select": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/version"
+        },
+        "shape": {
+          "$ref": "#/$defs/iri"
+        },
+        "op": {
+          "const": "select"
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/requiredFeature"
+          },
+          "minItems": 1
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/iri"
+            },
+            {
+              "$ref": "#/$defs/contextRef"
+            }
+          ]
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/iri"
+          },
+          "description": "Several nodes. An empty list is nobody; it is written with `nullSubject`."
+        },
+        "one": {
+          "const": true
+        },
+        "where": {
+          "$ref": "#/$defs/condition"
+        },
+        "sortBy": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sortEntry"
+          }
+        },
+        "minusEntries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/minusEntry"
+          },
+          "minItems": 1
+        },
+        "nullSubject": {
+          "const": true
+        },
+        "graphs": {
+          "$ref": "#/$defs/graphs"
+        },
+        "groupBy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "having": {
+          "$ref": "#/$defs/condition"
+        },
+        "groupOrderBy": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "direction": {
+                "$ref": "#/$defs/direction"
+              }
+            },
+            "required": [
+              "field",
+              "direction"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "txId": {
+          "$ref": "#/$defs/txId"
+        }
+      },
+      "required": [
+        "v",
+        "shape"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "description": "Rows of nodes.",
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "groupBy"
+                ]
+              },
+              {
+                "required": [
+                  "having"
+                ]
+              },
+              {
+                "required": [
+                  "groupOrderBy"
+                ]
+              }
+            ]
+          },
+          "properties": {
+            "requires": {
+              "type": "array",
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/requiredFeature"
+                  },
+                  {
+                    "not": {
+                      "const": "groupBy"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "op"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "requires"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "description": "Rows of groups.",
+          "required": [
+            "op",
+            "requires",
+            "fields",
+            "groupBy"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "sortBy"
+                ]
+              },
+              {
+                "required": [
+                  "subject"
+                ]
+              },
+              {
+                "required": [
+                  "one"
+                ]
+              },
+              {
+                "required": [
+                  "nullSubject"
+                ],
+                "not": {
+                  "required": [
+                    "subjects"
+                  ]
+                }
+              }
+            ]
+          },
+          "properties": {
+            "requires": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/requiredFeature"
+              },
+              "not": {
+                "items": {
+                  "not": {
+                    "const": "groupBy"
+                  }
+                }
+              }
+            },
+            "fields": {
+              "type": "array",
+              "minItems": 1
+            }
+          }
+        }
+      ]
+    },
+    "count": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/version"
+        },
+        "op": {
+          "const": "count"
+        },
+        "requires": {
+          "$ref": "#/$defs/extensionNames"
+        },
+        "shape": {
+          "$ref": "#/$defs/iri"
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/iri"
+            },
+            {
+              "$ref": "#/$defs/contextRef"
+            }
+          ]
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/iri"
+          },
+          "description": "Several nodes. An empty list is nobody; it is written with `nullSubject`."
+        },
+        "where": {
+          "$ref": "#/$defs/condition"
+        },
+        "minusEntries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/minusEntry"
+          },
+          "minItems": 1
+        },
+        "nullSubject": {
+          "const": true
+        },
+        "graphs": {
+          "$ref": "#/$defs/graphs"
+        },
+        "txId": {
+          "$ref": "#/$defs/txId"
+        }
+      },
+      "required": [
+        "v",
+        "op",
+        "shape"
+      ],
+      "additionalProperties": false
+    },
+    "ask": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/version"
+        },
+        "op": {
+          "const": "ask"
+        },
+        "requires": {
+          "$ref": "#/$defs/extensionNames"
+        },
+        "shape": {
+          "$ref": "#/$defs/iri"
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/iri"
+            },
+            {
+              "$ref": "#/$defs/contextRef"
+            }
+          ]
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/iri"
+          },
+          "description": "Several nodes. An empty list is nobody; it is written with `nullSubject`."
+        },
+        "where": {
+          "$ref": "#/$defs/condition"
+        },
+        "minusEntries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/minusEntry"
+          },
+          "minItems": 1
+        },
+        "nullSubject": {
+          "const": true
+        },
+        "graphs": {
+          "$ref": "#/$defs/graphs"
+        },
+        "txId": {
+          "$ref": "#/$defs/txId"
+        }
+      },
+      "required": [
+        "v",
+        "op"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "shape"
+          ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "where"
+                ]
+              },
+              {
+                "required": [
+                  "minusEntries"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "create": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/version"
+        },
+        "op": {
+          "const": "create"
+        },
+        "shape": {
+          "$ref": "#/$defs/iri"
+        },
+        "data": {
+          "$ref": "#/$defs/rootData"
+        },
+        "txId": {
+          "$ref": "#/$defs/txId"
+        }
+      },
+      "required": [
+        "v",
+        "op",
+        "shape",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "update": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "$ref": "#/$defs/version"
+            },
+            "op": {
+              "enum": [
+                "update",
+                "upsert"
+              ]
+            },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
+            },
+            "shape": {
+              "$ref": "#/$defs/iri"
+            },
+            "mode": {
+              "const": "for"
+            },
+            "data": {
+              "$ref": "#/$defs/rootData"
+            },
+            "targetId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/iri"
+                },
+                {
+                  "$ref": "#/$defs/contextRef"
+                }
+              ]
+            },
+            "txId": {
+              "$ref": "#/$defs/txId"
+            }
+          },
+          "required": [
+            "v",
+            "op",
+            "shape",
+            "mode",
+            "data",
+            "targetId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "$ref": "#/$defs/version"
+            },
+            "op": {
+              "const": "update"
+            },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
+            },
+            "shape": {
+              "$ref": "#/$defs/iri"
+            },
+            "mode": {
+              "const": "forAll"
+            },
+            "data": {
+              "$ref": "#/$defs/rootData"
+            },
+            "txId": {
+              "$ref": "#/$defs/txId"
+            }
+          },
+          "required": [
+            "v",
+            "op",
+            "shape",
+            "mode",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "$ref": "#/$defs/version"
+            },
+            "op": {
+              "const": "update"
+            },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
+            },
+            "shape": {
+              "$ref": "#/$defs/iri"
+            },
+            "mode": {
+              "const": "where"
+            },
+            "data": {
+              "$ref": "#/$defs/rootData"
+            },
+            "where": {
+              "$ref": "#/$defs/condition"
+            },
+            "txId": {
+              "$ref": "#/$defs/txId"
+            }
+          },
+          "required": [
+            "v",
+            "op",
+            "shape",
+            "mode",
+            "data",
+            "where"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "delete": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "$ref": "#/$defs/version"
+            },
+            "op": {
+              "const": "delete"
+            },
+            "shape": {
+              "$ref": "#/$defs/iri"
+            },
+            "mode": {
+              "const": "ids"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/iri"
+                  },
+                  {
+                    "$ref": "#/$defs/contextRef"
+                  }
+                ]
+              },
+              "minItems": 1
+            },
+            "keepIncoming": {
+              "const": true
+            },
+            "txId": {
+              "$ref": "#/$defs/txId"
+            }
+          },
+          "required": [
+            "v",
+            "op",
+            "shape",
+            "mode",
+            "ids"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "$ref": "#/$defs/version"
+            },
+            "op": {
+              "const": "delete"
+            },
+            "mode": {
+              "const": "shapeless"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/iri"
+                  },
+                  {
+                    "$ref": "#/$defs/contextRef"
+                  }
+                ]
+              },
+              "minItems": 1
+            },
+            "keepIncoming": {
+              "const": true
+            },
+            "txId": {
+              "$ref": "#/$defs/txId"
+            }
+          },
+          "required": [
+            "v",
+            "op",
+            "mode",
+            "ids"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "$ref": "#/$defs/version"
+            },
+            "op": {
+              "const": "delete"
+            },
+            "shape": {
+              "$ref": "#/$defs/iri"
+            },
+            "mode": {
+              "const": "all"
+            },
+            "txId": {
+              "$ref": "#/$defs/txId"
+            }
+          },
+          "required": [
+            "v",
+            "op",
+            "shape",
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "$ref": "#/$defs/version"
+            },
+            "op": {
+              "const": "delete"
+            },
+            "requires": {
+              "$ref": "#/$defs/extensionNames"
+            },
+            "shape": {
+              "$ref": "#/$defs/iri"
+            },
+            "mode": {
+              "const": "where"
+            },
+            "where": {
+              "$ref": "#/$defs/condition"
+            },
+            "txId": {
+              "$ref": "#/$defs/txId"
+            }
+          },
+          "required": [
+            "v",
+            "op",
+            "shape",
+            "mode",
+            "where"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "triples": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "triples"
+        },
+        "subject": {
+          "$ref": "#/$defs/graphName"
+        },
+        "predicate": {
+          "$ref": "#/$defs/graphName"
+        },
+        "object": {
+          "$ref": "#/$defs/graphName"
+        },
+        "graphs": {
+          "$ref": "#/$defs/graphs"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recordClass": {
+          "$ref": "#/$defs/graphName"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "subject"
+          ]
+        },
+        {
+          "required": [
+            "object"
+          ]
+        },
+        {
+          "required": [
+            "graphs"
+          ]
+        }
+      ],
+      "not": {
+        "required": [
+          "subject",
+          "predicate",
+          "object"
+        ]
+      }
+    },
+    "triplesTerms": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "triples_terms"
+        },
+        "subject": {
+          "$ref": "#/$defs/graphName"
+        },
+        "predicate": {
+          "$ref": "#/$defs/graphName"
+        },
+        "object": {
+          "$ref": "#/$defs/graphName"
+        },
+        "predicates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graphName"
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graphName"
+          }
+        },
+        "graphs": {
+          "$ref": "#/$defs/graphs"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "objects"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "object"
+                ]
+              },
+              {
+                "required": [
+                  "predicates"
+                ]
+              },
+              {
+                "required": [
+                  "subject",
+                  "predicate"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "predicates"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "subject"
+              ]
+            },
+            {
+              "required": [
+                "object"
+              ]
+            },
+            {
+              "required": [
+                "graphs"
+              ]
+            }
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "objects"
+                ]
+              },
+              {
+                "required": [
+                  "predicate"
+                ]
+              },
+              {
+                "required": [
+                  "subject",
+                  "object"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "graphQuery": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "graph_create"
+            },
+            "graph": {
+              "$ref": "#/$defs/writableGraph"
+            },
+            "recordClass": {
+              "$ref": "#/$defs/graphName"
+            },
+            "record": {
+              "$ref": "#/$defs/record"
+            },
+            "content": {
+              "$ref": "#/$defs/content"
+            },
+            "contentHash": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "graph",
+            "recordClass",
+            "record"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "graph_replace"
+            },
+            "graph": {
+              "$ref": "#/$defs/writableGraph"
+            },
+            "recordClass": {
+              "$ref": "#/$defs/graphName"
+            },
+            "record": {
+              "$ref": "#/$defs/record"
+            },
+            "content": {
+              "$ref": "#/$defs/content"
+            },
+            "contentHash": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "graph",
+            "recordClass",
+            "content"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "graph_patch"
+            },
+            "graph": {
+              "$ref": "#/$defs/writableGraph"
+            },
+            "recordClass": {
+              "$ref": "#/$defs/graphName"
+            },
+            "record": {
+              "$ref": "#/$defs/record"
+            },
+            "patch": {
+              "type": "object",
+              "properties": {
+                "insert": {
+                  "$ref": "#/$defs/content"
+                },
+                "delete": {
+                  "$ref": "#/$defs/content"
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": [
+                    "insert"
+                  ]
+                },
+                {
+                  "required": [
+                    "delete"
+                  ]
+                }
+              ]
+            },
+            "contentHash": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "graph",
+            "recordClass"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "graph_drop"
+            },
+            "graph": {
+              "$ref": "#/$defs/writableGraph"
+            },
+            "recordClass": {
+              "$ref": "#/$defs/graphName"
+            }
+          },
+          "required": [
+            "kind",
+            "graph",
+            "recordClass"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "fieldSet": {
+      "description": "A FieldSet on its own; it has no version.",
+      "type": "object",
+      "properties": {
+        "shape": {
+          "$ref": "#/$defs/iri"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      },
+      "required": [
+        "shape",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "requiredFeature": {
+      "description": "A feature of core, or the name of a query extension.",
+      "anyOf": [
+        {
+          "enum": [
+            "groupBy",
+            "min",
+            "max",
+            "sharedNodes"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "not": {
+            "enum": [
+              "shapelessDelete",
+              "triplesPattern",
+              "transactions",
+              "ask",
+              "triples",
+              "triplesTerms"
+            ]
+          }
+        }
+      ]
+    },
+    "extensionNames": {
+      "description": "The query extensions a count, an ask or a write calls, sorted; never the features of core. Absent when it calls none.",
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/requiredFeature"
+          },
+          {
+            "not": {
+              "enum": [
+                "groupBy",
+                "min",
+                "max",
+                "sharedNodes"
+              ]
+            }
+          }
+        ]
+      },
+      "minItems": 1
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "feature": "turtle.other",
+  "title": "The rest of Turtle",
+  "cases": [
+    {
+      "id": "turtle.other/sparql-prefix",
+      "title": "`PREFIX` without a dot",
+      "files": [
+        "PREFIX ex: <https://example.org/ont/>\nex:a ex:b ex:c .\n"
+      ],
+      "hash": "48f50b59e5c489f2c6a3380150fce8d6c04f4bf2f8968b988bbb1425813462d0",
+      "nTriples": "<https://example.org/ont/a> <https://example.org/ont/b> <https://example.org/ont/c> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.other/base",
+      "title": "a base",
+      "files": [
+        "@base <https://example.org/ont/> .\n<Bird> <p> <#x> .\n"
+      ],
+      "hash": "8e09599e2fa5627e146e6597360f80f9b0c6be434bc5dffdab2d8435ab216b52",
+      "nTriples": "<https://example.org/ont/Bird> <https://example.org/ont/p> <https://example.org/ont/#x> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.other/single-quotes",
+      "title": "single quotes",
+      "files": [
+        "<urn:a> <urn:b> 'c' , '''d\ne''' .\n"
+      ],
+      "hash": "d35bf5a933831adbd70f614977ce57c6875cfeaf5a223d4c395b176059dbb68f",
+      "nTriples": "<urn:a> <urn:b> \"c\" .\n<urn:a> <urn:b> \"d\\ne\" .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.other/local-names",
+      "title": "a name with escapes, digits and a colon",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:a\\,b ex:1 ex:c:d .\n"
+      ],
+      "hash": "4ece78265ad7abfa121917cc6e96a22ffd62621cc2bd6d9eb716103681e94091",
+      "nTriples": "<https://example.org/ont/a,b> <https://example.org/ont/1> <https://example.org/ont/c:d> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.other/graph",
+      "title": "a graph block is not Turtle: core reads it and drops its triples",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:g { ex:a a ex:B . }\nex:c a ex:D .\n"
+      ],
+      "hash": "48ae35e60c178cf584fb0686e7957201b36bcab7927275717041f8247e56759d",
+      "nTriples": "<https://example.org/ont/c> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://example.org/ont/D> .\n",
+      "subClassOf": [],
+      "note": "A library may refuse it."
+    }
+  ]
+}

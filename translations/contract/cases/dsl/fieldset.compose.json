@@ -1,0 +1,152 @@
+{
+  "feature": "fieldset.compose",
+  "title": "Composing selections",
+  "cases": [
+    {
+      "id": "fieldset.compose/add",
+      "title": "`add` leaves out what is there",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name']).add(['hobby', 'name', 'friends.name'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\",\"friends.name\"]}"
+    },
+    {
+      "id": "fieldset.compose/remove",
+      "title": "`remove`",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name', 'hobby', 'friends']).remove(['hobby'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends\"]}"
+    },
+    {
+      "id": "fieldset.compose/remove-nested",
+      "title": "`remove` compares the last label of a path",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name', 'friends.name', 'hobby']).remove(['name'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"hobby\"]}"
+    },
+    {
+      "id": "fieldset.compose/pick",
+      "title": "`pick` keeps the order of the set",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name', 'hobby', 'friends']).pick(['friends', 'name'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"friends\"]}"
+    },
+    {
+      "id": "fieldset.compose/set",
+      "title": "`set` replaces",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name', 'hobby']).set(['friends'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends\"]}"
+    },
+    {
+      "id": "fieldset.compose/select",
+      "title": "`select` does too",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name', 'hobby']).select(['birthDate'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"birthDate\"]}"
+    },
+    {
+      "id": "fieldset.compose/merge",
+      "title": "`merge` joins, each path once",
+      "kind": "fieldset",
+      "ts": "FieldSet.merge([FieldSet.for(Person, ['name', 'hobby']), FieldSet.for(Person, ['hobby', 'friends.name']), FieldSet.for(Person, ['name'])])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\",\"friends.name\"]}"
+    },
+    {
+      "id": "fieldset.compose/merge-aggregate",
+      "title": "a count and its path are different fields",
+      "kind": "fieldset",
+      "ts": "FieldSet.merge([FieldSet.for(Person, ['friends']), FieldSet.for(Person, (p) => [p.friends.size()])])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends\",{\"friends\":{\"aggregation\":\"count\"}}]}"
+    },
+    {
+      "id": "fieldset.compose/merge-computed",
+      "title": "two computed fields of one path",
+      "kind": "fieldset",
+      "ts": "FieldSet.merge([FieldSet.for(Person, (p) => ({upper: p.name.ucase()})), FieldSet.for(Person, (p) => ({lower: p.name.lcase()}))])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"UCASE\",{\"@path\":\"name\"}],\"customKey\":\"upper\"},{\"value\":[\"LCASE\",{\"@path\":\"name\"}],\"customKey\":\"lower\"}]}"
+    },
+    {
+      "id": "fieldset.compose/merge-computed-same",
+      "title": "the same computed field once",
+      "kind": "fieldset",
+      "ts": "FieldSet.merge([FieldSet.for(Person, (p) => ({upper: p.name.ucase()})), FieldSet.for(Person, (p) => ({upper: p.name.ucase()}))])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"UCASE\",{\"@path\":\"name\"}],\"customKey\":\"upper\"}]}"
+    },
+    {
+      "id": "fieldset.compose/merge-filtered",
+      "title": "a path with a filter and without",
+      "kind": "fieldset",
+      "ts": "FieldSet.merge([FieldSet.for(Person, (p) => [p.friends.where((f) => f.name.equals('Moa')).name]), FieldSet.for(Person, ['friends.name'])])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}},\"friends.name\"]}"
+    },
+    {
+      "id": "fieldset.compose/merge-named",
+      "title": "a field with a name and without",
+      "kind": "fieldset",
+      "ts": "FieldSet.merge([FieldSet.for(Person, (p) => ({title: p.name})), FieldSet.for(Person, ['name'])])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"title\"}},\"name\"]}"
+    },
+    {
+      "id": "fieldset.compose/merge-nested",
+      "title": "the fields of one relation come together",
+      "kind": "fieldset",
+      "ts": "FieldSet.merge([FieldSet.for(Person, (p) => [p.friends.select((f) => [f.name])]), FieldSet.for(Person, (p) => [p.friends.select((f) => [f.name, f.hobby])])])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\"]}]}"
+    },
+    {
+      "id": "fieldset.compose/add-computed",
+      "title": "`add` keeps a computed field beside another",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, (p) => ({upper: p.name.ucase()})).add([FieldSet.for(Person, (p) => ({lower: p.name.lcase()})) as any])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"UCASE\",{\"@path\":\"name\"}],\"customKey\":\"upper\"},{\"value\":[\"LCASE\",{\"@path\":\"name\"}],\"customKey\":\"lower\"}]}"
+    },
+    {
+      "id": "fieldset.compose/add-filtered",
+      "title": "and a path with another filter",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['friends.name']).add([FieldSet.for(Person, (p) => [p.friends.where((f) => f.name.equals('Moa')).name]) as any])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"friends.name\",{\"friends.name\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "fieldset.compose/shared-nodes",
+      "title": "paths that end at the same node",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, [{path: 'bestFriend.hobby', as: 'hobby'}, {path: 'hobby', as: 'hobby'}] as any)",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend.hobby\":{\"sharedAs\":\"hobby\"}},{\"hobby\":{\"sharedAs\":\"hobby\"}}]}"
+    },
+    {
+      "id": "fieldset.compose/in-select",
+      "title": "used in a select",
+      "kind": "select",
+      "ts": "SelectBuilder.from(Person).select(FieldSet.for(Person, ['name']).add(['hobby'])).limit(3)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\"],\"limit\":3}"
+    },
+    {
+      "id": "fieldset.compose/empty",
+      "title": "nothing left",
+      "kind": "fieldset",
+      "ts": "FieldSet.for(Person, ['name']).remove(['name'])",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[]}"
+    },
+    {
+      "id": "fieldset.compose/merge-none",
+      "title": "merging nothing",
+      "ts": "FieldSet.merge([])",
+      "error": {
+        "name": "Error",
+        "message": "Cannot merge empty array of FieldSets",
+        "when": "build"
+      }
+    },
+    {
+      "id": "fieldset.compose/merge-shapes",
+      "title": "merging different shapes",
+      "ts": "FieldSet.merge([FieldSet.for(Person, ['name']), FieldSet.for(Topic, ['name'])])",
+      "error": {
+        "name": "Error",
+        "message": "Cannot merge FieldSets with different shapes: 'Person' and 'Topic'",
+        "when": "build"
+      }
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "feature": "results.shared-nodes",
+  "title": "Paths that end at the same node",
+  "cases": [
+    {
+      "id": "results.shared-nodes/texts",
+      "title": "only rows in which both have a value in common",
+      "query": "select.shared-nodes/through-set",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\",\"hobby\":\"Chess\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"hobby\":\"Chess\"}]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy",
+          "hobby": "Chess",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "hobby": "Chess"
+            }
+          ]
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.shared-nodes/relations",
+      "title": "relations",
+      "query": "select.shared-nodes/relations",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p2\"},\"friends\":[{\"id\":\"linked://tmp/entities/p2\"}]},{\"id\":\"linked://tmp/entities/p2\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p3\"},\"friends\":[{\"id\":\"linked://tmp/entities/p3\"}]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "bestFriend": {
+            "id": "linked://tmp/entities/p2"
+          },
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p2"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "bestFriend": {
+            "id": "linked://tmp/entities/p3"
+          },
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3"
+            }
+          ]
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.shared-nodes/none",
+      "title": "and none when no row has",
+      "query": "select.shared-nodes/texts",
+      "answer": "[]",
+      "value": [],
+      "reference": true
+    }
+  ]
+}

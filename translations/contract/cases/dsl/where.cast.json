@@ -1,0 +1,104 @@
+{
+  "feature": "where.cast",
+  "title": "Casts in conditions",
+  "cases": [
+    {
+      "id": "where.cast/declaring-shape",
+      "title": "the segment names the shape that declares the property, not the one cast to",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).status.equals('draft'))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"entries.as(Article).status\":\"draft\"}}"
+    },
+    {
+      "id": "where.cast/quantifier-target",
+      "title": "a quantifier names the shape cast to",
+      "kind": "select",
+      "ts": "Notice.select((n) => n.digits).where((n) => n.entries.as(PressReleaseShape).some((e) => e.status.equals('draft')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Notice\",\"fields\":[\"digits\"],\"where\":{\"entries.as(PressRelease).some\":{\"status\":\"draft\"}}}"
+    },
+    {
+      "id": "where.cast/path",
+      "title": "a cast path: `as(…)` is part of the key",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.pets.as(Dog).guardDogLevel.equals(2))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"pets.as(Dog).guardDogLevel\":2}}"
+    },
+    {
+      "id": "where.cast/quantifier",
+      "title": "a quantifier on a cast relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.pets.as(Dog).some((d) => d.guardDogLevel.gt(2)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"pets.as(Dog).some\":{\"guardDogLevel\":{\">\":2}}}}"
+    },
+    {
+      "id": "where.cast/quantifier-every",
+      "title": "`every` on a cast relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.pets.as(Dog).every((d) => d.guardDogLevel.equals(2)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"pets.as(Dog).every\":{\"guardDogLevel\":2}}}"
+    },
+    {
+      "id": "where.cast/quantifier-none",
+      "title": "`none` on a cast relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.pets.as(Dog).none((d) => d.guardDogLevel.equals(2)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"pets.as(Dog).none\":{\"guardDogLevel\":2}}}"
+    },
+    {
+      "id": "where.cast/same-shape",
+      "title": "a cast to the declared shape is not written",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.pets.as(Pet).some((x) => x.isIri()))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"pets.some\":[\"isIRI\",{\"@path\":\"\"}]}}"
+    },
+    {
+      "id": "where.cast/nested-quantifier",
+      "title": "a cast inside a quantifier",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.pets.as(Dog).some((d) => d.guardDogLevel.gt(2))))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"pets.as(Dog).some\":{\"guardDogLevel\":{\">\":2}}}}}"
+    },
+    {
+      "id": "where.cast/inside-quantifier",
+      "title": "a cast path inside a quantifier",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.firstPet.as(Dog).guardDogLevel.gt(2)))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"firstPet.as(Dog).guardDogLevel\":{\">\":2}}}}"
+    },
+    {
+      "id": "where.cast/employee",
+      "title": "in an inline filter",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.as(Employee).where((e) => e.department.equals('Sales')).name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.as(Employee).name\":{\"where\":{\"as(Employee).department\":\"Sales\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "where.cast/merged",
+      "title": "merged with another condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.firstPet.as(Dog).guardDogLevel.gt(2).and(p.name.equals('Moa')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"firstPet.as(Dog).guardDogLevel\":{\">\":2},\"name\":\"Moa\"}}"
+    },
+    {
+      "id": "where.cast/two-segments",
+      "title": "casts at two segments",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.as(Employee).firstPet.as(Dog).guardDogLevel.gt(2))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.firstPet.as(Dog).guardDogLevel\":{\">\":2}}}"
+    },
+    {
+      "id": "where.cast/unshaped-relation",
+      "title": "casting a relation that declares no shape",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => a.license.as(Topic).name.equals('CC0'))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"license.as(Topic).name\":\"CC0\"}}"
+    },
+    {
+      "id": "where.cast/computed",
+      "title": "a cast path in a computed condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.firstPet.as(Dog).guardDogLevel.plus(1).gt(2))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\">\",[\"+\",{\"@path\":\"firstPet.as(Dog).guardDogLevel\"},1],2]}"
+    }
+  ]
+}

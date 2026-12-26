@@ -1,0 +1,94 @@
+{
+  "feature": "select.class-relation",
+  "title": "Relations that name a class instead of a shape",
+  "cases": [
+    {
+      "id": "select.class-relation/relation",
+      "title": "the relation itself",
+      "kind": "select",
+      "ts": "Article.select((a) => [a.topics, a.mainTopic])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"topics\",\"mainTopic\"]}"
+    },
+    {
+      "id": "select.class-relation/root-properties",
+      "title": "the members have the properties of the root shape",
+      "kind": "select",
+      "ts": "Article.select((a) => [(a.topics as any).label, (a.mainTopic as any).label])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"topics.label\",\"mainTopic.label\"]}",
+      "undecodable": "Property 'topics' on shape 'Article' has no valueShape; cannot traverse further in path 'topics.label'"
+    },
+    {
+      "id": "select.class-relation/path",
+      "title": "their own properties are read through a cast",
+      "kind": "select",
+      "ts": "Article.select((a) => a.topics.as(Topic).name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"topics.as(Topic).name\"]}"
+    },
+    {
+      "id": "select.class-relation/path-single",
+      "title": "also on a single-valued relation",
+      "kind": "select",
+      "ts": "Article.select((a) => a.mainTopic.as(Topic).name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"mainTopic.as(Topic).name\"]}"
+    },
+    {
+      "id": "select.class-relation/subselect",
+      "title": "a sub-select writes the shape, since the property does not name it",
+      "kind": "select",
+      "ts": "Article.select((a) => a.topics.as(Topic).select((t) => [t.name]))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"topics\":{\"shape\":\"https://linked.cm/shape/field-notes/Topic\",\"fields\":[\"name\"]}}]}"
+    },
+    {
+      "id": "select.class-relation/subselect-root",
+      "title": "without a cast the shape is the root shape",
+      "kind": "select",
+      "ts": "Article.select((a) => a.topics.select((t) => [(t as any).label]))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"topics\":{\"shape\":\"https://linked.cm/shape/core/Shape\",\"fields\":[\"label\"]}}]}"
+    },
+    {
+      "id": "select.class-relation/filter",
+      "title": "in an inline filter",
+      "kind": "select",
+      "ts": "Article.select((a) => a.topics.as(Topic).where((t) => t.name.equals('Birds')).name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"topics.as(Topic).name\":{\"where\":{\"as(Topic).name\":\"Birds\"},\"whereIndex\":0}}]}"
+    },
+    {
+      "id": "select.class-relation/quantifier",
+      "title": "in a quantifier",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => a.topics.as(Topic).some((t) => t.name.equals('Birds')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"topics.some\":{\"name\":\"Birds\"}}}"
+    },
+    {
+      "id": "select.class-relation/nested-quantifier",
+      "title": "two levels of members",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => a.topics.as(Topic).some((t) => t.broader.every((b) => b.name.equals('Nature'))))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"topics.some\":{\"broader.every\":{\"name\":\"Nature\"}}}}"
+    },
+    {
+      "id": "select.class-relation/equals",
+      "title": "a member is this node",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => a.topics.equals(field('Topic1')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"topics.as(Shape).some\":{\"\":{\"@id\":\"https://example.org/field/Topic1\"}}}}"
+    },
+    {
+      "id": "select.class-relation/sort",
+      "title": "as a sort path",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).orderBy((a) => a.topics.as(Topic).name)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"sortBy\":[{\"topics.as(Topic).name\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.class-relation/own-property",
+      "title": "their own properties are not known without a cast",
+      "ts": "Article.select((a) => a.topics.name)",
+      "error": {
+        "name": "Error",
+        "message": "shape.name is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty).",
+        "when": "serialize"
+      }
+    }
+  ]
+}

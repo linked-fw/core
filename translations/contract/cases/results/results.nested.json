@@ -1,0 +1,1005 @@
+{
+  "feature": "results.nested",
+  "title": "Paths and sub-selects",
+  "cases": [
+    {
+      "id": "results.nested/path",
+      "title": "a path gives a row in a row",
+      "query": "select.fields/nested",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}},{\"id\":\"linked://tmp/entities/p2\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}},{\"id\":\"linked://tmp/entities/p3\",\"bestFriend\":null},{\"id\":\"linked://tmp/entities/p4\",\"bestFriend\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "bestFriend": {
+            "id": "linked://tmp/entities/p2",
+            "name": "Moa"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "bestFriend": {
+            "id": "linked://tmp/entities/p3",
+            "name": "Jinx"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "bestFriend": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "bestFriend": null
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/path-set",
+      "title": "a path through several nodes gives a list of rows",
+      "query": "select.fields/nested-set",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/deep",
+      "title": "three relations",
+      "query": "select.fields/deep",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"bestFriend\":null},{\"id\":\"linked://tmp/entities/p2\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p3\",\"bestFriend\":null}}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"bestFriend\":null}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "bestFriend": null
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "bestFriend": {
+                "id": "linked://tmp/entities/p3",
+                "bestFriend": null
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "bestFriend": null
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/mixed",
+      "title": "the same relation as a field and as a path",
+      "query": "select.fields/mixed",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}]}],\"bestFriend\":{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]}],\"bestFriend\":{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"friends\":[],\"bestFriend\":null},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\",\"friends\":[],\"bestFriend\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "friends": []
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "friends": [
+                {
+                  "id": "linked://tmp/entities/p3",
+                  "name": "Jinx"
+                }
+              ]
+            }
+          ],
+          "bestFriend": {
+            "id": "linked://tmp/entities/p2",
+            "name": "Moa"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "friends": []
+            }
+          ],
+          "bestFriend": {
+            "id": "linked://tmp/entities/p3",
+            "name": "Jinx"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx",
+          "friends": [],
+          "bestFriend": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀",
+          "friends": [],
+          "bestFriend": null
+        }
+      ],
+      "reference": true,
+      "note": "Fields of the subject come before nested rows, whatever the order in the query."
+    },
+    {
+      "id": "results.nested/subselect",
+      "title": "a sub-select",
+      "query": "select.subselect/list",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"hobby\":\"Chess\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"hobby\":\"Jogging\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"hobby\":\"Chess\"}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "hobby": "Chess"
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa",
+              "hobby": "Jogging"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "hobby": "Chess"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/subselect-single",
+      "title": "a sub-select of a relation to one node",
+      "query": "select.subselect/single-valued",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"hobby\":\"Jogging\"}},{\"id\":\"linked://tmp/entities/p2\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"hobby\":\"Chess\"}},{\"id\":\"linked://tmp/entities/p3\",\"bestFriend\":null},{\"id\":\"linked://tmp/entities/p4\",\"bestFriend\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "bestFriend": {
+            "id": "linked://tmp/entities/p2",
+            "name": "Moa",
+            "hobby": "Jogging"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "bestFriend": {
+            "id": "linked://tmp/entities/p3",
+            "name": "Jinx",
+            "hobby": "Chess"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "bestFriend": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "bestFriend": null
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/subselect-deep",
+      "title": "sub-selects in sub-selects",
+      "query": "select.subselect/nested",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"bestFriend\":null},{\"id\":\"linked://tmp/entities/p2\",\"bestFriend\":{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]}}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"bestFriend\":null}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "bestFriend": null
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "bestFriend": {
+                "id": "linked://tmp/entities/p3",
+                "friends": []
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "bestFriend": null
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/subselect-dates",
+      "title": "a date in a nested row",
+      "query": "select.combinations/subselect-three",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"hobby\":\"Chess\",\"birthDate\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"}},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"hobby\":\"Jogging\",\"birthDate\":null}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"hobby\":\"Chess\",\"birthDate\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"}}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "hobby": "Chess",
+              "birthDate": {
+                "@type": "xsd:dateTime",
+                "@value": "1985-01-01T00:00:00.000Z"
+              }
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa",
+              "hobby": "Jogging",
+              "birthDate": null
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "hobby": "Chess",
+              "birthDate": {
+                "@type": "xsd:dateTime",
+                "@value": "1985-01-01T00:00:00.000Z"
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/subselect-one",
+      "title": "one row with a sub-select",
+      "query": "select.combinations/subselect-one",
+      "answer": "{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"hobby\":\"Chess\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"hobby\":\"Jogging\"}]}",
+      "value": {
+        "id": "linked://tmp/entities/p1",
+        "friends": [
+          {
+            "id": "linked://tmp/entities/p3",
+            "name": "Jinx",
+            "hobby": "Chess"
+          },
+          {
+            "id": "linked://tmp/entities/p2",
+            "name": "Moa",
+            "hobby": "Jogging"
+          }
+        ]
+      },
+      "reference": true
+    },
+    {
+      "id": "results.nested/siblings",
+      "title": "two sub-selects next to a field",
+      "query": "select.subselect/siblings",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\"}],\"bestFriend\":{\"id\":\"linked://tmp/entities/p2\",\"hobby\":\"Jogging\"}},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}],\"bestFriend\":{\"id\":\"linked://tmp/entities/p3\",\"hobby\":\"Chess\"}},{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"friends\":[],\"bestFriend\":null},{\"id\":\"linked://tmp/entities/p4\",\"name\":\"Zoë \\\"Q\\\" 😀\",\"friends\":[],\"bestFriend\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa"
+            }
+          ],
+          "bestFriend": {
+            "id": "linked://tmp/entities/p2",
+            "hobby": "Jogging"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "name": "Moa",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            }
+          ],
+          "bestFriend": {
+            "id": "linked://tmp/entities/p3",
+            "hobby": "Chess"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "name": "Jinx",
+          "friends": [],
+          "bestFriend": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "name": "Zoë \"Q\" 😀",
+          "friends": [],
+          "bestFriend": null
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/empty",
+      "title": "a sub-select without fields: the ids",
+      "query": "select.subselect/empty",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\"},{\"id\":\"linked://tmp/entities/p2\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\"}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3"
+            },
+            {
+              "id": "linked://tmp/entities/p2"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/filtered",
+      "title": "a filter leaves an empty list",
+      "query": "select.inline-filter/subselect",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"hobby\":\"Chess\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"hobby\":\"Chess\"}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "hobby": "Chess"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "hobby": "Chess"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/filtered-text",
+      "title": "a filter on a text leaves `null`",
+      "query": "select.inline-filter/literal",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"hobby\":null},{\"id\":\"linked://tmp/entities/p2\",\"hobby\":\"Jogging\"},{\"id\":\"linked://tmp/entities/p3\",\"hobby\":null},{\"id\":\"linked://tmp/entities/p4\",\"hobby\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "hobby": null
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "hobby": "Jogging"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "hobby": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "hobby": null
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/cast",
+      "title": "a cast adds the fields of the subclass",
+      "query": "select.cast/subselect",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"pets\":[{\"id\":\"linked://tmp/entities/d1\",\"guardDogLevel\":3,\"bestFriend\":{\"id\":\"linked://tmp/entities/d2\"}}]},{\"id\":\"linked://tmp/entities/p2\",\"pets\":[{\"id\":\"linked://tmp/entities/d2\",\"guardDogLevel\":null,\"bestFriend\":null}]},{\"id\":\"linked://tmp/entities/p3\",\"pets\":[]},{\"id\":\"linked://tmp/entities/p4\",\"pets\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "pets": [
+            {
+              "id": "linked://tmp/entities/d1",
+              "guardDogLevel": {
+                "@type": "xsd:integer",
+                "@value": "3"
+              },
+              "bestFriend": {
+                "id": "linked://tmp/entities/d2"
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "pets": [
+            {
+              "id": "linked://tmp/entities/d2",
+              "guardDogLevel": null,
+              "bestFriend": null
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "pets": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "pets": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/size",
+      "title": "a number of values in a sub-select",
+      "query": "select.size/subselect",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"numFriends\":0},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"numFriends\":1}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"numFriends\":0}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "numFriends": {
+                "@type": "xsd:integer",
+                "@value": "0"
+              }
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa",
+              "numFriends": {
+                "@type": "xsd:integer",
+                "@value": "1"
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "numFriends": {
+                "@type": "xsd:integer",
+                "@value": "0"
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/outer",
+      "title": "a property of the outer node in a nested row",
+      "query": "select.subselect/outer-named",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"of\":\"Semmy\"},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"of\":\"Semmy\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"of\":\"Moa\"}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "of": "Semmy"
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa",
+              "of": "Semmy"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "of": "Moa"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/outer-two",
+      "title": "from two nodes out",
+      "query": "select.subselect/outer-two",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"a\":\"Semmy\",\"b\":\"Moa\",\"c\":\"Jinx\"}]}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "friends": []
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "friends": [
+                {
+                  "id": "linked://tmp/entities/p3",
+                  "a": "Semmy",
+                  "b": "Moa",
+                  "c": "Jinx"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "friends": []
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/outer-filter",
+      "title": "members that share a value with the outer node",
+      "query": "select.inline-filter/outer-subselect",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\"}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx"
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/outer-count",
+      "title": "their number",
+      "query": "select.inline-filter/outer-count",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"n\":1},{\"id\":\"linked://tmp/entities/p2\",\"n\":0},{\"id\":\"linked://tmp/entities/p3\",\"n\":0},{\"id\":\"linked://tmp/entities/p4\",\"n\":0}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "n": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/list",
+      "title": "a list property of a nested row",
+      "query": "select.fields/list-nested",
+      "answer": "[{\"id\":\"linked://tmp/entities/a1\",\"related\":[{\"id\":\"linked://tmp/entities/a2\",\"keywords\":[]}]},{\"id\":\"linked://tmp/entities/a2\",\"related\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/a1",
+          "related": [
+            {
+              "id": "linked://tmp/entities/a2",
+              "keywords": []
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/a2",
+          "related": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/computed",
+      "title": "a computed field stands on its member",
+      "query": "expr.fields/subselect",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"len\":4},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"len\":3}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"len\":4}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "len": {
+                "@type": "xsd:integer",
+                "@value": "4"
+              }
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa",
+              "len": {
+                "@type": "xsd:integer",
+                "@value": "3"
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "len": {
+                "@type": "xsd:integer",
+                "@value": "4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/computed-path",
+      "title": "a computed field over a relation that is missing is `null`",
+      "query": "expr.fields/nested-path",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"x\":\"MOA\"},{\"id\":\"linked://tmp/entities/p2\",\"x\":\"JINX\"},{\"id\":\"linked://tmp/entities/p3\",\"x\":null},{\"id\":\"linked://tmp/entities/p4\",\"x\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "x": "MOA"
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "x": "JINX"
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "x": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "x": null
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/size-filtered",
+      "title": "the number of values a filter keeps",
+      "query": "select.inline-filter/count",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":1},{\"id\":\"linked://tmp/entities/p2\",\"friends\":1},{\"id\":\"linked://tmp/entities/p3\",\"friends\":0},{\"id\":\"linked://tmp/entities/p4\",\"friends\":0}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/size-filtered-beside",
+      "title": "beside the number of all of them",
+      "query": "select.inline-filter/count-named",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"all\":2,\"moas\":1},{\"id\":\"linked://tmp/entities/p2\",\"all\":1,\"moas\":0},{\"id\":\"linked://tmp/entities/p3\",\"all\":0,\"moas\":0},{\"id\":\"linked://tmp/entities/p4\",\"all\":0,\"moas\":0}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "all": {
+            "@type": "xsd:integer",
+            "@value": "2"
+          },
+          "moas": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "all": {
+            "@type": "xsd:integer",
+            "@value": "1"
+          },
+          "moas": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "all": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          },
+          "moas": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "all": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          },
+          "moas": {
+            "@type": "xsd:integer",
+            "@value": "0"
+          }
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.nested/size-filtered-subselect",
+      "title": "in a sub-select",
+      "query": "select.inline-filter/count-subselect",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"moas\":0},{\"id\":\"linked://tmp/entities/p2\",\"name\":\"Moa\",\"moas\":0}]},{\"id\":\"linked://tmp/entities/p2\",\"friends\":[{\"id\":\"linked://tmp/entities/p3\",\"name\":\"Jinx\",\"moas\":0}]},{\"id\":\"linked://tmp/entities/p3\",\"friends\":[]},{\"id\":\"linked://tmp/entities/p4\",\"friends\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "moas": {
+                "@type": "xsd:integer",
+                "@value": "0"
+              }
+            },
+            {
+              "id": "linked://tmp/entities/p2",
+              "name": "Moa",
+              "moas": {
+                "@type": "xsd:integer",
+                "@value": "0"
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "friends": [
+            {
+              "id": "linked://tmp/entities/p3",
+              "name": "Jinx",
+              "moas": {
+                "@type": "xsd:integer",
+                "@value": "0"
+              }
+            }
+          ]
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "friends": []
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "friends": []
+        }
+      ],
+      "reference": true
+    }
+  ]
+}

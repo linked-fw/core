@@ -1,0 +1,212 @@
+{
+  "feature": "registry.properties",
+  "title": "The properties of a shape",
+  "cases": [
+    {
+      "id": "registry.properties/own",
+      "title": "its own, in declaration order",
+      "ts": "getPropertyShapes(PressReleaseShape.shape)",
+      "result": [
+        "https://linked.cm/shape/field-notes/PressRelease.title",
+        "https://linked.cm/shape/field-notes/PressRelease.contacts",
+        "https://linked.cm/shape/field-notes/PressRelease.legacyId"
+      ]
+    },
+    {
+      "id": "registry.properties/all",
+      "title": "with those of its ancestors, nearest first; an overridden one stays in the list",
+      "ts": "getPropertyShapes(PressReleaseShape.shape, true)",
+      "result": [
+        "https://linked.cm/shape/field-notes/PressRelease.title",
+        "https://linked.cm/shape/field-notes/PressRelease.contacts",
+        "https://linked.cm/shape/field-notes/PressRelease.legacyId",
+        "https://linked.cm/shape/field-notes/Article.title",
+        "https://linked.cm/shape/field-notes/Article.status",
+        "https://linked.cm/shape/field-notes/Article.rating",
+        "https://linked.cm/shape/field-notes/Article.wordCount",
+        "https://linked.cm/shape/field-notes/Article.tags",
+        "https://linked.cm/shape/field-notes/Article.published",
+        "https://linked.cm/shape/field-notes/Article.publishedOn",
+        "https://linked.cm/shape/field-notes/Article.updatedAt",
+        "https://linked.cm/shape/field-notes/Article.embargo",
+        "https://linked.cm/shape/field-notes/Article.author",
+        "https://linked.cm/shape/field-notes/Article.sections",
+        "https://linked.cm/shape/field-notes/Article.related",
+        "https://linked.cm/shape/field-notes/Article.topics",
+        "https://linked.cm/shape/field-notes/Article.mainTopic",
+        "https://linked.cm/shape/field-notes/Article.license",
+        "https://linked.cm/shape/field-notes/Article.publisher",
+        "https://linked.cm/shape/field-notes/Article.sources",
+        "https://linked.cm/shape/field-notes/Article.location",
+        "https://linked.cm/shape/field-notes/Article.extra",
+        "https://linked.cm/shape/field-notes/Article.keywords",
+        "https://linked.cm/shape/field-notes/Article.contributors",
+        "https://linked.cm/shape/field-notes/Article.references",
+        "https://linked.cm/shape/field-notes/Entry.code",
+        "https://linked.cm/shape/field-notes/Entry.createdAt",
+        "https://linked.cm/shape/field-notes/Entry.remarks",
+        "https://linked.cm/shape/field-notes/Entry.legacyId",
+        "https://linked.cm/shape/core/Shape.label",
+        "https://linked.cm/shape/core/Shape.type"
+      ]
+    },
+    {
+      "id": "registry.properties/unique",
+      "title": "each label once, the nearest wins",
+      "ts": "getUniquePropertyShapes(PressReleaseShape.shape)",
+      "result": [
+        "https://linked.cm/shape/field-notes/PressRelease.title",
+        "https://linked.cm/shape/field-notes/PressRelease.contacts",
+        "https://linked.cm/shape/field-notes/PressRelease.legacyId",
+        "https://linked.cm/shape/field-notes/Article.status",
+        "https://linked.cm/shape/field-notes/Article.rating",
+        "https://linked.cm/shape/field-notes/Article.wordCount",
+        "https://linked.cm/shape/field-notes/Article.tags",
+        "https://linked.cm/shape/field-notes/Article.published",
+        "https://linked.cm/shape/field-notes/Article.publishedOn",
+        "https://linked.cm/shape/field-notes/Article.updatedAt",
+        "https://linked.cm/shape/field-notes/Article.embargo",
+        "https://linked.cm/shape/field-notes/Article.author",
+        "https://linked.cm/shape/field-notes/Article.sections",
+        "https://linked.cm/shape/field-notes/Article.related",
+        "https://linked.cm/shape/field-notes/Article.topics",
+        "https://linked.cm/shape/field-notes/Article.mainTopic",
+        "https://linked.cm/shape/field-notes/Article.license",
+        "https://linked.cm/shape/field-notes/Article.publisher",
+        "https://linked.cm/shape/field-notes/Article.sources",
+        "https://linked.cm/shape/field-notes/Article.location",
+        "https://linked.cm/shape/field-notes/Article.extra",
+        "https://linked.cm/shape/field-notes/Article.keywords",
+        "https://linked.cm/shape/field-notes/Article.contributors",
+        "https://linked.cm/shape/field-notes/Article.references",
+        "https://linked.cm/shape/field-notes/Entry.code",
+        "https://linked.cm/shape/field-notes/Entry.createdAt",
+        "https://linked.cm/shape/field-notes/Entry.remarks",
+        "https://linked.cm/shape/core/Shape.label",
+        "https://linked.cm/shape/core/Shape.type"
+      ]
+    },
+    {
+      "id": "registry.properties/unique-employee",
+      "title": "each label once, on a shape that narrows",
+      "ts": "getUniquePropertyShapes(Employee.shape)",
+      "result": [
+        "https://linked.cm/shape/core/Employee.name",
+        "https://linked.cm/shape/core/Employee.bestFriend",
+        "https://linked.cm/shape/core/Employee.department",
+        "https://linked.cm/shape/core/Person.hobby",
+        "https://linked.cm/shape/core/Person.nickNames",
+        "https://linked.cm/shape/core/Person.birthDate",
+        "https://linked.cm/shape/core/Person.isRealPerson",
+        "https://linked.cm/shape/core/Person.friends",
+        "https://linked.cm/shape/core/Person.pets",
+        "https://linked.cm/shape/core/Person.firstPet",
+        "https://linked.cm/shape/core/Person.pluralTestProp",
+        "https://linked.cm/shape/core/Shape.label",
+        "https://linked.cm/shape/core/Shape.type"
+      ]
+    },
+    {
+      "id": "registry.properties/root",
+      "title": "those of the root",
+      "ts": "getPropertyShapes(Shape.shape)",
+      "result": [
+        "https://linked.cm/shape/core/Shape.label",
+        "https://linked.cm/shape/core/Shape.type"
+      ]
+    },
+    {
+      "id": "registry.properties/by-label",
+      "title": "one by its label: own, inherited, of the root, unknown",
+      "ts": "[\n  getPropertyShape(Article.shape, 'title'),\n  getPropertyShape(Article.shape, 'code'),\n  getPropertyShape(Article.shape, 'label'),\n  getPropertyShape(Article.shape, 'nothing'),\n]",
+      "result": [
+        "https://linked.cm/shape/field-notes/Article.title",
+        "https://linked.cm/shape/field-notes/Entry.code",
+        "https://linked.cm/shape/core/Shape.label",
+        null
+      ]
+    },
+    {
+      "id": "registry.properties/by-label-own",
+      "title": "one by its label, among its own only",
+      "ts": "[\n  getPropertyShape(Article.shape, 'title', false),\n  getPropertyShape(Article.shape, 'code', false),\n]",
+      "result": [
+        "https://linked.cm/shape/field-notes/Article.title",
+        null
+      ]
+    },
+    {
+      "id": "registry.properties/metamodel",
+      "title": "the properties core writes shapes with",
+      "ts": "[\n  getPropertyShapes(NodeShape.shape),\n  getPropertyShapes(PropertyShape.shape),\n]",
+      "result": [
+        [
+          "https://linked.cm/shape/core/NodeShape.properties",
+          "https://linked.cm/shape/core/NodeShape.description",
+          "https://linked.cm/shape/core/NodeShape.type",
+          "https://linked.cm/shape/core/NodeShape.targetClass",
+          "https://linked.cm/shape/core/NodeShape.targetNode",
+          "https://linked.cm/shape/core/NodeShape.extends",
+          "https://linked.cm/shape/core/NodeShape.closed",
+          "https://linked.cm/shape/core/NodeShape.ignoredProperties",
+          "https://linked.cm/shape/core/NodeShape.dependent",
+          "https://linked.cm/shape/core/NodeShape.sharedTargetClass",
+          "https://linked.cm/shape/core/NodeShape.targetObjectsOf",
+          "https://linked.cm/shape/core/NodeShape.generated",
+          "https://linked.cm/shape/core/NodeShape.generatedShapes",
+          "https://linked.cm/shape/core/NodeShape.shapeHash",
+          "https://linked.cm/shape/core/NodeShape.class",
+          "https://linked.cm/shape/core/NodeShape.orShapes",
+          "https://linked.cm/shape/core/NodeShape.name",
+          "https://linked.cm/shape/core/NodeShape.targetSubjectsOf",
+          "https://linked.cm/shape/core/NodeShape.deactivated",
+          "https://linked.cm/shape/core/NodeShape.message",
+          "https://linked.cm/shape/core/NodeShape.severity",
+          "https://linked.cm/shape/core/NodeShape.andShapes",
+          "https://linked.cm/shape/core/NodeShape.xoneShapes",
+          "https://linked.cm/shape/core/NodeShape.notShape"
+        ],
+        [
+          "https://linked.cm/shape/core/PropertyShape.path",
+          "https://linked.cm/shape/core/PropertyShape.valueShape",
+          "https://linked.cm/shape/core/PropertyShape.nodeKind",
+          "https://linked.cm/shape/core/PropertyShape.datatype",
+          "https://linked.cm/shape/core/PropertyShape.maxCount",
+          "https://linked.cm/shape/core/PropertyShape.minCount",
+          "https://linked.cm/shape/core/PropertyShape.name",
+          "https://linked.cm/shape/core/PropertyShape.description",
+          "https://linked.cm/shape/core/PropertyShape.class",
+          "https://linked.cm/shape/core/PropertyShape.in",
+          "https://linked.cm/shape/core/PropertyShape.equalsConstraint",
+          "https://linked.cm/shape/core/PropertyShape.disjoint",
+          "https://linked.cm/shape/core/PropertyShape.lessThan",
+          "https://linked.cm/shape/core/PropertyShape.lessThanOrEquals",
+          "https://linked.cm/shape/core/PropertyShape.hasValue",
+          "https://linked.cm/shape/core/PropertyShape.defaultValue",
+          "https://linked.cm/shape/core/PropertyShape.minInclusive",
+          "https://linked.cm/shape/core/PropertyShape.maxInclusive",
+          "https://linked.cm/shape/core/PropertyShape.minExclusive",
+          "https://linked.cm/shape/core/PropertyShape.maxExclusive",
+          "https://linked.cm/shape/core/PropertyShape.minLength",
+          "https://linked.cm/shape/core/PropertyShape.maxLength",
+          "https://linked.cm/shape/core/PropertyShape.pattern",
+          "https://linked.cm/shape/core/PropertyShape.order",
+          "https://linked.cm/shape/core/PropertyShape.group",
+          "https://linked.cm/shape/core/PropertyShape.displayRank",
+          "https://linked.cm/shape/core/PropertyShape.displayHidden",
+          "https://linked.cm/shape/core/PropertyShape.contains",
+          "https://linked.cm/shape/core/PropertyShape.qualifiedValueShape",
+          "https://linked.cm/shape/core/PropertyShape.qualifiedMaxCount",
+          "https://linked.cm/shape/core/PropertyShape.deactivated",
+          "https://linked.cm/shape/core/PropertyShape.message",
+          "https://linked.cm/shape/core/PropertyShape.severity",
+          "https://linked.cm/shape/core/PropertyShape.flags",
+          "https://linked.cm/shape/core/PropertyShape.languageIn",
+          "https://linked.cm/shape/core/PropertyShape.uniqueLang",
+          "https://linked.cm/shape/core/PropertyShape.qualifiedMinCount",
+          "https://linked.cm/shape/core/PropertyShape.properties"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "feature": "expr.fields",
+  "title": "Computed fields",
+  "cases": [
+    {
+      "id": "expr.fields/unnamed",
+      "title": "without a name",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name.strlen())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"STRLEN\",{\"@path\":\"name\"}]}]}"
+    },
+    {
+      "id": "expr.fields/unnamed-list",
+      "title": "in a list with paths",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name, p.name.strlen(), p.hobby.ucase()])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",{\"value\":[\"STRLEN\",{\"@path\":\"name\"}]},{\"value\":[\"UCASE\",{\"@path\":\"hobby\"}]}]}"
+    },
+    {
+      "id": "expr.fields/named",
+      "title": "beside plain fields",
+      "kind": "select",
+      "ts": "Person.select((p) => ({name: p.name, len: p.name.strlen()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"name\":{\"customKey\":\"name\"}},{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"len\"}]}"
+    },
+    {
+      "id": "expr.fields/nested-path",
+      "title": "on a nested path",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.bestFriend.name.ucase()}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"UCASE\",{\"@path\":\"bestFriend.name\"}],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.fields/subselect",
+      "title": "in a sub-select",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, len: f.name.strlen()})))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"name\":{\"customKey\":\"name\"}},{\"value\":[\"STRLEN\",{\"@path\":\"name\"}],\"customKey\":\"len\"}]}]}"
+    },
+    {
+      "id": "expr.fields/subselect-list",
+      "title": "unnamed in a sub-select",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.select((f) => [f.name, f.name.strlen()]))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",{\"value\":[\"STRLEN\",{\"@path\":\"name\"}]}]}]}"
+    },
+    {
+      "id": "expr.fields/subselect-deep",
+      "title": "two levels down",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.select((f) => f.bestFriend.select((b) => ({x: b.name.concat('!')}))))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[{\"bestFriend\":[{\"value\":[\"CONCAT\",{\"@path\":\"name\"},\"!\"],\"customKey\":\"x\"}]}]}]}"
+    },
+    {
+      "id": "expr.fields/cast",
+      "title": "through a cast",
+      "kind": "select",
+      "ts": "Person.select((p) => ({x: p.firstPet.as(Dog).guardDogLevel.plus(1)}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"value\":[\"+\",{\"@path\":\"firstPet.as(Dog).guardDogLevel\"},1],\"customKey\":\"x\"}]}"
+    },
+    {
+      "id": "expr.fields/sort-cast",
+      "title": "the same for a computed sort key",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.firstPet.as(Dog).guardDogLevel.plus(1))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"+\",{\"@path\":\"firstPet.as(Dog).guardDogLevel\"},1],\"direction\":\"ASC\"}]}"
+    },
+    {
+      "id": "expr.fields/update-cast",
+      "title": "in the new value of an update",
+      "kind": "update",
+      "ts": "Person.update((p) => ({hobby: (p.firstPet as any).as(Dog).guardDogLevel.str()})).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":[\"STR\",{\"@path\":\"firstPet.as(Dog).guardDogLevel\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "expr.fields/size-argument",
+      "title": "a count as the argument",
+      "kind": "select",
+      "ts": "Article.select((a) => ({total: a.wordCount.plus(a.sections.size() as any)}))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[{\"value\":[\"+\",{\"@path\":\"wordCount\"},[\"count\",{\"@path\":\"sections\"}]],\"customKey\":\"total\"}]}"
+    }
+  ]
+}

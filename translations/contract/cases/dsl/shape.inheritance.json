@@ -1,0 +1,156 @@
+{
+  "feature": "shape.inheritance",
+  "title": "Inheritance: overrides may only narrow",
+  "cases": [
+    {
+      "id": "shape.inheritance/lower-min",
+      "title": "a lower minimum",
+      "ts": "class LowerMin extends Section {\n  @literalProperty({path: field('heading'), minCount: 0})\n  get heading(): string {\n    return '';\n  }\n}\nlinkedShape(LowerMin);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for LowerMin.heading: minCount cannot be lowered (1 -> 0).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/higher-max",
+      "title": "a higher maximum",
+      "ts": "class HigherMax extends Person {\n  @literalProperty({path: {id: 'https://example.org/props/name'}, maxCount: 2})\n  get name(): string {\n    return '';\n  }\n}\nlinkedShape(HigherMax);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for HigherMax.name: maxCount cannot be increased (1 -> 2).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/disallow-required",
+      "title": "disallowing a property the parent requires",
+      "ts": "class DisallowRequired extends Section {\n  @disallowProperty\n  get heading(): string {\n    return '';\n  }\n}\nlinkedShape(DisallowRequired);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for DisallowRequired.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/disallow-required-above",
+      "title": "disallowing a property a shape further up requires",
+      "ts": "class PlainSection extends Section {}\nlinkedShape(PlainSection);\nclass DisallowRequiredAbove extends PlainSection {\n  @disallowProperty\n  get heading(): string {\n    return '';\n  }\n}\nlinkedShape(DisallowRequiredAbove);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for DisallowRequiredAbove.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/max-below-min",
+      "title": "a maximum below the inherited minimum",
+      "ts": "class MaxBelowMin extends Section {\n  @literalProperty({path: field('heading'), maxCount: 0})\n  get heading(): string {\n    return '';\n  }\n}\nlinkedShape(MaxBelowMin);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for MaxBelowMin.heading: maxCount 0 is below the minCount 1 of Section, which requires the property. Make it optional in Section, or do not extend Section.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/min-above-max",
+      "title": "a minimum above the inherited maximum",
+      "ts": "class MinAboveMax extends Section {\n  @literalProperty({path: field('position'), minCount: 2})\n  get position(): number {\n    return null;\n  }\n}\nlinkedShape(MinAboveMax);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for MinAboveMax.position: minCount 2 is above the maxCount 1 of Section, which allows no more. Raise its maxCount in Section, or do not extend Section.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/require-disallowed",
+      "title": "requiring a property a shape above disallows",
+      "ts": "class WithoutPosition extends Section {\n  @disallowProperty\n  get position(): number {\n    return null;\n  }\n}\nlinkedShape(WithoutPosition);\nclass RequireDisallowed extends WithoutPosition {\n  @literalProperty({path: field('position'), minCount: 1})\n  get position(): number {\n    return null;\n  }\n}\nlinkedShape(RequireDisallowed);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for RequireDisallowed.position: minCount 1 is above the maxCount 0 of WithoutPosition, which disallows the property. Allow it in WithoutPosition, or do not extend WithoutPosition.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/other-datatype",
+      "title": "another datatype",
+      "ts": "class OtherDatatype extends Section {\n  @literalProperty({path: field('position'), datatype: xsd.decimal})\n  get position(): number {\n    return null;\n  }\n}\nlinkedShape(OtherDatatype);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for OtherDatatype.position: datatype cannot change (http://www.w3.org/2001/XMLSchema#integer -> http://www.w3.org/2001/XMLSchema#decimal).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/other-path",
+      "title": "another path",
+      "ts": "class OtherPath extends Section {\n  @literalProperty({path: field('otherHeading')})\n  get heading(): string {\n    return '';\n  }\n}\nlinkedShape(OtherPath);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for OtherPath.heading: path cannot change (https://example.org/field/heading -> https://example.org/field/otherHeading).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/other-shape",
+      "title": "a value shape that is no sub-shape",
+      "ts": "class OtherShape extends Person {\n  @objectProperty({path: {id: 'https://example.org/props/bestFriend'}, shape: Pet as any})\n  get bestFriend(): any {\n    return null;\n  }\n}\nlinkedShape(OtherShape);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for OtherShape.bestFriend: value shape https://linked.cm/shape/core/Pet is not https://linked.cm/shape/core/Person or a sub-shape of it.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/wider-kind",
+      "title": "a wider node kind",
+      "ts": "class WiderKind extends Person {\n  @linkedProperty({path: {id: 'https://example.org/props/name'}, nodeKind: shacl.IRIOrLiteral})\n  get name(): string {\n    return '';\n  }\n}\nlinkedShape(WiderKind);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for WiderKind.name: nodeKind cannot be widened (http://www.w3.org/ns/shacl#Literal -> http://www.w3.org/ns/shacl#IRIOrLiteral).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/not-owned",
+      "title": "dropping ownership",
+      "ts": "class NotOwned extends Section {\n  @objectProperty({path: field('subsection'), shape: Section, contains: false})\n  get subsections(): any {\n    return null;\n  }\n}\nlinkedShape(NotOwned);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for NotOwned.subsections: contains cannot be dropped (the inherited property owns its values).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/list",
+      "title": "turning a property into a list",
+      "ts": "class NowAList extends Person {\n  @literalProperty({path: {id: 'https://example.org/props/nickName'}, list: true})\n  get nickNames(): string[] {\n    return [];\n  }\n}\nlinkedShape(NowAList);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for NowAList.nickNames: a property that is not a list cannot become one (`list: true`).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/deactivate",
+      "title": "deactivating an inherited property",
+      "ts": "class Deactivates extends Person {\n  @literalProperty({path: {id: 'https://example.org/props/hobby'}, deactivated: true})\n  get hobby(): string {\n    return '';\n  }\n}\nlinkedShape(Deactivates);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for Deactivates.hobby: an inherited active property cannot be deactivated (its constraints still apply to the sub-shape).",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.inheritance/same-path",
+      "title": "an inherited path under a new label",
+      "ts": "class SamePath extends Person {\n  @literalProperty({path: {id: 'https://example.org/props/hobby'}, maxCount: 1})\n  get pastime(): string {\n    return '';\n  }\n}\nlinkedShape(SamePath);",
+      "error": {
+        "name": "Error",
+        "message": "Invalid override for SamePath.pastime: the path https://example.org/props/hobby is already declared as the inherited property 'hobby'; redeclare it under that label.",
+        "when": "build"
+      }
+    }
+  ]
+}

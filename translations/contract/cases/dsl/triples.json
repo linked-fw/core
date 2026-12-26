@@ -1,0 +1,143 @@
+{
+  "feature": "triples",
+  "title": "Reading triples without a shape",
+  "cases": [
+    {
+      "id": "triples/node",
+      "title": "the triples of a subject",
+      "kind": "triples",
+      "ts": "TriplesBuilder.forNode(entity('p1')).toTriplesQuery()",
+      "wire": "{\"kind\":\"triples\",\"subject\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "triples/to-node",
+      "title": "the triples that point at a node",
+      "kind": "triples",
+      "ts": "TriplesBuilder.toNode(entity('p1')).toTriplesQuery()",
+      "wire": "{\"kind\":\"triples\",\"object\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "triples/predicate",
+      "title": "the triples of a predicate",
+      "kind": "triples",
+      "ts": "TriplesBuilder.withPredicate(field('tag')).from('urn:graph:a').toTriplesQuery()",
+      "wire": "{\"kind\":\"triples\",\"predicate\":\"https://example.org/field/tag\",\"graphs\":[\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples/node-predicate",
+      "title": "narrowed by a predicate",
+      "kind": "triples",
+      "ts": "TriplesBuilder.forNode(entity('p1')).withPredicate(field('tag')).toTriplesQuery()",
+      "wire": "{\"kind\":\"triples\",\"subject\":\"linked://tmp/entities/p1\",\"predicate\":\"https://example.org/field/tag\"}"
+    },
+    {
+      "id": "triples/to-node-predicate",
+      "title": "object and predicate",
+      "kind": "triples",
+      "ts": "TriplesBuilder.toNode(entity('p1')).withPredicate(field('tag')).toTriplesQuery()",
+      "wire": "{\"kind\":\"triples\",\"predicate\":\"https://example.org/field/tag\",\"object\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "triples/graphs",
+      "title": "in some graphs, without repeats",
+      "kind": "triples",
+      "ts": "TriplesBuilder.forNode(entity('p1')).from(['urn:graph:b', 'urn:graph:a', 'urn:graph:b']).toTriplesQuery()",
+      "wire": "{\"kind\":\"triples\",\"subject\":\"linked://tmp/entities/p1\",\"graphs\":[\"urn:graph:b\",\"urn:graph:a\"]}"
+    },
+    {
+      "id": "triples/everything",
+      "title": "the key order",
+      "kind": "triples",
+      "ts": "TriplesBuilder.forNode(entity('p1')).limit(10).from('urn:graph:a').withPredicate(field('tag')).toTriplesQuery()",
+      "wire": "{\"kind\":\"triples\",\"subject\":\"linked://tmp/entities/p1\",\"predicate\":\"https://example.org/field/tag\",\"graphs\":[\"urn:graph:a\"],\"limit\":10}"
+    },
+    {
+      "id": "triples/graph",
+      "title": "every triple of one graph",
+      "kind": "triples",
+      "ts": "DraftGraph.readContent('urn:graph:draft').toTriplesQuery()",
+      "wire": "{\"kind\":\"triples\",\"graphs\":[\"urn:graph:draft\"],\"recordClass\":\"https://linked.cm/ont/core/DraftGraph\"}"
+    },
+    {
+      "id": "triples/graph-limit",
+      "title": "at most so many",
+      "kind": "triples",
+      "ts": "NamedGraph.readContent('urn:graph:draft').limit(1001).toTriplesQuery()",
+      "wire": "{\"kind\":\"triples\",\"graphs\":[\"urn:graph:draft\"],\"limit\":1001,\"recordClass\":\"http://www.w3.org/ns/sparql-service-description#NamedGraph\"}"
+    },
+    {
+      "id": "triples/exec",
+      "title": "`exec` sends the same",
+      "kind": "triples",
+      "ts": "TriplesBuilder.forNode(entity('p1')).exec()",
+      "wire": "{\"kind\":\"triples\",\"subject\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "triples/exists",
+      "title": "`exists` reads one triple",
+      "kind": "triples",
+      "ts": "TriplesBuilder.forNode(entity('p1')).limit(10).exists()",
+      "wire": "{\"kind\":\"triples\",\"subject\":\"linked://tmp/entities/p1\",\"limit\":1}"
+    },
+    {
+      "id": "triples/relative",
+      "title": "an id that is no absolute IRI",
+      "ts": "TriplesBuilder.forNode({id: 'p1'})",
+      "error": {
+        "name": "Error",
+        "message": "Invalid triples query: subject must be an absolute IRI; got \"p1\".",
+        "when": "build"
+      }
+    },
+    {
+      "id": "triples/limit-zero",
+      "title": "a limit of 0",
+      "ts": "TriplesBuilder.forNode(entity('p1')).limit(0)",
+      "error": {
+        "name": "Error",
+        "message": "Invalid triples query: limit must be a positive integer; got 0.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "triples/limit-fraction",
+      "title": "a fraction",
+      "ts": "TriplesBuilder.forNode(entity('p1')).limit(1.5)",
+      "error": {
+        "name": "Error",
+        "message": "Invalid triples query: limit must be a positive integer; got 1.5.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "triples/predicate-alone",
+      "title": "a predicate without graphs",
+      "ts": "TriplesBuilder.withPredicate(field('tag')).exec()",
+      "error": {
+        "name": "Error",
+        "message": "Invalid triples query: a predicate read needs graphs (.from(graphs)): it names the graphs it reads.",
+        "when": "send"
+      }
+    },
+    {
+      "id": "triples/graph-from",
+      "title": "a graph read already names its graph",
+      "ts": "DraftGraph.readContent('urn:graph:draft').from('urn:graph:a')",
+      "error": {
+        "name": "Error",
+        "message": "A graph read names its graph (readContent(graph)); .from() is for a node or predicate read.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "triples/empty-graphs",
+      "title": "an empty list of graphs",
+      "ts": "TriplesBuilder.forNode(entity('p1')).from([])",
+      "error": {
+        "name": "Error",
+        "message": ".from() takes a graph name or a non-empty list of graph names; got [].",
+        "when": "build"
+      }
+    }
+  ]
+}

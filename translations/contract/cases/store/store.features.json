@@ -1,0 +1,329 @@
+{
+  "feature": "store.features",
+  "title": "Grouping, `min` and `max`",
+  "cases": [
+    {
+      "id": "store.features/group-by",
+      "title": "a grouped select, also before `init`",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "group-by/count",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"hobby\":\"Chess\",\"n\":2},{\"hobby\":null,\"n\":1}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "hobby": "Chess",
+              "n": 2
+            },
+            {
+              "hobby": null,
+              "n": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.features/group-min-max",
+      "title": "with the first and the last date of each group",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "group-by/min-max",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"hobby\":\"Chess\",\"first\":{\"__dt\":\"1985-01-01T00:00:00.000Z\"},\"last\":{\"__dt\":\"1990-05-17T08:30:00.250Z\"}}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "hobby": "Chess",
+              "first": {
+                "@type": "xsd:dateTime",
+                "@value": "1985-01-01T00:00:00.000Z"
+              },
+              "last": {
+                "@type": "xsd:dateTime",
+                "@value": "1990-05-17T08:30:00.250Z"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.features/min-max",
+      "title": "the smallest and the largest value of a node",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "expr.aggregates/min-max",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"scores\"}],\"customKey\":\"low\"},{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"high\"}]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/m1\",\"low\":-0.25,\"high\":2.5}]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": [
+            {
+              "id": "linked://tmp/entities/m1",
+              "low": -0.25,
+              "high": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store.features/where",
+      "title": "`max` in a condition",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "expr.aggregates/where",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
+      "id": "store.features/transactions",
+      "title": "`ping` adds transactions and nothing else",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "init",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/ping",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "{\"ok\":true,\"supports\":[\"groupBy\"]}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": {
+            "ok": true,
+            "supports": [
+              "groupBy"
+            ]
+          }
+        },
+        {
+          "call": "query",
+          "query": "group-by/count",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[]"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": []
+        }
+      ]
+    },
+    {
+      "id": "store.features/unsupported",
+      "title": "the server refuses what its own store cannot do",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "group-by/count",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}]}"
+              },
+              "answer": {
+                "status": 501,
+                "body": "{\"error\":\"The store does not support groupBy.\",\"code\":\"unsupported-query-feature\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 501 (unsupported-query-feature): The store does not support groupBy.",
+            "url": "{base}",
+            "status": 501,
+            "code": "unsupported-query-feature",
+            "detail": "The store does not support groupBy."
+          }
+        },
+        {
+          "call": "query",
+          "query": "expr.aggregates/where",
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}]}"
+              },
+              "answer": {
+                "status": 501,
+                "body": "{\"error\":\"The store does not support max.\",\"code\":\"unsupported-query-feature\"}"
+              }
+            }
+          ],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "RemoteDatasetError",
+            "message": "RemoteDataset: the data server at {base} answered readQuery with 501 (unsupported-query-feature): The store does not support max.",
+            "url": "{base}",
+            "status": 501,
+            "code": "unsupported-query-feature",
+            "detail": "The store does not support max."
+          }
+        }
+      ]
+    }
+  ]
+}

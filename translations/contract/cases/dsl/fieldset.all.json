@@ -1,0 +1,51 @@
+{
+  "feature": "fieldset.all",
+  "title": "Every property",
+  "cases": [
+    {
+      "id": "fieldset.all/all",
+      "title": "of a shape",
+      "kind": "fieldset",
+      "ts": "FieldSet.all(Person)",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}"
+    },
+    {
+      "id": "fieldset.all/subclass",
+      "title": "of a sub-shape",
+      "kind": "fieldset",
+      "ts": "FieldSet.all(Employee)",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[\"name\",\"bestFriend\",\"department\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}"
+    },
+    {
+      "id": "fieldset.all/depth-one",
+      "title": "depth 1 is the same",
+      "kind": "fieldset",
+      "ts": "FieldSet.all(Person, {depth: 1})",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}"
+    },
+    {
+      "id": "fieldset.all/depth-two",
+      "title": "depth 2 adds the related shapes, each shape once per path",
+      "kind": "fieldset",
+      "ts": "FieldSet.all(Article, {depth: 2})",
+      "wire": "{\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\",\"status\",\"rating\",\"wordCount\",\"tags\",\"published\",\"publishedOn\",\"updatedAt\",\"embargo\",{\"author\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]},{\"sections\":[\"heading\",\"position\",\"subsections\",\"label\",\"type\"]},\"related\",\"topics\",\"mainTopic\",\"license\",\"publisher\",\"sources\",\"location\",\"extra\",{\"keywords\":[\"first\",\"rest\",\"label\",\"type\"]},\"contributors\",\"references\",\"code\",\"createdAt\",\"remarks\",\"legacyId\",\"label\",{\"type\":[\"label\",\"type\"]}]}"
+    },
+    {
+      "id": "fieldset.all/depth-self",
+      "title": "a shape that relates to itself is not repeated",
+      "kind": "fieldset",
+      "ts": "FieldSet.all(Pet, {depth: 3})",
+      "wire": "{\"shape\":\"https://linked.cm/shape/core/Pet\",\"fields\":[\"bestFriend\",\"label\",{\"type\":[\"label\",\"type\"]}]}"
+    },
+    {
+      "id": "fieldset.all/depth-zero",
+      "title": "depth 0",
+      "ts": "FieldSet.all(Person, {depth: 0})",
+      "error": {
+        "name": "Error",
+        "message": "FieldSet.all() requires depth >= 1. Use a node reference ({id}) for depth 0.",
+        "when": "build"
+      }
+    }
+  ]
+}

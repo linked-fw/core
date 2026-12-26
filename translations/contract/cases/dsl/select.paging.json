@@ -1,0 +1,71 @@
+{
+  "feature": "select.paging",
+  "title": "Limit and offset",
+  "cases": [
+    {
+      "id": "select.paging/limit",
+      "title": "limit",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).limit(10)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":10}"
+    },
+    {
+      "id": "select.paging/offset",
+      "title": "offset alone",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).offset(20)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"offset\":20}"
+    },
+    {
+      "id": "select.paging/both",
+      "title": "the key order does not follow the call order",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).offset(20).limit(10)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":10,\"offset\":20}"
+    },
+    {
+      "id": "select.paging/zero",
+      "title": "zeros are written",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).limit(0).offset(0)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":0,\"offset\":0}"
+    },
+    {
+      "id": "select.paging/last-wins",
+      "title": "the last call wins",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).limit(10).limit(3)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"limit\":3}"
+    },
+    {
+      "id": "select.paging/limit-negative",
+      "title": "a limit below 0",
+      "ts": "Person.select((p) => p.name).limit(-1)",
+      "error": {
+        "name": "Error",
+        "message": "limit must be an integer of 0 or more; got -1.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "select.paging/limit-fraction",
+      "title": "a limit that is no whole number",
+      "ts": "Person.select((p) => p.name).limit(1.5)",
+      "error": {
+        "name": "Error",
+        "message": "limit must be an integer of 0 or more; got 1.5.",
+        "when": "build"
+      }
+    },
+    {
+      "id": "select.paging/offset-negative",
+      "title": "an offset below 0",
+      "ts": "Person.select((p) => p.name).offset(-1)",
+      "error": {
+        "name": "Error",
+        "message": "offset must be an integer of 0 or more; got -1.",
+        "when": "build"
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "feature": "ontology-sync.default",
+  "title": "The default graph",
+  "cases": [
+    {
+      "id": "ontology-sync.default/refused",
+      "title": "a store that cannot replace terms there is refused",
+      "sync": "ontologies",
+      "ontologies": [
+        {
+          "package": "@example/birds",
+          "name": "birds",
+          "namespace": "https://example.org/ont/birds/",
+          "files": {
+            "../data/birds.ttl": "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <https://example.org/ont/birds/> .\n:Finch rdfs:subClassOf :Bird .\n:Owl rdfs:subClassOf :Bird .\n"
+          }
+        }
+      ],
+      "targets": {
+        "ontologyGraph": "default"
+      },
+      "stores": {
+        "main": {}
+      },
+      "runs": [
+        {
+          "options": {},
+          "exchanges": [],
+          "error": {
+            "message": "[syncOntologies] ontologyGraph is 'default', but the store Store cannot replace default-graph terms (IDataset.replaceDefaultGraphTerms, which SparqlDataset has). Use 'package' or a shared graph IRI for this store."
+          }
+        }
+      ],
+      "note": "No envelope says \"replace these terms\", so no store that is reached over HTTP can do it. A library refuses this mode."
+    }
+  ]
+}
