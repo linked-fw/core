@@ -389,8 +389,10 @@ export abstract class LinkedStorage {
    * Run `fn` in a store transaction: commit when it returns, roll back when it throws (the error
    * is passed on). `fn` may end the transaction itself; then nothing more is done. Resolves what
    * `fn` resolves; rejects with `TransactionEndedError` when a query or a commit of it failed and
-   * `fn` returned anyway. `isOutcomeUnknown(err)` tells an error of a commit that got no clear
-   * answer, so that the writes may have been applied.
+   * `fn` returned anyway. `isOutcomeUnknown(err)` tells that the writes may have been applied: no
+   * clear answer came to the commit, to a write in a store without transactions, or to a write
+   * that `fn` sent outside `tx`. After any other error all was rolled back and it is false. (A write
+   * by a method of the store itself, not by `exec`, is not seen.)
    *
    * ```ts
    * await LinkedStorage.transaction(async (tx) => {

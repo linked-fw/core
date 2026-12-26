@@ -1120,6 +1120,7 @@ A condition is a comparison, a quantifier or a boolean property (give it `dataty
 `p.isActive.not()`, `p.name.equals('Moa').and(p.isActive)`. Alone it must state that datatype. A missing value is not true, so `p.isActive.not()` also
 finds the nodes without one. A relation or a property with another datatype is refused where a condition
 stands: say `p.friends.some()` or `p.birthDate.isDefined()`.
+In `.where((p) => p.flag)` it means "is true"; in `.minus((p) => p.flag)` a property alone means "has a value".
 
 A comparison with a value the node does not have is false, and its negation is true. So `.not()`
 keeps the nodes without the value, `every` fails for a member without it, and an `or` holds when
@@ -1726,6 +1727,9 @@ const archived = await Person.update({status: 'archived'}).where(p => p.status.e
 await Person.update({verified: true}).forAll();
 ```
 
+On a write `.forAll()` and `.deleteAll()` take no argument: a list of ids is refused. Use `.for(id)` for each,
+`.where()`, or `.delete(ids)`.
+
 A write takes a target or a filter: `.for(id)` and `.where()` on one update, or ids and `.where()` on
 one delete, are refused in either order. To write to a node only while a condition holds, name the
 node in the condition:
@@ -1846,16 +1850,19 @@ await LinkedStorage.transaction(async (tx) => {
   that rolls back never hides the error.
 - `tx.state` says how it ended: `'committed'`, `'rolledBack'` (nothing was kept), `'failed'` (some of it was
   kept: an earlier store had committed, or a store without transactions had run its writes) or `'unknown'`. The
-  last is a commit without a clear answer: the connection broke off, a gateway gave up, or something other than
-  the server answered. The store may have committed, so read the data before you run it again.
-  `isOutcomeUnknown(err)` tells such an error from a refusal, also that of `LinkedStorage.transaction` and of a
-  write outside a transaction.
+  last is a commit, or a write in a store without transactions, without a clear answer: the connection broke off,
+  a gateway gave up, or something other than the server answered. It may have been applied, so read the data
+  before you run it again.
+- `isOutcomeUnknown(err)` tells such an error from any other, also that of `LinkedStorage.transaction` and of a
+  write outside a transaction. A read or a write that was lost inside a transaction is rolled back with it, so
+  it answers false there.
 - `tx.begin()` is refused (no nesting). Core has no async context, so pass `tx` on to the code that
   should run in it.
 - An `update().for(id)` of a missing node writes nothing and resolves with its fields, as outside a
   transaction.
 - Graph queries and triples reads do not run in a transaction.
-- Live queries hear of a transaction's writes when it commits.
+- Live queries hear of a transaction's writes when it commits, and fetch again after a write that may have been
+  applied.
 
 **Stores.** A store declares `'transactions'` in `supports` and implements `beginTransaction()`,
 `commit(txId)` and `rollback(txId)` (an error of a commit that may have been applied says so with
