@@ -324,7 +324,9 @@ class RemoteDatasetTest {
                     .getMessage();
             assertTrue(problem.contains("is not known"), problem);
             assertEquals(Transaction.State.UNKNOWN, transaction.state());
-            assertTrue(assertThrows(TransactionEndedException.class, transaction::rollback)
+            transaction.rollback();
+            assertEquals(Transaction.State.UNKNOWN, transaction.state());
+            assertTrue(assertThrows(TransactionEndedException.class, transaction::commit)
                     .getMessage()
                     .contains("may or may not have been committed"));
         }
@@ -604,7 +606,7 @@ class RemoteDatasetTest {
             assertTrue(assertThrows(TransactionEndedException.class, () -> Person_.create(p -> p.name("Moa"))
                             .exec(written))
                     .getMessage()
-                    .contains("RemoteDataset stays"));
+                    .contains("RemoteDataset, where what it wrote stays"));
 
             Transaction unread = LinkedStorage.begin();
             assertThrows(

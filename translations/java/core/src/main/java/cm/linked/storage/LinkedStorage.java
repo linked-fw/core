@@ -159,7 +159,8 @@ public final class LinkedStorage {
      * });
      * }</pre>
      *
-     * @throws TransactionEndedException when a query failed and the code went on as if it had not
+     * @throws TransactionEndedException when a query failed and the code went on as if it had not, and in the place of an
+     *     exception of the code, which is its cause, when nobody knows whether something was written
      * @throws CommitException see {@link Transaction#commit}
      */
     public static void transaction(Consumer<Transaction> code) {
@@ -174,9 +175,13 @@ public final class LinkedStorage {
         Integer around = DEPTH.get();
         try (Transaction transaction = begin()) {
             DEPTH.set(around == null ? 1 : around + 1);
-            T result = code.apply(transaction);
-            transaction.finish();
-            return result;
+            try {
+                T result = code.apply(transaction);
+                transaction.finish();
+                return result;
+            } catch (RuntimeException e) {
+                throw transaction.thrown(e);
+            }
         } finally {
             if (around == null) {
                 DEPTH.remove();

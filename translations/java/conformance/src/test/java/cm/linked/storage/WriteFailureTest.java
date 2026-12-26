@@ -62,8 +62,11 @@ class WriteFailureTest {
             Transaction transaction = LinkedStorage.begin();
             create(transaction);
             assertTrue(assertThrows(CommitException.class, transaction::commit).mayHaveBeenDone());
-            assertTrue(mayHaveBeenDone(transaction::commit));
-            assertTrue(mayHaveBeenDone(transaction::rollback));
+            // This one is not sent.
+            assertFalse(mayHaveBeenDone(transaction::commit));
+            // There is nothing left to roll back, and that says nothing of what was written.
+            transaction.rollback();
+            assertEquals(Transaction.State.UNKNOWN, transaction.state());
             // This one was not sent.
             assertFalse(mayHaveBeenDone(() -> create(transaction)));
             assertTrue(mayHaveBeenDone(() -> LinkedStorage.transaction(WriteFailureTest::create)));
@@ -108,6 +111,16 @@ class WriteFailureTest {
                         TransactionEndedException.class,
                         () -> LinkedStorage.transaction(tx -> assertThrows(RuntimeException.class, () -> create(tx))));
                 assertEquals(!transactions, ((WriteFailure) ended).mayHaveBeenDone());
+                // And when its code throws something of its own.
+                RuntimeException own = assertThrows(
+                        RuntimeException.class,
+                        () -> LinkedStorage.transaction(tx -> {
+                            assertThrows(RuntimeException.class, () -> create(tx));
+                            throw new IllegalArgumentException("Too bad");
+                        }));
+                assertEquals(!transactions, own instanceof WriteFailure failure && failure.mayHaveBeenDone());
+                assertTrue(own.getMessage().startsWith("Too bad"), own.getMessage());
+                assertInstanceOf(IllegalArgumentException.class, transactions ? own : own.getCause());
             }
         }
     }

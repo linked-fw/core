@@ -40,7 +40,10 @@ public final class Transaction implements AutoCloseable {
          * without transactions before the others were rolled back.
          */
         FAILED,
-        /** A dataset did not answer when it was asked to commit: everything has taken effect, or nothing. */
+        /**
+         * A dataset gave no clear answer to a commit, or one without transactions to a write. It may have taken effect;
+         * nothing else has.
+         */
         UNKNOWN
     }
 
@@ -56,6 +59,9 @@ public final class Transaction implements AutoCloseable {
     /** Those without transactions where something was written, which nothing takes back. */
     private final Set<Dataset> kept = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    /** Those without transactions where something may have been written. */
+    private final Set<Dataset> unclear = Collections.newSetFromMap(new IdentityHashMap<>());
+
     /** A lock and not {@code synchronized}, which would hold on to the carrier of a virtual thread while it waits. */
     private final ReentrantLock lock = new ReentrantLock();
 
@@ -64,6 +70,9 @@ public final class Transaction implements AutoCloseable {
 
     /** Whether a commit, or a write in a dataset without transactions, had an outcome that nobody knows. */
     private boolean unknown;
+
+    /** Whether a commit ended it that did not succeed. */
+    private boolean commitFailed;
 
     /** Whether it ended by taking back what could be taken back, so that doing so again changes nothing. */
     private boolean takenBack;
@@ -91,7 +100,7 @@ public final class Transaction implements AutoCloseable {
     public <R> R exec(Query<R> query) {
         lock.lock();
         try {
-            checkOpen("a query cannot run in it", false);
+            checkOpen("a query cannot run in it");
             if (!query.runsInTransaction()) {
                 throw new UnsupportedOperationException(
                         "A query on a graph and a read of triples do not run in a transaction. Send it with exec().");
@@ -103,8 +112,9 @@ public final class Transaction implements AutoCloseable {
             if (query.readsNobody()) {
                 return query.exec();
             }
+            Dataset dataset = null;
             try {
-                Dataset dataset = LinkedStorage.datasetInTransaction(query);
+                dataset = LinkedStorage.datasetInTransaction(query);
                 String id = open(dataset);
                 return id == null
                         ? execAtOnce(query, dataset)
@@ -113,8 +123,17 @@ public final class Transaction implements AutoCloseable {
                 // Nothing was sent, so nothing went wrong in a dataset.
                 throw e;
             } catch (RuntimeException e) {
-                end(e);
-                throw e;
+                // The dataset does not know what becomes of its transaction. This does.
+                RuntimeException problem = mayHaveBeenDone(e) && !unclear.contains(dataset)
+                        ? new TransactionEndedException(
+                                "No clear answer came to a query of this transaction, so it was rolled back in "
+                                        + LinkedStorage.name(dataset) + " and nothing of it stays there: "
+                                        + sentence(e),
+                                e,
+                                false)
+                        : e;
+                end(problem);
+                throw problem;
             } catch (Error e) {
                 end(new IllegalStateException(e));
                 throw e;
@@ -141,7 +160,7 @@ public final class Transaction implements AutoCloseable {
             throw e;
         } catch (RuntimeException e) {
             if (write && mayHaveBeenDone(e)) {
-                kept.add(dataset);
+                unclear.add(dataset);
                 unknown = true;
             }
             throw e;
@@ -159,7 +178,7 @@ public final class Transaction implements AutoCloseable {
 
     /** Rolls these back, which is all there is to take back, unless something was written that stays. */
     private void takeBack(List<Dataset> datasets) {
-        state = kept.isEmpty() ? State.ROLLED_BACK : State.FAILED;
+        state = !kept.isEmpty() ? State.FAILED : !unclear.isEmpty() ? State.UNKNOWN : State.ROLLED_BACK;
         takenBack = true;
         rollback(datasets);
     }
@@ -207,7 +226,7 @@ public final class Transaction implements AutoCloseable {
     public void commit() {
         lock.lock();
         try {
-            checkOpen("it cannot be committed", unknown);
+            checkOpen("it cannot be committed");
             List<Dataset> started = started();
             int done = 0;
             try {
@@ -223,6 +242,8 @@ public final class Transaction implements AutoCloseable {
                 state = State.COMMITTED;
             } catch (RuntimeException e) {
                 failure = e;
+                commitFailed = true;
+                takenBack = done == 0;
                 state = done == 0 && kept.isEmpty() ? State.ROLLED_BACK : State.FAILED;
                 rollback(started.subList(done, started.size()));
                 if (mayHaveBeenDone(e)) {
@@ -257,18 +278,19 @@ public final class Transaction implements AutoCloseable {
     }
 
     /**
-     * Rolls back in every dataset that was reached. It does nothing when that was done already. What was written in a
-     * dataset without transactions stays, and the state is then {@link State#FAILED}.
+     * Rolls back in every dataset that was reached. It does nothing when that was done already, or when nobody knows
+     * whether it was committed. What was written in a dataset without transactions stays, and the state is then {@link
+     * State#FAILED}.
      *
-     * @throws TransactionEndedException when the transaction was committed
+     * @throws TransactionEndedException when the transaction was committed, also in a part of its datasets
      */
     public void rollback() {
         lock.lock();
         try {
-            if (state == State.ROLLED_BACK || takenBack) {
+            if (takenBack) {
                 return;
             }
-            checkOpen("it cannot be rolled back", unknown);
+            checkOpen("it cannot be rolled back");
             takeBack(started());
         } finally {
             lock.unlock();
@@ -296,11 +318,11 @@ public final class Transaction implements AutoCloseable {
                 commit();
             } else if (failure != null) {
                 throw new TransactionEndedException(
-                        "The transaction ended when a query failed, and its code went on as if it had not. "
-                                + (kept.isEmpty()
-                                        ? "Nothing it wrote was committed."
-                                        : "What it wrote before that in " + String.join(", ", LinkedStorage.names(kept))
-                                                + " stays, as that has no transactions.")
+                        "The transaction ended when " + (commitFailed ? "its commit" : "a query")
+                                + " failed, and its code went on as if it had not."
+                                + (state == State.ROLLED_BACK
+                                        ? " Nothing it wrote was committed."
+                                        : stays().isEmpty() ? "" : " In " + String.join(", and in ", stays()) + ".")
                                 + firstError(),
                         failure,
                         unknown);
@@ -337,24 +359,57 @@ public final class Transaction implements AutoCloseable {
         }
     }
 
-    private void checkOpen(String consequence, boolean mayHaveBeenDone) {
+    private void checkOpen(String consequence) {
         if (state != State.OPEN) {
-            String how;
-            if (state == State.COMMITTED) {
-                how = "was committed";
-            } else if (state == State.UNKNOWN) {
-                how = "may or may not have been committed";
-            } else if (state == State.FAILED && !takenBack) {
-                how = "failed to commit in every dataset";
-            } else {
-                how = (failure == null ? "was rolled back" : "ended when a query failed")
-                        + (kept.isEmpty()
-                                ? ""
-                                : " and what it wrote in " + String.join(", ", LinkedStorage.names(kept))
-                                        + " stays, as that has no transactions");
-            }
             throw new TransactionEndedException(
-                    "This transaction " + how + ", so " + consequence + "." + firstError(), failure, mayHaveBeenDone);
+                    "This transaction " + how() + ", so " + consequence + "." + firstError(), failure, false);
+        }
+    }
+
+    /** How it ended, after its name. */
+    private String how() {
+        if (state == State.COMMITTED) {
+            return "was committed";
+        } else if (state == State.UNKNOWN && commitFailed) {
+            return "may or may not have been committed";
+        } else if (state == State.FAILED && !takenBack) {
+            return "failed to commit in every dataset";
+        }
+        return (failure == null
+                        ? "was rolled back"
+                        : "ended when " + (commitFailed ? "its commit" : "a query") + " failed")
+                + (stays().isEmpty() ? "" : ", except in " + String.join(", and in ", stays()));
+    }
+
+    /** The datasets without transactions that kept something or may have, each with what is known of it. */
+    private List<String> stays() {
+        List<String> stays = new ArrayList<>();
+        if (!kept.isEmpty()) {
+            stays.add(String.join(", ", LinkedStorage.names(kept)) + ", where what it wrote stays");
+        }
+        if (!unclear.isEmpty()) {
+            stays.add(String.join(", ", LinkedStorage.names(unclear)) + ", where what it wrote may have stayed");
+        }
+        return stays;
+    }
+
+    /**
+     * What the code of the transaction threw, for the caller. When something may have been written that nobody knows of,
+     * the caller has to hear it, whatever the code made of it.
+     */
+    RuntimeException thrown(RuntimeException problem) {
+        lock.lock();
+        try {
+            return !unknown || mayHaveBeenDone(problem)
+                    ? problem
+                    : new TransactionEndedException(
+                            sentence(problem) + " The outcome of the transaction is not known: it "
+                                    + how() + "." + firstError()
+                                    + " Read what it wrote before you do it again.",
+                            problem,
+                            true);
+        } finally {
+            lock.unlock();
         }
     }
 

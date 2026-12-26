@@ -573,10 +573,7 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
                 message += " A data server does not let a client replace a stored shape, so ShapeSync cannot write "
                         + "through one. Use ShapeGraphSync.";
             }
-            // Without a code, a 501 to a query of a graph says that the method is not there.
-            boolean unknown = stays
-                    && isUnknown(status, own != null)
-                    && !(status == 501 && code == null && method.equals("graphQuery"));
+            boolean unknown = stays && isUnknown(status, own != null);
             if (unknown) {
                 message += outcome();
             }
@@ -591,10 +588,14 @@ public final class RemoteDataset implements Dataset, AutoCloseable {
 
     /**
      * Whether an answer that is no success leaves open what was done: something in front of the server got no answer in
-     * time, or gave an error that is not worded as the server does it.
+     * time, or gave an error that is not worded as the server does it. A 501 says that the method is not there.
      */
     private static boolean isUnknown(int status, boolean ofTheServer) {
-        return status == 408 || status == 502 || status == 504 || status == 524 || (status >= 500 && !ofTheServer);
+        return status == 408
+                || status == 502
+                || status == 504
+                || status == 524
+                || (status >= 500 && status != 501 && !ofTheServer);
     }
 
     /** What went wrong, also when the JDK has no words for it. */

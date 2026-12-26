@@ -24,6 +24,7 @@ import cm.linked.query.Select;
 import cm.linked.query.SelectOne;
 import cm.linked.query.UnresolvedContextException;
 import cm.linked.shape.ShapeSource;
+import cm.linked.storage.CommitException;
 import cm.linked.storage.Dataset;
 import cm.linked.storage.LinkedStorage;
 import cm.linked.storage.QueryFeature;
@@ -246,7 +247,9 @@ class RoutingTest {
             String message = error.get("message").textValue();
             if (message.length() < 25) {
                 // What a store or the code of a transaction said is passed on.
-                assertEquals(message, problem.getMessage());
+                // What says more, as the dataset cannot know the outcome of the transaction, has it as the cause.
+                boolean wrapped = problem instanceof CommitException || problem instanceof TransactionEndedException;
+                assertEquals(message, (wrapped ? problem.getCause() : problem).getMessage());
             } else if (error.get("name").textValue().equals("TransactionEndedError")) {
                 assertInstanceOf(TransactionEndedException.class, problem);
                 if (error.has("cause")) {
