@@ -824,6 +824,9 @@ public record Point(double longitude, double latitude) implements TypedLiteral {
 }
 ```
 
+**`neq` finds nobody for a datatype that the store does not know**: `p.code.neq(TypedLiteral.of("A-1", iri))` compares two
+literals of an unknown datatype, and in SPARQL `!=` between those is an error, which counts as false.
+
 **A `QueryExtension`** adds the functions that your store has. Offer them as static methods, which the compiler checks:
 `TypedExpression<Point>` is a property or a result of that type, `Operand` either that or several.
 
@@ -990,7 +993,8 @@ Person_.upsert(p -> p.name("Moa")).forId("https://acme.example/moa");
 ```
 
 `old` reads the present values. **A computation without a result keeps the old value**: `old.age.plus(1)` changes nothing
-for a person without an age. `unsetHobby()` clears a property, and so does a variable that is `null`; a literal `null`
+for a person without an age. **An `upsert` takes plain values only**: one with a computed value is sent, and the server refuses
+it, as a node that is still to be made has nothing to compute with. `unsetHobby()` clears a property, and so does a variable that is `null`; a literal `null`
 does not compile where a value and an expression would both fit. A required one is cleared only with `forceUnset("name")`.
 
 What was added and removed comes back too, from `exec()`: `(Changed) Row.of(row).get("knows")` has the lists `added()` and
