@@ -1834,6 +1834,12 @@ await LinkedStorage.transaction(async (tx) => {
 - After the end, a query, a second `commit()` or a `rollback()` after a commit throws
   `TransactionEndedError`; a `rollback()` of a rolled back transaction does nothing, so a `catch`
   that rolls back never hides the error.
+- `tx.state` says how it ended: `'committed'`, `'rolledBack'` (nothing was kept), `'failed'` (some of it was
+  kept: an earlier store had committed, or a store without transactions had run its writes) or `'unknown'`. The
+  last is a commit without a clear answer: the connection broke off, a gateway gave up, or something other than
+  the server answered. The store may have committed, so read the data before you run it again.
+  `isOutcomeUnknown(err)` tells such an error from a refusal, also that of `LinkedStorage.transaction` and of a
+  write outside a transaction.
 - `tx.begin()` is refused (no nesting). Core has no async context, so pass `tx` on to the code that
   should run in it.
 - An `update().for(id)` of a missing node writes nothing and resolves with its fields, as outside a
@@ -1842,7 +1848,8 @@ await LinkedStorage.transaction(async (tx) => {
 - Live queries hear of a transaction's writes when it commits.
 
 **Stores.** A store declares `'transactions'` in `supports` and implements `beginTransaction()`,
-`commit(txId)` and `rollback(txId)`; it reads the txId as `query.txId` (on DSL-JSON, from 1.5,
+`commit(txId)` and `rollback(txId)` (an error of a commit that may have been applied says so with
+`outcomeUnknown: true`, or a `status` that `isOutcomeUnknown` knows); it reads the txId as `query.txId` (on DSL-JSON, from 1.5,
 as `txId`, which `fromJSON()` restores). It holds the transaction and rolls it back after an idle
 timeout of its own. A store without support (`SparqlDataset`, so Fuseki) is warned about once,
 loudly ("store X does not support transactions; these writes are not atomic"), and the queries run
