@@ -76,12 +76,15 @@ class Path:
         """The same labels followed from another node, of a shape that extends this path's root."""
         if self.root == shape:
             return replace(self, scope=scope)
-        if not registry.is_sub_shape(shape, self.root):
+        of_any_node = self.steps and self.steps[0].prop.is_match
+        if not of_any_node and not registry.is_sub_shape(shape, self.root):
             raise _out_of_scope(self, shape)
         path = Path(shape, scope=scope)
         for step in self.steps:
             owner = step.cast or path.member_shape
             prop = registry.shape_info(owner).find(step.prop.label)
+            if step.prop.is_match:
+                prop = step.prop
             if prop is None:  # only when an override narrowed to a shape without the property
                 raise _out_of_scope(self, shape)
             path = replace(path, steps=(*path.steps, Step(prop, step.cast)))

@@ -91,7 +91,7 @@ class _Row:
             if name in row.nested:
                 return
             row.keys[name] = _property(prop, field.path.cast)
-            if name == prop.label:
+            if name == prop.label and not prop.is_match:
                 row.properties.add(name)
 
     def _relation(self, prop: PropertyInfo, shape: str, name: str | None = None) -> _Row:
@@ -101,7 +101,7 @@ class _Row:
         if found is None:
             found = self.nested[name] = _Row(shape)
             self.keys[name] = _as_many(prop, found.read)
-            if name == prop.label:
+            if name == prop.label and not prop.is_match:
                 self.properties.add(name)
         elif registry.is_sub_shape(shape, found.shape):
             found.shape = shape

@@ -3,6 +3,7 @@
 from typing import Any
 
 from fixtures import entity
+from fixtures.field_notes import Article, Topic
 from fixtures.people import Dog, Person
 from linked.expressions import Predicate
 
@@ -195,3 +196,76 @@ refused(
     "where.quantifier-bare",
     {"earlier-size": lambda: people(lambda p: chess_friends(p).friends.size() > 1)},
 )
+
+# --- `match`: every node of a shape
+
+
+def written_by(person: type[Person]) -> type[Article]:
+    return Article.match(lambda a: a.author.equals(person))
+
+
+def written_by_a_namesake(friend: type[Person], person: type[Person]) -> type[Article]:
+    return Article.match(lambda a: a.author.equals(friend).and_(a.title.equals(person.name)))
+
+
+cases(
+    "select.match",
+    {
+        "subselect": lambda: Person.select(
+            lambda p: {"articles": written_by(p).select(lambda a: [a.title])}
+        ),
+        "unnamed": lambda: Person.select(
+            lambda p: [p.name, written_by(p).select(lambda a: [a.title])]
+        ),
+        "property": lambda: Person.select(lambda p: written_by(p).title),
+        "nodes": lambda: Person.select(lambda p: {"articles": written_by(p)}),
+        "all": lambda: Person.select(
+            lambda p: {"articles": Article.match().select(lambda a: [a.title])}
+        ),
+        "size": lambda: Person.select(lambda p: {"n": written_by(p).size()}),
+        "size-all": lambda: Person.select(lambda p: {"n": Article.match().size()}),
+        "paging": lambda: Person.select(
+            lambda p: {
+                "articles": written_by(p)
+                .select(lambda a: [a.title])
+                .order_by(lambda a: a.title)
+                .limit(2)
+            }
+        ),
+        "nested": lambda: Person.select(
+            lambda p: p.friends.select(
+                lambda f: {"articles": written_by_a_namesake(f, p).select(lambda a: [a.title])}
+            )
+        ),
+        "sort": lambda: Person.select(lambda p: p.name).order_by(lambda p: written_by(p).title),
+    },
+)
+refused(
+    "select.match",
+    {"outside": lambda: Article.match(lambda a: a.title.equals("Dikes")).select()},
+)
+cases(
+    "where.match",
+    {
+        "some": lambda: people(lambda p: written_by(p).some()),
+        "some-condition": lambda: people(
+            lambda p: written_by(p).some(lambda a: a.title.equals("Dikes"))
+        ),
+        "none": lambda: people(lambda p: written_by(p).none()),
+        "every": lambda: people(lambda p: written_by(p).every(lambda a: a.title.equals("Dikes"))),
+        "every-node": lambda: people(lambda p: Article.match().some(lambda a: a.title == p.name)),
+        "size": lambda: people(lambda p: Article.match().size() > 1),
+        "then-relation": lambda: people(
+            lambda p: written_by(p).author.friends.some(lambda f: f.name.equals("Moa"))
+        ),
+        "cast-relation": lambda: people(
+            lambda p: written_by(p).topics.as_(Topic).some(lambda t: t.name.equals("Birds"))
+        ),
+        "nested": lambda: people(
+            lambda p: p.friends.some(lambda f: written_by_a_namesake(f, p).some())
+        ),
+        "minus": lambda: Person.select(lambda p: p.name).minus(lambda p: written_by(p).some()),
+        "delete": lambda: Person.delete_where(lambda p: written_by(p).none()),
+    },
+)
+refused("where.match", {"filtered-size": lambda: people(lambda p: written_by(p).size() > 1)})

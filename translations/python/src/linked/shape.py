@@ -23,8 +23,8 @@ from . import _model as m
 from . import registry
 from ._values import brief, listed
 from .errors import QueryError, ShapeError, UnknownPropertyError
-from .expressions import ExpressionNode, NodeExpr
-from .metadata import ROOT_SHAPE, PropertyInfo, ShapeInfo
+from .expressions import ExpressionNode, NodeExpr, node_here
+from .metadata import ROOT_SHAPE, PropertyInfo, ShapeInfo, every_node_of
 from .nodes import Node
 from .ontologies import rdf, rdfs
 from .properties import (
@@ -157,6 +157,25 @@ class ShapeMeta(type):
     ) -> Select[ShapeT, ShapeT]:
         """Reads every property."""
         return cls.select(cls.__shape__.labels)
+
+    def match(  # type: ignore[misc]
+        cls: type[ShapeT],  # pyright: ignore[reportGeneralTypeIssues]
+        condition: Callable[[type[ShapeT]], Predicate] = _any,
+    ) -> type[ShapeT]:
+        """Inside a function of another query: every node of the shape, or those that meet the
+        condition, as if a relation led to them.
+
+        `Person.select(lambda p: {"articles": Article.match(lambda a: a.author.equals(p))})`
+        """
+        node = node_here()
+        if node is None:
+            raise QueryError(
+                f"{cls.__name__}.match() is for the functions of another query, as in .select("
+                f"lambda p: {{'found': {cls.__name__}.match(...)}}); on its own it is "
+                f"{cls.__name__}.select(...).where(...)"
+            )
+        found: Any = Relation(replace(node, cast=None).child(every_node_of(cls.__shape__)))
+        return found if condition is _any else found.where(condition)  # type: ignore[no-any-return]
 
     def exists(cls, node: Target | None) -> AskQuery:
         """Asks whether a node exists and has this shape; on `Shape`, whether it exists. `None` is

@@ -10,7 +10,7 @@ from . import registry
 from ._json import in_order
 from ._values import brief, listed
 from .errors import QueryError, UnknownPropertyError, refuses_deep
-from .expressions import ExpressionNode, ListExpr, LiteralSet, NumExpr, Quantifier, operand
+from .expressions import ExpressionNode, ListExpr, LiteralSet, NumExpr, Quantifier, called, operand
 from .relations import Relation
 
 if TYPE_CHECKING:
@@ -36,7 +36,7 @@ def fields_of(shape: str, fields: Any, member: m.Scope | None = None) -> tuple[m
         )
     else:
         node = m.Scope() if member is None else member
-        written = fields(Relation(m.Path(shape, scope=node)))
+        written = called(fields, Relation(m.Path(shape, scope=node)))
         found = tuple(_written(shape, written, member))
         if member is None:
             return one_of_each_name(m.of_query(field, shape, node) for field in found)

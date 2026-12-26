@@ -131,6 +131,11 @@ class PropertyInfo:
             return not (self.value_shape or self.class_ or self.datatype)
         return self.node_kind in (shacl.IRIOrLiteral, shacl.BlankNodeOrLiteral)
 
+    @property
+    def is_match(self) -> bool:
+        """Whether it stands for the nodes of `Shape.match()`."""
+        return not self.id
+
     def to_data(self) -> dict[str, Json]:
         data: dict[str, Json] = {
             "id": self.id,
@@ -181,6 +186,12 @@ class PropertyInfo:
 
 #: The types of a node, a property every shape has beside its own (`Person.types()`).
 TYPES = PropertyInfo(id=f"{ROOT_SHAPE}.$type", label="$type", path=rdf.type)
+
+
+def every_node_of(shape: ShapeInfo) -> PropertyInfo:
+    """What leads to all nodes of a shape from any node: no property, but written as a relation."""
+    label = f"match({shape.name})"
+    return PropertyInfo(id="", label=label, path=rdf.type, value_shape=shape.id)
 
 
 @dataclass(frozen=True, kw_only=True)

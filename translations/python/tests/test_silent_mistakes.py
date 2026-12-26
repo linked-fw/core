@@ -17,7 +17,7 @@ import pytest
 
 from fixtures import Terms, entity, node
 from fixtures.field_notes import Article
-from fixtures.people import Dog, Person
+from fixtures.people import Dog, Employee, Person
 from fixtures.shapes_layer import registered
 from linked import (
     Content,
@@ -261,6 +261,31 @@ def test_a_nested_select_does_not_sort_by_a_node_around_it() -> None:
         "sorts by properties of its members",
         lambda: Person.select(lambda p: p.friends.select().order_by(lambda f: p.name)),
     )
+
+
+def test_match_is_about_the_innermost_function() -> None:
+    refused("on its own it is Article.select", Article.match, lambda: Article.match(lambda a: a.id))  # type: ignore[arg-type, return-value]
+    refused("written as a function", lambda: Person.select(lambda p: Article.match(None)))  # type: ignore[arg-type, return-value]
+    refused(
+        "sorts by properties of its members",
+        lambda: Person.select(lambda p: p.friends.select().order_by(lambda f: Article.match())),
+    )
+    # Made at one node and used further in, it stays with that node.
+    made = Person.select().where(
+        lambda p: (lambda all_: p.friends.some(lambda f: all_.some()))(Article.match())
+    )
+    assert '"^.match(Article).some"' in made.to_json()
+    # A function that fails leaves nothing behind.
+    with pytest.raises(ZeroDivisionError):
+        Person.select(lambda p: [1 // 0])  # type: ignore[arg-type, return-value]
+    refused("on its own it is Article.select", Article.match)
+    # The same for a shape further down, whose own functions work as before.
+    employees = Employee.select(articles_of).to_json()
+    assert employees == Person.select(articles_of).to_json().replace("Person", "Employee")
+
+
+def articles_of(p: type[Person]) -> dict[str, Any]:
+    return {"by": Article.match(lambda a: a.author.equals(p)).select(lambda a: a.title)}
 
 
 #: Everything that takes a value of the query, with a text, a number, a moment and a node to start.

@@ -59,6 +59,10 @@ def _labels(path: m.Path, shape: str) -> list[str]:
     parts = []
     current = shape
     for step in path.steps:
+        if step.prop.is_match:
+            parts.append(step.prop.label)
+            current = step.prop.value_shape or current
+            continue
         found = registry.shape_info(current).find(step.prop.label)
         if found is None or found.id != step.prop.id:
             current = registry.owner_of(step.prop)

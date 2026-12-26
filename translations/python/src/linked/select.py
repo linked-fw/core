@@ -27,6 +27,7 @@ from .expressions import (
     LiteralSet,
     Predicate,
     Quantifier,
+    called,
     condition_model,
     condition_on,
     operand,
@@ -150,7 +151,7 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
         shape, node = self._refuse_nested("preload"), m.Scope()
         if not callable(relation):
             raise QueryError("preload() takes a function: .preload(lambda p: p.best_friend, Card)")
-        found: Any = relation(_node(shape, node))
+        found: Any = called(relation, _node(shape, node))
         if not isinstance(found, Relation):
             raise QueryError(
                 f"preload() reads of a relation, such as p.best_friend; got {brief(found)}"
@@ -216,15 +217,16 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
             )
         member = self._model.member
         node = m.Scope() if member is None else member
-        written: Any = keys(_node(shape, node))
+        written: Any = called(keys, _node(shape, node))
         found = [_sort_key(key, descending(direction)) for key in _several(written)]
         if not found:
             raise QueryError("order_by() needs something to sort by")
         if member is None:
             return self._with(order=tuple(m.of_query(key, shape, node) for key in found))
         for key in found:
-            path = key.key if isinstance(key.key, m.Path) else None
-            if path is None or path.scope is not member or key.filter or len(path.steps) != 1:
+            path = key.key if isinstance(key.key, m.Path) else m.Path(shape)
+            own = path.scope is member and len(path.steps) == 1 and not path.steps[0].prop.is_match
+            if not own or key.filter:
                 raise QueryError("a nested select sorts by properties of its members only")
         return self._with(order=tuple(found))
 
@@ -445,7 +447,7 @@ def _exclusion(shape: str, what: Any) -> m.Exclusion:
             f"lambda p: p.hobby.equals('Go'); got {brief(what)}"
         )
     node = m.Scope()
-    found = what(_node(shape, node))
+    found = called(what, _node(shape, node))
     if not isinstance(found, (list, tuple)) and not _is_path(found):
         return m.Exclusion(m.of_query(condition_model(found), shape, node))
     paths = []

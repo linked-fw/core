@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import operator
 from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -1016,6 +1017,24 @@ def _refuse_filter() -> NoReturn:
     )
 
 
+#: The node of the innermost function of a query that runs, for `Shape.match()`.
+_NODE: ContextVar[m.Path | None] = ContextVar("linked.node", default=None)
+
+
+def called(function: Callable[[Any], Any], node: Any) -> Any:
+    """What a function of a query gives for its node."""
+    literal = isinstance(node, TermExpr)  # what .having() is about is no node
+    before = _NODE.set(None if literal else path_of(node))
+    try:
+        return function(node)
+    finally:
+        _NODE.reset(before)
+
+
+def node_here() -> m.Path | None:
+    return _NODE.get()
+
+
 @refuses_deep
 def condition_on(member: Any, function: object) -> Predicate:
     """What a function says of a member; the one form a condition is written in."""
@@ -1024,7 +1043,7 @@ def condition_on(member: Any, function: object) -> Predicate:
             "a condition is written as a function: lambda p: p.name.equals('Moa'); "
             f"got {brief(function)}"
         )
-    condition: Any = function(member)
+    condition: Any = called(function, member)
     condition_model(condition)
     given: Predicate = condition
     return given

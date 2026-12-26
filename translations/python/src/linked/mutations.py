@@ -12,7 +12,7 @@ from ._answers import check_nodes, read_deleted, read_written
 from ._data import is_many, read_data
 from ._values import brief, described, listed, node_id
 from .errors import LinkedError, QueryError, ValidationError
-from .expressions import Predicate
+from .expressions import Predicate, called
 from .nodes import Node, expand_target
 from .query import AnswerT_co, Transactional
 from .query_context import Context
@@ -176,7 +176,7 @@ def values_of(
         )
     scope = m.Scope()
     node: Any = Relation(m.Path(shape.__iri__, scope=scope))
-    values = function(node)
+    values = called(function, node)
     if not isinstance(values, Mapping):
         raise QueryError(
             f"the function gives a dict of new values by property, got {brief(values)}"
