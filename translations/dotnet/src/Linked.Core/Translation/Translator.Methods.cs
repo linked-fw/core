@@ -31,6 +31,11 @@ internal sealed partial class Translator
             return call.Arguments.Count == 0 ? all : Filter(all, Lambda(call.Arguments[0]), call);
         }
 
+        if (QueryExtensions.Of(call.Method) is { } extension)
+        {
+            return OfExtension(extension, call);
+        }
+
         if (declaring == typeof(NodeExtensions))
         {
             return OnNode(call);
@@ -106,8 +111,33 @@ internal sealed partial class Translator
         }
 
         (left, right) = (StripConversions(left), StripConversions(right));
-        return Compare("=", Operand(left, right), Operand(right, left), call);
+        return Equal("=", left, right, call);
     }
+
+    /// <summary>A function or an aggregate that a package adds.</summary>
+    private CallTerm OfExtension(QueryExtensionInfo extension, MethodCallExpression call)
+    {
+        var parameters = call.Method.GetParameters();
+        var arguments = call.Arguments
+            .SelectMany((a, i) => parameters[i].IsDefined(typeof(ParamArrayAttribute), inherit: false) ? Items(a) : [a])
+            .Select(Translate).ToImmutableArray();
+        RejectLists(call, [.. arguments]);
+        if (call.Method.GetCustomAttribute<QueryFunctionAttribute>() is { } function)
+        {
+            return arguments[0] is PathTerm { IsMany: true } many ? throw OfMany(many, call) : Named(function.Name);
+        }
+
+        // The values of a group are given as a set, as those of a node are.
+        var values = arguments[0] is GroupValuesTerm { IsDistinct: false } ofGroup ? ofGroup.Value : arguments[0];
+        return values is not (PathTerm { IsNode: false, Segments.IsEmpty: false } or CallTerm) || Terms.Contains(values, Terms.IsAggregate)
+            ? throw Unsupported(call, "it combines the values of a property: b.Breaks.Hull(), or g.Select(b => b.During).Hull() of a group.")
+            : Named(call.Method.GetCustomAttribute<QueryAggregateAttribute>()!.Name) with { Arguments = arguments.SetItem(0, values), IsCombined = true };
+
+        CallTerm Named(string? name) => new($"{extension.Name}.{QueryExtensionInfo.NameOf(call.Method, name)}", arguments);
+    }
+
+    private static QueryException OfMany(PathTerm path, Expression call) => Unsupported(call,
+        $"'{path.Labels}' has several values, and this would give one for each. Ask each member, in Select or Any of the relation, or combine the values first.");
 
     /// <summary><c>set.Contains(value)</c>, in every form it has: on a set of the node, or on a list of the program.</summary>
     private Term ContainsMethod(MethodCallExpression call)

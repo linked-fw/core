@@ -144,7 +144,7 @@ internal static partial class Local
         {
             // These have no meaning outside a query. Node.Ref and the like run here.
             Found |= node.Method.DeclaringType == typeof(Expr) || node.Method.DeclaringType == typeof(NodeExtensions)
-                || Translator.IsMatch(node.Method);
+                || Translator.IsMatch(node.Method) || QueryExtensions.Of(node.Method) is not null;
             return base.VisitMethodCall(node);
         }
 

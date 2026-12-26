@@ -226,7 +226,7 @@ public class Route : Shape
 }
 
 /// <summary>Whole numbers from one to another: <c>1..5</c>.</summary>
-[Datatype(Ns.Field + "span")]
+[Datatype(Ns.Field + "span", Extension = typeof(SpanQueries))]
 public sealed partial record Span : TypedLiteral
 {
     public Span(string value)
@@ -236,6 +236,26 @@ public sealed partial record Span : TypedLiteral
 
     [GeneratedRegex(@"^-?\d+\.\.-?\d+\z")]
     private static partial Regex Form();
+}
+
+/// <summary>The query extension of the contract, <c>extension.json</c>.</summary>
+[QueryExtension("span")]
+public static class SpanQueries
+{
+    [QueryFunction(Ns.Field + "overlaps")]
+    public static bool Overlaps(this Span? span, Span? other) => throw QueryExtensions.OnlyInQueries();
+
+    [QueryFunction(Ns.Field + "measure", Ns.Field + "whole")]
+    public static double? Measure(this Span? span) => throw QueryExtensions.OnlyInQueries();
+
+    [QueryFunction(Ns.Field + "widen")]
+    public static Span? Widen(this Span? span, int by) => throw QueryExtensions.OnlyInQueries();
+
+    [QueryFunction(Ns.Field + "same", IsEquality = true)]
+    public static bool Same(this Span? span, Span? other) => throw QueryExtensions.OnlyInQueries();
+
+    [QueryAggregate(Ns.Field + "hull")]
+    public static Span? Hull(this IEnumerable<Span?> spans) => throw QueryExtensions.OnlyInQueries();
 }
 
 /// <summary>Has datatypes that the library does not know.</summary>

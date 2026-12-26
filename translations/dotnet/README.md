@@ -483,6 +483,47 @@ var display = Person.Select(p => new { Display = Expr.FirstDefined(p.Email, p.Na
 var hashed = Person.Select(p => new { p.Name, SeenAt = Expr.Now(), Key = Expr.Sha256(p.Name) });
 ```
 
+#### Literals of other datatypes
+
+A datatype without a C# type is a `TypedLiteral`: a text and an IRI. Or give it a type of its own, a record made of the text; properties of that type need no `Datatype`, and answers have it:
+
+```csharp
+// examples/People/Shapes/Period.cs
+[Datatype(Billing.Period, Extension = typeof(PeriodQueries))]
+public sealed record Period : TypedLiteral
+```
+
+```csharp
+var january = new Period(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
+await Invoice.Select(i => i.Number).Where(i => i.Period == january);
+```
+
+`TypedLiteral` as the type of a property reads any literal of its datatype. With a type of your own, one that its constructor refuses is an `AnswerException`.
+
+#### Query extensions
+
+A package can add functions of a store. They are extension methods in a static class with a name, which the `Extension` of the datatype points to:
+
+```csharp
+// examples/People/Shapes/Period.cs
+[QueryExtension("period")]
+public static class PeriodQueries
+{
+    [QueryFunction(Billing.overlaps)]
+    public static bool Overlaps(this Period? period, Period? other) => throw QueryExtensions.OnlyInQueries();
+```
+
+```csharp
+var open = Invoice.Select(i => new { i.Number, Days = i.Period.Days() }).Where(i => i.Period.Overlaps(january));
+var perCustomer = Invoice.Select().GroupBy(i => i.Customer)
+    .Select(g => new { Customer = g.Key, Whole = g.Select(i => i.Period).Whole() });
+```
+
+- `Days` is `["period.days", …]` in the JSON, and the query says that it `requires` `period`. A dataset that does not list the name in `Supports` is not sent it, reads and writes alike.
+- `[QueryFunction(iri, trailing)]` has IRIs the store gets after the arguments, such as a unit, and `Name` for another name in the JSON. With `IsEquality = true`, `==` of the type is this function.
+- `[QueryAggregate(iri)]` is for a method on `IEnumerable<…>`: a property with many values, or a group.
+- `QueryExtensions.Register(typeof(PeriodQueries))` gives a store its functions, their IRIs and datatypes. Do it at the start of a program that reads such values as `object` or `TypedLiteral`: they then have the type of the extension.
+
 #### Casting to a subclass
 
 ```csharp

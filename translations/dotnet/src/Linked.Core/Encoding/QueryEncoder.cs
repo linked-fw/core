@@ -84,7 +84,19 @@ internal static class QueryEncoder
         }
     }
 
-    // A count and an ask never name what they require, also when their condition holds an aggregate (SPEC section 19).
+    /// <summary>What a dataset must have for a count or an ask: they have no fields and no sorting.</summary>
+    public static ImmutableArray<string> ConditionFeatures(SelectModel model) => Requires(model with { Fields = null, Sort = [] });
+
+    /// <summary>The query extensions a count, an ask or a write calls: the only thing these say to require.</summary>
+    public static void Extensions(JsonWriter json, IEnumerable<Term?> terms)
+    {
+        if (Terms.Extensions(terms) is { IsEmpty: false } names)
+        {
+            json.Key("requires").Array(names, (w, name) => w.String(name));
+        }
+    }
+
+    // A count and an ask never name another feature they need, also when their condition holds an aggregate (SPEC section 19).
     private static string Aggregate(string operation, ShapeMetadata? shape, SelectModel model)
     {
         if (SharedNames(model.Fields ?? []).FirstOrDefault() is { } name)
@@ -95,6 +107,7 @@ internal static class QueryEncoder
         return new JsonWriter().Object(w =>
         {
             w.Key("v").String(Wire.Version).Key("op").String(operation);
+            Extensions(w, Conditions(model));
             if (shape is not null)
             {
                 w.Key("shape").String(shape.Id);
@@ -367,8 +380,12 @@ internal static class QueryEncoder
         [
             .. new[] { QueryFeatures.Min, QueryFeatures.Max }.Where(name => Uses(fields, name) || Terms.Contains(model.Where, t => t is CallTerm call && call.Name == name)),
             .. SharedNames(fields).Any() ? [QueryFeatures.SharedNodes] : ReadOnlySpan<string>.Empty,
+            .. Terms.Extensions([.. fields.Select(f => f.Value), .. model.Sort.Select(s => s.Value), .. Conditions(model)]),
         ];
     }
+
+    /// <summary>The conditions of a query: all that a count and an ask have of it.</summary>
+    private static IEnumerable<Term?> Conditions(SelectModel model) => model.Minus.Select(m => m.Where).Prepend(model.Where);
 
     /// <summary>The names paths end at together, at any depth and also in what a component needs.</summary>
     private static IEnumerable<string> SharedNames(ImmutableArray<Field> fields) => fields.SelectMany(field => field.Value switch

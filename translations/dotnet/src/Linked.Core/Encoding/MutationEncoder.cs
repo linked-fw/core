@@ -7,7 +7,9 @@ internal static class MutationEncoder
 {
     public static string Write(WriteModel model) => new JsonWriter().Object(w =>
     {
-        w.Key("v").String(Wire.Version).Key("op").String(model.Operation).Key("shape").String(model.Shape.Id);
+        w.Key("v").String(Wire.Version).Key("op").String(model.Operation);
+        QueryEncoder.Extensions(w, [model.Data, model.Where]);
+        w.Key("shape").String(model.Shape.Id);
         if (model.Operation != "create")
         {
             w.Key("mode").String(model.Target is not null ? "for" : model.All ? "forAll" : "where");
@@ -28,6 +30,7 @@ internal static class MutationEncoder
     public static string Write(DeleteModel model) => new JsonWriter().Object(w =>
     {
         w.Key("v").String(Wire.Version).Key("op").String("delete");
+        QueryEncoder.Extensions(w, [model.Where]);
         if (model.Shape is { } shape)
         {
             w.Key("shape").String(shape.Id);

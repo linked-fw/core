@@ -8,6 +8,7 @@ public static class Billing
 
     public const string Invoice = Namespace + "Invoice";
     public const string InvoiceLine = Namespace + "InvoiceLine";
+    public const string Period = Namespace + "Period";
 
     public const string number = Namespace + "number";
     public const string customer = Namespace + "customer";
@@ -17,4 +18,9 @@ public static class Billing
     public const string product = Namespace + "product";
     public const string quantity = Namespace + "quantity";
     public const string unitPrice = Namespace + "unitPrice";
+    public const string servicePeriod = Namespace + "servicePeriod";
+
+    public const string overlaps = Namespace + "overlaps";
+    public const string days = Namespace + "days";
+    public const string whole = Namespace + "whole";
 }

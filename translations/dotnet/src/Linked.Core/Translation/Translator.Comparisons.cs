@@ -25,7 +25,31 @@ internal sealed partial class Translator
             return Compare(name, Translate(pair.Left), Translate(pair.Right), binary);
         }
 
-        return Compare(name, Operand(left, right), Operand(right, left), binary);
+        return Equal(name, left, right, binary);
+    }
+
+    /// <summary>A comparison of two sides. Values of a query extension can have an equality of their own.</summary>
+    private Term Equal(string name, Expression left, Expression right, Expression expression)
+    {
+        var (one, other) = (Operand(left, right), Operand(right, left));
+        if (name is not ("=" or "!=") || one is NothingTerm || other is NothingTerm)
+        {
+            return Compare(name, one, other, expression);
+        }
+
+        if (IsGiven(one) && !IsGiven(other))
+        {
+            (left, one, other) = (right, other, one);
+        }
+
+        if (QueryExtensions.EqualityOf(StripConversions(left).Type, (one as PathTerm)?.Last?.Datatype) is not { } equality)
+        {
+            return Compare(name, one, other, expression);
+        }
+
+        RejectLists(expression, one, other);
+        var same = one is PathTerm { IsMany: true } many ? throw OfMany(many, expression) : new CallTerm(equality, one, other);
+        return name == "=" ? same : Terms.Not(same);
     }
 
     private static (Expression Left, Expression Right)? ComparedStrings(Expression expression) => expression switch

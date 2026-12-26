@@ -70,6 +70,8 @@ public sealed class UpdateQuery<T> : LinkedQuery, ITransactional
 
     internal override ShapeMetadata? Route => _model.Shape;
 
+    internal override IReadOnlyList<string> Features => Terms.Extensions([_model.Data, _model.Where]);
+
     /// <summary>Changes one node.</summary>
     public UpdateOneQuery For(NodeId node)
     {
@@ -134,6 +136,8 @@ public sealed class UpdateOneQuery : LinkedQuery<Row>, ITransactional
     string? ITransactional.TransactionId => _model.TransactionId;
 
     internal override ShapeMetadata? Route => _model.Shape;
+
+    internal override IReadOnlyList<string> Features => Terms.Extensions([_model.Data, _model.Where]);
 
     /// <inheritdoc/>
     public override string ToJson()
@@ -249,6 +253,8 @@ public sealed class DeleteManyQuery<T> : LinkedQuery, ITransactional
     string? ITransactional.TransactionId => _model.TransactionId;
 
     internal override ShapeMetadata? Route => _model.Shape;
+
+    internal override IReadOnlyList<string> Features => Terms.Extensions([_model.Where]);
 
     /// <summary>Deletes only the instances that meet this condition too.</summary>
     public DeleteManyQuery<T> Where(Expression<Func<T, bool>> condition)

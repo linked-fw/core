@@ -86,4 +86,7 @@ public sealed class DatatypeAttribute(string iri) : Attribute
 {
     /// <summary>The IRI of the datatype.</summary>
     public string Iri { get; } = iri;
+
+    /// <summary>The query extension with the functions of these values: a static class with <see cref="QueryExtensionAttribute"/>.</summary>
+    public Type? Extension { get; set; }
 }

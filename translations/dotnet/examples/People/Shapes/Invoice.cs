@@ -26,6 +26,10 @@ public class Invoice : Shape
     [Property(Billing.status)]
     public InvoiceStatus Status { get; set; }
 
+    // A datatype of this application, with a C# type of its own.
+    [Property(Billing.servicePeriod)]
+    public Period? Period { get; set; }
+
     // A list may be empty unless it is required.
     [Property(Billing.line, Contains = true, Required = true)]
     public IReadOnlyList<InvoiceLine> Lines { get; set; } = [];

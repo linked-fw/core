@@ -318,7 +318,7 @@ public sealed class CountQuery : LinkedQuery<long>, ITransactional
 
     internal override ShapeMetadata Route => _model.Shape;
 
-    internal override IReadOnlyList<string> Features => QueryEncoder.Features(_model);
+    internal override IReadOnlyList<string> Features => QueryEncoder.ConditionFeatures(_model);
 
     internal override bool IsAnswered => _model.IsAboutNobody;
 
@@ -358,7 +358,7 @@ public sealed class AskQuery : LinkedQuery<bool>, ITransactional
 
     internal override ShapeMetadata? Route => _shape;
 
-    internal override IReadOnlyList<string> Features => QueryEncoder.Features(_model);
+    internal override IReadOnlyList<string> Features => QueryEncoder.ConditionFeatures(_model);
 
     internal override bool IsAnswered => _model.IsAboutNobody;
 

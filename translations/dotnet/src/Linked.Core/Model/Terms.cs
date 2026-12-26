@@ -109,6 +109,9 @@ internal sealed record CallTerm(string Name, ImmutableArray<Term> Arguments) : T
 
     /// <summary>The number of values of a path. In a selection it has a form of its own.</summary>
     public bool IsSize { get; init; }
+
+    /// <summary>An aggregate of a query extension.</summary>
+    public bool IsCombined { get; init; }
 }
 
 /// <summary>
@@ -250,7 +253,56 @@ internal static class Terms
         }
     }
 
-    public static bool IsAggregate(Term term) => term is CallTerm { Name: "count" or "min" or "max", Arguments: not [ContextPathTerm] };
+    public static bool IsAggregate(Term term) =>
+        term is CallTerm { IsCombined: true } or CallTerm { Name: "count" or "min" or "max", Arguments: not [ContextPathTerm] };
+
+    /// <summary>The names of the query extensions called anywhere in the terms: also in filters, sort keys and what a component needs.</summary>
+    public static ImmutableArray<string> Extensions(IEnumerable<Term?> terms)
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        Visit(terms);
+        return [.. names];
+
+        void Visit(IEnumerable<Term?> parts)
+        {
+            Depth.Check();
+            foreach (var part in parts)
+            {
+                switch (part)
+                {
+                    case CallTerm call:
+                        if (call.Name.IndexOf('.', StringComparison.Ordinal) is > 0 and var dot)
+                        {
+                            names.Add(call.Name[..dot]);
+                        }
+
+                        Visit(call.Arguments);
+                        break;
+                    case PathTerm { Filter: { } filter }:
+                        Visit([filter.Condition]);
+                        break;
+                    case ComputedPathTerm computed:
+                        Visit([computed.Path]);
+                        break;
+                    case QuantifierTerm quantifier:
+                        Visit([quantifier.Path, quantifier.Predicate, .. quantifier.Chain.Select(link => link.Condition)]);
+                        break;
+                    case SubSelectTerm relation:
+                        Visit([relation.Path, .. (relation.Fields ?? []).Select(f => f.Value), .. relation.Sort.Select(s => s.Value)]);
+                        break;
+                    case ListTerm list:
+                        Visit(list.Items);
+                        break;
+                    case DescriptionTerm node:
+                        Visit(node.Properties.Select(p => p.Value));
+                        break;
+                    case SetChangeTerm change:
+                        Visit([.. change.Added ?? [], .. change.Removed ?? []]);
+                        break;
+                }
+            }
+        }
+    }
 
     public static bool ReadsShape(Term term) =>
         Contains(term, t => t is PathTerm or ComputedPathTerm or QuantifierTerm or SubSelectTerm);
