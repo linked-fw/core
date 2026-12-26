@@ -24,7 +24,7 @@ import {PendingQueryContext} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON, resolvedId} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {featuresOfExpressions, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
 import {getQueryDispatch, resolveRead} from './queryDispatch.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {
@@ -111,7 +111,10 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
    */
   requiredFeatures(): QueryFeature[] {
     const where = this._spec.where;
-    return featuresOfExpressions(where && 'expressionNode' in where ? [where.expressionNode.ir] : []);
+    return mergeFeatures(
+      featuresOfExpressions(where && 'expressionNode' in where ? [where.expressionNode.ir] : []),
+      extensionFeaturesOfRead(() => this.toRawInput()),
+    );
   }
 
   /** The shape asked about — `undefined` for a shapeless ask. */

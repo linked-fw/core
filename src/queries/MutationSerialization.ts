@@ -17,7 +17,7 @@
  *
  * Values use the DSL-JSON grammar (documentation/dsl-json.md): a bare scalar is a
  * literal; objects tag the kinds `JSON.stringify` can't represent natively
- * (`{@date}`, `{@id}`, `{@ctx}`, `{@list}`, `{@add,@remove}`, `{@unset}`); and a
+ * (`{@date}`, `{@value,@type}`, `{@id}`, `{@ctx}`, `{@list}`, `{@add,@remove}`, `{@unset}`); and a
  * computed value is an S-expr array via the shared `DslJsonExpression` codec —
  * so the wire carries no IR.
  */
@@ -40,9 +40,11 @@ import type {NodeShapeData, PropertyShapeData} from '../shapes/SHACL.js';
 import {
   encodeValueExpr,
   decodeValueExpr,
+  decodeTypedLiteral,
   type DslJsonValue,
 } from './DslJsonExpression.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
+import {isTypedLiteral, isTypedLiteralJSON, type TypedLiteralJSON} from '../extensions/TypedLiteral.js';
 
 // =============================================================================
 // JSON types
@@ -60,6 +62,7 @@ export type MutationValueJSON =
   | boolean
   | null
   | {'@date': string}
+  | TypedLiteralJSON
   | {'@id': string}
   | {'@ctx': string}
   | {'@list': MutationValueJSON[]}
@@ -257,6 +260,7 @@ function encodeSingleValue(
     return encodeValueExpr(value.ir, value._refs, requireShapeForExpr(nodeShape)) as MutationValueJSON;
   }
   if (value instanceof Date) return {'@date': value.toISOString()};
+  if (isTypedLiteral(value)) return value.toJSON();
   if (
     typeof value === 'string' ||
     typeof value === 'number' ||
@@ -365,6 +369,7 @@ function decodeValueToRawInner(
   const o = json as Record<string, unknown>;
   if ('@unset' in o) return undefined;
   if ('@date' in o) return new Date(o['@date'] as string);
+  if (isTypedLiteralJSON(o)) return decodeTypedLiteral(o);
   // Rehydration path: preserve the live reference so it re-serializes as a
   // `{@ctx}` marker and resolves at the rebuilt builder's own lowering.
   if ('@ctx' in o && !('@path' in o)) return new PendingQueryContext(o['@ctx'] as string);

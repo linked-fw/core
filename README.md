@@ -167,6 +167,13 @@ store with graph queries; the ontology sync refuses one without them.
 **An app whose host reads package graphs must use `'package'` for both.** A host that reads them
 (catalogs, its gateway's graph rules) reports another mode as an error.
 
+**Shapes in the default graph are not replaced atomically.** `syncShapes` and `syncShape` send a delete and then
+a create for each shape they write. When the store accepts the delete and refuses the create (it is
+down, or restarts in between), the thunk rejects and that shape is missing from the store until the next
+sync, which writes it again. Check that the thunks resolved, and run the sync once more when one did not. The first
+sync after `SHAPE_HASH_VERSION` changes writes every shape this way. The `'package'` and shared modes
+replace a graph in one update.
+
 **Which datasets the syncs write to.** `syncShapeGraphs(ds)` and `syncOntologies(ds)` write into the
 one dataset they are given. The routed syncs (`syncShapeGraphsRouted`, `syncOntologiesRouted`,
 `@_linked/core/shapes/syncTargets`; what `@_linked/server`'s boot runs) follow the storage routing
@@ -1104,10 +1111,6 @@ const every = await Person.select().where((p) =>
 );
 ```
 
-A callback on a relation (`some`, `every`, `none`, a relation's `where` or `select`) reads its own
-argument only. A path of an outer node inside it, `p.knows.some((f) => f.name.equals(p.name))`, has
-no form in a query and is refused; a query context (`getQueryContext('user').name`) may be used.
-
 `every` also holds for a node without any value for the relation; add `.and(p.knows.some(…))` or
 `.and(p.knows.size().gt(0))` to ask for one.
 
@@ -1134,6 +1137,70 @@ A field on the filtered path itself holds the fitting values only:
 
 `p.hobby.neq('Chess')` is a comparison too: it is false for a person without a hobby. A computed
 value in a select (`p.hobby.strlen()`) stays `null` there.
+
+#### Comparing with the row around a filter
+
+A filter, a nested select or a quantifier may use the parameters of the callbacks around it:
+
+```typescript
+// Friends who share a hobby with the person whose friends they are
+const alike = await Person.select((p) => ({
+  name: p.name,
+  alike: p.knows.where((f) => f.hobby.equals(p.hobby)).select((f) => [f.name]),
+}));
+```
+
+#### Comparing two shapes that no property links (`match`)
+
+`Shape.match(condition)` is, inside another query, the set of that shape's nodes that fit the row.
+It is used like a relation: select from it, count it, or test it with `.some()`, `.every()` and
+`.none()`.
+
+```typescript
+// Every event with the people born on its day; an event without any has an empty array
+const days = await Event.select((e) => ({
+  title: e.title,
+  born: Person.match((p) => p.birthDate.equals(e.date)).select((p) => [p.name]),
+  count: Person.match((p) => p.birthDate.equals(e.date)).size(),
+}));
+
+// People born on the day of some event
+const people = await Person.select((p) => p.name).where((p) =>
+  Event.match((e) => e.date.equals(p.birthDate)).some(),
+);
+```
+
+A store compares every pair of the two, unless it has an index for the condition, so narrow both
+sides where you can.
+
+#### Paths that end at the same node (`.as('name')`)
+
+Selected paths with the same name end at the same node. In SPARQL they share a variable, a join a
+store answers from its indexes, where a condition with `.equals()` compares every combination.
+
+```typescript
+// People who have their best friend's hobby, with that hobby
+const same = await Person.select((p) => [p.name, p.bestFriend.hobby.as('hobby'), p.hobby.as('hobby')]);
+
+// The same: `.matches()` reads better on the path that follows
+await Person.select((p) => {
+  const hobby = p.bestFriend.hobby.as('hobby');
+  return [p.name, hobby, p.hobby.matches(hobby)];
+});
+
+// By path, in a field list; names are kept when field sets are merged
+await Person.select(['name', {path: 'bestFriend.hobby', as: 'hobby'}, {path: 'hobby', as: 'hobby'}]);
+```
+
+- Both paths become required: a person without the shared node is left out. A name only one path
+  has shares nothing; the query runs, and warns.
+- Names belong to the whole select, its nested selects included. Core does not check that the two
+  paths can meet: if they never do, the result is empty.
+- Only the end of a path has a name. To read a named relation's fields, select from it:
+  `p.knows.as('friend').select((f) => [f.name])`.
+- `.matches('text')` on a string property is still the pattern test, so there use `.as()`, or
+  give `.matches()` the path.
+- A path through a filtered or paginated relation cannot be named; compare in its `.where()`.
 
 #### Outer where chaining
 ```typescript
@@ -1481,6 +1548,7 @@ Cast to a subtype when you know the concrete shape — for example, selecting do
 ```typescript
 const guards = await Person.select((p) => p.pets.as(Dog).guardDogLevel);
 ```
+A field behind a cast is not limited by an inline filter on the same property before it: `p.items.where((i) => i.tags.equals('a')).as(Sub).tags`, where `Sub` redeclares `tags`, answers all tags of the items found; without the cast, only the ones that fit.
 
 #### MINUS (exclusion)
 ```typescript
@@ -1821,7 +1889,8 @@ Override behavior:
   already declares is refused too (redeclare it under the inherited label).
 - A value the parent requires cannot be taken away: `@disallowProperty`, or a `maxCount` below the `minCount`
   of any shape it extends, throws too, since no data would conform to both. Make the property optional in
-  the parent, or do not extend that shape. An optional property can be disallowed (`maxCount: 0`).
+  the parent, or do not extend that shape. An optional property can be disallowed (`maxCount: 0`). So can one that is
+  deactivated in the parent: the prohibition is active, and what the parent's property asks for stays inactive.
 - A narrower `class` needs the class hierarchy, so the shape check (`checkShapeHierarchy`, run by
   `linked build`) reports an override whose `class` is not the inherited class or a subclass of it
   as an `override-not-tightened` error.
@@ -1830,6 +1899,59 @@ Override behavior:
 - An override that omits `minCount`, `maxCount`, `nodeKind`, `datatype`, `class`, value `shape` or
   `contains` keeps the inherited value.
 - `pattern` and the other value constraints are not compared.
+
+## Extending the query language
+
+A package can add functions, aggregates and value types to queries, active once the package is
+imported (`@_linked/geo` adds geometry). An extension registers itself:
+
+```typescript
+import {registerQueryExtension} from '@_linked/core/extensions/queryExtensions';
+import {extensionCall, ValueExpression} from '@_linked/core/expressions/ExpressionNode';
+import {TypedLiteral} from '@_linked/core/extensions/TypedLiteral';
+
+class Colour extends TypedLiteral {
+  constructor(hex: string) {
+    super(hex, ex.colour.id);
+  }
+}
+
+class ColourExpression extends ValueExpression<Colour> {
+  /** 0 (the same) to 1. */
+  distanceTo(other: Colour | ColourExpression) {
+    return extensionCall(ValueExpression<number>, 'colour.distance', this, other);
+  }
+}
+
+registerQueryExtension({
+  name: 'colour',
+  functions: {distance: {iri: 'https://example.org/fn/colourDistance'}},
+  datatypes: [{datatype: ex.colour.id, parse: (hex) => new Colour(hex), expression: ColourExpression}],
+});
+
+declare module '@_linked/core/extensions/queryExtensions' {
+  interface LinkedExtensions {
+    colour: {value: Colour; methods: Pick<ColourExpression, 'distanceTo'>};
+  }
+}
+```
+
+A property with that datatype then has the methods, and reads and writes the value:
+`Paint.select((p) => p.name).where((p) => p.colour.distanceTo(new Colour('#fff')).lt(0.1))`.
+A literal of a datatype no extension has registered is a `TypedLiteral` when written, compared and
+read: `row.code.lexical` is its text, `row.code.datatype` its IRI. Datatypes of XSD and RDF that have
+no JavaScript value (`xsd:time`, `xsd:anyURI`, `rdf:HTML`) read as text.
+
+A dataset must declare the extension, or a query that uses it is refused before it is sent:
+
+```typescript
+class MyDataset extends SparqlDataset {
+  override readonly supports = [...ALL_QUERY_FEATURES, 'colour'] as const;
+}
+```
+
+In the IR and DSL-JSON a function is named `colour.distance`; its IRI is added when the SPARQL is
+written. A process that reads a DSL-JSON query needs the package imported too.
 
 ## Dynamic Query Building
 
@@ -1940,7 +2062,8 @@ const minimal = extended.remove(['birthDate']);
 // Pick specific fields
 const picked = extended.pick(['name', 'knows']);
 
-// Merge multiple FieldSets
+// Merge multiple FieldSets: an equal field once, the nested fields of one relation together,
+// and fields that differ (a filter, a result key, a computed value) all kept
 const merged = FieldSet.merge([fieldSet1, fieldSet2]);
 ```
 

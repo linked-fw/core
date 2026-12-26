@@ -27,6 +27,7 @@ import {
 } from './nodeShapeData.js';
 import {
   inheritedSamePath,
+  nearestInherited,
   overrideWidenings,
   samePathReason,
   valueShapeNarrows,
@@ -781,28 +782,40 @@ export function registerPropertyShape(
   }
   // Not fatal, but the author needs to hear it here rather than from the field tracer.
   warnOnReservedPropertyLabel(propertyShape.label, shape.label, shape.id);
-  const inherited = getPropertyShapeData(shape, propertyShape.label, true);
   const existing = getPropertyShapeData(shape, propertyShape.label, false);
-  if (!existing && inherited) {
-    const listProblem = listOverrideProblem(inherited, propertyShape);
-    if (listProblem) throwOverrideError(shape, propertyShape, listProblem);
-    inheritOmittedConstraints(inherited, propertyShape);
-    validateOverrideTightening(shape, inherited, propertyShape);
-  } else if (!existing) {
-    const other = inheritedSamePath(getSuperShapes(shape), propertyShape);
-    if (other) {
-      throwOverrideError(shape, propertyShape, samePathReason(other));
-    }
+  // A second declaration on one accessor is merged into the first. The merged copy is checked, so
+  // one that is refused leaves the registered property as it was.
+  const declared = existing ? mergeDeclarations(existing, propertyShape) : propertyShape;
+  const ancestors = getSuperShapes(shape);
+  const inherited = nearestInherited(ancestors, propertyShape.label);
+  if (inherited) {
+    const listProblem = listOverrideProblem(inherited, declared);
+    if (listProblem) throwOverrideError(shape, declared, listProblem);
+    inheritOmittedConstraints(inherited, declared);
+    validateOverrideTightening(shape, inherited, declared);
+  } else {
+    const other = inheritedSamePath(ancestors, declared);
+    if (other) throwOverrideError(shape, declared, samePathReason(other));
   }
-  if (existing) {
-    Object.assign(existing, propertyShape);
-    if (inherited) validateOverrideTightening(shape, inherited, existing);
-    return existing;
-  }
+  if (existing) return Object.assign(existing, declared);
   propertyShape.id = childIri(shape.id, propertyShape.label);
   addPropertyShapeData(shape, propertyShape);
   return propertyShape;
 }
+
+/** `later` on top of `first`, with the identity of `first` and what either of them stated. */
+const mergeDeclarations = (first: PropertyShapeData, later: PropertyShapeData): PropertyShapeData => {
+  const merged = {...first, ...later, id: first.id, parentNodeShape: first.parentNodeShape};
+  for (const flag of [EXPLICIT_MIN_COUNT_SYMBOL, EXPLICIT_MAX_COUNT_SYMBOL, EXPLICIT_NODE_KIND_SYMBOL, EXPLICIT_VALUE_SHAPE_SYMBOL] as const) {
+    if ((first as unknown as ExplicitFlags)[flag]) (merged as unknown as ExplicitFlags)[flag] = true;
+  }
+  // The kind a decorator defaults to does not replace one that `first` stated, and a list has none of its own.
+  if (!(later as unknown as ExplicitFlags)[EXPLICIT_NODE_KIND_SYMBOL] &&
+    (first.list || (first as unknown as ExplicitFlags)[EXPLICIT_NODE_KIND_SYMBOL])) {
+    merged.nodeKind = first.nodeKind;
+  }
+  return merged;
+};
 
 /**
  * An override inherits every constraint it does not restate: the cardinality and node kind, the
@@ -1212,6 +1225,14 @@ export function disallowProperty(
       clonedPropertyShape.maxCount = 0;
       // Stated here: without the mark the inherited `maxCount` would be put back.
       (clonedPropertyShape as unknown as ExplicitFlags)[EXPLICIT_MAX_COUNT_SYMBOL] = true;
+      if (clonedPropertyShape.deactivated) {
+        // The prohibition is active, and what the inactive property asks for is not: that would need a value.
+        clonedPropertyShape.deactivated = false;
+        delete clonedPropertyShape.minCount;
+        delete clonedPropertyShape.hasValueConstraint;
+        delete clonedPropertyShape.equalsConstraint;
+        (clonedPropertyShape as unknown as ExplicitFlags)[EXPLICIT_MIN_COUNT_SYMBOL] = true;
+      }
       // Checked against the super class: a sub-shape set up before it does not know it as its super-shape.
       validateOverrideTightening(shape, superPropertyShape, clonedPropertyShape, [superNodeShape, ...getSuperShapes(superNodeShape)]);
       registerPropertyShape(shape, clonedPropertyShape);

@@ -22,6 +22,8 @@ import {encodeContextRef, isContextRefJSON, targetRef} from './ContextRef.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
 import {targetWithFilterError} from './targetWithFilter.js';
+import {extensionFeaturesOf} from './queryFeatures.js';
+import {queryExtensionNames} from '../extensions/queryExtensions.js';
 
 type DeleteMode = 'ids' | 'all' | 'where' | 'shapeless';
 
@@ -218,11 +220,15 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   }
 
   /**
-   * The features beyond the baseline this delete needs (`'shapelessDelete'` for a shapeless one):
-   * checked against the dataset before it is sent.
+    * The features beyond the baseline this delete needs (`'shapelessDelete'` for a shapeless one)
+   * and the query extensions its where calls: checked against the dataset before it is sent.
    */
   requiredFeatures(): QueryFeature[] {
-    return this._mode === 'shapeless' ? ['shapelessDelete'] : [];
+    if (this._mode === 'shapeless') return ['shapelessDelete'];
+    if (queryExtensionNames().length === 0) return [];
+    const catalog = this._catalog;
+    if (catalog !== getActiveShapeCatalog()) return withShapeCatalog(catalog, () => this.requiredFeatures());
+    return extensionFeaturesOf(processWhereClauses(this._where, this._whereFns, this._shape));
   }
 
   /** The whole filter: the one restored from JSON and every `.where()` since. */

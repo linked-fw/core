@@ -154,6 +154,21 @@ describe('syncShapes skips unchanged shapes (core:shapeHash)', () => {
     }
   });
 
+  test('a shape whose create the store refused is reported, and written again by the next sync', async () => {
+    await run(await syncShapes(s.store));
+    const createQuery = s.store.createQuery;
+    s.store.createQuery = async () => { throw new Error('store refused'); };
+    await expect(syncShape(HImage, s.store, {force: true})()).rejects.toThrow('store refused');
+    // The delete and the create are two requests, so the stored shape is gone until then.
+    expect(s.shapes.has(HImage.shape.id)).toBe(false);
+    s.store.createQuery = createQuery;
+    s.reset();
+    const plan = await syncShapes(s.store);
+    expect(plan).toHaveLength(1);
+    await run(plan);
+    expect(s.ids('create')).toEqual([HImage.shape.id]);
+  });
+
   test('a change to a generated single-owner shape rewrites its owner', async () => {
     // HProject's generated `image.singleOwner` constraint names the owner classes; a new
     // targetClass changes it, even though HProject's own property shapes are untouched.

@@ -3,7 +3,7 @@ date: 2026-12-24
 summary: >
   Fixes 29 findings of the DSL-JSON encoder list (backlog 121): lost filters, targets, counts and
   transaction ids, outer paths read as the member's, envelopes core could not read back, wrong rows
-  for counts, computed fields and missing values, what shape sync stores, and validation depth. Wire stays 1.10; `SHAPE_HASH_VERSION` is 6. Major.
+  for counts, computed fields and missing values, what shape sync stores, and validation depth. The wire has no new form; `SHAPE_HASH_VERSION` is 6. Released as a minor version (see "The merge with 5.2").
 packages: [core]
 ---
 
@@ -36,9 +36,10 @@ condition on several values holds when none fits. A decoded query for nobody is 
 disallowed properties the code declares, and no longer deletes a shape it then fails to write.
 Validation checks nested data at every level.
 
-The wire version stays 1.10: no member was added, and envelopes of older versions read as before.
-`SHAPE_HASH_VERSION` is 6, so the next sync rewrites every stored shape once. Major, because queries
-that ran with a silently wrong meaning now throw or return other results.
+No member is added to the wire (version 1.11, from core 5.1), and envelopes of older versions read as before.
+`SHAPE_HASH_VERSION` is 6, so the next sync rewrites every stored shape once. A minor
+release in which queries that ran with a silently wrong meaning now throw or return other results: the changeset
+marks each of these as breaking, with the migration.
 
 ### Changes
 
@@ -59,7 +60,7 @@ that ran with a silently wrong meaning now throw or return other results.
 
 ### Verification
 
-- `npm test`: 179 suites passed, 19 skipped; 3214 tests passed, 630 skipped, 0 failed (`main`: 162 and
+- `npm test`: 181 suites passed, 19 skipped; 3328 tests passed, 631 skipped, 0 failed (`main`: 162 and
   2929). The skipped ones are the live Fuseki tests, which were not run. The shared fixture queries were run on
   the in-process engine instead, and their expectations updated where an answer changed.
 - `npm run build`, `npm run check:dts` and the test typecheck pass.
@@ -334,6 +335,40 @@ Numbered as in the review. Each has a test that failed before.
 - Computed updates were then compared with plain JavaScript on random routed stores (19,000 on oxigraph, 1,050 on Jena): one to three
   fields, computed from the node's own, linked nodes' and two contexts' properties, each context property in any graph. All match; before, 282
   of 5,000 did not. One case of the same kind remains, backlog item 16.
+- 31: a second decorator on one accessor was compared with the property it had just changed, so a wider one passed and a
+  refused one stayed. It is merged into a copy, checked against the nearest ancestor, and then registered. The property also
+  lost its IRI: it became empty, or the parent's with `@disallowProperty`.
+- 32: `updateWhereToAlgebra` and `deleteWhereToAlgebra` kept only the links of `wherePatterns`. Anything else in
+  hand-written IR is refused, and so are links without a `where`. A `where` without `wherePatterns` was dropped by the update, and is kept.
+- 33: `syncShapes` deletes and creates a shape in two requests, as on `main`. A transaction does not fit: `SparqlDataset`
+  has none, `InMemoryDataset` cannot delete a stored shape and refuses the second of two parallel transactions, and the thunks
+  may run in parallel. The next sync repairs a refused create. Documented in the README; backlog 018 has the wish for one update.
+- 35: the condition of an update and each computed field named their SPARQL variables apart, so two reads could share one, and a field got
+  the value of the other. It took one label over two predicates (`user.name` and `user.as(Other).name`, also of the node itself and of a linked
+  node), or two context ids that differ in a replaced character (`c-1`, `c_1`). One query now has one set of names (`VariableNames`), by node and property.
+  The same cause stood in three more places. The result mapper guessed the name of a selected field, so `{a: p.name, b: p.as(Other).name}`
+  answered `name` twice, in a sub-select and a grouped select too, and a field beside an inline filter on the other property was `null`; it
+  asks the same names now, and two such fields without names are refused. Two labels that differ in a replaced character (`a-b`, `a_b`)
+  shared a variable everywhere. A count kept its own names, which could mix up graphs on a store with shape graphs. A SPARQL text changes only where names met.
+  Checked against plain JavaScript on routed stores in oxigraph: 28,000 computed updates and 36,000 selects, `minus`, counts, deletes, sorts and
+  groups with shared labels and such ids, and 300 updates in Jena. The commit before gets 251 of 6,000 updates and 808 of 12,000 of the others wrong.
+- 36: a second decorator without a `nodeKind` replaced the one the first stated by its default (`BlankNode` became `IRI`), and gave a list
+  one. The other defaults of a decorator are absent keys, which replace nothing.
+- 37: `@disallowProperty` copied `deactivated: true` from the parent, so nothing checked it. The prohibition is active, and drops what
+  would ask for a value: `minCount`, `hasValue` and `equals`. The stored data, hash and Turtle of such a shape change; no contract case has one.
+- 38: a filtered `minus` in hand-written IR with a link beside another pattern kept the link only. It is refused; the DSL makes links, or a single type check.
+- 39: with the labels `expr` and `expr-`, a computed field of a sub-select had the variable of a property, and the store refused the query (also
+  `agg`, `agg-`). Computed names are reserved first, in the result mapper too, and so are the names of a list's cells.
+- 40: `p.hobby.equals('Go').equals(false)` left out a node without a hobby, as on `main`, and with several values it held when one did not fit.
+  `InMemoryDataset` and `.not()` say otherwise. A condition compared with a boolean is now that condition or its negation.
+- 41: two conditions compared (`p.tags.equals('c').equals(p.tags.equals('b'))`) are compared by truth: `EXISTS {…} = EXISTS {…}` with paths of
+  their own for several values, `COALESCE(…, false) = COALESCE(…, false)` for single ones. The first fix for 40 asked for one value that
+  fits both, and copied each side, so that a chain of 14 made 2.8 MB of SPARQL. The size is now linear.
+- 42: `[p.name, p.as(Sub).name]`, where `Sub` redeclares `name` over the same predicate, was refused as a duplicate key by the fix for 35. It is
+  one field again, with all its values when one of the two allows several. Over another predicate it is refused, and the message says to
+  name the fields. Not changed, and refused on `main` too: fields through a relation that `Sub` redeclares (`[p.items.name, p.as(Sub).items.name]`).
+- 43: a plain link in hand-written `wherePatterns` that the `where` does not read became optional, so the write reached nodes without it. It is
+  refused, and so is one in a filtered `minus`, which took away more nodes. Core lowers each link from a path of the condition, so it makes none.
 - From the last independent review: `null` in `where`, `targetId` or `ids` no longer counts as absent, and each builder's `fromJSON` checks
   `op`. `DeleteBuilder.fromJSON` made a delete of an update's envelope.
 - An inline filter on a property with several values also limited a count of that property
@@ -357,6 +392,23 @@ Numbered as in the review. Each has a test that failed before.
 | `SHAPE_HASH_VERSION` | 5 | 6 |
 
 There is no new form on the wire. What has none is refused.
+
+## The merge with 5.2
+
+Core 5.1 and 5.2 came out while this branch was open. What is written below about them, and in finding 15, is as it stood before:
+
+- Outer paths (finding 15) are a feature of 5.1, written `^.name` on the wire. They are supported, not refused, and follow this
+  branch's rules for missing values, several values and counts. `src/tests/outer-paths-in-callbacks.test.ts` compares their
+  answers, and the nodes a delete with them reaches, with the same condition in JavaScript. The refusal in the `orderBy` of a
+  sub-select stays.
+- The wire version is 1.11, from 5.1. This branch adds nothing to it.
+- The member a computed field or a count stands on is `scope` on the projection item, as 5.1 named it (here it was `entity`).
+- A filtered count beside a computed field that reads an outer node lists that node in `around` of its `entity_aggregate_expr`.
+- An inline filter reads the values of other nodes in its own block, as 5.1 does, not in an `EXISTS`. A negation over several
+  values in it is still a `NOT EXISTS`.
+- A filter on a relation before a quantifier further on (`p.friends.where(…).friends.some(…)`) is supported since 5.1.
+- Two sub-selects of one relation, each with a name of its own, are two answers since 5.1.
+- The release is minor, at the owner's request; the changeset marks each change of behaviour.
 
 ## Contract cases that change
 
@@ -398,7 +450,7 @@ changes its bytes. `count/nobody` now answers 0 on the reference server, so it l
 
 | Decision | Alternatives | Why |
 |---|---|---|
-| Major release | Minor, as fixes | Code that ran now throws, or returns other rows: a second `where`, a target with a filter, an outer path, a deep invalid create |
+| Major release (minor in the end, at the owner's request) | Minor, as fixes | Code that ran now throws, or returns other rows: a second `where`, a target with a filter, an outer path, a deep invalid create |
 | Refuse a target with a filter | Turn it into `where` with `equals` | The result of `.for(id)` is one node, that of `.where()` a bulk write; changing one into the other would hide it |
 | Cast in a context's path | A new `@shape` member (wire 1.11) | The grammar has it, and readers since 1.8 understand it |
 | Filter joined into the quantifier | Refuse | It is the same question, and the wire has that form |
@@ -461,3 +513,7 @@ Seen while fixing; none of them gives a wrong answer that is new.
 17. `{add: […]}` for a relation in a create, which only an envelope or an untyped call holds, is dropped without an error.
 18. A property is no argument of an already computed value: `p.name.ucase().concat(p.hobby)` throws "Invalid expression input", while
     `p.name.concat(p.hobby)` works.
+19. A comparison inside a function still has no value when its property is missing: `.where((p) => Expr.ifThen(p.hobby.equals('Go').not(), 'y', 'n').equals('y'))`
+   leaves out a node without a hobby, as on `main`.
+20. A cast to the shape a path already has loses the path: `p.bestFriend.as(Person).name.equals('x')` throws "Cannot read properties of undefined",
+    as on `main`. `as` returns the bare query shape there, not its proxy.

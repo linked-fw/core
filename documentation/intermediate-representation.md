@@ -73,6 +73,7 @@ type SelectQuery = {
   subjectId?: string;             // target a specific node
   singleResult?: boolean;         // true if .one() or specific subject
   resultMap?: IRResultMapEntry[]; // maps projection aliases to result keys
+  shared?: IRExpression[][];      // paths that end at one node (`.as('x')`), each group two or more
 };
 ```
 
@@ -263,8 +264,12 @@ A count without values is 0; `min` and `max` have no value then. A plain `aggreg
 a projection, and in `having`, only.
 
 A projected computed field is named after its position (`a2`), or `a2_expr` / `a2_agg` when a node of
-the query is named `a2`: an alias names one thing. A computed field of a sub-select carries `entity`,
+the query is named `a2`: an alias names one thing. A computed field or a count of a sub-select carries `scope`,
 the alias of the member it belongs to.
+
+A count of a filtered relation whose filter reads a node around its entity
+(`p.friends.select((f) => ({n: f.friends.where((g) => g.name.equals(p.name)).size(), long: f.name.strlen()}))`)
+names those nodes in `around`: it has a value for each of them, and its `patterns` start at the furthest.
 
 `min` and `max` are aggregates too (`p.birthDate.max()`).
 
@@ -361,7 +366,7 @@ DSL: `Person.select({id: 'node:1'}, (p) => p.name)`
 | Kind | Fields | Description |
 |---|---|---|
 | `shape_scan` | `shape`, `alias` | Entry point — scan all instances of a shape |
-| `traverse` | `from`, `to`, `property`, `pathExpr?`, `innerLimit?`, `innerOffset?`, `innerOrderBy?` | Follow a property edge between aliases. `pathExpr` carries a structured property path (sequence/inverse/alt). `innerLimit`/`innerOffset`/`innerOrderBy` request nested-select pagination — lowered to a `subselect` algebra node (single-subject queries only; see sparql-algebra.md) |
+| `traverse` | `from`, `to`, `property`, `pathExpr?`, `innerLimit?`, `innerOffset?`, `innerOrderBy?` | Follow a property edge between aliases. `pathExpr` carries a structured property path (sequence/inverse/alt). `innerLimit`/`innerOffset`/`innerOrderBy` request nested-select pagination — lowered to a `subselect` algebra node (single-subject queries only; see sparql-algebra.md). A `filter` (an inline `.where()`) has `filterPatterns`, the traversals only the filter needs. When `matchedShapeOf(property)` names a shape, the step follows no edge: `to` is any node of that shape (`Shape.match()`) |
 | `join` | `patterns[]` | Combine multiple patterns |
 | `optional` | `pattern` | Left-outer-join semantics |
 | `union` | `branches[]` | OR-union of patterns |
@@ -379,7 +384,10 @@ DSL: `Person.select({id: 'node:1'}, (p) => p.name)`
 | `not_expr` | `expression` | Boolean negation |
 | `exists_expr` | `pattern`, `filter?` | Existential check with optional filter |
 | `aggregate_expr` | `name`, `args[]` | Aggregation (`count`, `sum`, `avg`, `min`, `max`) |
-| `function_expr` | `name`, `args[]` | Named function call |
+| `function_expr` | `name`, `args[]` | Named function call. A dotted name (`geo.distance`) is a query extension's, as in `aggregate_expr`; `requires` then lists the extension |
+
+A `literal_expr` value may be a `TypedLiteral` (lexical form and datatype). An expression in a filter or
+a nested select may read an alias of the query around it.
 
 ## Mutation IR
 
@@ -836,6 +844,9 @@ Mutation field values (`IRFieldValue`) can be:
 - **`@_linked/rdf-mem-store`** — in-memory RDF store
 
 ## Extensibility
+
+Functions, aggregates and value types are added from a package, without a change here: see
+`extensions/queryExtensions.ts` and the README's "Extending the query language".
 
 Adding new capabilities requires only new variants in the type unions — no structural pipeline changes:
 

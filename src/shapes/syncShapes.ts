@@ -22,6 +22,7 @@ import {graphs} from '../ontologies/graphs.js';
 import {assertSafeIri} from '../sparql/sparqlUtils.js';
 import {sha256Hex} from '../utils/sha256.js';
 import {builtInShapeIris} from '../utils/ShapeCatalog.js';
+import {isTypedLiteral} from '../extensions/TypedLiteral.js';
 
 /**
  * The npm scope of core's shapes. Only its built-ins (`builtInShapeIris`) are synced; any
@@ -213,6 +214,7 @@ function canonicalize(value: unknown, ordered = false): string {
     return ordered ? `(${items.join(',')})` : `[${items.sort().join(',')}]`;
   }
   if (value instanceof Date) return `d:${value.toISOString()}`;
+  if (isTypedLiteral(value)) return `t:${JSON.stringify([value.datatype, value.lexical])}`;
   if (value instanceof RegExp) return `r:${JSON.stringify(value.source)}/${value.flags}`;
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record)
@@ -300,6 +302,10 @@ function buildSyncThunk(nodeShape: NodeShapeData, iri: string, ds?: IDataset): (
  * Delete (cascade) then create one shape, storing the hash of the written data. The delete keeps
  * the links other nodes hold to the shape (`core:isExtending` of its sub-shapes, `sh:node`, a
  * catalog's references): the shape is rewritten in place, not removed, so they stay valid.
+ *
+ * Two requests, without a transaction: a create the store refuses leaves the shape out until the next
+ * sync, which writes it because no hash is stored. The stores that hold transactions refuse one that
+ * another write overtook, and the thunks of a plan may run in parallel (backlog 018).
  */
 async function writeShape(nodeShape: NodeShapeData, iri: string, ds?: IDataset): Promise<void> {
   const {data, hash} = buildSyncData(nodeShape, iri);

@@ -20,10 +20,11 @@ import type {
   IRNodeData,
   IRSetModificationValue,
   IRTraversePattern,
+  IRPropertyExpression,
 } from '../queries/IntermediateRepresentation.js';
 import {RegistryCache} from '../utils/registryCache.js';
 import {ontologyHierarchyVersion, subClassesOf, superClassesOf} from '../ontology/classHierarchy.js';
-import {findPropertyShapeById, getPropertyShapes, propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, getPropertyShapes, matchedShapeOf, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import type {NodeShapeData, PropertyShapeData} from '../shapes/nodeShapeData.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {pathExprToSparql, collectPathUris} from '../paths/pathExprToSparql.js';
@@ -47,7 +48,8 @@ import type {
   SparqlGraphTriples,
 } from './SparqlAlgebra.js';
 import {type SparqlCompileOptions, assertSafeIri, generateEntityUri, listCellVars} from './sparqlUtils.js';
-import {projectedEntityAliases} from '../queries/IRProjection.js';
+import {VariableNames, projectedNames as nameProjection} from './variableNames.js';
+import {comparesConditions, isCondition, projectedEntityAliases} from '../queries/IRProjection.js';
 import {referringGraphsForShape, sortGraphSet, type ShapeGraphRouting} from '../utils/graphRouting.js';
 import {
   selectPlanToSparql,
@@ -83,6 +85,8 @@ import {
 import {graphs} from '../ontologies/graphs.js';
 import {coreOntology} from '../ontologies/linked-core.js';
 import {GraphQueryError} from '../queries/graphQuery.js';
+import {isLiteralObject, isTypedLiteral} from '../extensions/TypedLiteral.js';
+import {extensionDatatype} from '../extensions/queryExtensions.js';
 
 // The `*ToAlgebra` / `*ToSparql` exports compile in the catalog the IR was lowered in (its
 // non-enumerable `catalog` field). An IR without one — built by hand, or copied with a spread,
@@ -250,11 +254,14 @@ function buildPredicateTerm(spec: {pathExpr?: PathExpr; property: string}): Spar
 
 
 /**
- * Sanitize a string so it's valid in a SPARQL variable name.
- * Replaces any non-alphanumeric/underscore characters with underscores.
+ * The triple that binds `object` as a value of a step from `subject`. The step to every node of a
+ * shape (`Shop.match(…)`) follows no link: its triple says what the node is, not how it is reached.
  */
-function sanitizeVarName(name: string): string {
-  return name.replace(/[^A-Za-z0-9_]/g, '_');
+function stepTriple(subject: SparqlTerm, step: {pathExpr?: PathExpr; property: string}, object: SparqlTerm): SparqlTriple {
+  const matched = matchedShapeOf(step.property);
+  return matched === undefined
+    ? tripleOf(subject, buildPredicateTerm(step), object)
+    : tripleOf(object, iriTerm(RDF_TYPE), iriTerm(resolveShapeScanIri(matched)));
 }
 
 const IR_EXPRESSION_KINDS = new Set([
@@ -336,17 +343,18 @@ function propertyBlock(triple: SparqlTriple, registry: VariableRegistry): Sparql
  * any has no row in it.
  */
 function entityAggregateBlock(expr: IREntityAggregateExpression, registry: VariableRegistry): SparqlAlgebraNode {
-  const ids = registry.subjects?.alias === expr.entity ? registry.subjects.iris : undefined;
-  const own = new VariableRegistry();
-  const {values, expression} = aggregatedValues(expr, own, ids ? {type: 'values', variable: expr.entity, iris: ids} : null);
-  registry.include(own);
+  const keys = [expr.entity, ...(expr.around ?? [])];
+  const {subjects} = registry;
+  const own = registry.part();
+  const {values, expression} = aggregatedValues(
+    expr, own, subjects && keys.includes(subjects.alias) ? {type: 'values', variable: subjects.alias, iris: subjects.iris} : null);
   return {
     type: 'subselect',
-    projection: [expr.entity],
+    projection: keys,
     expressions: [{alias: expr.alias, expression}],
     // A constant reads nothing and has one row.
     inner: values ?? {type: 'bgp', triples: []},
-    groupBy: [expr.entity],
+    groupBy: keys,
   };
 }
 
@@ -364,13 +372,12 @@ function memberAggregateBlock(
   const block = (together: IREntityAggregateExpression[]): SparqlAlgebraNode => {
     let inner = path;
     // One source of names, so two properties with one label get two variables.
-    const names = new VariableRegistry();
+    const names = registry.part();
     const expressions = together.map((expr) => {
       const {values, expression} = aggregatedValues(expr, expr.patterns.length > 0 ? names.scope() : names, null);
       if (values) inner = wrapOptional(inner, values);
       return {alias: expr.alias, expression};
     });
-    registry.include(names);
     return {type: 'subselect', projection: keys, expressions, inner, groupBy: keys};
   };
   const repeats = ({aggregate}: IREntityAggregateExpression) => aggregate.name === 'sum' || aggregate.name === 'avg';
@@ -387,22 +394,22 @@ function aggregatedValues(
   expr: IREntityAggregateExpression, own: VariableRegistry, start: SparqlAlgebraNode | null,
 ): {values: SparqlAlgebraNode | null; expression: SparqlExpression} {
   let inner = start;
-  const filters: IRExpression[] = [];
+  const filters: {filter: IRExpression; beyond: IRTraversePattern[]; compares: boolean}[] = [];
   for (const pattern of expr.patterns) {
     own.set(pattern.from, pattern.property, pattern.to);
     inner = joinNodes(inner, {type: 'bgp', triples: [buildTraverseTriple(pattern)]});
-    if (pattern.filter) filters.push(pattern.filter);
+    if (!pattern.filter) continue;
+    // One that compares nodes joins what it cannot hold without, as `filterBlockOf` does.
+    const compares = [...freeAliases(pattern.filter)].some((alias) => alias !== pattern.to) || matchedShapeOf(pattern.property) !== undefined;
+    filters.push({filter: pattern.filter, beyond: pattern.filterPatterns ?? [], compares});
   }
   const triples: SparqlTriple[] = [];
   for (const arg of expr.aggregate.args) processExpressionForProperties(arg, own, triples);
   for (const triple of triples) inner = joinNodes(inner, propertyBlock(triple, own));
   // What a filter reads limits the members, not the values counted of them.
   const ofFilters = own.scope();
-  for (const filter of filters) {
-    const reads: SparqlTriple[] = [];
-    processExpressionForProperties(filter, ofFilters, reads);
-    for (const triple of reads) inner = wrapOptional(inner!, propertyBlock(triple, ofFilters));
-    inner = {type: 'filter', expression: convertCondition(filter, ofFilters), inner: inner!};
+  for (const {filter, beyond, compares} of filters) {
+    inner = filterOn(inner!, filter, beyond, ofFilters, compares ? undefined : new Set());
   }
   return {values: inner, expression: convertExpression(expr.aggregate, own, [])};
 }
@@ -411,8 +418,10 @@ function bindingKey(alias: string, property: string): string {
   return `${alias}::${property}`;
 }
 
+const CONTEXT_ALIAS = '__ctx__';
+
 function contextAliasKey(contextIri: string): string {
-  return `__ctx__${contextIri}`;
+  return `${CONTEXT_ALIAS}${contextIri}`;
 }
 
 /**
@@ -481,12 +490,7 @@ function collectTraversalAliases(patterns: IRGraphPattern[]): string[] {
 }
 
 function buildTraverseTriple(pattern: IRTraversePattern): SparqlTriple {
-  const predicate = buildPredicateTerm(pattern);
-  return tripleOf(
-    varTerm(pattern.from),
-    predicate,
-    varTerm(pattern.to),
-  );
+  return stepTriple(varTerm(pattern.from), pattern, varTerm(pattern.to));
 }
 
 function collectTraversePatternsInOrder(
@@ -518,15 +522,21 @@ function collectTraversePatternsInOrder(
   return out;
 }
 
+/**
+ * The traversals the projection reads, computed values included (`p.bestFriend.name.strlen()`): a
+ * projection keeps every instance, so they are OPTIONAL. In a grouped select too: a member without
+ * the path is still a member of its group, and is still counted by `Expr.count()`.
+ */
 function collectDirectProjectionAliases(
   query: IRSelectQuery,
   rootAlias: string,
 ): Set<string> {
+  const grouped = !!query.groupBy && query.groupBy.length > 0;
   const aliases = new Set<string>();
   for (const item of query.projection) {
     // What a computed value or an aggregate reads is optional too: an instance without it is kept.
     collectExpressionAliases(item.expression, aliases);
-    if (item.entity !== undefined) aliases.add(item.entity);
+    if (item.scope !== undefined) aliases.add(item.scope);
   }
   aliases.delete(rootAlias);
   return aliases;
@@ -605,14 +615,40 @@ function markAliasAndAncestors(
  */
 class VariableRegistry {
   private map = new Map<string, string>();
-  private usedVarNames = new Set<string>();
   private entries: {alias: string; property: string; variable: string}[] = [];
-  private readonly lists = new Set<string>();
+  private lists = new Set<string>();
+  /** A nested scope's: the registry around it, and which aliases' bindings are the scope's own. */
+  private around?: {registry: VariableRegistry; own: (alias: string) => boolean};
+
+  /**
+   * A registry for a part whose variables the rest of the query does not see (an inline filter's block).
+   * A property of an alias in `own` gets a variable of the part's own, bound inside it: what the query
+   * projects of the same property, optional and in a block of its own, neither reaches the part nor is
+   * narrowed by it. Every other alias is read as the query reads it.
+   */
+  scoped(own: (alias: string) => boolean): VariableRegistry {
+    const scope = this.scope();
+    scope.lists = this.lists;
+    scope.around = {registry: this, own};
+    return scope;
+  }
+
+  /** Record that `variable` holds values of a property, without making it the property's variable. */
+  link(alias: string, property: string, variable: string): void {
+    this.entries.push({alias, property, variable});
+    this.names.take(variable);
+  }
+
+  constructor(readonly names = new VariableNames()) {}
 
   /** A registry for the inside of an EXISTS: it binds what it reads itself, under names free in the query. */
   scope(): VariableRegistry {
-    const inner = new VariableRegistry();
-    inner.usedVarNames = this.usedVarNames;
+    return this.part(this.names.apart());
+  }
+
+  /** A registry for a part of the query that binds what it reads itself, under the names of the query. */
+  part(names = this.names): VariableRegistry {
+    const inner = new VariableRegistry(names);
     inner.entries = this.entries;
     return inner;
   }
@@ -627,16 +663,22 @@ class VariableRegistry {
   }
 
   has(alias: string, property: string): boolean {
-    return this.map.has(this.key(alias, property));
+    return this.get(alias, property) !== undefined;
   }
 
   get(alias: string, property: string): string | undefined {
-    return this.map.get(this.key(alias, property));
+    return this.around && !this.around.own(alias)
+      ? this.around.registry.get(alias, property)
+      : this.map.get(this.key(alias, property));
   }
 
   set(alias: string, property: string, variable: string): void {
+    if (this.around && !this.around.own(alias)) {
+      this.around.registry.set(alias, property, variable);
+      return;
+    }
     this.map.set(this.key(alias, property), variable);
-    this.usedVarNames.add(variable);
+    this.names.take(variable);
     this.entries.push({alias, property, variable});
   }
 
@@ -650,13 +692,8 @@ class VariableRegistry {
   }
 
   setBlock(variable: string, block: SparqlAlgebraNode): void {
-    this.usedVarNames.add(variable);
+    this.names.take(variable);
     this.blocks.set(variable, block);
-  }
-
-  /** List the bindings made inside a block: its variables read the graphs of their shapes too. */
-  include(inner: VariableRegistry): void {
-    this.entries.push(...inner.entries);
   }
 
   /** Mark `variable` as the head of a projected list property, whose cells the select reads. */
@@ -671,15 +708,8 @@ class VariableRegistry {
   getOrCreate(alias: string, property: string): string {
     const existing = this.get(alias, property);
     if (existing) return existing;
-    const suffix = propertyLabelOf(property);
-    let varName = `${sanitizeVarName(alias)}_${suffix}`;
-    // Deduplicate: if varName is already used by a different (alias, property),
-    // append a counter to ensure unique SPARQL variable names
-    let counter = 2;
-    while (this.usedVarNames.has(varName)) {
-      varName = `${sanitizeVarName(alias)}_${suffix}_${counter}`;
-      counter++;
-    }
+    if (this.around && !this.around.own(alias)) return this.around.registry.getOrCreate(alias, property);
+    const varName = this.names.of(alias, property);
     this.set(alias, property, varName);
     return varName;
   }
@@ -869,7 +899,7 @@ const readKey = (expr: IRExpression): string => JSON.stringify(expr, function (t
  * A group where no member has a value has no row in the second, so its aggregate stays unbound.
  */
 function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions): SparqlSelectPlan {
-  const names = new VariableRegistry();
+  const names = new VariableRegistry(nameProjection(query.projection));
   const traversals = new Map(collectTraversePatternsInOrder(query.patterns).map((t) => [t.to, t]));
   // A relation that a path of the query follows is read as the node on that path.
   const asNode = (e: IRExpression): IRExpression => {
@@ -916,7 +946,7 @@ function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions):
       },
     }), inner);
 
-  const groups = names.scope();
+  const groups = names.part();
   const {algebra: members, projection: counted, groupBy} = membersWith(named.filter((a) => a.expression.name === 'count'), true, groups);
   let algebra = withJoinKeys({
     type: 'subselect',
@@ -995,6 +1025,7 @@ function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions):
 /** The plan of `query`, as a part of another select when `within` gives it its names: then its graphs are not scoped yet. */
 function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, within?: VariableRegistry): SparqlSelectPlan {
   const registry = within ?? new VariableRegistry();
+  nameProjection(query.projection, registry.names);
   const subjectIris = query.subjectIds?.length ? query.subjectIds : query.subjectId ? [query.subjectId] : undefined;
   if (subjectIris && query.root) registry.subjects = {alias: query.root.alias, iris: [...new Set(subjectIris)]};
 
@@ -1014,11 +1045,7 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
   const optionalPropertyTriples: SparqlTriple[] = [];
 
   // Track filtered traversals (inline where) — these get their own OPTIONAL blocks
-  const filteredTraverseBlocks: Array<{
-    traverseTriple: SparqlTriple;
-    filter: IRExpression;
-    toAlias: string;
-  }> = [];
+  const filteredTraverseBlocks: FilteredTraversal[] = [];
 
   // 1. Root shape scan → BGP with type triple
   if (!query?.root) {
@@ -1097,15 +1124,61 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
     );
   }
 
-  // 3. Pre-register filter property references BEFORE processing projections.
-  //    This ensures that property triples needed by inline where filters are
-  //    co-located inside the filtered OPTIONAL block, not in separate OPTIONALs.
-  const filterPropertyTriplesMap = new Map<number, SparqlTriple[]>();
-  filteredTraverseBlocks.forEach((block, idx) => {
-    const filterPropertyTriples: SparqlTriple[] = [];
-    processExpressionForProperties(block.filter, registry, filterPropertyTriples);
-    filterPropertyTriplesMap.set(idx, filterPropertyTriples);
-  });
+  // 2b. Paths that end at one node (`.as('x')`). Two properties read one variable, each in a required
+  //     triple: a join a store answers from its indexes. An end that is also a traversal's node is
+  //     bound already, so it is compared.
+  const sharedVars = new Map<string, string>();
+  const equalEnds: IRExpression[] = [];
+  const readsAggregate = grouped || query.projection.some((p) => irContainsAggregate(p.expression));
+  for (const ends of query.shared ?? []) {
+    for (const end of ends) {
+      let alias = end.kind === 'property_expr' ? end.sourceAlias : end.kind === 'alias_expr' ? end.alias : rootAlias;
+      for (let step = traversePatternMap.get(alias); step; step = traversePatternMap.get(alias)) {
+        if (step.filter || subSelectAliases.has(alias)) {
+          throw new Error(
+            "A path named with .as('…') cannot go through a filtered or paginated relation. Compare the values in its " +
+              '`.where(…)` instead.',
+          );
+        }
+        alias = step.from;
+      }
+      // An instance without the node one of the paths starts at has no common end.
+      if (end.kind === 'property_expr') requiredPropertyKeys.add(bindingKey(end.sourceAlias, ''));
+    }
+    const free = ends.every(
+      (end) => end.kind === 'property_expr' && !end.list && !registry.has(end.sourceAlias, end.property),
+    );
+    if (!free || readsAggregate) {
+      for (const end of ends.slice(1)) {
+        // The same term, as one variable would be: `=` holds between "1" and "1.0" as well.
+        equalEnds.push({kind: 'function_expr', name: 'SAMETERM', args: [ends[0], end]});
+      }
+      continue;
+    }
+    const [first, ...others] = ends as IRPropertyExpression[];
+    const variable = registry.getOrCreate(first.sourceAlias, first.property);
+    for (const end of [first, ...others]) {
+      if (end !== first) {
+        // The result still reads each path under its own name.
+        sharedVars.set(bindingKey(end.sourceAlias, end.property), registry.names.of(end.sourceAlias, end.property));
+        registry.set(end.sourceAlias, end.property, variable);
+      }
+      requiredPropertyTriples.push(stepTriple(varTerm(end.sourceAlias), end, varTerm(variable)));
+    }
+  }
+  if (equalEnds.length > 0) {
+    const conditions = query.where ? [query.where, ...equalEnds] : equalEnds;
+    query = {
+      ...query,
+      where: conditions.length === 1 ? conditions[0] : {kind: 'logical_expr', operator: 'and', expressions: conditions},
+    };
+    for (const end of equalEnds) for (const key of requiredBindings(end)) requiredPropertyKeys.add(key);
+  }
+
+  // 3. Build the filtered blocks' patterns BEFORE processing projections: a property the filter
+  //    reads of the filtered node is bound inside its block, where the projection reads it too.
+  const blockContext = {rootAlias, typeTriple, subjects: query.subjectIds ?? (query.subjectId ? [query.subjectId] : undefined), traversals: traversePatternMap, projection: query.projection};
+  const filterBlocks = filteredTraverseBlocks.map((block) => filterBlockOf(block, registry, blockContext));
 
   // 4. Process projection expressions, where clause, orderBy expressions
   //    to discover any additional property_expr references.
@@ -1191,10 +1264,11 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
     }),
   );
 
-  const requiredTraverseTriples = traverseTriples.filter((triple) =>
-    !(triple.object.kind === 'variable' &&
-      optionalTraversalAliases.has(triple.object.name))
-  );
+  const requiredTraverseTriples = traverseTriples.filter((triple) => {
+    // The step to every node of a shape is a type triple: it binds its subject.
+    const bound = triple.object.kind === 'variable' ? triple.object : triple.subject;
+    return !(bound.kind === 'variable' && optionalTraversalAliases.has(bound.name));
+  });
 
   const nestedOptionalPropertyTriplesByAlias = new Map<string, SparqlTriple[]>();
   const topLevelOptionalPropertyTriples: SparqlTriple[] = [];
@@ -1207,7 +1281,7 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
   // on the filtered alias must live inside its filtered OPTIONAL block — when
   // the filter matches nothing, the alias is unbound and a top-level OPTIONAL
   // would range over the whole graph.
-  const filteredTraverseAliases = new Set(filteredTraverseBlocks.map((b) => b.toAlias));
+  const filteredTraverseAliases = new Set(filteredTraverseBlocks.map((b) => b.pattern.to));
   const filteredChildPropertyTriplesByAlias = new Map<string, SparqlTriple[]>();
   for (const propTriple of optionalPropertyTriples) {
     if (propTriple.subject.kind === 'variable' &&
@@ -1276,19 +1350,23 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
   // nest inside it.
   const subSelectBlocks: {alias: string; block: SparqlAlgebraNode}[] = [];
   for (const pattern of paginatedTraversePatterns) {
-    const predicate = buildPredicateTerm(pattern);
-    const innerTriple = tripleOf(
-      iriTerm(singleSubjectIri!),
-      predicate,
-      varTerm(pattern.to),
-    );
+    const innerTriple = stepTriple(iriTerm(singleSubjectIri!), pattern, varTerm(pattern.to));
     // Default ORDER BY ?childVar for a deterministic window, unless the nested
     // select supplied its own ordering. When it did, each ordered property must
     // also be bound inside the sub-SELECT so the ORDER BY variable resolves. It is
     // OPTIONAL there, and a bound-first key precedes it: sorting never drops a child,
     // and a child without the value sorts last.
     let orderBy: SparqlOrderCondition[];
+    // A filter on the relation (`p.friends.where(…).select(…).limit(3)`) decides which members the
+    // window is cut from, so it is applied inside; its subject is the one the query is bound to.
     let innerNode: SparqlAlgebraNode = {type: 'bgp', triples: [innerTriple]};
+    if (pattern.filter) {
+      const block = filterBlockOf({pattern}, registry.scoped(() => true), {
+        ...blockContext,
+        alone: true,
+      });
+      innerNode = {type: 'filter', expression: block.filter, inner: block.inner};
+    }
     if (pattern.innerOrderBy && pattern.innerOrderBy.length > 0) {
       orderBy = pattern.innerOrderBy.flatMap((o) => {
         const orderVar = registry.getOrCreate(pattern.to, o.property);
@@ -1332,25 +1410,19 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
   //     Each block contains: traverse triple + OPTIONAL property triples + FILTER.
   //     Filter property triples are nested as OPTIONALs so that OR filters work
   //     even when some entities lack certain properties.
-  // The filter expressions first, in block order (they register variables).
-  const filteredBlockExprs = filteredTraverseBlocks.map((block, i) =>
-    convertCondition(block.filter, registry, filterPropertyTriplesMap.get(i) || []),
-  );
   // Where each block goes: inside its parent's filtered block, or inside its parent's OPTIONAL
   // traversal subtree (`p.bestFriend.friends.where(…)`: the best-friend hop stays OPTIONAL), so an
   // empty parent leaves the block unbound instead of cross-producting it over the whole graph;
   // else at the top level.
   const filteredBlockIdxByAlias = new Map<string, number>(
-    filteredTraverseBlocks.map((block, i) => [block.toAlias, i]),
+    filteredTraverseBlocks.map((block, i) => [block.pattern.to, i]),
   );
   const filteredChildrenByParent = new Map<string, number[]>();
   const rootFilteredBlockIdx: number[] = [];
   for (let i = filteredTraverseBlocks.length - 1; i >= 0; i--) {
-    const subject = filteredTraverseBlocks[i].traverseTriple.subject;
-    const parent = subject.kind === 'variable' ? subject.name : undefined;
-    const parentIdx = parent !== undefined ? filteredBlockIdxByAlias.get(parent) : undefined;
+    const parent = filteredTraverseBlocks[i].pattern.from;
+    const parentIdx = filteredBlockIdxByAlias.get(parent);
     if (
-      parent !== undefined &&
       ((parentIdx !== undefined && parentIdx !== i) || optionalTraversalAliases.has(parent) || subSelectAliases.has(parent))
     ) {
       const children = filteredChildrenByParent.get(parent) ?? [];
@@ -1384,23 +1456,20 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
 
   function buildFilteredBlock(i: number): SparqlFilter {
     const block = filteredTraverseBlocks[i];
-    // Start with the traverse triple as the required BGP
-    let blockInner: SparqlAlgebraNode = {type: 'bgp', triples: [block.traverseTriple]};
-    // Wrap each filter property triple in its own nested OPTIONAL
-    for (const propTriple of filterPropertyTriplesMap.get(i) || []) {
-      blockInner = wrapOptional(blockInner, propertyBlock(propTriple, registry));
-    }
+    const alias = block.pattern.to;
+    // The traversal and what its filter reads
+    let blockInner = filterBlocks[i].inner;
     // Projected property triples on the filtered alias that aren't part of the
     // filter (e.g. `.where(name=...).select(pp => [pp.hobby])`)
-    for (const propTriple of filteredChildPropertyTriplesByAlias.get(block.toAlias) ?? []) {
+    for (const propTriple of filteredChildPropertyTriplesByAlias.get(alias) ?? []) {
       blockInner = wrapOptional(blockInner, propertyBlock(propTriple, registry));
     }
     // Optional child traversal subtrees (nested sub-selects below the filtered
     // alias) — kept inside the block so an empty filter match leaves them unbound
-    for (const childAlias of childOptionalAliasesByParent.get(block.toAlias) ?? []) {
+    for (const childAlias of childOptionalAliasesByParent.get(alias) ?? []) {
       blockInner = wrapOptional(blockInner, buildOptionalTraversalSubtree(childAlias));
     }
-    return {type: 'filter', expression: filteredBlockExprs[i], inner: wrapFilteredChildren(blockInner, block.toAlias)};
+    return {type: 'filter', expression: filterBlocks[i].filter, inner: wrapFilteredChildren(blockInner, alias)};
   }
 
   for (const {alias, block} of subSelectBlocks) {
@@ -1451,6 +1520,14 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
       if (pattern.filter) {
         // The condition's own traversals; when it can hold without any, the instance is matched by its type.
         const traversals = traversePatternsOf(pattern.pattern);
+        const kind = patternsBesideTraversals(pattern.pattern)[0]?.kind ?? (traversals.some((t) => t.filter) ? 'filter' : undefined);
+        const beside = kind ? `'${kind}'` : unreadLink(traversals, pattern.filter);
+        if (traversals.length > 0 && beside) {
+          throw new Error(
+            `A \`minus\` with a filter holds links that the filter reads, or no link at all, in its pattern: ${beside} would be left out, ` +
+            'and more nodes taken away. Put it in the filter, for example as an `exists_expr`.',
+          );
+        }
         minusAlgebra = filterOn(
           traversals.length === 0 ? minusAlgebra
             : requiredTraversals(requiredBindings(pattern.filter), new Map(traversals.map((t) => [t.to, t]))).size > 0
@@ -1505,7 +1582,14 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
     } else {
       // For property_expr, the variable is the resolved name from registry
       const varName = resolveExpressionVariable(item.expression, registry);
-      if (varName && (varName !== rootAlias || grouped)) {
+      const sharedName = item.expression.kind === 'property_expr'
+        ? sharedVars.get(bindingKey(item.expression.sourceAlias, item.expression.property))
+        : undefined;
+      if (varName && sharedName) {
+        if (!projection.some((p) => p.kind === 'expression' && p.alias === sharedName)) {
+          projection.push({kind: 'expression', expression: {kind: 'variable_expr', name: varName}, alias: sharedName});
+        }
+      } else if (varName && (varName !== rootAlias || grouped)) {
         // Two fields over one path (`{a: p.hobby, b: p.hobby}`) read one variable: project it once.
         if (projection.some((p) => p.kind === 'variable' && p.name === varName)) continue;
         projection.push({kind: 'variable', name: varName});
@@ -2052,12 +2136,167 @@ function pageBySubject(
 // Pattern processing
 // ---------------------------------------------------------------------------
 
+/** A traversal with an inline filter (`p.friends.where(…)`): an OPTIONAL block of its own. */
+type FilteredTraversal = {pattern: IRTraversePattern & {filter?: IRExpression}};
+
+/** The aliases an expression reads that it does not bind itself (in an `EXISTS`). */
+function freeAliases(expr: IRExpression, out: Set<string> = new Set()): Set<string> {
+  switch (expr.kind) {
+    case 'exists_expr': {
+      const bound = new Set(traverseNodesIn(expr.pattern).map((t) => t.to));
+      const inner = new Set(traverseNodesIn(expr.pattern).map((t) => t.from));
+      if (expr.filter) freeAliases(expr.filter, inner);
+      for (const alias of inner) if (!bound.has(alias)) out.add(alias);
+      return out;
+    }
+    case 'property_expr':
+      return out.add(expr.sourceAlias);
+    case 'alias_expr':
+      return out.add(expr.alias);
+    case 'binary_expr':
+      freeAliases(expr.left, out);
+      return freeAliases(expr.right, out);
+    case 'in_expr':
+      freeAliases(expr.value, out);
+      for (const element of expr.source.list) freeAliases(element, out);
+      return out;
+    case 'logical_expr':
+      for (const part of expr.expressions) freeAliases(part, out);
+      return out;
+    case 'not_expr':
+      return freeAliases(expr.expression, out);
+    case 'function_expr':
+    case 'aggregate_expr':
+      for (const arg of expr.args) freeAliases(arg, out);
+      return out;
+    case 'entity_aggregate_expr': // Its patterns bind everything else it reads.
+      for (const alias of [expr.entity, ...(expr.around ?? [])]) out.add(alias);
+      return out;
+    default:
+      return out;
+  }
+}
+
+/**
+ * The block of a filtered traversal: its triple and everything its filter reads, and the filter.
+ *
+ * The filter may read values of the nodes around it (`^.boundary`). The block is evaluated on its
+ * own before it is joined to them, so it binds those nodes itself, by the links that lead from them
+ * to the filtered one (or by their type when no link does, below `Shop.match(…)`); the join on the
+ * nodes makes the block theirs again.
+ */
+function filterBlockOf(
+  block: FilteredTraversal,
+  registry: VariableRegistry,
+  context: {
+    rootAlias: string;
+    typeTriple: SparqlTriple;
+    subjects?: readonly string[];
+    /** The block stands alone (a sub-SELECT): it binds the root itself. */
+    alone?: boolean;
+    traversals: ReadonlyMap<string, IRTraversePattern>;
+    projection: IRSelectQuery['projection'];
+  },
+): {inner: SparqlAlgebraNode; filter: SparqlExpression} {
+  const {pattern} = block;
+  const filter = pattern.filter!;
+  const steps = pattern.filterPatterns ?? [];
+  const own = new Set([pattern.to]);
+  for (const step of steps) {
+    if (own.has(step.from)) own.add(step.to);
+    registry.link(step.from, step.property, step.to);
+  }
+  const reached = new Set(steps.map((step) => step.to));
+  const outer = new Set<string>();
+  for (const alias of [...freeAliases(filter), ...steps.map((step) => step.from)]) {
+    if (!own.has(alias) && !reached.has(alias)) outer.add(alias);
+  }
+  const scope = registry.scoped((alias) =>
+    outer.has(alias) || (reached.has(alias) && !own.has(alias)) || alias.startsWith(CONTEXT_ALIAS));
+  const optional: SparqlTriple[] = [];
+  const triples = [buildTraverseTriple(pattern)];
+
+  // A plain filter reads its node's own properties, each OPTIONAL. One that compares nodes takes
+  // what the comparison cannot do without as part of the pattern: a join of the two, which a store
+  // can answer from an index, instead of a filter over every pair.
+  const compares = steps.length > 0 || outer.size > 0 || matchedShapeOf(pattern.property) !== undefined;
+  const required: SparqlTriple[] = [];
+  const requiredKeys = compares ? requiredBindings(filter) : new Set<string>();
+  processExpressionForProperties(filter, scope, optional, required, requiredKeys);
+  // A list the query projects is read here, cells included, when the filter reads it first.
+  for (const {expression} of context.projection) {
+    if (expression.kind !== 'property_expr' || !expression.list || expression.sourceAlias !== pattern.to) continue;
+    const head = scope.get(expression.sourceAlias, expression.property);
+    if (head) registry.markList(head);
+  }
+
+  const requiredSteps = requiredTraversals(requiredKeys, new Map(steps.map((step) => [step.to, step])));
+  for (const step of steps) if (requiredSteps.has(step.to)) triples.push(buildTraverseTriple(step));
+  triples.push(...required);
+
+  // The nodes around: linked to the filtered one, or found by their type.
+  const mentions = (alias: string) =>
+    triples.some((t) => [t.subject, t.object].some((term) => term.kind === 'variable' && term.name === alias));
+  const anchors: SparqlTriple[] = [];
+  const anchor = (triple: SparqlTriple) => {
+    if (![...anchors, triples[0]].some((t) => JSON.stringify(t) === JSON.stringify(triple))) anchors.push(triple);
+  };
+  let rootByType = false;
+  for (const alias of outer) {
+    let current = pattern.from;
+    while (current !== alias && context.traversals.has(current)) {
+      const link = context.traversals.get(current)!;
+      anchor(buildTraverseTriple(link));
+      current = link.from;
+    }
+    const linked = [triples[0], ...anchors].some((t) => t.subject.kind === 'variable' && t.subject.name === alias);
+    if (linked) continue;
+    if (alias === context.rootAlias) {
+      rootByType = true;
+      anchor(context.typeTriple);
+    } else {
+      const link = context.traversals.get(alias);
+      if (link) anchor(buildTraverseTriple(link));
+      else if (!mentions(alias)) {
+        throw new Error('A filter reads a node of a scope that does not lead to the relation it filters.');
+      }
+    }
+  }
+
+  let inner: SparqlAlgebraNode = {type: 'bgp', triples: [...triples, ...anchors]};
+  if ((rootByType || context.alone) && context.subjects) {
+    inner = joinNodes({type: 'values', variable: context.rootAlias, iris: [...context.subjects]}, inner);
+  }
+  // Optional values, and the optional steps with everything read beyond them inside.
+  const withOptionals = (node: SparqlAlgebraNode, aliases: (alias: string) => boolean): SparqlAlgebraNode => {
+    let wrapped = node;
+    for (const triple of optional) {
+      if (triple.subject.kind === 'variable' && aliases(triple.subject.name)) {
+        wrapped = wrapOptional(wrapped, propertyBlock(triple, scope));
+      }
+    }
+    for (const step of steps) {
+      if (requiredSteps.has(step.to) || !aliases(step.from)) continue;
+      const beyond = withOptionals({type: 'bgp', triples: [buildTraverseTriple(step)]}, (alias) => alias === step.to);
+      wrapped = wrapOptional(wrapped, beyond);
+    }
+    return wrapped;
+  };
+  const optionalSteps = new Set(steps.filter((step) => !requiredSteps.has(step.to)).map((step) => step.to));
+  // A context's property (`getQueryContext('user').city`) has the context's IRI as its subject.
+  for (const triple of optional) {
+    if (triple.subject.kind !== 'variable') inner = wrapOptional(inner, propertyBlock(triple, scope));
+  }
+  inner = withOptionals(inner, (alias) => !optionalSteps.has(alias));
+  return {inner, filter: convertCondition(filter, scope, optional)};
+}
+
 function processPattern(
   pattern: IRGraphPattern,
   registry: VariableRegistry,
   traverseTriples: SparqlTriple[],
   optionalPropertyTriples: SparqlTriple[],
-  filteredTraverseBlocks?: Array<{traverseTriple: SparqlTriple; filter: IRExpression; toAlias: string}>,
+  filteredTraverseBlocks?: FilteredTraversal[],
   subSelectAliases?: ReadonlySet<string>,
 ): void {
   switch (pattern.kind) {
@@ -2067,9 +2306,11 @@ function processPattern(
       break;
 
     case 'traverse': {
-      // Register the traverse variable: (from, property) → to. A filtered traversal holds only
-      // the members its filter keeps, so the bare path never reads it.
-      if (!pattern.filter) registry.set(pattern.from, pattern.property, pattern.to);
+      // Register the traverse variable: (from, property) → to
+      // A filtered one holds some of the values only: the path itself (`{all: p.friends, some:
+      // p.friends.where(…)}`) reads them under a variable of its own.
+      if (pattern.filter) registry.link(pattern.from, pattern.property, pattern.to);
+      else registry.set(pattern.from, pattern.property, pattern.to);
       // Traversals wrapped in a sub-SELECT (inner LIMIT/OFFSET) are emitted
       // separately — don't add their triple to the required BGP here.
       if (subSelectAliases?.has(pattern.to)) {
@@ -2078,11 +2319,7 @@ function processPattern(
       // Add traverse triple to required pattern (or filtered block if inline where)
       const triple = buildTraverseTriple(pattern);
       if (pattern.filter && filteredTraverseBlocks) {
-        filteredTraverseBlocks.push({
-          traverseTriple: triple,
-          filter: pattern.filter,
-          toAlias: pattern.to,
-        });
+        filteredTraverseBlocks.push({pattern: pattern as FilteredTraversal['pattern']});
       } else {
         traverseTriples.push(triple);
       }
@@ -2136,12 +2373,7 @@ function processExpressionForProperties(
     case 'property_expr': {
       if (!registry.has(expr.sourceAlias, expr.property)) {
         const varName = registry.getOrCreate(expr.sourceAlias, expr.property);
-        const predicate = buildPredicateTerm(expr);
-        const triple = tripleOf(
-          varTerm(expr.sourceAlias),
-          predicate,
-          varTerm(varName),
-        );
+        const triple = stepTriple(varTerm(expr.sourceAlias), expr, varTerm(varName));
         const triples = requiredPropertyKeys.has(bindingKey(expr.sourceAlias, expr.property))
           ? requiredPropertyTriples
           : optionalPropertyTriples;
@@ -2290,8 +2522,11 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
     case 'in_expr':
       // The tested value must be bound; an element of the list need not be, as another may match.
       return requiredValues(expr.value);
-    case 'binary_expr':
-      return mergeKeySets(requiredValues(expr.left), requiredValues(expr.right));
+    case 'binary_expr': {
+      // The truth of a condition is false without its values.
+      const required = (e: IRExpression) => (comparesTruth(expr) && isCondition(e) ? new Set<string>() : requiredValues(e));
+      return mergeKeySets(required(expr.left), required(expr.right));
+    }
     case 'function_expr': {
       // BOUND tests for a value and COALESCE has a fallback for it; the branches of an IF may
       // each read what the other does without.
@@ -2309,6 +2544,10 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
   }
 }
 
+/** Whether a comparison reads a condition as true or false. */
+const comparesTruth = (expr: IRExpression & {kind: 'binary_expr'}): boolean =>
+  (expr.operator === '=' || expr.operator === '!=') && (isCondition(expr.left) || isCondition(expr.right));
+
 /** The bindings an operand has no value without. What it negates, combines or tests with BOUND may still be missing. */
 const requiredValues = (operand: IRExpression): Set<string> =>
   operand.kind === 'not_expr' || operand.kind === 'logical_expr' ||
@@ -2325,7 +2564,7 @@ function alwaysHasValue(expr: IRExpression): boolean {
     case 'entity_aggregate_expr':
       return expr.aggregate.name === 'count';
     case 'binary_expr':
-      return [expr.left, expr.right].every((e) => e.kind !== 'not_expr' && e.kind !== 'logical_expr' && alwaysHasValue(e));
+      return comparesConditions(expr) || [expr.left, expr.right].every((e) => e.kind !== 'not_expr' && e.kind !== 'logical_expr' && alwaysHasValue(e));
     case 'logical_expr':
       return expr.expressions.every(alwaysHasValue);
     case 'function_expr':
@@ -2341,14 +2580,19 @@ function alwaysHasValue(expr: IRExpression): boolean {
  * negation true: `!COALESCE(?a0_hobby = "Go", false)`.
  */
 function convertCondition(expr: IRExpression, registry: VariableRegistry, triples: SparqlTriple[] = []): SparqlExpression {
+  /** True or false, also without a value. */
+  const truthOf = (e: IRExpression): SparqlExpression => {
+    const inner = convertCondition(e, registry, triples);
+    return alwaysHasValue(e) ? inner
+      : {kind: 'function_expr', name: 'COALESCE', args: [inner, {kind: 'literal_expr', value: 'false', datatype: xsd.boolean.id}]};
+  };
   switch (expr.kind) {
-    case 'not_expr': {
-      const inner = convertCondition(expr.expression, registry, triples);
-      return {
-        kind: 'not_expr',
-        inner: alwaysHasValue(expr.expression) ? inner
-          : {kind: 'function_expr', name: 'COALESCE', args: [inner, {kind: 'literal_expr', value: 'false', datatype: xsd.boolean.id}]},
-      };
+    case 'not_expr':
+      return {kind: 'not_expr', inner: truthOf(expr.expression)};
+    case 'binary_expr': {
+      if (!comparesTruth(expr)) return convertExpression(expr, registry, triples);
+      const side = (e: IRExpression) => (isCondition(e) ? truthOf(e) : convertExpression(e, registry, triples));
+      return {kind: 'binary_expr', op: expr.operator, left: side(expr.left), right: side(expr.right)};
     }
     case 'logical_expr':
       return {kind: 'logical_expr', op: expr.operator, exprs: expr.expressions.map((e) => convertCondition(e, registry, triples))};
@@ -2448,6 +2692,12 @@ function convertExpression(
           value: term.kind === 'literal' ? term.value : String(value),
           datatype: term.kind === 'literal' ? term.datatype : XSD_DATETIME,
         };
+      }
+      if (expr.datatype !== undefined) {
+        return {kind: 'literal_expr', value: String(value), datatype: expr.datatype};
+      }
+      if (typeof value === 'string' && datatypeHint && isStringLexicalDatatype(datatypeHint)) {
+        return {kind: 'literal_expr', value, datatype: datatypeHint};
       }
       if (typeof value === 'boolean') {
         return {
@@ -2573,7 +2823,9 @@ function convertExpression(
       const path = traversals.filter((t) => onPath.has(t.to));
       const others = traversals.filter((t) => !onPath.has(t.to));
       const inner = registry.scope();
-      const aggregates = entityAggregatesIn(filter);
+      // One of a node further out is a sub-select of its own (`entityAggregateBlock`), joined on that node.
+      const reached = new Set([...path.map((t) => t.from), member]);
+      const aggregates = entityAggregatesIn(filter).filter(({entity}) => reached.has(entity));
       const rest = patternsBesideTraversals(expr.pattern);
       const typed = (patterns = rest) => convertExistsPattern({kind: 'join', patterns}, registry);
       let node: SparqlAlgebraNode;
@@ -2602,6 +2854,50 @@ function convertExpression(
 /** The traversals a condition's pattern is made of. */
 const traversePatternsOf = (pattern: IRGraphPattern): IRTraversePattern[] =>
   pattern.kind === 'traverse' ? [pattern] : pattern.kind === 'join' ? pattern.patterns.flatMap(traversePatternsOf) : [];
+
+/**
+ * A link that `condition` reads neither itself nor on the way to a node it reads, as text for a refusal. It would
+ * be OPTIONAL, so its absence would leave no node out. Core lowers each link from a path of the condition.
+ */
+function unreadLink(traversals: readonly IRTraversePattern[], condition: IRExpression): string | undefined {
+  const named = new Set<unknown>();
+  const visit = (part: unknown): void => {
+    if (!part || typeof part !== 'object') return;
+    const {kind, sourceAlias, alias, entity, member, from} = part as Record<string, unknown>;
+    if (kind === 'literal_expr') return;
+    for (const name of [sourceAlias, alias, entity, member, from]) named.add(name);
+    Object.values(part).forEach(visit);
+  };
+  visit(condition);
+  const read = new Set<string>();
+  const byTarget = new Map(traversals.map((t) => [t.to, t]));
+  for (const {to} of traversals) if (named.has(to)) markAliasAndAncestors(to, byTarget, read);
+  const unread = traversals.find((t) => !read.has(t.to));
+  return unread && `the link to '${unread.to}'`;
+}
+
+/**
+ * The links the condition of a bulk write reads. A pattern that asks for more would narrow the write; the
+ * lowering puts that in the condition, so one in hand-written IR is refused rather than dropped.
+ */
+function writeTraversals(query: IRDeleteWhereMutation | IRUpdateWhereMutation): IRTraversePattern[] {
+  const patterns = query.wherePatterns ?? [];
+  const beside = patterns.flatMap(patternsBesideTraversals).map(({kind}) => `'${kind}'`);
+  const traversals = patterns.flatMap(traversePatternsOf);
+  if (traversals.some((traversal) => traversal.filter)) beside.push("'filter'");
+  const unread = query.where && unreadLink(traversals, query.where);
+  if (unread) beside.push(unread);
+  if (beside.length > 0) {
+    throw new Error(
+      `A ${query.kind} mutation holds only plain links that its \`where\` reads in its \`wherePatterns\`: ${beside[0]} would be ` +
+      'left out, and the write would reach more nodes. Put it in `where`, for example as an `exists_expr`.',
+    );
+  }
+  if (traversals.length > 0 && !query.where) {
+    throw new Error(`A ${query.kind} mutation has \`wherePatterns\` but no \`where\` that reads them, so it would write every instance.`);
+  }
+  return traversals;
+}
 
 /** The aggregates a condition reads of its own entity, not those inside a quantifier. */
 function entityAggregatesIn(expr: IRExpression): IREntityAggregateExpression[] {
@@ -2645,13 +2941,7 @@ function convertExistsPattern(
 ): SparqlAlgebraNode {
   switch (pattern.kind) {
     case 'traverse': {
-      const existsPredicate = buildPredicateTerm(pattern);
-      const triple = tripleOf(
-        varTerm(pattern.from),
-        existsPredicate,
-        varTerm(pattern.to),
-      );
-      return {type: 'bgp', triples: [triple]};
+      return {type: 'bgp', triples: [buildTraverseTriple(pattern)]};
     }
 
     case 'join': {
@@ -2777,6 +3067,11 @@ function dateToTerm(value: Date, datatype?: string): SparqlTerm {
  */
 const STRING_LEXICAL_DATATYPES = new Set<string>([XSD_TIME]);
 
+/** {@link STRING_LEXICAL_DATATYPES}, and the datatypes of the registered query extensions (`geo:wktLiteral`). */
+function isStringLexicalDatatype(datatype: string): boolean {
+  return STRING_LEXICAL_DATATYPES.has(datatype) || extensionDatatype(datatype) !== undefined;
+}
+
 /**
  * Convert a field value to one or more SparqlTerm objects for triple objects.
  *
@@ -2798,7 +3093,7 @@ function fieldValueToTerms(
     // A plain literal is `xsd:string` in RDF 1.1, so a string for an `xsd:string` property needs
     // no explicit datatype. Anything else in the allow-list must carry one, or it is written
     // untyped and stops matching the property it was meant to fill.
-    if (datatype && STRING_LEXICAL_DATATYPES.has(datatype)) {
+    if (datatype && isStringLexicalDatatype(datatype)) {
       return [literalTerm(value, datatype)];
     }
     return [literalTerm(value)];
@@ -2815,6 +3110,8 @@ function fieldValueToTerms(
   if (value instanceof Date) {
     return [dateToTerm(value, datatype)];
   }
+
+  if (isTypedLiteral(value)) return [literalTerm(value.lexical, value.datatype)];
 
   // Computed/expression value in create: create lowers to INSERT DATA (ground
   // triples, no WHERE), so an expression can't be evaluated here. Fail loudly
@@ -3010,7 +3307,7 @@ function nestedCreatesOf(value: IRFieldValue): IRNodeData[] {
     !!v && typeof v === 'object' && 'shape' in v && 'fields' in v;
   if (Array.isArray(value)) return value.filter(isNode);
   if (isNode(value)) return [value];
-  if (value && typeof value === 'object' && !(value instanceof Date) && 'add' in value) {
+  if (value && typeof value === 'object' && !isLiteralObject(value) && 'add' in value) {
     return ((value as IRSetModificationValue).add ?? []).filter(isNode);
   }
   return [];
@@ -3514,7 +3811,7 @@ export function isBareNodeReference(value: unknown): value is NodeReferenceValue
     !!value &&
     typeof value === 'object' &&
     !Array.isArray(value) &&
-    !(value instanceof Date) &&
+    !isLiteralObject(value) &&
     typeof (value as {id?: unknown}).id === 'string' &&
     !('shape' in value) &&
     !('fields' in value)
@@ -3540,6 +3837,7 @@ function processUpdateFields(
   subjectTerm: SparqlTerm,
   options?: SparqlCompileOptions,
   placement?: NestedPlacement,
+  names = new VariableNames(),
 ): {
   deletePatterns: SparqlTriple[];
   insertPatterns: SparqlTriple[];
@@ -3570,7 +3868,7 @@ function processUpdateFields(
       property: listedField.property,
       value: listFieldValue(listedField, subjectTerm.kind === 'iri' ? subjectTerm.value : undefined),
     };
-    const suffix = propertyLabelOf(field.property);
+    const suffix = names.of('old', field.property).slice('old_'.length);
     const fieldShape = findPropertyShapeById(field.property);
     // Ownership is the property's own: a `contains` property with a value shape and a simple
     // path (an IRI predicate term). A plain property on a predicate another shape declares
@@ -3583,7 +3881,7 @@ function processUpdateFields(
       field.value &&
       typeof field.value === 'object' &&
       !Array.isArray(field.value) &&
-      !(field.value instanceof Date) &&
+      !isLiteralObject(field.value) &&
       !('id' in field.value) &&
       !('shape' in field.value) &&
       ('add' in field.value || 'remove' in field.value)
@@ -3723,7 +4021,7 @@ function processUpdateFields(
       oldValueTriples.push(tripleOf(subjectTerm, propertyTerm, oldVar));
 
       // Discover additional property references in the expression and add OPTIONAL triples
-      const registry = new VariableRegistry();
+      const registry = new VariableRegistry(names);
       const mutationSubjectAlias = COMPUTED_SUBJECT_ALIAS;
       // Pre-register the subject variable mapping for the field being updated
       registry.set(mutationSubjectAlias, field.property, `old_${suffix}`);
@@ -4028,13 +4326,7 @@ function buildUpdateWhere(
   for (const trav of traversalPatterns ?? []) {
     const fromTerm =
       trav.from === COMPUTED_SUBJECT_ALIAS ? subjectTerm : varTerm(trav.from);
-    const traversalTriple = tripleOf(
-      fromTerm,
-      // The declared `sh:path`, like every other predicate — not the property
-      // shape's own IRI, which identifies the description of the property.
-      resolvePropertyPredicateTerm(trav.property),
-      varTerm(trav.to),
-    );
+    const traversalTriple = stepTriple(fromTerm, {property: trav.property}, varTerm(trav.to));
     // The traversal edge binds the target var; each dependent leaf property is
     // a nested OPTIONAL *within* that scope, so a missing optional property
     // (e.g. a bestFriend with no hobby) doesn't drop the whole group, while an
@@ -5005,7 +5297,7 @@ export function deleteWhereToAlgebra(
     triples: union ? [typeTriple] : [typeTriple, rootWildcard],
   };
 
-  whereAlgebra = filterOn(whereAlgebra, query.where, query.wherePatterns.flatMap(traversePatternsOf), registry);
+  whereAlgebra = filterOn(whereAlgebra, query.where, writeTraversals(query), registry);
 
   if (union) {
     whereAlgebra = {type: 'join', left: whereAlgebra, right: union};
@@ -5037,15 +5329,18 @@ export function updateWhereToAlgebra(
   }
   const subjectTerm = varTerm('a0');
   const placement = nestedPlacement(options, knownPlanGraph(query));
-  const result = processUpdateFields(query.data, subjectTerm, options, placement);
+  // The condition and each computed value bind what they read themselves, under one set of names.
+  const names = new VariableNames();
+  const result = processUpdateFields(query.data, subjectTerm, options, placement, names);
 
   // WHERE: type triple is always required
   const typeTriple = tripleOf(subjectTerm, iriTerm(RDF_TYPE), iriTerm(resolveShapeScanIri(query.data.shape)));
   let whereAlgebra: SparqlAlgebraNode = {type: 'bgp', triples: [typeTriple]};
 
   // Process where filter conditions (if any)
-  if (query.where && query.wherePatterns) {
-    whereAlgebra = filterOn(whereAlgebra, query.where, query.wherePatterns.flatMap(traversePatternsOf), new VariableRegistry());
+  const traversals = writeTraversals(query);
+  if (query.where) {
+    whereAlgebra = filterOn(whereAlgebra, query.where, traversals, new VariableRegistry(names));
   }
 
   // Old-value triples anchored on a traversal *target* belong INSIDE that
