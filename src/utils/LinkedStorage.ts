@@ -39,6 +39,7 @@ import {setShapeGraphs, unsetShapeGraph} from './graphRouting.js';
 import type {GraphRoute} from '../ontologies/graphs.js';
 import {noticeFanOut} from './fanOutNotice.js';
 import {Transaction, TransactionEndedError} from './Transaction.js';
+import {markOutcome, statesOutcome} from './outcomeUnknown.js';
 
 // plan-011 — count physical evaluations of THIS module on the one shared
 // global object. With the single-loader fix there should be exactly one copy;
@@ -388,8 +389,10 @@ export abstract class LinkedStorage {
    * Run `fn` in a store transaction: commit when it returns, roll back when it throws (the error
    * is passed on). `fn` may end the transaction itself; then nothing more is done. Resolves what
    * `fn` resolves; rejects with `TransactionEndedError` when a query or a commit of it failed and
-   * `fn` returned anyway. `isOutcomeUnknown(err)` tells an error of a commit that got no clear
-   * answer, so that the writes may have been applied.
+   * `fn` returned anyway. `isOutcomeUnknown(err)` tells that the writes may have been applied: no
+   * clear answer came to the commit, to a write in a store without transactions, or to a write
+   * that `fn` sent outside `tx`. After any other error all was rolled back and it is false. (A write
+   * by a method of the store itself, not by `exec`, is not seen.)
    *
    * ```ts
    * await LinkedStorage.transaction(async (tx) => {
@@ -409,6 +412,9 @@ export abstract class LinkedStorage {
       } catch {
         // Committed inside fn, then threw: nothing to roll back; fn's error is the one to see.
       }
+      if (tx.outcomeUnknown) markOutcome(err, true);
+      // Nothing was kept, whatever fn threw, unless it is the error of a write outside `tx`.
+      else if (tx.state === 'rolledBack' && !statesOutcome(err)) markOutcome(err, false);
       throw err;
     }
     if (tx.state === 'open') await tx.commit();
@@ -421,7 +427,8 @@ export abstract class LinkedStorage {
       );
       Object.defineProperty(ended, 'cause', {value: tx.failedWith, writable: true, configurable: true});
       // Nothing stays of a query that was lost inside the transaction.
-      if (tx.state === 'rolledBack') Object.defineProperty(ended, 'outcomeUnknown', {value: false, configurable: true});
+      if (tx.outcomeUnknown) markOutcome(ended, true);
+      else if (tx.state === 'rolledBack') markOutcome(ended, false);
       throw ended;
     }
     return result;

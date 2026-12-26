@@ -22,7 +22,7 @@ import {inTransaction} from '../queries/transactionQuery.js';
 import {notifyCommittedWrites, type CommittedWrite} from '../queries/queryDispatch.js';
 import {brandLinkedClass, brandLinkedError, isLinkedError} from './linkedError.js';
 import {UnresolvedContextError} from '../queries/QueryContext.js';
-import {isOutcomeUnknown} from './outcomeUnknown.js';
+import {isOutcomeUnknown, markOutcome} from './outcomeUnknown.js';
 import {sharedState} from './sharedState.js';
 
 /**
@@ -50,6 +50,8 @@ import {sharedState} from './sharedState.js';
  *   passed on, and the transaction has ended.
  * - **A commit without a clear answer** (the connection broke off, a gateway gave up) leaves the
  *   state `'unknown'`: the store may have committed. `isOutcomeUnknown(err)` tells it from a refusal.
+ *   So does such a write in a store without transactions. A query that got none in a store with
+ *   them was rolled back: its outcome is known.
  * - **Ended means ended**: a query, a `commit()` after the end, or a `rollback()` after a commit
  *   throws {@link TransactionEndedError}. A `rollback()` after a failed query, a refused commit or
  *   one without a clear answer is a no-op, so a `catch` that rolls back never hides the error that ended it.
@@ -65,7 +67,10 @@ export type TransactionState =
   | 'rolledBack'
   /** Some of it was kept: a store had committed before another refused, or had run its writes directly. */
   | 'failed'
-  /** No clear answer came to the commit, so it may or may not have been applied. Read the data to know. */
+  /**
+   * No clear answer came to the commit, or to a write in a store without transactions, so it may or
+   * may not have been applied. Read the data to know.
+   */
   | 'unknown';
 
 /** A transaction was used after it ended (committed, rolled back, or failed). */
@@ -145,6 +150,10 @@ export class Transaction implements IDataset {
   private undone = false;
   /** The stores that ran a write directly, and so kept it. */
   private readonly kept = new Set<IDataset>();
+  /** The stores that ran a write directly without a clear answer, and so may have kept it. */
+  private readonly unclear = new Set<IDataset>();
+  /** `failure` is that of the commit, not of a query. */
+  private commitFailed = false;
   private readonly bindings = new Map<IDataset, Binding>();
   private readonly pending = new Set<Promise<unknown>>();
   private readonly writes: Array<CommittedWrite & {target: IDataset}> = [];
@@ -163,6 +172,11 @@ export class Transaction implements IDataset {
    */
   get failedWith(): unknown {
     return this.failure;
+  }
+
+  /** Whether something of it may have been kept, for lack of a clear answer. @internal */
+  get outcomeUnknown(): boolean {
+    return this._state === 'unknown' || this.unclear.size > 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -246,7 +260,9 @@ export class Transaction implements IDataset {
       // The store that refused is rolled back too (a no-op when it did so itself).
       await this.rollbackStores(bound.slice(committed));
       const unknown = isOutcomeUnknown(err);
+      if (unknown) markOutcome(err, true);
       this._state = committed > 0 || this.kept.size ? 'failed' : unknown ? 'unknown' : 'rolledBack';
+      this.commitFailed = true;
       this.undone = committed === 0;
       this.failure = err;
       // What did commit is visible now, and what may have is: report those writes.
@@ -265,7 +281,7 @@ export class Transaction implements IDataset {
         );
         // `cause` as an own non-enumerable property: this package targets es6.
         Object.defineProperty(partial, 'cause', {value: err, writable: true, configurable: true});
-        Object.defineProperty(partial, 'outcomeUnknown', {value: unknown, writable: true, configurable: true});
+        markOutcome(partial, unknown);
         throw partial;
       }
       throw err;
@@ -279,7 +295,8 @@ export class Transaction implements IDataset {
    * A no-op on a transaction that is rolled back already, or whose commit got no clear answer (its
    * state stays `'unknown'`); a second call while one is under way resolves with it. Throws
    * {@link TransactionEndedError} after a commit (or while one is under way). A store without
-   * transactions keeps what was written there: the state is then `'failed'`.
+   * transactions keeps what was written there: the state is then `'failed'`, or `'unknown'` when no
+   * clear answer came to the write.
    */
   rollback(): Promise<void> {
     if (this.rollingBack) return this.rollingBack;
@@ -334,29 +351,33 @@ export class Transaction implements IDataset {
     } catch (err) {
       return this.failWith(err);
     }
+    // Whether the store ran it directly, so that nothing rolls it back.
+    let direct = false;
     const result = (async () => {
       const txId = await this.bind(dataset).txId;
+      direct = txId === undefined;
       // The transaction may have failed while this store was being opened. (A commit called
       // meanwhile waits for this query, so only the state counts here.)
       if (this._state !== 'open') throw this.endedError('query');
-      const answer = await send(txId === undefined ? query : inTransaction(query as any, txId)).catch((err) => {
-        if (write && txId === undefined && isOutcomeUnknown(err)) this.keep(dataset);
-        throw err;
-      });
+      const answer = await send(direct ? query : inTransaction(query as any, txId!));
       if (write) {
-        if (txId === undefined) this.keep(dataset);
         const record = {kind: write, query, result: answer, target: dataset} as CommittedWrite & {target: IDataset};
-        // A store that ran it directly has applied it: say so now.
-        if (txId === undefined) notifyCommittedWrites([record]);
+        if (direct) this.landed(record);
         else this.writes.push(record);
       }
       return answer;
     })();
-    const tracked = result.catch((err) =>
+    const tracked = result.catch((err) => {
+      if (write && direct && isOutcomeUnknown(err)) {
+        this.landed({kind: write, query, result: undefined, target: dataset, outcomeUnknown: true} as CommittedWrite & {target: IDataset});
+      } else {
+        // Nothing of it stays: it is rolled back, or was a read.
+        markOutcome(err, false);
+      }
       // A select whose where-context has not landed yet answers "not ready" (null): the query did
       // not run, so it does not fail the transaction.
-      isLinkedError(err, UnresolvedContextError) ? Promise.reject(err) : this.failWith<R>(err),
-    );
+      return isLinkedError(err, UnresolvedContextError) ? Promise.reject(err) : this.failWith<R>(err);
+    });
     this.pending.add(tracked);
     tracked.then(
       () => this.pending.delete(tracked),
@@ -415,16 +436,20 @@ export class Transaction implements IDataset {
     throw err;
   }
 
-  /** `'rolledBack'`, or `'failed'` when a store without transactions kept a write. */
+  /** `'rolledBack'`, unless a store without transactions kept a write, or may have. */
   private endRolledBack(): void {
-    this._state = this.kept.size ? 'failed' : 'rolledBack';
+    this._state = this.kept.size ? 'failed' : this.unclear.size ? 'unknown' : 'rolledBack';
     this.undone = true;
   }
 
-  /** A store ran a write directly. It may answer after the transaction was rolled back. */
-  private keep(dataset: IDataset): void {
-    this.kept.add(dataset);
-    if (this._state === 'rolledBack') this._state = 'failed';
+  /**
+   * A store ran a write directly, so it is applied (or may be) and is reported now. It may answer
+   * after the transaction was rolled back.
+   */
+  private landed(write: CommittedWrite & {target: IDataset}): void {
+    (write.outcomeUnknown ? this.unclear : this.kept).add(write.target);
+    if (this.undone) this.endRolledBack();
+    notifyCommittedWrites([write]);
   }
 
   /** The stores this transaction opened a transaction in, with their txIds. */
@@ -471,20 +496,26 @@ export class Transaction implements IDataset {
   /** How the transaction ended, to follow its name in a message. @internal */
   howItEnded(): string {
     const because = this.failure instanceof Error ? this.failure.message : String(this.failure);
-    const kept = this.kept.size
-      ? `, except in ${[...this.kept].map(datasetName).join(', ')}, which kept what was written there`
-      : '';
+    const names = (stores: Set<IDataset>) => [...stores].map(datasetName).join(', ');
+    const ended = this.commitFailed ? 'its commit was refused' : 'a failed query';
+    const except = [
+      ...(this.kept.size ? [`${names(this.kept)}, which kept what was written there`] : []),
+      ...(this.unclear.size ? [`${names(this.unclear)}, which gave no clear answer to a write and may have kept it`] : []),
+    ];
+    const kept = except.length ? `, except in ${except.join(', and in ')}` : '';
     switch (this._state) {
       case 'open':
         return 'is ending (commit() or rollback() was called)';
       case 'committed':
         return 'was committed';
-      case 'unknown':
-        return `may or may not have been committed: no clear answer came to its commit (${because})`;
       case 'failed':
         if (!this.undone) return 'failed to commit in every store';
     }
-    return this.failure !== undefined ? `was rolled back after a failed query (${because})${kept}` : `was rolled back${kept}`;
+    if (this.commitFailed && isOutcomeUnknown(this.failure)) {
+      return `may or may not have been committed: no clear answer came to its commit (${because})` +
+        `${this.kept.size ? `, and ${names(this.kept)} kept what was written there` : ''}`;
+    }
+    return this.failure !== undefined ? `was rolled back after ${ended} (${because})${kept}` : `was rolled back${kept}`;
   }
 
   private endedError(action: 'query' | 'commit' | 'rollback'): TransactionEndedError {

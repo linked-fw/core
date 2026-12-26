@@ -23,6 +23,7 @@ import type {ReadGraphsInput} from '../queries/readGraphs.js';
 import {CreateBuilder} from '../queries/CreateBuilder.js';
 import {UpdateBuilder} from '../queries/UpdateBuilder.js';
 import {DeleteBuilder, type DeleteId} from '../queries/DeleteBuilder.js';
+import {assertNoArgument, DELETE_SOME} from '../queries/targetWithFilter.js';
 import type {ExpressionUpdateProxy, ExpressionUpdateResult} from '../expressions/ExpressionMethods.js';
 import {getPropertyShapeByLabel} from '../utils/ShapeClass.js';
 import {ShapeSet} from '../collections/ShapeSet.js';
@@ -437,10 +438,12 @@ export abstract class Shape {
     return DeleteBuilder.from(this as ShapeConstructor<S>, id) as DeleteBuilder<S>;
   }
 
-  /** Delete all instances of this shape type. Returns void. */
+  /** Delete all instances of this shape type. Returns void. Any argument is refused. */
   static deleteAll<S extends Shape>(
     this: ShapeConstructor<S>,
+    ...none: []
   ): DeleteBuilder<S, void> {
+    assertNoArgument('deleteAll', none, DELETE_SOME);
     return (DeleteBuilder.from(this) as DeleteBuilder<S>).all();
   }
 

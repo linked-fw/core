@@ -10,7 +10,7 @@ import {setQueryContext, getQueryContext} from '../queries/QueryContext';
 /**
  * A boolean property is a condition wherever one stands: alone, in `and`, `or` and `not`, and in a
  * quantifier. A relation, a node and a property with another datatype are refused, in the DSL and in an
- * envelope; a literal property that states no datatype is taken. A missing value is not true.
+ * envelope; a literal property that states no datatype is taken as a part, and refused alone. A missing value is not true.
  */
 const P = Person as any;
 const id = (name: string) => `${tmpEntityBase}${name}`;
@@ -55,7 +55,9 @@ describe('a boolean property', () => {
     const refused = () => {
       // @ts-expect-error a relation is no condition
       Person.select((p) => p.name).where((p) => p.name.equals('x').and(p.friends)).toJSON();
-      // @ts-expect-error nor is one alone
+      // @ts-expect-error nor is a text alone
+      Person.select((p) => p.name).where((p) => p.name);
+      // @ts-expect-error nor is a relation alone
       Person.select((p) => p.name).where((p) => p.bestFriend);
     };
     expect(refused).toThrow(/Not a condition: `friends` is a relation/);
@@ -70,6 +72,9 @@ describe('what is known to be no boolean is refused', () => {
     ['a relation after a quantifier', (p) => p.friends.some(named).or(p.bestFriend), /`bestFriend` is a relation/],
     ['a relation alone', (p) => p.friends, /`friends` is a relation/],
     ['a relation in a quantifier', (p) => p.friends.some((f: any) => f.friends), /`friends` is a relation/],
+    ['a property without a datatype, alone', (p) => p.name, /`name` states no datatype/],
+    ['one alone in a quantifier', (p) => p.friends.some((f: any) => f.name), /`name` states no datatype/],
+    ['one alone in an inline filter', (p) => p.friends.where((f: any) => f.name).some(), /`name` states no datatype/],
     ['a date', (p) => named(p).or(p.birthDate), /`birthDate` has the datatype <.*date/],
     ['the first part', (p) => p.birthDate.and(named(p)), /`birthDate` has the datatype/],
     ['a negation', (p) => p.birthDate.not(), /`birthDate` has the datatype/],
@@ -79,7 +84,7 @@ describe('what is known to be no boolean is refused', () => {
     ['a value', (p) => named(p).and('x'), /"x" is none/],
   ])('%s', (_name, condition, message) => {
     expect(() => where(condition).toJSON()).toThrow(message);
-    expect(() => where(condition).toJSON()).toThrow(/^Not a condition: .*a boolean property\.$/);
+    expect(() => where(condition).toJSON()).toThrow(/^Not a condition: .*a property with the datatype `xsd:boolean`\.$/);
   });
 
   test.each<[string, unknown, RegExp]>([
@@ -101,11 +106,11 @@ describe('a literal property that states no datatype', () => {
     }
   });
   test.each<[string, (p: any) => unknown, string[]]>([
-    ['alone', (p) => p.hobby, ['flagged']],
     ['the first part', (p) => p.hobby.and(named(p)), ['flagged']],
     ['the second part', (p) => named(p).and(p.hobby), ['flagged']],
     ['a negation', (p) => p.hobby.not(), ['no', 'none', 'unflagged', 'yes']],
     ['in a negated and', (p) => named(p).and(p.hobby).not(), ['no', 'none', 'unflagged', 'yes']],
+    ['a negation taken back', (p) => p.friends.some((f: any) => f.name.equals('x')).and(p.hobby.not()).not(), ['flagged', 'no', 'none', 'unflagged', 'yes']],
   ])('is taken as %s', async (_name, condition, rows) => {
     expect(await names(where(condition))).toEqual(rows);
     expect(await names(fromJSON(wire(where(condition))))).toEqual(rows);

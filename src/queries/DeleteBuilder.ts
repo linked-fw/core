@@ -21,7 +21,7 @@ import {PendingQueryContext, asContextRef} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON, targetRef} from './ContextRef.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
-import {targetWithFilterError} from './targetWithFilter.js';
+import {assertNoArgument, DELETE_SOME, targetWithFilterError} from './targetWithFilter.js';
 import {extensionFeaturesOf, extensionRequires, parseRequires} from './queryFeatures.js';
 import {queryExtensionNames} from '../extensions/queryExtensions.js';
 
@@ -182,8 +182,12 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   // Fluent API
   // ---------------------------------------------------------------------------
 
-  /** Delete all instances of this shape type. Returns void. Refused after `.where()`. */
-  all(): DeleteBuilder<S, void> {
+  /**
+   * Delete all instances of this shape type. Returns void. Refused after `.where()`, and with any
+   * argument: it takes no list of nodes.
+   */
+  all(...none: []): DeleteBuilder<S, void> {
+    assertNoArgument('all', none, DELETE_SOME);
     this.refuseOnShapeless('.all()');
     if (this._mode === 'where') throw targetWithFilterError('delete', '.all()', '.where()');
     return this.clone({mode: 'all', ids: undefined}) as DeleteBuilder<S, void>;

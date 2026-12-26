@@ -30,8 +30,11 @@ const T = Two as any;
 
 /** An error as `RemoteDataset` throws it. */
 const http = (status: number, extra: object = {}) => Object.assign(new Error(`answered ${status}`), {url: 'http://s', status, ...extra});
-const LOST = http(502);
-const REFUSED = http(409, {code: 'transaction-unknown', detail: 'Unknown transaction'});
+const lost = () => http(502);
+const refused = () => http(409, {code: 'transaction-unknown', detail: 'Unknown transaction'});
+// An error is marked with its outcome, so each test has its own.
+let [LOST, REFUSED] = [lost(), refused()];
+beforeEach(() => { [LOST, REFUSED] = [lost(), refused()]; });
 
 /** Records what it is sent; `fails` makes a method reject. */
 class FakeStore {
@@ -82,7 +85,7 @@ describe('isOutcomeUnknown', () => {
   ])('%s: yes', (_name, err) => expect(isOutcomeUnknown(err)).toBe(true));
 
   test.each<[string, unknown]>([
-    ['a refusal with a status', REFUSED],
+    ['a refusal with a status', refused()],
     ['a 500 in the words of the server', http(500, {detail: 'internal server error'})],
     ['a 404', http(404)],
     ['a redirect', http(302)],
@@ -138,8 +141,9 @@ describe('a commit', () => {
     expect(b.sent).toEqual(['begin', 'create', 'rollback']);
   });
 
-  test.each([['is unknown', LOST, true, /committed in a and got no clear answer from b, which may have committed too/], ['refused', REFUSED, false, /committed in a and failed in b/]] as const)(
-    'of several stores: the first committed, the second %s', async (_name, err, unknown, message) => {
+  test.each([['is unknown', lost, true, /committed in a and got no clear answer from b, which may have committed too/], ['refused', refused, false, /committed in a and failed in b/]] as const)(
+    'of several stores: the first committed, the second %s', async (_name, make, unknown, message) => {
+      const err = make();
       const [a, b] = [new FakeStore('a'), new FakeStore('b')];
       stores(a, b);
       b.fails.commit = err;
@@ -218,7 +222,7 @@ describe('a store without transactions keeps what was written there', () => {
       return tx;
     }, 'failed'],
     ['a first write that is refused', async (a) => { a.fails.create = REFUSED; const tx = LinkedStorage.begin(); await failure(O.create({name: 'x'}).exec(tx)); return tx; }, 'rolledBack'],
-    ['a first write without a clear answer', async (a) => { a.fails.create = LOST; const tx = LinkedStorage.begin(); await failure(O.create({name: 'x'}).exec(tx)); return tx; }, 'failed'],
+    ['a first write without a clear answer', async (a) => { a.fails.create = LOST; const tx = LinkedStorage.begin(); await failure(O.create({name: 'x'}).exec(tx)); return tx; }, 'unknown'],
     ['a write that lands after the rollback', async (a) => {
       const tx = LinkedStorage.begin();
       a.fails.update = REFUSED;
@@ -244,5 +248,120 @@ describe('a store without transactions keeps what was written there', () => {
       expect(tx.state).toBe('failed');
       await tx.rollback();
     }
+  });
+});
+
+/** What `LinkedStorage.transaction(fn)` rejects with, and how the transaction ended. */
+const ended = async (fn: (tx: any) => Promise<unknown>) => {
+  let tx: any;
+  const err = await failure(LinkedStorage.transaction(async (t) => { tx = t; await fn(t); }));
+  return {err, state: tx.state, unknown: isOutcomeUnknown(err)};
+};
+const gone = () => new TypeError('fetch failed');
+
+describe('an error of a transaction that was rolled back is no unknown outcome', () => {
+  let a: FakeStore;
+  beforeEach(() => { a = new FakeStore('a'); stores(a); LinkedStorage.setDefaultDataset(a as unknown as IDataset); });
+  const create = (tx?: any) => O.create({name: 'x'}).exec(tx);
+
+  test.each<[string, string, (tx: any) => Promise<unknown>]>([
+    ['a read', 'read', (tx) => O.select().exec(tx)],
+    ['a write', 'create', create],
+    ['the begin', 'begin', create],
+    ['a read, wrapped by fn', 'read', (tx) => O.select().exec(tx).catch((cause: unknown) => { throw Object.assign(new Error('no list'), {cause}); })],
+    ['a read outside it', 'read', () => O.select().exec()],
+  ])('%s without a clear answer', async (_name, method, fn) => {
+    a.fails[method] = LOST;
+    const {err, state, unknown} = await ended(fn);
+    expect([[err, err.cause, err.cause?.cause].includes(LOST), state, unknown]).toEqual([true, 'rolledBack', false]);
+  });
+
+  test('an error of fn itself, also a frozen one', async () => {
+    for (const thrown of [gone(), Object.assign(new Error('late'), {name: 'TimeoutError'})]) {
+      expect(await ended(async (tx) => { await create(tx); throw thrown; })).toEqual({err: thrown, state: 'rolledBack', unknown: false});
+    }
+    const frozen = Object.freeze(new Error('x'));
+    expect((await ended(async () => { throw frozen; })).err).toBe(frozen);
+  });
+
+  test('begin() and exec(tx) say so too', async () => {
+    a.fails.create = LOST;
+    const tx = LinkedStorage.begin();
+    expect(isOutcomeUnknown(await failure(create(tx)))).toBe(false);
+  });
+
+  test.each<[string, (tx: any) => Promise<unknown>]>([
+    ['through the storage', () => create()],
+    ['to a store', () => create(a)],
+    ['wrapped by fn', () => create().catch((cause: unknown) => { throw Object.assign(new Error('not saved'), {cause}); })],
+    ['of another transaction', async () => { const other = LinkedStorage.begin(); await O.select().exec(other); await other.commit(); }],
+  ])('but a write outside it is, %s', async (name, fn) => {
+    a.fails[name.startsWith('of another') ? 'commit' : 'create'] = LOST;
+    const {state, unknown} = await ended(fn);
+    expect([state, unknown]).toEqual(['rolledBack', true]);
+  });
+});
+
+describe('a write without a clear answer in a store without transactions', () => {
+  let p: FakeStore;
+  const events: QueryDispatchEvent[] = [];
+  let off: () => void;
+  beforeEach(() => { p = new FakeStore('p', false); stores(p); events.length = 0; off = subscribeQueryDispatch((e) => events.push(e)); });
+  afterEach(() => off());
+  const write = (tx: any) => O.create({name: 'x'}).exec(tx);
+
+  test('is unknown, and is reported once, marked', async () => {
+    p.fails.create = LOST;
+    expect(await ended(write)).toEqual({err: LOST, state: 'unknown', unknown: true});
+    const reported = events.filter((e) => e.target === (p as unknown));
+    expect(reported.map((e) => [e.kind, e.outcomeUnknown])).toEqual([['create', true]]);
+    expect(await reported[0].result).toBeUndefined();
+  });
+
+  test('says so in later calls, and a refused one is not reported', async () => {
+    p.fails.create = LOST;
+    const tx = LinkedStorage.begin();
+    await failure(write(tx));
+    await tx.rollback();
+    expect((await failure(tx.commit())).message).toMatch(/rolled back after a failed query \(answered 502\), except in p, which gave no clear answer to a write and may have kept it/);
+    events.length = 0;
+    p.fails.create = REFUSED;
+    expect(await ended(write)).toMatchObject({state: 'rolledBack', unknown: false});
+    expect(events.filter((e) => e.target === (p as unknown))).toEqual([]);
+  });
+
+  test('is unknown when fn swallowed the error, or got another one first', async () => {
+    p.fails.create = LOST;
+    expect(await ended((tx) => write(tx).catch(() => {}))).toMatchObject({state: 'unknown', unknown: true});
+    p.fails = {create: lost(), update: refused()};
+    expect(await ended((tx) => Promise.all([O.update({name: 'y'}).for(ex('x')).exec(tx), write(tx)]))).toMatchObject({state: 'unknown', unknown: true});
+  });
+
+  test('is failed when another write was kept for certain', async () => {
+    p.fails.create = LOST;
+    expect(await ended(async (tx) => { await O.update({name: 'y'}).for(ex('x')).exec(tx); await write(tx); })).toMatchObject({state: 'failed', unknown: true});
+  });
+
+  test('a read without an answer there leaves nothing unknown', async () => {
+    p.fails.read = LOST;
+    expect(await ended((tx) => O.select().exec(tx))).toMatchObject({state: 'rolledBack', unknown: false});
+  });
+});
+
+describe('a later query names the commit that failed', () => {
+  test.each<[string, boolean, () => any, RegExp]>([
+    ['refused', false, refused, /was rolled back after its commit was refused \(answered 409\);/],
+    ['refused, a store kept a write', true, refused, /was rolled back after its commit was refused \(answered 409\), except in p, which kept what was written there/],
+    ['without a clear answer', false, lost, /may or may not have been committed: no clear answer came to its commit \(answered 502\);/],
+    ['without a clear answer, a store kept a write', true, lost, /may or may not have been committed: no clear answer came to its commit \(answered 502\), and p kept what was written there/],
+  ])('%s', async (_name, kept, err, message) => {
+    const [p, b] = [new FakeStore('p', false), new FakeStore('b')];
+    stores(p, b);
+    b.fails.commit = err();
+    const tx = LinkedStorage.begin();
+    if (kept) await O.create({name: 'x'}).exec(tx);
+    await T.create({name: 'y'}).exec(tx);
+    await failure(tx.commit());
+    expect((await failure(T.select().exec(tx))).message).toMatch(message);
   });
 });

@@ -363,7 +363,7 @@ export class ExpressionNode {
 
   private _logical(operator: 'and' | 'or', expr: ConditionInput): ExpressionNode {
     const expressions = [this.ir, toIRExpression(expr)];
-    expressions.forEach(assertCondition);
+    expressions.forEach((e) => assertCondition(e));
     return this._derive({kind: 'logical_expr', operator, expressions}, expr);
   }
 

@@ -3830,9 +3830,11 @@ function keptReferences(value: IRFieldValue): SparqlTerm[] {
 
 /**
  * A computed field: `BIND(expression AS ?variable)`. `dropped` is the variable of the old value its
- * result replaces; `read` that of the old value the expression itself reads, when it does.
+ * result replaces; `read` that of the old value the expression itself reads, when it does. With
+ * `bound` (it owns nothing that must go with the old value) `dropped` is bound from `read`, not
+ * matched again: matching it beside `read` costs the square of the number of values.
  */
-type ComputedField = {variable: string; expression: SparqlExpression; dropped: string; read?: string};
+type ComputedField = {variable: string; expression: SparqlExpression; dropped: string; read?: string; bound?: boolean};
 
 /**
  * Processes IRNodeData fields into DELETE/INSERT/WHERE triples.
@@ -4051,12 +4053,14 @@ function processUpdateFields(
       // BIND computed expression
       const readsOld = collectVariableNames(sparqlExpr, new Set()).has(readName);
       if (readsOld) oldValueTriples.push(tripleOf(subjectTerm, propertyTerm, varTerm(readName)));
-      oldValueTriples.push(tripleOf(subjectTerm, propertyTerm, varTerm(oldName)));
+      const bound = readsOld && !valueShapeId && !isBlankCapable(fieldShape);
+      if (!bound) oldValueTriples.push(tripleOf(subjectTerm, propertyTerm, varTerm(oldName)));
       extends_.push({
         variable: computedVarName,
         expression: sparqlExpr,
         dropped: oldName,
         ...(readsOld ? {read: readName} : {}),
+        ...(bound ? {bound} : {}),
       });
 
       // INSERT computed value
@@ -4295,7 +4299,7 @@ function collectVariableNames(value: unknown, into: Set<string>): Set<string> {
  * A computed field without a result (a value it reads is missing, or a function fails) keeps its old
  * value and what that owns. So the blocks follow the BINDs, and the OPTIONAL takes a block of a
  * computed field only with a result; when the expression reads the old value itself, each old
- * value goes by its own result.
+ * value goes by its own result, and is bound from the value read when it owns nothing.
  */
 function buildUpdateWhere(
   base: SparqlAlgebraNode,
@@ -4369,12 +4373,26 @@ function buildUpdateWhere(
       variable: ext.variable,
       expression: ext.expression,
     };
+    if (ext.bound) {
+      // Without a result the IF is an error, and `dropped` stays unbound.
+      const computed: SparqlExpression = {kind: 'variable_expr', name: ext.variable};
+      whereAlgebra = {
+        type: 'extend',
+        inner: whereAlgebra,
+        variable: ext.dropped,
+        expression: {
+          kind: 'function_expr',
+          name: 'IF',
+          args: [{kind: 'bound_expr', variable: ext.variable}, {kind: 'variable_expr', name: ext.read!}, computed],
+        },
+      };
+    }
   }
 
   // Independent old values + owned-subtree cleanup for `contains` replace/remove.
   const blocks = [...independent, ...result.cascadeOptionals];
   if (blocks.length > 0) {
-    const conditions = result.extends.map(dropsWithResult);
+    const conditions = result.extends.filter((ext) => !ext.bound).map(dropsWithResult);
     whereAlgebra = {
       type: 'left_join',
       left: whereAlgebra,

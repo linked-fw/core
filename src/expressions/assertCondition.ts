@@ -9,9 +9,9 @@ const SHACL_LITERAL = 'http://www.w3.org/ns/shacl#Literal';
  * Refuse a path or a value that is known to be no condition, where one stands alone: the whole of a
  * `where`, or a part of `and`, `or` and `not`. Of the paths these are a relation and a property with
  * another datatype than `xsd:boolean`. A literal property that states no datatype may hold a boolean,
- * so it is taken. What a function answers is left to the function.
+ * so it is taken as a part; `alone`, as all a callback answers, it is more likely a mistake. What a function answers is left to the function.
  */
-export function assertCondition(ir: IRExpression): void {
+export function assertCondition(ir: IRExpression, alone = false): void {
   let what: string;
   switch (ir.kind) {
     case 'property_expr':
@@ -21,8 +21,8 @@ export function assertCondition(ir: IRExpression): void {
       if (!property) return;
       const datatype = property.datatype?.id;
       const relation = property.valueShape || property.class || (property.nodeKind && property.nodeKind.id !== SHACL_LITERAL);
-      if (datatype ? datatype === XSD_BOOLEAN : !relation) return;
-      what = `\`${property.label}\` ${datatype ? `has the datatype <${datatype}>` : 'is a relation'}`;
+      if (datatype ? datatype === XSD_BOOLEAN : !relation && !alone) return;
+      what = `\`${property.label}\` ${datatype ? `has the datatype <${datatype}>` : relation ? 'is a relation' : 'states no datatype'}`;
       break;
     }
     case 'alias_expr':
@@ -38,6 +38,6 @@ export function assertCondition(ir: IRExpression): void {
   }
   throw new Error(
     `Not a condition: ${what}. A condition is a comparison (\`.equals(…)\`, \`.isDefined()\`), a quantifier ` +
-      '(`.some(…)`, `.none(…)`) or a boolean property.',
+      '(`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.',
   );
 }
