@@ -325,7 +325,7 @@ A query that fails ends the transaction, and all of it is taken back. So does on
 
 Transactions do not nest. One that is begun inside the function of another is independent, and what it commits stays when the other fails. The log warns of it.
 
-When no answer of the store itself comes to the commit, nobody knows whether it committed. The state is then `TransactionState::Unknown` and the error `TransactionError::Unknown`, not a rollback: read what is there. When another store had committed before, the state is `Failed`, and the error names both.
+When no answer of the store itself comes to the commit, nobody knows whether it committed. The state is then `TransactionState::Unknown` and the error `TransactionError::Unknown`, not a rollback: read what is there. When another store had committed before, the state is `Failed`, and the error names both. A write that gets no such answer is an `ExecError::Unknown`, and `outcome_unknown()` tells of both.
 
 **A future that is dropped**, by `tokio::time::timeout`, by `select!` or with its task, stops where it is:
 
@@ -366,7 +366,7 @@ They stand in the order of [those of core](../../README.md#query-examples), and 
 ```rust
 use linked_core::{expr, fields, ontology, prelude::*, registry};
 use linked_core::{
-    Date, DateTime, DraftGraph, ExecError, FieldSet, Iri, LinkedStorage, List, RemoteDataset,
+    shared, Date, DateTime, DraftGraph, ExecError, FieldSet, Iri, LinkedStorage, List, RemoteDataset,
     RemoteDatasetError, Resource, Row, Select, ShapeCatalog, Storage, Triples, Value,
 };
 
@@ -429,7 +429,7 @@ let one: Option<Row<String>> = Person::select(|p| p.name()).for_("https://my.app
 let some = Person::select(|p| p.name()).for_all(["https://my.app/node1", "https://my.app/node2"]).await?;
 ```
 
-An empty list in `for_all` reads every node, as in the other libraries: check a list that can be empty before you ask.
+An empty list in `for_all` is nobody: the answer is empty, and a count is 0. `.all()` asks for every node again.
 
 #### Multiple paths + nested paths
 
@@ -474,6 +474,65 @@ let every = Person::query()
     .await?;
 let none = Person::query().where_(|p| p.knows().none(|f| f.hobby().equals("Chess"))).await?;
 ```
+
+A quantifier can stand without a condition, and behind a relation that a filter has narrowed. A boolean property is a condition as it is:
+
+```rust
+let alone = Person::query().where_(|p| p.knows().none_exist()).await?;
+let fans = Person::query()
+    .where_(|p| p.knows().where_(|f| f.hobby().equals("Chess")).pets().some_exist())
+    .await?;
+let real = Person::query().where_(|p| p.is_real_person()).await?;
+```
+
+#### Outer nodes in inner conditions
+
+Inside `some`, `every`, `none`, an inner `where_` and a sub-select, the parameters of the outer functions are at hand as in any closure, at every depth:
+
+```rust
+let same_hobby = Person::query().where_(|p| p.knows().some(|f| f.hobby().equals(p.hobby()))).await?;
+let mutual = Person::query().where_(|p| p.knows().some(|f| f.best_friend().equals(&p))).await?;
+let older = Person::select(|p| p.knows().where_(|f| f.age().gt(p.age())).name()).await?;
+let with_outer = Person::select(|p| p.knows().select(|f| (f.name(), p.hobby().named("mine")))).await?;
+```
+
+As a field of a sub-select, an outer node gives one literal or a computed value. A relation, a count or the node itself is selected next to the sub-select.
+
+#### Nodes that no property leads to (`match_`)
+
+`match_` takes the nodes of any shape that meet a condition, and goes on as a relation does. `match_all()` takes all of them, and `match_shape(shape)` those of a shape known at run time:
+
+```rust
+let teams = Employee::select(|e| {
+    let team = Employee::match_(|other| other.salary().equals(e.salary()));
+    (e.name(), team.select(|other| other.name()).named("team"))
+})
+.await?;
+let without_fans =
+    Person::query().where_(|p| Person::match_(|fan| fan.knows().equals(&p)).none_exist()).await?;
+let top = Employee::query()
+    .where_(|e| Employee::match_all().every(|other| other.salary().lte(e.salary())))
+    .await?;
+```
+
+The node that asks is among them when it fits. Leave it out with `!other.equals(&e)`. The query names the shape by its label, so a server that knows two shapes with that label refuses it: give one of them another `name`.
+
+#### Values that several paths share
+
+Paths of one select that end under one shared name end at the same value, and a row without such a value is not there. In core this is `.as(…)` and `.matches(…)`:
+
+```rust
+let same_hobby = Person::select(|p| {
+    let hobby = p.hobby().shared_as("hobby");
+    (p.name(), p.knows().hobby().shared_with(&hobby), hobby)
+})
+.await?;
+let by_name = Person::query()
+    .select_fields(("name", shared("hobby", "hobby"), shared("knows.hobby", "hobby")))
+    .await?;
+```
+
+The name is that of a selected path. In a count, a computed value, a sort key or `minus` it would be lost, so it is refused there.
 
 #### Missing values in a condition
 
@@ -609,7 +668,7 @@ Person::update(|p| p.status().set("archived")).where_(|p| p.age().plus(10).gt(65
 
 A count can stand on both sides: `p.knows().size().gt(p.age())`, `p.age().lt(p.knows().size())`. A property that is an argument of a function, or stands behind a comparison, has one value.
 
-`p.knows().where_(…)` is a filter. In a condition or a computed value it needs `some`, `every`, `none` or `equals` right behind it. Elsewhere, as in `p.knows().where_(…).name().equals(…)`, it is refused: put its condition into `some`. A selected count, `p.knows().where_(…).size()`, keeps it.
+`p.knows().where_(…)` is a filter. In a condition or a computed value it needs `some`, `every`, `none`, their forms without a condition, or `equals` behind it, at once or after further relations. Elsewhere, as in `p.knows().where_(…).name().equals(…)`, it is refused: put its condition into `some`. A selected count, `p.knows().where_(…).size()`, keeps it.
 
 #### The module `expr`
 
@@ -713,6 +772,8 @@ Person::update(|p| {
 Person::upsert(|p| p.name().set("Moa")).for_("https://my.app/moa").await?;
 ```
 
+A computed value that has no result, such as `p.age() + 1` for a person without an age, leaves the old one as it is.
+
 An update, an upsert or a delete has one target: a node, all of them, or a condition. A second one is refused, so that none is lost without a word. Only conditions add up, and `for_all()` may be narrowed by a `where_` behind it. To change one node if a condition holds, name it in the condition: `where_(|p| p.equals(iri("https://my.app/node1")) & p.status().equals("new"))`.
 
 #### Delete
@@ -732,9 +793,68 @@ Resource::delete(["https://my.app/node1"]).exec_on(&dataset).await?;
 
 An id given as a string is a whole IRI, or a name with a [loaded prefix](#prefixes-one-map-per-app). Anything else is refused. `iri("…")` is written as it is given, for a store with other ids.
 
-### Inner nodes
+### Literals with a datatype of their own
 
-**Inside `some`, `every`, `none`, an inner `where_` or a sub-select, use the paths of the inner node only.** The wire has no way to point back to the outer one, so `p.knows().some(|f| f.name().equals(p.name()))` is refused. Put what does not depend on the friend outside: `p.knows().some(…) & p.name().equals("Moa")`.
+A `TypedLiteral` holds the text of a literal and its datatype, for the types that the library does not know:
+
+```rust
+#[derive(Shape)]
+struct Booking {
+    #[property(path = ex::code, datatype = ex::ProductCode)]
+    code: Option<TypedLiteral>,
+    #[property(path = ex::during)]
+    during: Span,
+}
+```
+
+```rust
+let coded = Booking::query().where_(|b| b.code().equals(TypedLiteral::new("A-1", ex::ProductCode)));
+```
+
+A type of your own, such as `Span` above, says its datatype once. `Display` writes its text and `FromStr` reads it:
+
+```rust
+/// From one day of the year to another, `1..5`.
+#[derive(Clone, Debug, PartialEq, Literal)]
+#[literal(datatype = ex::Span)]
+pub struct Span(i64, i64);
+```
+
+A query answers a `Result<Span, TypedLiteral>` for each value: a text that is no span comes back as it is, and the rest of the answer is not lost.
+
+### Query extensions
+
+A store can know functions that core does not. A crate names them in an `Extension`, and gives them to the paths and values of its type with a trait:
+
+```rust
+pub static SPAN: LazyLock<Extension> = LazyLock::new(|| {
+    Extension::define("span")
+        .function("overlaps", ex::overlaps)
+        .datatype::<Span>()
+        .register()
+        .expect("a sound extension")
+});
+
+pub trait SpanMethods: OneValue<Span> {
+    fn overlaps(self, other: impl Operand<Span>) -> Expr<Bool> {
+        SPAN.call("overlaps", [arg(self), arg(other)])
+    }
+}
+impl<T: OneValue<Span>> SpanMethods for T {}
+```
+
+Whoever has the trait in scope calls them like any other method, also with an outer node:
+
+```rust
+let january = Booking::select(|b| b.during()).where_(|b| b.during().overlaps(Span(1, 31)));
+let clashes = Booking::query().where_(|b| {
+    Booking::match_(|other| !other.equals(&b) & other.during().overlaps(b.during())).some_exist()
+});
+```
+
+`function_with` names the constants that a function takes with its arguments, and `aggregate` a function of several values, for a trait over `Operand<Span>`. With `#[literal(…, extension = SPAN, equals = "same")]`, `equals` on a value of the type calls the function `same`. A create has values only, so it calls no extension.
+
+A query names the extensions it needs. It is sent only to a dataset that lists `QueryFeature::Extension("span")` in `supports`, and is an error elsewhere.
 
 ## Queries made at run time
 

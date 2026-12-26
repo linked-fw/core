@@ -22,21 +22,23 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `shape.display` | done | `name`, `description`, `order`, `group`, `display_rank`, `display_hidden`, `sort_by`, `deactivated` | `metadata` |
 | `shape.lists` | done | `keywords: List<String>` | `shape::shape_lists`, 4 |
 | `shape.paths` | done | `path = [ex::author, ex::name]`, `path = [inv(ex::knows), ex::name.into()]`, `path = "^<https://…/knows>/<https://…/name>"` | `shape::shape_paths`, 3 |
-| `shape.inheritance` | done | `#[shape(extends = Person)]`, `disallow`; checked by `ShapeMeta::check` and by every query | `shape::shape_inheritance`, 10 |
+| `shape.inheritance` | done | `#[shape(extends = Person)]`, `disallow`; checked by `ShapeMeta::check` and by every query | `shape::shape_inheritance`, 15 |
 | `shape.labels` | done | field names in camel case, or `label = "…"` | `shape::shape_labels`, 2 |
 | `shape.owned-refusals` | done | `contains` needs a shape as the type | `shape::shape_owned_refusals`, 1 |
 | `select.fields` | done | `Person::select(\|p\| (p.name(), p.friends().name()))` | `select::select_fields`, 22 |
 | `select.object` | done | `p.name().named("title")`, `fields! { title: p.name() }` | `select::select_object`, 7 |
-| `select.subselect` | done | `p.friends().select(\|f\| (f.name(), f.hobby()))` | `select::select_subselect`, 16 |
+| `select.subselect` | done | `p.friends().select(\|f\| (f.name(), f.hobby()))` | `select::select_subselect`, 25 |
 | `select.class-relation` | done | `a.topics().as_::<Topic>().name()` | `select::select_class_relation`, 12 |
 | `select.all` | done | `Person::select_all()`, `p.friends().select_all()` | `select::select_all`, 9 |
-| `select.inline-filter` | done | `p.friends().where_(\|f\| f.name().equals("Moa")).hobby()` | `select::select_inline_filter`, 24 |
+| `select.inline-filter` | done | `p.friends().where_(\|f\| f.name().equals("Moa")).hobby()` | `select::select_inline_filter`, 27 |
+| `select.match` | done | `Article::match_(\|a\| a.author().equals(&p)).select(\|a\| a.title()).named("articles")`, `Article::match_all()` | `select::select_match`, 11 |
+| `select.shared-nodes` | done | `p.hobby().shared_as("hobby")`, `p.friends().hobby().shared_with(&hobby)`, `shared("friends.hobby", "hobby")` in a list of names | `select::select_shared_nodes`, 21 |
 | `select.size` | done | `p.friends().size()` | `select::select_size`, 7 |
 | `select.nested-paging` | done | `p.friends().select(…).order_by(\|f\| f.name()).limit(3)` | `select::select_nested_paging`, 14 |
-| `select.cast` | done | `p.pets().as_::<Dog>().guard_dog_level()` | `select::select_cast`, 16 |
+| `select.cast` | done | `p.pets().as_::<Dog>().guard_dog_level()` | `select::select_cast`, 18 |
 | `select.type` | done | `p.types()` | `select::select_type`, 13 |
 | `select.preload` | done | `p.best_friend().preload_for(&card)`, `.preload(\|p\| p.best_friend(), &card)` | `select::select_preload`, 8 |
-| `select.target` | done | `.for_("https://…/moa")`, `.for_all([…])`, `.for_all()`, `.one()`, `Person::select_all().for_("https://…/moa")` | `select::select_target`, 33 |
+| `select.target` | done | `.for_("https://…/moa")`, `.for_all([…])`, `.all()`, `.one()`, `Person::select_all().for_("https://…/moa")`; an empty list is nobody | `select::select_target`, 37 |
 | `select.paging` | done | `.limit(10).offset(20)` | `select::select_paging`, 8 |
 | `select.sort` | done | `.order_by(\|p\| (p.hobby(), p.name()))`, `.order_by_desc(…)` | `select::select_sort`, 20 |
 | `select.minus` | done | `.minus(\|p\| p.hobby().equals("Chess"))`, `.minus(\|p\| p.friends())`, `.minus_shape::<Employee>()` | `select::select_minus`, 14 |
@@ -49,10 +51,14 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `where.implicit-some` | done | `p.friends().name().equals("Moa")` | `where_::where_implicit_some`, 7 |
 | `where.compare` | done | `not_equals`, `gt`, `gte`, `lt`, `lte` | `where_::where_compare`, 21 |
 | `where.one-of` | done | `one_of(["Chess", "Go"])`, `not_one_of([…])` | `where_::where_one_of`, 15 |
-| `where.logic` | done | `a.and(b)`, `a.or(b)`, `a.not()`, or `a & b`, `a \| b`, `!a` | `where_::where_logic`, 32 |
-| `where.quantifiers` | done | `p.friends().some(\|f\| …)`, `every`, `none` | `where_::where_quantifiers`, 37 |
+| `where.logic` | done | `a.and(b)`, `a.or(b)`, `a.not()`, or `a & b`, `a \| b`, `!a`; a boolean property is a condition | `where_::where_logic`, 44 |
+| `where.quantifiers` | done | `p.friends().some(\|f\| …)`, `every`, `none` | `where_::where_quantifiers`, 40 |
+| `where.quantifier-bare` | done | `p.friends().some_exist()`, `p.friends().where_(…).none_exist()`, `p.friends().where_(…).pets().some(…)` | `where_::where_quantifier_bare`, 11 |
+| `where.outer` | done | `p.friends().some(\|f\| f.hobby().equals(p.hobby()))` | `where_::where_outer`, 23 |
+| `where.node-path` | done | `p.best_friend().equals(&p)`, `p.best_friend().equals(p.first_friend())` | `where_::where_node_path`, 3 |
+| `where.match` | done | `Article::match_(\|a\| a.author().equals(&p)).some_exist()`, `Article::match_all().every(\|a\| …)` | `where_::where_match`, 12 |
 | `where.quantifier-nesting` | done | `p.friends().some(\|f\| f.friends().none(\|g\| …))` | `where_::where_quantifier_nesting`, 13 |
-| `where.quantifier-logic` | done | `p.friends().some(…) & p.name().equals("Moa")`, in either order | `where_::where_quantifier_logic`, 18 |
+| `where.quantifier-logic` | done | `p.friends().some(…) & p.name().equals("Moa")`, in either order | `where_::where_quantifier_logic`, 20 |
 | `where.cast` | done | `p.pets().as_::<Dog>().some(\|d\| d.guard_dog_level().gt(2))` | `where_::where_cast`, 14 |
 | `where.existence` | done | `is_defined()`, `is_not_defined()` | `where_::where_existence`, 7 |
 | `where.terms` | done | `is_iri()`, `is_blank()`, `str()` | `where_::where_terms`, 7 |
@@ -66,13 +72,14 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `expr.null` | done | `default_to("none")`, `is_defined()` | `expr::expr_null`, 6 |
 | `expr.type` | done | `str`, `iri`, `lang`, `datatype`, `is_literal`, `is_numeric`, … | `expr::expr_type`, 10 |
 | `expr.hash` | done | `md5`, `sha256`, `sha512` | `expr::expr_hash`, 3 |
-| `expr.functions` | done | `expr::now`, `count`, `concat`, `first_defined`, `if_then` | `expr::expr_functions`, 11 |
+| `expr.functions` | done | `expr::now`, `count`, `concat`, `first_defined`, `if_then` | `expr::expr_functions`, 18 |
 | `expr.aggregates` | done | `m.scores().max()`, `min()`, `count_distinct()` | `expr::expr_aggregates`, 10 |
 | `expr.fields` | done | `(m.score() * 2).named("double")` | `expr::expr_fields`, 11 |
 | `expr.where` | done | `.where_(\|p\| p.name().strlen().gt(5))` | `expr::expr_where`, 10 |
 | `values.numbers` | done | integers and floats of Rust | `values::values_numbers`, 12 |
 | `values.strings` | done, 1 n/a | `&str`, `String` | `values::values_strings`, 10 |
 | `values.dates` | done | `DateTime`, `Date`; from `SystemTime`, and from `chrono` and `time` with a feature | `values::values_dates`, 8 |
+| `values.typed-literals` | done | `TypedLiteral::new("A-1", field::code)`; `#[derive(Literal)]` for a type of your own | `values::values_typed_literals`, 12 |
 | `values.booleans` | done | `bool` | `values::values_booleans`, 2 |
 | `create` | done | `Person::create(\|p\| (p.name().set("Moa"), p.friends().set([…])))`, `.with_id(…)` | `mutation::create`, 24 |
 | `create.nested` | done | `p.best_friend().set(Person::node(\|f\| f.name().set("Jinx")))` | `mutation::create_nested`, 15 |
@@ -80,29 +87,31 @@ What the contract asks of a library, and how it reads here. The rows are those o
 | `update` | done | `Person::update(\|p\| p.hobby().unset()).for_("https://…/moa")` | `mutation::update`, 26 |
 | `update.set-change` | done | `p.friends().add(…)`, `p.friends().remove(…)` | `mutation::update_set_change`, 10 |
 | `update.expression` | done | `m.count().set(m.count() + 1)` | `mutation::update_expression`, 11 |
-| `update.bulk` | done | `.for_all()`, `.where_(\|p\| …)`; a second `where_` adds, `.for_all()` and `where_` is that condition; any other second target is refused | `mutation::update_bulk`, 13 |
+| `update.bulk` | done | `.for_all()`, `.where_(\|p\| …)`; a second `where_` adds, `.for_all()` and `where_` is that condition; any other second target is refused | `mutation::update_bulk`, 15 |
 | `upsert` | done | `Person::upsert(…).for_("https://…/moa")` | `mutation::upsert`, 8 |
-| `delete` | done | `Person::delete(["https://…/a", "https://…/b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 19 |
+| `delete` | done | `Person::delete(["https://…/a", "https://…/b"])`, `delete_all()`, `delete_where(\|p\| …)` | `mutation::delete`, 21 |
 | `delete.shapeless` | done | `Resource::delete("https://…/a")`; by the name of a shape `Delete::from_shape`, `where_from_shape`, `all_from_shape` | `mutation::delete_shapeless`, 7 |
 | `validation` | done | errors of `to_json()`: all that is wrong at once | `mutation::validation`, 37 |
 | `validation.patterns` | done | `pattern = r"^\d+$"`, with the rules of JavaScript | `mutation::validation_patterns`, 25 |
-| `count` | done | `Person::count()`, `query.count()` | `answers::count`, 17 |
-| `ask` | done | `Person::exists("https://…/moa")`, `query.exists()`, `Resource::exists("https://…/moa")` | `answers::ask`, 15 |
-| `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 44 |
+| `count` | done | `Person::count()`, `query.count()` | `answers::count`, 18 |
+| `ask` | done | `Person::exists("https://…/moa")`, `query.exists()`, `Resource::exists("https://…/moa")` | `answers::ask`, 16 |
+| `group-by` | done | `.group_by(["hobby"]).having("n", \|n\| n.gt(1)).order_by_desc(["n"])` | `group::group_by`, 45 |
 | `group-by.refusals` | done | errors of `to_json()` | `group::group_by_refusals`, 17 |
 | `triples` | done | `Triples::for_node(…)`, `to_node`, `of_predicate`, `DraftGraph::read_content(…)` | `graphs::triples`, 17 |
 | `triples.terms` | done | `Triples::to_any_of([…])`, `of_any_predicate([…])` | `graphs::triples_terms`, 17 |
 | `graph-queries` | done | `OntologyGraph::create("…").set(\|g\| …).with_content(Content::turtle("…"))`, `update`, `delete`; `.text_first()` writes the text before its media type | `graphs::graph_queries`, 30 |
 | `fieldset` | done | `Person::fields(\|p\| …)`, `FieldSet::labels::<Person>(["name"])`, `nested("friends", […])` | `fieldset::fieldset`, 16 |
 | `fieldset.all` | done | `FieldSet::all::<Person>()`, `all_to_depth::<Person>(2)` | `fieldset::fieldset_all`, 6 |
-| `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet::merge([&a, &b])` | `fieldset::fieldset_compose`, 12 |
+| `fieldset.compose` | done | `add`, `remove`, `pick`, `set`, `FieldSet::merge([&a, &b])` | `fieldset::fieldset_compose`, 20 |
+| `extensions.calls` | done | the methods of a trait that calls `SPAN.call("overlaps", [arg(self), arg(other)])` | `extension::extensions_calls`, 22 |
+| `extensions.register` | done | `Extension::define("span").function("overlaps", iri).aggregate("hull", iri).datatype::<Span>().register()` | `extension::extensions_register`, 7 |
 | `fixtures.queries` | done | as above | `fixtures::queries`, 136 |
 | `fixtures.counts` | done | as above | `fixtures::counts`, 9 |
 | `fixtures.asks` | done | as above | `fixtures::asks`, 4 |
 
 `values.strings/lone-surrogate` is the case that is not expressible: a Rust string is valid Unicode, so it cannot hold half a character.
 
-Of the 201 cases that the contract refuses, 144 are errors of `to_json()` here and 55 do not compile: `linked-core/tests/refused` shows each of those with what the compiler says. The other two, `where.quantifier-logic/condition-first` and `condition-first-or`, work and give the JSON of the quantifier first.
+Of the 233 cases that the contract refuses, 165 are errors of `to_json()` here and 66 do not compile: `linked-core/tests/refused` shows each of those with what the compiler says. The other two, `where.quantifier-logic/condition-first` and `condition-first-or`, work and give the JSON of the quantifier first.
 
 A second target on an update is refused here, where in core the last one of `for` and `forAll` counts. The cases `update/last-target-wins`, `update.bulk/one-after-one` and `all-after-one` are met by the query that results. The two cases marked `untyped`, `values.dates/date-only-with-time` and `where.equals/date-with-time`, are refused: a day is a `Date`. `update/plain-id` has the id `p1`, which is written `iri("p1")`: a string has to be a whole IRI.
 
@@ -117,19 +126,19 @@ A second target on an update is refused here, where in core the last one of `for
 | `registry.target-class` | done | `shape.target_class()`, `registry.shapes_for_class("https://…")` | `registry::registry_target_class`, 8 |
 | `registry.properties` | done | `shape.properties()`, `shape.all_properties()`, `shape.property("name")` | `registry::registry_properties`, 8 |
 | `registry.packages` | done | `registry.packages()`, `registry.package_shapes("@example/notes")` | `registry::registry_packages`, 6 |
-| `turtle.shapes` | done | `Turtle::new().prefix("ex", "https://…").shapes([Person::shape()])`, also of a `ShapeData` | `turtle::turtle_shapes`, 24 |
+| `turtle.shapes` | done | `Turtle::new().prefix("ex", "https://…").shapes([Person::shape()])`, also of a `ShapeData` | `turtle::turtle_shapes`, 25 |
 | `turtle.options` | done | `.prefix(…)`, `.own_namespace(…)` | `turtle::turtle_options`, 18 |
 | `turtle.single-owner` | done | `Turtle::new().single_owner_shapes([Article::shape()])` | `turtle::turtle_single_owner`, 6 |
 | `turtle.packages` | done | `Turtle::new().package(&registry::current(), "@example/notes")` | `turtle::turtle_packages`, 5 |
 | `shape-hash.values` | done | inside of the hash | `hash::shape_hash_values`, 11 |
-| `shape-hash.shapes` | done | `ShapeData::from(Person::shape()).hash()` | `hash::shape_hash_shapes`, 33 |
+| `shape-hash.shapes` | done | `ShapeData::from(Person::shape()).hash()` | `hash::shape_hash_shapes`, 34 |
 | `shape-sync.data` | done | what a task sends: `task.run()`, `task.run_on(&store)`, `task.requests()` | `sync::shape_sync_data`, 11 |
 | `shape-sync.one` | done | `registry.sync_shape(Person::shape().id())`, then `.tasks()` or `.tasks_on(&store)`, or `.plan()` without a store | `sync::shape_sync_one`, 8 |
 | `shape-sync.all` | done | `registry.sync_shapes()`, `.force()` | `sync::shape_sync_all`, 7 |
 | `shape-sync.orphans` | done | `.orphans(Orphans::OwnedNamespaces)`, `Orphans::All`, `Keep` | `sync::shape_sync_orphans`, 6 |
 | `shape-sync.failures` | done | errors of `tasks`, `plan` and each task | `sync::shape_sync_failures`, 14 |
 
-Each of the 180 cases gives what the contract has, or is refused where the contract refuses it; `shape-sync.failures/no-shape` does not compile.
+Each of the 182 cases gives what the contract has, or is refused where the contract refuses it; `shape-sync.failures/no-shape` does not compile.
 
 ## Layer `ontologies`
 
@@ -146,13 +155,16 @@ Each of the 180 cases gives what the contract has, or is refused where the contr
 | Feature | Status | How it reads | Tests |
 | --- | --- | --- | --- |
 | `results.fields` | done | `(p.name(), p.age())` is a tuple, `fields!` a struct | `results::every_result_is_read`, 12 |
-| `results.labels` | done | the names in `fields!`; the labels in the JSON of `select_fields` | `results::every_result_is_read`, 11 |
-| `results.nested` | done | `p.knows().name()` is a `Vec`; `p.knows().select(…)` a `Vec<Row<_>>` | `results::every_result_is_read`, 21 |
-| `results.conditions` | done | a comparison with a missing value is false, its negation true | `results::every_result_is_read`, 16 |
+| `results.labels` | done | the names in `fields!`; the labels in the JSON of `select_fields` | `results::every_result_is_read`, 13 |
+| `results.nested` | done | `p.knows().name()` is a `Vec`; `p.knows().select(…)` a `Vec<Row<_>>` | `results::every_result_is_read`, 25 |
+| `results.conditions` | done | a comparison with a missing value is false, its negation true | `results::every_result_is_read`, 20 |
+| `results.outer` | done | as any other condition | `results::every_result_is_read`, 11 |
+| `results.match` | done | a `Vec<Row<_>>`, for any relation | `results::every_result_is_read`, 7 |
+| `results.shared-nodes` | done | rows without a common value are not there | `results::every_result_is_read`, 3 |
 | `results.rows` | done | `Vec<Row<T>>`; `Option<Row<T>>` after `for_` and `one` | `results::every_result_is_read`, 8 |
-| `results.grouped` | done | `Vec<T>`, without ids | `results::every_result_is_read`, 22 |
+| `results.grouped` | done | `Vec<T>`, without ids | `results::every_result_is_read`, 23 |
 | `results.min-max` | done | `Option` of the type of the property | `results::every_result_is_read`, 5 |
-| `results.scalars` | done | `u64`, `bool` | `results::every_result_is_read`, 13 |
+| `results.scalars` | done | `u64`, `bool` | `results::every_result_is_read`, 17 |
 | `results.writes` | done | `Row<Value>`, `DeleteResponse`; `()` for writes to many | `results::every_result_is_read`, 19 |
 | `results.lenient` | done | dates as text, `3.0` for a whole number | `results::every_result_is_read`, 4 |
 | `results.misfits` | done | `ExecError::Answer`, which names the field | `results::every_result_is_read`, 16 |
@@ -163,12 +175,12 @@ Each of the 180 cases gives what the contract has, or is refused where the contr
 | --- | --- | --- | --- |
 | `routing.shapes` | done | `LinkedStorage::set_default_dataset(a)`, `set_dataset_for_shapes::<(Invoice, Line)>(b)`; `Storage` as a value | `routing::queries_go_where_the_contract_says`, 16 |
 | `routing.shapeless` | done | `Resource::exists(…)`, `Resource::delete(…)` | `routing::queries_go_where_the_contract_says`, 11 |
-| `routing.features` | done | `Dataset::supports()` | `routing::queries_go_where_the_contract_says`, 7 |
+| `routing.features` | done | `Dataset::supports()` | `routing::queries_go_where_the_contract_says`, 9 |
 | `routing.ask` | done | `Person::exists(…)` | `routing::queries_go_where_the_contract_says`, 2 |
 | `routing.count` | done | an answer that is no count is an error | `routing::queries_go_where_the_contract_says`, 2 |
 | `routing.triples` | done | `Triples::for_node(…)`, joined from every dataset | `routing::queries_go_where_the_contract_says`, 3 |
 | `routing.graphs` | done | `DraftGraph::create(…)`, by its kind of record | `routing::queries_go_where_the_contract_says`, 4 |
-| `routing.transactions` | done | `LinkedStorage::begin()`, `LinkedStorage::transaction(\|tx\| …)`, `exec_on(&tx)` | `routing::queries_go_where_the_contract_says`, 37 |
+| `routing.transactions` | done | `LinkedStorage::begin()`, `LinkedStorage::transaction(\|tx\| …)`, `exec_on(&tx)` | `routing::queries_go_where_the_contract_says`, 52 |
 
 ## Layer `store`
 
@@ -230,5 +242,5 @@ Reading data files is the first step of the sync of ontologies, behind the featu
 | `catalogs.contents` | done | `ShapeCatalog::from_json("name", json)`, `ShapeCatalog::new("name", shapes)` | `catalogs::catalogs_do_what_the_contract_says`, 6 |
 | `catalogs.queries` | done | `Select::from_shape(catalog.shape("https://…")?)` | `catalogs::catalogs_do_what_the_contract_says`, 9 |
 | `catalogs.kept` | done | a query keeps the shape it was made with | `catalogs::catalogs_do_what_the_contract_says`, 4 |
-| `catalogs.decode` | done, 5 n/a | the same query, built with shapes of the catalog. DSL-JSON is not read back, so there is no reader to refuse a malformed text: those cases are the 5 | `catalogs::catalogs_do_what_the_contract_says`, 10 |
+| `catalogs.decode` | done, 17 n/a | the same query, built with shapes of the catalog. DSL-JSON is not read back; the 17 are texts for a reader: malformed, contradicting, of another version, or with paths that the builders make in other features | `catalogs::catalogs_do_what_the_contract_says`, 22 |
 | `catalogs.routing` | done | by the IRI of the shape, or of the nearest one it extends | `catalogs::catalogs_do_what_the_contract_says`, 4 |

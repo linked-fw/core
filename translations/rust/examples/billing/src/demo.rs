@@ -88,6 +88,9 @@ fn prepared(name: &str, method: &str, body: &str) -> Value {
             {"status": {"id": "https://example.org/ont/billing/Paid"}, "number": 7},
             {"status": {"id": "https://example.org/ont/billing/Sent"}, "number": 1},
         ]),
+        ("billing", "readQuery") if body.contains("match(") => json!([
+            {"id": "https://example.org/invoices/2", "number": "2026-002"},
+        ]),
         ("billing", "readQuery") => json!([{
             "id": "https://example.org/invoices/2", "number": "2026-002",
             "issued_on": {"__dt": "2026-02-10T00:00:00.000Z"}, "customer": {"id": semmy},

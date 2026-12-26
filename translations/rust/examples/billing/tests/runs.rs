@@ -12,6 +12,7 @@ fn the_example_runs() {
         "Semmy <-> knows Moa and Jinx",
         "2026-002 of 2026-02-10: 257.95",
         "  for Semmy",
+        "open, but likely to be paid: 1",
         "bill:Paid: 7",
         "created https://example.org/invoices/3",
     ] {

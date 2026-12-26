@@ -3,10 +3,12 @@
 #![cfg(feature = "remote")]
 #![allow(dead_code, unused_variables)]
 
+use std::sync::LazyLock;
+
 use linked_core::ontologies::rdf;
 use linked_core::{expr, fields, ontology, prelude::*, registry};
 use linked_core::{
-    Date, DateTime, DraftGraph, ExecError, FieldSet, Iri, LinkedStorage, List, RemoteDataset,
+    shared, Date, DateTime, DraftGraph, ExecError, FieldSet, Iri, LinkedStorage, List, RemoteDataset,
     RemoteDatasetError, Resource, Row, Select, ShapeCatalog, Storage, Triples, Value,
 };
 use serde_json::json;
@@ -148,7 +150,9 @@ impl Echo {
 
 impl Dataset for Echo {
     fn supports(&self) -> &[QueryFeature] {
-        QueryFeature::ALL
+        static FEATURES: LazyLock<Vec<QueryFeature>> =
+            LazyLock::new(|| [QueryFeature::ALL, &[QueryFeature::Extension("span")]].concat());
+        &FEATURES
     }
     fn read_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
         Box::pin(async { Ok(Echo::answer(query)) })
@@ -187,6 +191,10 @@ async fn the_queries_run() -> Outcome {
     where_equals().await?;
     and_or().await?;
     set_filtering_some_every().await?;
+    quantifiers_without_a_condition().await?;
+    paths_of_the_outer_node().await?;
+    nodes_of_another_shape().await?;
+    shared_values().await?;
     missing_values_in_a_condition().await?;
     outer_where_chaining().await?;
     counting().await?;
@@ -267,6 +275,49 @@ async fn set_filtering_some_every() -> Result<(), ExecError> {
         .where_(|p| p.knows().every(|f| f.name().equals("Moa") | f.name().equals("Jinx")))
         .await?;
     let none = Person::query().where_(|p| p.knows().none(|f| f.hobby().equals("Chess"))).await?;
+    Ok(())
+}
+
+async fn quantifiers_without_a_condition() -> Result<(), ExecError> {
+    let alone = Person::query().where_(|p| p.knows().none_exist()).await?;
+    let fans = Person::query()
+        .where_(|p| p.knows().where_(|f| f.hobby().equals("Chess")).pets().some_exist())
+        .await?;
+    let real = Person::query().where_(|p| p.is_real_person()).await?;
+    Ok(())
+}
+
+async fn paths_of_the_outer_node() -> Result<(), ExecError> {
+    let same_hobby = Person::query().where_(|p| p.knows().some(|f| f.hobby().equals(p.hobby()))).await?;
+    let mutual = Person::query().where_(|p| p.knows().some(|f| f.best_friend().equals(&p))).await?;
+    let older = Person::select(|p| p.knows().where_(|f| f.age().gt(p.age())).name()).await?;
+    let with_outer = Person::select(|p| p.knows().select(|f| (f.name(), p.hobby().named("mine")))).await?;
+    Ok(())
+}
+
+async fn nodes_of_another_shape() -> Result<(), ExecError> {
+    let teams = Employee::select(|e| {
+        let team = Employee::match_(|other| other.salary().equals(e.salary()));
+        (e.name(), team.select(|other| other.name()).named("team"))
+    })
+    .await?;
+    let without_fans =
+        Person::query().where_(|p| Person::match_(|fan| fan.knows().equals(&p)).none_exist()).await?;
+    let top = Employee::query()
+        .where_(|e| Employee::match_all().every(|other| other.salary().lte(e.salary())))
+        .await?;
+    Ok(())
+}
+
+async fn shared_values() -> Result<(), ExecError> {
+    let same_hobby = Person::select(|p| {
+        let hobby = p.hobby().shared_as("hobby");
+        (p.name(), p.knows().hobby().shared_with(&hobby), hobby)
+    })
+    .await?;
+    let by_name = Person::query()
+        .select_fields(("name", shared("hobby", "hobby"), shared("knows.hobby", "hobby")))
+        .await?;
     Ok(())
 }
 
@@ -548,6 +599,80 @@ fn a_catalog() -> Outcome {
 
     assert!(query.to_json()?.contains(r#""fields":["name"]"#));
     Ok(())
+}
+
+/// Literals with a datatype of their own, and an extension that computes with them.
+mod spans {
+    use std::{fmt, str::FromStr, sync::LazyLock};
+
+    use linked_core::expr::{arg, kind::*, Expr, OneValue, Operand};
+    use linked_core::{ontology, prelude::*, Extension, Literal, TypedLiteral};
+
+    ontology! {
+        mod ex = "https://example.org/ont/" { during, code, ProductCode, Span, overlaps }
+    }
+
+    pub static SPAN: LazyLock<Extension> = LazyLock::new(|| {
+        Extension::define("span")
+            .function("overlaps", ex::overlaps)
+            .datatype::<Span>()
+            .register()
+            .expect("a sound extension")
+    });
+
+    /// From one day of the year to another, `1..5`.
+    #[derive(Clone, Debug, PartialEq, Literal)]
+    #[literal(datatype = ex::Span)]
+    pub struct Span(i64, i64);
+
+    impl fmt::Display for Span {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "{}..{}", self.0, self.1)
+        }
+    }
+
+    impl FromStr for Span {
+        type Err = Box<dyn std::error::Error>;
+
+        fn from_str(text: &str) -> Result<Self, Self::Err> {
+            let (from, to) = text.split_once("..").ok_or("no span")?;
+            Ok(Span(from.parse()?, to.parse()?))
+        }
+    }
+
+    pub trait SpanMethods: OneValue<Span> {
+        fn overlaps(self, other: impl Operand<Span>) -> Expr<Bool> {
+            SPAN.call("overlaps", [arg(self), arg(other)])
+        }
+    }
+    impl<T: OneValue<Span>> SpanMethods for T {}
+
+    #[derive(Shape)]
+    struct Booking {
+        #[property(path = ex::code, datatype = ex::ProductCode)]
+        code: Option<TypedLiteral>,
+        #[property(path = ex::during)]
+        during: Span,
+    }
+
+    #[tokio::test]
+    async fn they_are_written_and_read() -> super::Outcome {
+        linked_core::registry::register::<Booking>()?;
+        let storage = linked_core::Storage::default();
+        storage.set_default_dataset(super::Echo);
+
+        let coded = Booking::query().where_(|b| b.code().equals(TypedLiteral::new("A-1", ex::ProductCode)));
+
+        let january = Booking::select(|b| b.during()).where_(|b| b.during().overlaps(Span(1, 31)));
+        let clashes = Booking::query().where_(|b| {
+            Booking::match_(|other| !other.equals(&b) & other.during().overlaps(b.during())).some_exist()
+        });
+
+        coded.exec_on(&storage).await?;
+        january.exec_on(&storage).await?;
+        clashes.exec_on(&storage).await?;
+        Ok(())
+    }
 }
 
 mod survey {

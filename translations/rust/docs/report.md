@@ -78,7 +78,19 @@ for person in &people {
 What is sent is the JSON of core, byte for byte:
 
 ```json
-{"v":"1.10","shape":"https://linked.cm/shape/billing-example/Person","fields":["name","email","knows.name"],"where":{"name":"Semmy"}}
+{"v":"1.11","shape":"https://linked.cm/shape/billing-example/Person","fields":["name","email","knows.name"],"where":{"name":"Semmy"}}
+```
+
+Inner conditions use the outer node as any closure uses what is around it, and `match_` reaches nodes that no property leads to:
+
+```rust
+// Open invoices of customers who have paid another one.
+let trusted = Invoice::select(|i| i.number())
+    .where_(|i| {
+        let paid = Invoice::match_(|other| other.status().equals(billing::Paid));
+        i.status().equals(billing::Sent) & paid.some(|other| other.customer().equals(i.customer()))
+    })
+    .await?;
 ```
 
 A value that breaks a restriction never leaves the program:
@@ -90,14 +102,23 @@ Property 'email' must match /^[^@\s]+@[^@\s]+$/, but was given "no address".
 This is from [`examples/billing`](../examples/billing), which runs from a clean checkout and brings two small servers to talk to: `cd translations/rust && cargo run -p billing-example`.
 
 - **Everything core can ask or write**: selects, sub-selects, computed fields, grouping, counts, creates, updates, upserts, deletes, triples, named graphs, field sets, contexts, and shapes known only at run time.
+- **New with contract 1.11**: outer nodes in inner conditions, `match_`, values that several paths share, literals with a datatype of your own, and query extensions as typed traits.
 - **Ontologies** as modules of constants, with registration, prefixes, one `package!` for the shapes and ontologies of a crate, and data files that become part of the program. With the feature `ontology-sync` a program keeps them in its stores, a graph for each package.
 - **Routing** as in core: a default dataset, datasets for shapes and those that extend them, transactions, a config file. The same as a value, for tests and tenants.
 - **`RemoteDataset`**, the client of `@_linked/server`, behind a feature that is on by default. It sends nothing twice, says when it is not known whether a write was carried out, follows no redirect and shows no token.
 - **Shapes as data**: a registry, SHACL in Turtle, hashes, a sync that gives each store the shapes of its data and writes only what changed, and catalogs of shapes read at run time.
 - One crate to add. No `unsafe`. Rust 1.88 or later.
-- Contract 1.10.8 is pinned. All of its 2,051 cases are covered, but for one that Rust cannot say and five that are only for a library that reads the JSON of queries. `FEATURES.md` has the list.
+- Contract 1.11.0 is pinned. All of its 2,302 cases are covered, but for one that Rust cannot say and 17 that are only for a library that reads the JSON of queries. The server has to be upgraded before its clients. `FEATURES.md` has the list.
 - On purpose, an update or a delete with two targets is refused, and what core would still lose without a word, such as a filter in a nested field set, is an error that says how to write it instead.
 - Not in this change: SPARQL, stores, file storage, live queries, and the server side.
+
+### What breaks
+
+- `for_all` with an empty list is nobody, where it was everyone; `.all()` is everyone. A write takes no list: `for_all()` there is still everyone.
+- The key of a named sub-select, and of a relation with a filter, is the name in the row.
+- A property that overrides an inherited one may not widen `min_count` or `max_count`, measured against every shape above.
+- `ExecError::Unknown` says that nobody knows whether a write was carried out, and `TransactionError::Partial` has the field `unknown`. The error of a function given to `transaction` also needs `Display` now.
+- An update whose computed value has no result keeps the old value. That is done by the server.
 
 ## Details
 
@@ -105,12 +126,12 @@ This is from [`examples/billing`](../examples/billing), which runs from a clean 
 
 | | |
 | --- | --- |
-| Contract | 1.10.8, digest pinned in `contract.lock.json` |
-| Query cases with JSON | 1,075: 1,072 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
-| Refused query cases | 201: 144 errors of `to_json()`, 55 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
-| Shapes cases | 180: 163 identical, 17 refused (16 at run time, 1 does not compile) |
-| Other layers | results 147, routing 82, store 116, config 52, catalogs 33 with five not applicable (in `catalogs.decode`, `contradictions`, `null-members`, `unknown-op`, `context-path` and `context-path-malformed` are for a library that reads DSL-JSON back), ontologies 52 with five marked `untyped`, which a typed language cannot write, sync 80, turtle 33 with one refused that a library may refuse, a graph in braces |
-| Features | 164 of 164 |
+| Contract | 1.11.0, digest pinned in `contract.lock.json` |
+| Query cases with JSON | 1,227: 1,224 identical, 1 not expressible (`values.strings/lone-surrogate`: a Rust string is valid Unicode), 2 refused that the contract marks `untyped`: a moment for a property that holds days |
+| Refused query cases | 233: 165 errors of `to_json()`, 66 do not compile, 2 are allowed (`where.quantifier-logic/condition-first`, `condition-first-or`, rule K-g 4) |
+| Shapes cases | 182: 165 identical, 17 refused (16 at run time, 1 does not compile) |
+| Other layers | results 183, routing 99, store 116, config 52, catalogs 45 with 17 not applicable (in `catalogs.decode`, for a library that reads DSL-JSON back), ontologies 52 with five marked `untyped`, which a typed language cannot write, sync 80, turtle 33 with one refused that a library may refuse, a graph in braces |
+| Features | 176 of 176 |
 | Shape metadata | identical for every shape in `shapes.json` and `shapes-layer.json` |
 
 Besides the corpus, an independent reviewer wrote 262 queries and shape checks against shapes of their own, with contract 1.10.4. 207 gave the bytes of core, 19 were refused by both, and 16 do not compile here. 10 were refused here only; core has since learned to write or to refuse most of them. 8 are what core's builder cannot express, listed below, and 2 clear a required property, which core writes for `undefined` and refuses for `null`. None gives other bytes than core. Two of them name a node by a string that is no IRI, `"x"`, which is refused now; they are counted as written with `iri("x")`.
@@ -121,7 +142,7 @@ The shapes layer was compared with core on 43,000 random shapes with odd values 
 
 The example and some 60 other queries were run by hand against the reference server of the contract, with its SPARQL store and with its store in memory: reads, writes, deletes that cascade, dates, decimals, grouping, transactions, and every form of the shape sync. All gave the expected rows or a refusal that says why.
 
-The sync of ontologies ran against that server with contract 1.10.8 and its SPARQL store: three packages were written, a second run skipped all three, a changed file wrote its package only, and a package that was taken out lost its graph. The trial found that the server infers from named graphs, and left nothing behind. One graph for all packages and `run_routed` worked as well. The queries of the example then ran again, twice, with the same rows as before.
+The sync of ontologies ran against that server with contract 1.11.0 and its SPARQL store: three packages were written, a second run skipped all three, a changed file wrote its package only, and a package that was taken out lost its graph. The trial found that the server infers from named graphs, and left nothing behind. One graph for all packages and `run_routed` worked as well. The queries of the example then ran again, twice, with the same rows as before. So did outer nodes in conditions and sub-selects, `match_`, quantifiers without a condition and an empty list. Queries with shared names were not sent, as that server does not say that it has them; what a store answers to them is only covered by the cases of the contract.
 
 Every query in the README is compiled and run by a test, and so are the blocks above.
 
@@ -147,12 +168,12 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 6 | dates | no date crate in the standard library | small `DateTime` and `Date`; `chrono` and `time` as features | force one | the library stays light |
 | 7 | patterns | JavaScript patterns in validation | `regress` | `regex`, no look-around | another engine would refuse other values than core |
 | 8 | order of conditions | `condition & quantifier` | works; the quantifier is written first | compile error | rule K-g 4 |
-| 9 | filter inside a path | it has no form before a property in a condition or a computed value | refused, as in core, with the fix in the message. Before a quantifier, `equals` and `preload_for`, and in a selected count, it is written | | contract 1.10.5 |
+| 9 | filter inside a path | it has no form before a property in a condition or a computed value | refused, as in core, with the fix in the message. Before a quantifier, also one further on, `equals` and `preload_for`, and in a selected count, it is written | | contract 1.11.0 |
 | 10 | count as an argument, also in an update | | written, as in core | | contract 1.10.5 |
 | 11 | nested field sets | core drops computed values, counts, sub-selects and names, and misplaces a filter | refused, with a sub-select as the fix | core's bytes | K-g 1 and 2 |
 | 12 | merged field sets | core keeps one computed value or sub-select per path and drops the others | refused when what is dropped differs | core's bytes | K-g 2 |
 | 13 | set and add at once | an object cannot have both in core | refused | the last wins | silent loss of data |
-| 14 | boolean property alone | `where_(\|p\| p.retired())` | does not compile; the message says `.equals(true)` | written as `retired = true` | core refuses it, and the contract asks to |
+| 14 | boolean property alone | `where_(\|p\| p.retired())` | is the condition that it is true, alone and with `&`, `\|` and `!`. By name, `p.value("retired")` needs `.equals(true)`, as its type is not known | does not compile, as before | contract 1.11.0 |
 | 15 | ids | prefixes | an `Iri` is written as given, with a warning in the log when it reads as a name with a loaded prefix; a string is a whole IRI or a name with a loaded prefix, which is expanded; anything else is refused, in every place that takes an id | write it as it is | nobody means `ex:moa` as an id once the prefix is loaded. The contract has cases with such ids, so an `Iri` is not refused |
 | 16 | reserved names | a property called `select` or `size` hides the method | an error of the derive; `label` keeps the name on the wire, `hides_method` accepts it | the property wins in silence | the mistake shows far from its cause |
 | 17 | compiler | oldest version | 1.88 | 1.85 for the library alone | the tests run on it with all features |
@@ -255,7 +276,25 @@ Every query in the README is compiled and run by a test, and so are the blocks a
 | 115 | contexts | a store of your own that finds a context without a value | it gives `UnresolvedContextError::new(name)`; the library answers as above and a transaction goes on | only `RemoteDataset` could do it | `routing.transactions/unset-context` |
 | 116 | remote | opening or taking back a transaction without an answer | `outcome_unknown()` is false | true, as before | the contract names the calls that store something, and these do not |
 | 117 | ontology sync | the statement of a trial is refused | the two graphs go and nothing is taken back. With an unknown outcome it is taken back first, and the graphs stay when that fails, so that the next trial finds it | the graphs stay, as in core | contract 1.10.7 |
-| 118 | contract | four more cases of `catalogs.decode` | not applicable, as decision 110 | | they are texts to read |
+| 118 | contract | four more cases of `catalogs.decode` | not applicable, as decision 110. Since 1.11.0 it is 17 of its 22 cases | | they are texts to read |
+| 119 | targets | an empty list | `for_all([])` is nobody and `.all()` is everyone. On a write `for_all()` has no argument | `for_all(())` for everyone, as before | contract 1.11.0; a list that happens to be empty must not reach every node |
+| 120 | errors | a write without a clear answer | `ExecError::Unknown`, and a transaction that may have left something gives `TransactionError::Unknown` with the text of the function's own error | the function's own error | `outcome_unknown()` must tell, whatever the function returned |
+| 121 | dataset | who knows that a write may have happened | `may_have_happened` finds a `RemoteDatasetError` also as the cause of another error; a dataset can write its own | `false` unless written | a dataset that wraps another must not lose it |
+| 122 | names | quantifiers without a condition | `some_exist()` and `none_exist()` | `some(())`; an optional argument | a method has one signature in Rust, and these read as what they ask |
+| 123 | names | `match` is a keyword | `match_(condition)`, `match_all()`, and `match_shape(shape)` for a shape known at run time | `find`, `nodes` | who knows core finds it, as with `where_` |
+| 124 | answers | two values of a select under one key | written as in core, refused when sent, with `.named(…)` as the fix | sent | one of them would be lost, and the types would read the wrong one |
+| 125 | outer nodes | which form they have | the closure uses the parameter of the outer one: handles are borrowed where they are used, so there is no `clone` and no lifetime to write. A path knows the scope it starts in, and `encode.rs` counts the steps | named scopes; a second parameter | it reads as in core |
+| 126 | outer nodes | as a field of a sub-select | one literal or a computed value, else refused; a path of a finished or other query is refused | | contract 1.11.0 |
+| 127 | field sets | two sub-selects of one relation with different paging | refused when merged | the first counts | what is dropped would not show |
+| 128 | shared names | core's `.as("x")` and `.matches(…)` | `shared_as("x")` and `shared_with(&path)`, and `shared("friends.hobby", "x")` in a list of names. Refused where the wire has no place for the name | `as_`, `matches` | those are the cast and the regular expression here; Python and PHP have the same names |
+| 129 | literals | a datatype that the library does not know | `TypedLiteral`, for the property and for values. A `String` property with `datatype = …` reads the text alone | a tuple; a number | the text stays as it is, so no digit and no zero gets lost |
+| 130 | literals | types of an application | `#[derive(Literal)]` with `Display` and `FromStr` | a trait with methods to write; functions given to `register` | the two traits that Rust has for it already |
+| 131 | literals | a stored text that the type cannot read | that value is `Err(TypedLiteral)`, and the rest of the answer is read | the whole read fails | one bad literal in a store must not hide all others |
+| 132 | extensions | how users add methods | an `Extension` in a static, and a trait of their own over `OneValue<T>` or `Operand<T>`. A call checks the name of its function | methods found at run time by name | the compiler checks receiver and arguments, completion shows them, and no step of registration can be forgotten |
+| 133 | extensions | comparisons of a type whose `equals` is replaced | `equals` of one value calls the function; `not_equals`, `one_of` and `equals` on several values are refused, with `!a.equals(b)` or `some` as the fix | plain comparisons of the text, as core | the same word would mean two things |
+| 134 | transactions | a function sends a write without `exec_on(&tx)` | a warning in the log more than core has; the suite expects just that one | silence | it stays when the transaction is taken back |
+| 135 | extensions | a call in a create | refused | written, as core | SPEC: a create has values only |
+| 136 | minus | `Article::match_all()` as a path | refused, with `some_exist()` as the fix | core's path | SPEC has no such form |
 
 ### Beyond core
 
@@ -264,15 +303,17 @@ Core's builder refuses these or fails on them. Its `fromJSON` reads what this li
 - `condition & quantifier` and `condition | quantifier`.
 - A property of a context in a list, `one_of((user.name(), "z", p.hobby()))`, and arithmetic with a count in front, `p.friends().size() + 1`.
 - A filter on the values of a literal property: `p.nick_names().where_(|n| n.equals("x"))`.
-- A cast after a filter or below another multi-valued relation: `p.friends().pets().as_::<Dog>()`.
 - A property of nodes and literals compared with a literal: `p.sources().literal().equals("x")`.
 
 ### Found in core and in the contract
 
-Still so in 1.10.8, where the first two were run again. The third is in SPEC's list. What was fixed before is not listed.
+Run with core of contract 1.11.0. What was fixed before is not listed.
 
-- `p.friends.pets.as(Dog)` and `p.pluralTestProp.where(…).pets.as(Dog)` fail with "Cannot read properties of null (reading 'getLeastSpecificShape')".
-- `p.bestFriend.equals(p)` and `p.bestFriend.equals(p.bestFriend.bestFriend)` fail in `JSON.stringify` with "Converting circular structure to JSON", not when they are made.
+- An unnamed value of an outer node next to a property with the same label, or two computed values without a name, share one key in the answer: `p.friends.select(f => [f.name, p.name])` answers one `name`. The JSON is the same here, but it is not sent (decision 124).
+- Where an extension replaces `equals`, core still writes `=` for `equals` on several values, and the plain `!=` and `IN` for `neq` and `oneOf`. Refused here (decision 133).
+- A shared name on a sort key, in `minus`, in a count, in a computed value or on an outer path of a sub-select is dropped in silence. Refused here (decision 128).
+- `minus(p => Article.match())` writes a path with `Shape.$match`, which is not in SPEC, and a create that calls an extension is written without `requires`. Both are refused here.
+- `match(Person)` names a shape by its label, and a reader refuses a label that two of its shapes have. The reference server knows a `Person` of its own, so an app with a shape of that name gets "Invalid query" with status 400 there, and nothing tells why.
 - A filter in a nested field set, `[{friends: FieldSet.for(Person, (p) => [p.friends.where(…).name])}]`, is written with `"whereIndex":2`, the segment `name`; it is on 1. SPEC lists it under "What a library may refuse", and it is refused here.
 
 ### Known limits

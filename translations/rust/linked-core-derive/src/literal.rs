@@ -11,7 +11,10 @@ const KEYS: [&str; 4] = ["datatype", "extension", "equals", "crate"];
 
 pub fn literal(input: &DeriveInput) -> Result<TokenStream> {
     if !input.generics.params.is_empty() {
-        return Err(Error::new(input.generics.span(), "a type for literals has no type parameters or lifetimes"));
+        return Err(Error::new(
+            input.generics.span(),
+            "a type for literals has no type parameters or lifetimes",
+        ));
     }
     let name = &input.ident;
     let mut krate = quote!(::linked_core);
@@ -29,7 +32,10 @@ pub fn literal(input: &DeriveInput) -> Result<TokenStream> {
         }
     }
     let Some(datatype) = datatype else {
-        return Err(Error::new(name.span(), "a type for literals says which datatype they have: `#[literal(datatype = …)]`"));
+        return Err(Error::new(
+            name.span(),
+            "a type for literals says which datatype they have: `#[literal(datatype = …)]`",
+        ));
     };
     let equality = match (extension, equals) {
         (Some(extension), Some((_, equals))) => quote! {
@@ -38,10 +44,16 @@ pub fn literal(input: &DeriveInput) -> Result<TokenStream> {
             }
         },
         (None, Some((span, _))) => {
-            return Err(Error::new(span, "`equals` names a function of an extension: give `extension = …` too"))
+            return Err(Error::new(
+                span,
+                "`equals` names a function of an extension: give `extension = …` too",
+            ))
         }
         (Some(extension), None) => {
-            return Err(Error::new(extension.span(), "`extension` says where the function of `equals` is: give that too"))
+            return Err(Error::new(
+                extension.span(),
+                "`extension` says where the function of `equals` is: give that too",
+            ))
         }
         (None, None) => TokenStream::new(),
     };

@@ -78,6 +78,15 @@ async fn read() -> Result<()> {
         println!("  for {}", customer.map_or("somebody we do not know".to_owned(), |person| person.fields));
     }
 
+    // Open invoices of customers who have paid another one.
+    let trusted = Invoice::select(|i| i.number())
+        .where_(|i| {
+            let paid = Invoice::match_(|other| other.status().equals(billing::Paid));
+            i.status().equals(billing::Sent) & paid.some(|other| other.customer().equals(i.customer()))
+        })
+        .await?;
+    println!("open, but likely to be paid: {}", trusted.len());
+
     let groups = Invoice::select(|i| fields! { status: i.status(), number: expr::count() })
         .group_by(["status"])
         .order_by_desc(["number"])
