@@ -70,7 +70,9 @@ impl<R> GroupedSelect<R> {
         let value = match &field.item {
             Item::Computed(ast) => ast.clone(),
             Item::Count(trail) => Ast::call("count", [Ast::Path(trail.path.clone(), trail.scope)]),
-            Item::Path(trail) | Item::Sub(trail, _) => Ast::Path(trail.path.clone(), trail.scope),
+            Item::Path(trail) | Item::Sub(trail, _) | Item::Outer(trail) => {
+                Ast::Path(trail.path.clone(), trail.scope)
+            }
         };
         let condition = condition(Expr::new(value)).into_condition();
         self.data.having = Some(match self.data.having.take() {
@@ -126,7 +128,9 @@ impl<R> GroupedSelect<R> {
 
 impl<R: Send + 'static> GroupedSelect<R> {
     fn to_request(&self) -> Result<Request> {
-        Ok(Request::new(QueryKind::Select, self.write()?).about(self.select.shape))
+        Ok(Request::new(QueryKind::Select, self.write()?)
+            .about(self.select.shape)
+            .answered_if(self.select.has_nobody(), Value::Array(Vec::new())))
     }
 
     fn checked(&self, answer: Value) -> Result<Value, Misfit> {
@@ -139,7 +143,8 @@ impl<R: Send + 'static> GroupedSelect<R> {
         Arc::new(move |answer| {
             let rows = layout.check_all(answer)?;
             let row = |(index, row)| {
-                read(Checked { row, grouped: true }).map_err(|misfit| misfit.inside(&format!("[{index}]")))
+                read(Checked { row, grouped: true, scope: None })
+                    .map_err(|misfit| misfit.inside(&format!("[{index}]")))
             };
             rows.iter().enumerate().map(row).collect::<Read<_>>()
         })
@@ -203,7 +208,7 @@ fn field_refusal(field: &RawField, is_key: bool) -> Option<&'static str> {
         Item::Path(trail) | Item::Count(trail) if trail.filter.is_some() => {
             return Some("filters its path; filter the members with where_() before group_by().");
         }
-        Item::Path(_) => false,
+        Item::Path(_) | Item::Outer(_) => false,
         Item::Count(_) => true,
         Item::Computed(ast) => ast.is_aggregate(),
     };

@@ -10,13 +10,13 @@ use crate::meta::{PropertyMeta, ShapeMeta};
 /// The properties of a path, from the subject on. Empty: the subject itself.
 pub type Segments = Vec<&'static PropertyMeta>;
 
-/// Which node a path starts at. The wire does not carry it: there, a path starts at the innermost
-/// node. Every closure gets a node with a scope of its own.
+/// Which node a path starts at. Every closure gets a node with a scope of its own. Where a path is
+/// written, the encoder counts how many scopes further out its node is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scope(u64);
 
 impl Scope {
-    /// The innermost node, whichever that is.
+    /// The innermost node where it is written, whichever that is.
     pub const INNERMOST: Scope = Scope(0);
 
     pub fn next() -> Scope {
@@ -114,6 +114,9 @@ pub struct Quantified {
     pub scope: Scope,
     /// The shape the members are read as.
     pub member: &'static ShapeMeta,
+    /// The scopes of the closures that speak of a member: that of the predicate and that of a filter
+    /// that became a part of it.
+    pub members: Vec<Scope>,
     pub predicate: Ast,
     pub negated: bool,
     /// Conditions on the node the relation belongs to, folded from the left.
@@ -125,11 +128,12 @@ impl Quantified {
     pub fn new(
         (path, scope): (Segments, Scope),
         member: &'static ShapeMeta,
+        members: Vec<Scope>,
         predicate: Ast,
         negated: bool,
     ) -> Self {
         let size = Size::around([predicate.size()]);
-        Quantified { path, scope, member, predicate, negated, chain: Vec::new(), size }
+        Quantified { path, scope, member, members, predicate, negated, chain: Vec::new(), size }
     }
 
     /// The condition with one more link at its end.
@@ -180,9 +184,9 @@ impl Ast {
     pub fn negated(self) -> Ast {
         match self {
             Ast::Quantified(quantified) => {
-                let Quantified { path, scope, member, predicate, negated, chain, .. } =
+                let Quantified { path, scope, member, members, predicate, negated, chain, .. } =
                     Arc::unwrap_or_clone(quantified);
-                let mut opposite = Quantified::new((path, scope), member, predicate, !negated);
+                let mut opposite = Quantified::new((path, scope), member, members, predicate, !negated);
                 for (logic, link) in chain {
                     let logic = if logic == Logic::And { Logic::Or } else { Logic::And };
                     let link = match link {
@@ -220,23 +224,6 @@ impl Ast {
                     || quantified.chain.iter().any(|(_, link)| link.calls(names))
             }
             _ => false,
-        }
-    }
-
-    /// A path in it that starts at another node than this one. What is inside a condition on members
-    /// was looked at when that was made.
-    pub fn path_from_elsewhere(&self, own: Scope) -> Option<&Segments> {
-        match self {
-            Ast::Path(path, scope) => (![own, Scope::INNERMOST].contains(scope)).then_some(path),
-            Ast::Call(_, args) => args.iter().find_map(|arg| arg.path_from_elsewhere(own)),
-            Ast::Quantified(quantified) => {
-                let Quantified { path, scope, chain, .. } = &**quantified;
-                match [own, Scope::INNERMOST].contains(scope) {
-                    true => chain.iter().find_map(|(_, link)| link.path_from_elsewhere(own)),
-                    false => Some(path),
-                }
-            }
-            _ => None,
         }
     }
 

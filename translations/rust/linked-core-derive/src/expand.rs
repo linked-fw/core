@@ -448,9 +448,9 @@ fn write(
                 }
             }
 
-            impl<__S: #krate::Shape, __C: #krate::Cardinality> #krate::expr::Member<#krate::expr::kind::Ref> for #handle<__S, __C> {
-                fn into_member(self) -> #krate::__private::Ast {
-                    #krate::expr::Member::into_member(#krate::AsNode::as_node(&self).clone())
+            impl<__S: #krate::Shape, __C: #krate::Cardinality> #krate::expr::Operand<#krate::expr::kind::Ref> for &#handle<__S, __C> {
+                fn into_ast(self) -> #krate::__private::Ast {
+                    #krate::expr::Operand::into_ast(#krate::AsNode::as_node(self))
                 }
             }
 

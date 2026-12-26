@@ -11,7 +11,7 @@ use linked_core::{DraftGraph, NamedGraph, OntologyGraph, TransactionState, Value
 
 use crate::shapes::*;
 use crate::suite::{queries, shown_to_be_refused, ToJson};
-use crate::support::{block_on, Fake};
+use crate::support::{block_on, Fake, Unanswered};
 use crate::{contract, DSL};
 
 thread_local! {
@@ -79,6 +79,7 @@ impl Script {
             return Err(UnresolvedContextError::new(context).into());
         }
         match wanted["fails"].as_str() {
+            Some(message) if wanted["outcomeUnknown"] == true => Err(Unanswered(message.to_owned()).into()),
             Some(message) => Err(message.into()),
             None => Ok(wanted.get("answer").cloned().unwrap_or(Value::Null)),
         }
@@ -99,7 +100,7 @@ fn text<'a>(step: &'a Value, key: &str) -> &'a str {
 
 macro_rules! with_shape {
     ($name:expr, |$shape:ident| $body:expr) => {
-        with_shape!(@ $name, $shape, $body; Person Employee Pet Dog Metric Topic Article Section Entry Route Part Notice OntologyGraph NamedGraph DraftGraph)
+        with_shape!(@ $name, $shape, $body; Person Employee Pet Dog Metric Topic Article Section Entry Route Part Notice Booking OntologyGraph NamedGraph DraftGraph)
     };
     (@ $name:expr, $shape:ident, $body:expr; $($known:ident)*) => {
         match $name {
@@ -115,6 +116,7 @@ fn state(name: &str) -> TransactionState {
         "committed" => TransactionState::Committed,
         "rolledBack" => TransactionState::RolledBack,
         "failed" => TransactionState::Failed,
+        "unknown" => TransactionState::Unknown,
         other => panic!("no state {other}"),
     }
 }
@@ -236,7 +238,10 @@ impl Run {
             (Err(error), Some(wanted)) => {
                 // The words of a store reach the caller; those of the library are its own.
                 let message = text(wanted, "message");
-                let of_store = matches!(error, ExecError::Dataset(_));
+                let of_store = matches!(error, ExecError::Dataset(_) | ExecError::Unknown(_));
+                if error.outcome_unknown() != (wanted["outcomeUnknown"] == true) {
+                    self.problem(format!("whether the outcome is unknown: {error:?} in {step}"));
+                }
                 let unset = error.dataset_error::<UnresolvedContextError>().is_some();
                 if unset != (wanted["name"] == "UnresolvedContextError") {
                     self.problem(format!("failed with {error:?}, not {wanted}"));
@@ -253,7 +258,7 @@ impl Run {
         let name = ["tx", "in"].into_iter().find_map(|key| step[key].as_str());
         if let (Some(wanted), Some(tx)) = (step["state"].as_str(), name) {
             let own = self.transactions[tx].state();
-            if own != state(step["library"].as_str().unwrap_or(wanted)) {
+            if own != state(wanted) {
                 self.problem(format!("is {own:?} and not {wanted} after {step}"));
             }
         }

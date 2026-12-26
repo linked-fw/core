@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use crate::ast::Scope;
 use crate::builtin;
 use crate::depth::one_deeper;
 use crate::encode::Encoder;
@@ -86,8 +87,8 @@ impl FieldSet {
         FieldSet::new(S::shape(), Ok(every(S::shape(), depth, &mut seen)))
     }
 
-    /// The fields of several sets in one; a path that is there already is left out. All of them
-    /// must be of one shape.
+    /// The fields of several sets in one, as [`add`](FieldSet::add) does it. All of them must be of
+    /// one shape.
     pub fn merge<'a, R: 'a>(sets: impl IntoIterator<Item = &'a FieldSet<R>>) -> Self {
         let mut sets = sets.into_iter();
         let Some(first) = sets.next() else {
@@ -105,24 +106,23 @@ impl FieldSet {
                         set.shape.name()
                     ));
                 }
-                let key = |field: &RawField| (field.path_text(), matches!(field.item, Item::Count(_)));
-                for field in &set.checked()?.list {
-                    if !merged.iter().any(|known| key(known) == key(field)) {
-                        merged.push(field.clone());
-                    } else if let Some(problem) = lost(&merged, field, first.shape) {
-                        return Err(problem);
-                    }
-                }
+                merged.extend(set.checked()?.list.iter().cloned());
                 Ok(merged)
             });
+        let merged = merged.map(|merged| combined(merged, first.shape));
         FieldSet::new(first.shape, merged)
     }
 }
 
 impl<R> FieldSet<R> {
-    pub(crate) fn of<S: Shape, T: Selection<Row = R>>(fields: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        let node = Handle::wrap(Node::new(Trail::subject(S::shape())));
-        let fields = one_deeper(|| fields(node).into_fields(Seal)).ok_or_else(sub_select_too_deep);
+    pub(crate) fn of<S: Shape, T: Selection<Row = R>>(fields: impl FnOnce(S::Fields<S, One>) -> T) -> Self
+    where
+        R: 'static,
+    {
+        let node = Trail::subject(S::shape());
+        let scope = node.scope;
+        let select = || fields(Handle::wrap(Node::new(node))).into_fields(Seal).said_by(scope);
+        let fields = one_deeper(select).ok_or_else(sub_select_too_deep);
         FieldSet { shape: S::shape(), fields }
     }
 
@@ -134,29 +134,19 @@ impl<R> FieldSet<R> {
     fn with(
         &self,
         items: impl FieldItems,
-        combine: impl FnOnce(&[RawField], Vec<RawField>) -> Result<Vec<RawField>, String>,
+        combine: impl FnOnce(&[RawField], Vec<RawField>) -> Vec<RawField>,
     ) -> FieldSet {
         let fields = self.checked().and_then(|known| {
             let fields = items.resolve(Seal, self.shape)?;
-            combine(&known.list, fields.list)
+            Ok(combine(&known.list, fields.list))
         });
         FieldSet::new(self.shape, fields)
     }
 
-    /// The set with these fields added, but for paths it has already.
+    /// The set with these fields added. A field that it has already is left out, and two sub-selects
+    /// of the same nodes become one with the fields of both.
     pub fn add(&self, items: impl FieldItems) -> FieldSet {
-        self.with(items, |known, fields| {
-            let paths: BTreeSet<_> = known.iter().map(RawField::path_text).collect();
-            let mut all = known.to_vec();
-            for field in fields {
-                if !paths.contains(&field.path_text()) {
-                    all.push(field);
-                } else if let Some(problem) = lost(known, &field, self.shape) {
-                    return Err(problem);
-                }
-            }
-            Ok(all)
-        })
+        self.with(items, |known, fields| combined(known.iter().cloned().chain(fields), self.shape))
     }
 
     /// A set with these fields instead.
@@ -198,35 +188,42 @@ impl<R> FieldSet<R> {
 
     fn write(&self) -> Result<Json> {
         self.shape.check()?;
-        let mut encoder = Encoder::default();
+        let mut encoder = Encoder::about(Scope::INNERMOST, self.shape);
         let fields = self.checked().map_err(|problem| Error::new(ErrorKind::Query, problem))?;
         let mut out = Object::new();
         out.put("shape", Json::string(self.shape.id()));
-        out.put("fields", encoder.fields(&fields.list, self.shape));
+        out.put("fields", encoder.fields(&fields.list));
         encoder.finish()?;
         Ok(out.into_json())
     }
 }
 
-/// Sets tell fields apart by their paths. A computed value or a sub-select with the path of
-/// another field would vanish, unless the set has that very field.
-fn lost(known: &[RawField], field: &RawField, shape: &'static ShapeMeta) -> Option<String> {
-    let what = match field.item {
-        Item::Computed(_) => "computed value",
-        Item::Sub(..) => "sub-select",
-        Item::Count(_) => "filter before a count",
-        Item::Path(_) => return None,
-    };
-    let counts = matches!(field.item, Item::Count(_));
-    let json = |field: &RawField| {
-        // Another name for the same count loses nothing.
-        let field = RawField { name: field.name.clone().filter(|_| !counts), item: field.item.clone() };
-        Encoder::default().fields(std::slice::from_ref(&field), shape).to_text()
-    };
-    let wanted = json(field);
-    (!known.iter().any(|known| json(known) == wanted)).then(|| {
-        format!("A set of fields has one {what} for each path, and this one would be lost: {wanted}. Select them together.")
-    })
+/// Every field once. Two sub-selects of the same nodes become one with the fields of both.
+fn combined(fields: impl IntoIterator<Item = RawField>, shape: &'static ShapeMeta) -> Vec<RawField> {
+    let mut known: Vec<(String, RawField)> = Vec::new();
+    for field in fields {
+        let key = field.but_for_nested(shape);
+        let Some((_, first)) = known.iter_mut().find(|(other, _)| *other == key) else {
+            known.push((key, field));
+            continue;
+        };
+        first.scopes.extend(field.scopes);
+        match (&mut first.item, field.item) {
+            (Item::Sub(trail, first), Item::Sub(_, second)) => {
+                let shape = first.shape;
+                if !first.combine(second, |fields| combined(fields, shape)) {
+                    *trail = trail.clone().fail(format!(
+                        "Two sub-selects of '{}' differ in limit, offset or order, and a set of fields holds one of \
+                         them: name them apart.",
+                        trail.labels()
+                    ));
+                }
+            }
+            (first @ Item::Path(_), sub @ Item::Sub(..)) => *first = sub,
+            _ => {}
+        }
+    }
+    known.into_iter().map(|(_, field)| field).collect()
 }
 
 fn every(shape: &'static ShapeMeta, depth: u32, seen: &mut BTreeSet<&'static str>) -> Vec<RawField> {
@@ -242,6 +239,25 @@ fn every(shape: &'static ShapeMeta, depth: u32, seen: &mut BTreeSet<&'static str
 }
 
 impl RawField {
+    /// What tells it from other fields: all that is written of it but the fields nested in it.
+    fn but_for_nested(&self, shape: &'static ShapeMeta) -> String {
+        let mut own = self.clone();
+        let nested = match &self.item {
+            Item::Sub(trail, sub) => {
+                own.item = Item::Path(trail.clone());
+                Some(sub.shape.id())
+            }
+            Item::Path(trail) => {
+                trail.path.last().and_then(|property| property.value_shape()).map(|shape| shape.id())
+            }
+            _ => None,
+        };
+        let mut encoder = Encoder::about(Scope::INNERMOST, shape);
+        let written = encoder.field(&own).to_text();
+        // What cannot be written is told when the set is, and is no reason to leave a field out.
+        format!("{written} {nested:?} {:?}", encoder.finish())
+    }
+
     fn path_text(&self) -> String {
         crate::handle::labels(self.segments())
     }
@@ -335,12 +351,14 @@ impl<T: FieldItems> FieldItem for Nested<'_, T> {
                 }
                 Some(filter) => Some(std::sync::Arc::new(PathFilter {
                     index: filter.index + base.len(),
+                    scope: filter.scope,
+                    shape: filter.shape,
                     condition: filter.condition.clone(),
                 })),
                 None => None,
             };
             let path = base.iter().chain(&trail.path).copied().collect();
-            Ok(RawField::new(Item::Path(Trail { path, filter, ..Trail::subject(builtin::root()) })))
+            Ok(RawField::new(Item::Path(Trail { filter, ..Trail::by_name(path) })))
         };
         fields.into_iter().map(nest).collect()
     }

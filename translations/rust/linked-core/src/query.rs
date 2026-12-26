@@ -77,6 +77,9 @@ fn execute<'t, A: Send + 'static, T: Target + ?Sized>(
             }
             Err(refused) => return Err(refuse(refused, target).await),
         };
+        if let Some(problem) = request.why_unreadable() {
+            return Err(refuse(Error::query(problem), target).await);
+        }
         let answer = target.run(request.clone()).await?;
         let read = request.check_node(&answer).and_then(|()| read(answer)).map_err(ExecError::Answer);
         if let Err(error) = &read {
@@ -123,8 +126,11 @@ pub enum ExecError {
     Routing(String),
     /// The dataset does not support what the query needs. It was not sent.
     Unsupported(String),
-    /// The dataset refused it or could not be reached.
+    /// The dataset refused it or could not be reached. A write of these was not carried out, or was
+    /// rolled back with the transaction it was sent in.
     Dataset(DatasetError),
+    /// The dataset gave no clear answer to a write, and may have carried it out.
+    Unknown(DatasetError),
     /// The answer is not what the query asked for.
     Answer(Misfit),
     /// The transaction it was sent in is over, or failed.
@@ -132,35 +138,30 @@ pub enum ExecError {
 }
 
 impl ExecError {
-    /// A write was sent, and nothing tells whether it was carried out: see
-    /// [`RemoteDatasetError::outcome_unknown`](crate::RemoteDatasetError::outcome_unknown) and
-    /// [`TransactionError::Unknown`]. Read what is there before you send it again.
+    /// A write or a commit was sent, and nothing tells whether it was carried out: read what is there
+    /// before you send it again. It holds of [`ExecError::Unknown`], [`TransactionError::Unknown`] and a
+    /// [`TransactionError::Partial`] that says so.
+    ///
+    /// A query that gets lost inside the transaction of a store is not among them, because all of the
+    /// transaction is rolled back.
     ///
     /// An answer that cannot be read as the query asked, [`ExecError::Answer`], is not among them: the store
     /// did carry out that write.
     pub fn outcome_unknown(&self) -> bool {
-        match self {
-            #[cfg(feature = "remote")]
-            ExecError::Dataset(error) => {
-                let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(&**error);
-                while let Some(error) = cause {
-                    if let Some(remote) = error.downcast_ref::<crate::RemoteDatasetError>() {
-                        return remote.outcome_unknown();
-                    }
-                    cause = error.source();
-                }
-                false
-            }
-            ExecError::Transaction(TransactionError::Unknown { .. }) => true,
-            _ => false,
-        }
+        matches!(
+            self,
+            ExecError::Unknown(_)
+                | ExecError::Transaction(
+                    TransactionError::Unknown { .. } | TransactionError::Partial { unknown: true, .. }
+                )
+        )
     }
 
     /// The error of the dataset, when it is of this type:
     /// `error.dataset_error::<RemoteDatasetError>()`.
     pub fn dataset_error<E: std::error::Error + 'static>(&self) -> Option<&E> {
         match self {
-            ExecError::Dataset(error) => error.downcast_ref(),
+            ExecError::Dataset(error) | ExecError::Unknown(error) => error.downcast_ref(),
             _ => None,
         }
     }
@@ -171,7 +172,7 @@ impl std::fmt::Display for ExecError {
         match self {
             ExecError::Query(error) => error.fmt(f),
             ExecError::Routing(message) | ExecError::Unsupported(message) => f.write_str(message),
-            ExecError::Dataset(error) => error.fmt(f),
+            ExecError::Dataset(error) | ExecError::Unknown(error) => error.fmt(f),
             ExecError::Answer(misfit) => misfit.fmt(f),
             ExecError::Transaction(error) => error.fmt(f),
         }
@@ -182,7 +183,7 @@ impl std::fmt::Display for ExecError {
 impl std::error::Error for ExecError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            ExecError::Dataset(error) => error.source(),
+            ExecError::Dataset(error) | ExecError::Unknown(error) => error.source(),
             ExecError::Transaction(error) => error.source(),
             _ => None,
         }

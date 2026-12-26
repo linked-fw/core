@@ -19,14 +19,22 @@ fn main() {
     let _ = Person::query().where_(|p| {
         linked_core::expr::if_then(p.friends().some(|f| f.name().equals("Jinx")), "a", "b").equals("a")
     });
-    // where.logic/boolean-property-alone
-    let _ = Person::query().where_(|p| p.is_real_person());
-    // where.logic/boolean-property-last
-    let _ = Person::query().where_(|p| p.name().equals("Moa") & p.is_real_person());
-    // where.logic/boolean-property-last-or
-    let _ = Person::query().where_(|p| p.name().equals("Moa") | p.is_real_person());
-    // A boolean property and a condition on members.
-    let _ = Person::query().where_(|p| p.is_real_person() & p.friends().some(|f| f.name().equals("Moa")));
+    // where.quantifiers/relation-alone
+    let _ = Person::query().where_(|p| p.friends().some(|f| f.friends()));
+    // where.quantifier-logic/and-relation
+    let _ = Person::query().where_(|p| p.friends().some(|f| f.name().equals("Jinx")) & p.best_friend());
+    // where.logic/other-datatype
+    let _ = Article::query().where_(|a| a.published_on());
+    // where.logic/other-datatype-last
+    let _ = Article::query().where_(|a| a.published() & a.published_on());
+    // where.logic/other-datatype-not
+    let _ = Article::query().where_(|a| !a.published_on());
+    // where.logic/relation
+    let _ = Person::query().where_(|p| p.friends());
+    // where.logic/relation-last
+    let _ = Person::query().where_(|p| p.is_real_person() & p.best_friend());
+    // where.logic/node
+    let _ = Person::query().where_(|p| p);
     // Several values where one is asked for.
     let _ = Person::query().where_(|p| p.friends().name().contains("x"));
     // Nothing to compare with, which must not match everything.

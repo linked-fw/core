@@ -223,7 +223,7 @@ fn check(case: &Value) -> Result<(), String> {
         if case["stores"]["main"]["graphQueries"] == "missing" {
             // Core sees before it asks that such a store has no method for graph queries. Here every
             // dataset has one, which refuses: the sync finds out after it read the records.
-            let read = r#"{"v":"1.10","shape":"https://linked.cm/shape/core/ShapesGraph","fields":["package","contentHash","packageHashes"]}"#;
+            let read = r#"{"v":"1.11","shape":"https://linked.cm/shape/core/ShapesGraph","fields":["package","contentHash","packageHashes"]}"#;
             exchanges.insert(0, json!({"method": "readQuery", "wire": read, "answer": []}));
         }
         stores.script.exchanges.lock().expect("no panic before").extend(exchanges);

@@ -105,10 +105,25 @@ pub trait Dataset: Send + Sync {
     }
 
     /// Whether a write or a commit that failed with this error may have been carried out all the
-    /// same, as when a server broke off before its answer. A [`Transaction`](crate::Transaction)
-    /// then says that its outcome is unknown.
-    fn may_have_happened(&self, _error: &DatasetError) -> bool {
-        false
+    /// same, as when a server broke off before its answer. An [`ExecError`] and a
+    /// [`Transaction`](crate::Transaction) then say that the outcome is unknown.
+    ///
+    /// Unless you write it, it holds of a [`RemoteDatasetError`](crate::RemoteDatasetError) that says so,
+    /// also when that is the cause of another error.
+    fn may_have_happened(&self, error: &DatasetError) -> bool {
+        #[cfg(feature = "remote")]
+        {
+            let mut causes =
+                std::iter::successors(Some(&**error as &(dyn std::error::Error + 'static)), |error| {
+                    error.source()
+                });
+            causes.any(|error| error.downcast_ref().is_some_and(crate::RemoteDatasetError::outcome_unknown))
+        }
+        #[cfg(not(feature = "remote"))]
+        {
+            let _ = error;
+            false
+        }
     }
 
     /// The query as this dataset is to get it. An error here means that nothing was sent.
@@ -223,6 +238,8 @@ pub struct Request {
     existence: Option<Box<Request>>,
     /// What the library answers itself: the query is about nobody.
     answered: Option<Value>,
+    /// Why its answer could not be read right, when the wire has a form for it all the same.
+    unreadable: Option<String>,
 }
 
 /// A query was not sent, because a [`Context`](crate::Context) in it has no value: give it one with
@@ -269,7 +286,7 @@ pub enum Filled {
 impl Request {
     pub(crate) fn new(kind: QueryKind, json: Json) -> Self {
         let text = json.to_text();
-        Request { kind, json, text, shape: None, existence: None, answered: None }
+        Request { kind, json, text, shape: None, existence: None, answered: None, unreadable: None }
     }
 
     pub(crate) fn about(self, shape: &'static ShapeMeta) -> Self {
@@ -282,6 +299,14 @@ impl Request {
 
     pub(crate) fn answered_if(self, answered: bool, answer: impl Into<Value>) -> Self {
         Request { answered: answered.then(|| answer.into()), ..self }
+    }
+
+    pub(crate) fn unreadable(self, problem: Option<String>) -> Self {
+        Request { unreadable: problem, ..self }
+    }
+
+    pub(crate) fn why_unreadable(&self) -> Option<&str> {
+        self.unreadable.as_deref()
     }
 
     pub(crate) fn answered(&self) -> Option<&Value> {
@@ -694,7 +719,12 @@ pub(crate) async fn resolve<D: Dataset + ?Sized>(dataset: &D, request: &Request)
         Ok(answer) => answer,
         Err(error) => {
             let nothing = error.is::<UnresolvedContextError>().then(|| request.answer_without_context());
-            return nothing.flatten().ok_or(ExecError::Dataset(error));
+            return nothing.flatten().ok_or_else(|| {
+                match request.kind.is_write() && dataset.may_have_happened(&error) {
+                    true => ExecError::Unknown(error),
+                    false => ExecError::Dataset(error),
+                }
+            });
         }
     };
     let refused = |what: &str| {

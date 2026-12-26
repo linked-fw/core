@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
+use crate::ast::Scope;
 use crate::date::{Date, DateTime};
 use crate::graph::GraphResult;
 use crate::iri::Iri;
@@ -162,7 +163,7 @@ impl Layout {
             let kind = match &field.item {
                 Item::Path(trail) => trail.path.last().map_or(Kind::Open, |property| Kind::of(property)),
                 Item::Count(_) => Kind::Count,
-                Item::Computed(_) | Item::Sub(..) => Kind::Computed,
+                Item::Computed(_) | Item::Sub(..) | Item::Outer(_) => Kind::Computed,
             };
             Place { key: field.key(), many: false, filtered: false, kind }
         };
@@ -207,6 +208,10 @@ fn lay(places: &mut Vec<Place>, field: &RawField) {
                 Place { key: field.key(), many: false, filtered: false, kind: Kind::Computed },
             )
         }
+        Item::Outer(trail) => {
+            let kind = trail.path.last().map_or(Kind::Open, |property| Kind::of(property));
+            return add(places, Place { key: field.key(), many: false, filtered: false, kind });
+        }
         Item::Path(trail) if trail.path.is_empty() => {
             return add(
                 places,
@@ -224,11 +229,11 @@ fn lay(places: &mut Vec<Place>, field: &RawField) {
         return;
     };
     for property in before {
-        inner = nodes(inner, property);
+        inner = nodes(inner, property.label(), many(property));
     }
     match &field.item {
         Item::Sub(_, sub) => {
-            let inner = nodes(inner, end);
+            let inner = nodes(inner, &last, many(end));
             sub.fields.iter().flatten().for_each(|field| lay(inner, field));
         }
         Item::Count(_) => add(inner, Place { key: last, many: false, filtered: false, kind: Kind::Count }),
@@ -258,11 +263,10 @@ fn add(places: &mut Vec<Place>, place: Place) {
 }
 
 /// The places in the rows of a relation.
-fn nodes<'a>(places: &'a mut Vec<Place>, relation: &PropertyMeta) -> &'a mut Vec<Place> {
-    let key = relation.label();
+fn nodes<'a>(places: &'a mut Vec<Place>, key: &str, many: bool) -> &'a mut Vec<Place> {
     let index = places.iter().position(|place| place.key == key).unwrap_or_else(|| {
         let kind = Kind::Nodes(Vec::new());
-        places.push(Place { key: key.to_owned(), many: many(relation), filtered: true, kind });
+        places.push(Place { key: key.to_owned(), many, filtered: true, kind });
         places.len() - 1
     });
     let place = &mut places[index];
@@ -508,7 +512,7 @@ impl Outcome for Counted {
 impl<T: 'static> Row<T> {
     /// Reads a row that was checked.
     pub(crate) fn read(row: &Value, fields: &Reader<T>) -> Read<Self> {
-        Ok(Row { id: Iri::from_answer(row)?, fields: fields(Checked { row, grouped: false })? })
+        Ok(Row { id: Iri::from_answer(row)?, fields: fields(Checked { row, grouped: false, scope: None })? })
     }
 }
 
@@ -522,6 +526,8 @@ pub(crate) struct Checked<'a> {
     pub row: &'a Value,
     /// The row of a group is flat, whatever the paths of its fields.
     pub grouped: bool,
+    /// That of the closure that selected the fields.
+    pub scope: Option<Scope>,
 }
 
 /// Reads the fields of one row.
@@ -531,7 +537,7 @@ pub(crate) type Reader<T> = Arc<dyn Fn(Checked) -> Read<T> + Send + Sync>;
 pub(crate) fn values<'a>(checked: Checked<'a>, field: &RawField) -> Vec<&'a Value> {
     let mut found = vec![checked.row];
     let key = field.key();
-    if !checked.grouped {
+    if !checked.grouped && !field.is_of_outer(checked.scope) {
         for property in field.segments().split_last().map_or(&[][..], |(_, before)| before) {
             found = found.into_iter().flat_map(|row| inside(row, property.label())).collect();
         }

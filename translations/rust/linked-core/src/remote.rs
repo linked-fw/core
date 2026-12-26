@@ -267,11 +267,6 @@ impl Dataset for RemoteDataset {
         query.fill_contexts()
     }
 
-    /// The request was sent, and what came back is no whole answer, or not one of the data server.
-    fn may_have_happened(&self, error: &DatasetError) -> bool {
-        error.downcast_ref::<RemoteDatasetError>().is_some_and(|error| error.unknown)
-    }
-
     /// Asks the server for its `ping`. A success is remembered; after a failure the next call asks
     /// again.
     fn init(&self) -> BoxFuture<'_, Result<(), DatasetError>> {
@@ -525,10 +520,9 @@ impl Remote {
             let is_from_server =
                 serde_json::from_slice::<Value>(&body).is_ok_and(|json| json["error"].is_string());
             let status = status.as_u16();
-            // Without graph queries a server answers 501, by itself or by the program around it.
-            let has_no_method = method == "graphQuery" && status == 501 && error.code.is_none();
+            // A 501 refuses, whoever says it.
             let is_lost = matches!(status, 200..=299 | 408 | 502 | 504 | 524)
-                || (status >= 500 && !is_from_server && !has_no_method);
+                || (status >= 500 && status != 501 && !is_from_server);
             if is_lost {
                 unanswered(error)
             } else {
@@ -660,7 +654,7 @@ enum Kind {
 /// # use linked_core::{ExecError, RemoteDatasetError};
 /// fn try_later(error: &ExecError) -> bool {
 ///     let remote = error.dataset_error::<RemoteDatasetError>();
-///     remote.is_some_and(|remote| remote.is_unreachable() && !remote.outcome_unknown())
+///     remote.is_some_and(|remote| remote.is_unreachable()) && !error.outcome_unknown()
 /// }
 /// ```
 #[derive(Clone, Debug)]
@@ -687,6 +681,8 @@ impl RemoteDatasetError {
     /// twice, so read what is there first. The message says so too.
     ///
     /// It is never so of a read, or of a write that did not reach the server or that the server refused.
+    /// A write inside a transaction is rolled back all the same:
+    /// [`ExecError::outcome_unknown`](crate::ExecError::outcome_unknown) takes that into account.
     pub fn outcome_unknown(&self) -> bool {
         self.unknown
     }

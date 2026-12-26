@@ -102,7 +102,58 @@ struct SamePath {
     pastime: Option<String>,
 }
 
+#[derive(Shape)]
+#[shape(package = CORE, extends = Section)]
+struct DisallowRequired {
+    #[property(disallow)]
+    heading: Option<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Section)]
+struct PlainSection {}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = PlainSection)]
+struct DisallowRequiredAbove {
+    #[property(disallow)]
+    heading: Option<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Section)]
+struct MaxBelowMin {
+    #[property(path = field("heading"), max_count = 0)]
+    heading: Option<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Section)]
+struct MinAboveMax {
+    #[property(path = field("position"), min_count = 2)]
+    position: Option<i64>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = Section)]
+struct WithoutPosition {
+    #[property(disallow)]
+    position: Option<i64>,
+}
+
+#[derive(Shape)]
+#[shape(package = CORE, extends = WithoutPosition)]
+struct RequireDisallowed {
+    #[property(path = field("position"))]
+    position: i64,
+}
+
 pub fn shape_inheritance(t: &mut Feature) {
+    t.shape::<DisallowRequired>("disallow-required");
+    t.shape::<DisallowRequiredAbove>("disallow-required-above");
+    t.shape::<MaxBelowMin>("max-below-min");
+    t.shape::<MinAboveMax>("min-above-max");
+    t.shape::<RequireDisallowed>("require-disallowed");
     t.shape::<LowerMin>("lower-min");
     t.shape::<HigherMax>("higher-max");
     t.shape::<OtherDatatype>("other-datatype");

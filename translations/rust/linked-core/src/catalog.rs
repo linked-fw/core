@@ -100,7 +100,8 @@ impl ShapeCatalog {
     /// It fails for a shape that extends itself, for a path that is none, and for a pattern that cannot
     /// be used. A relation to a shape the catalog lacks can be read and written as nodes, and not be
     /// followed. A shape that extends one the catalog lacks has its own properties only, and the log
-    /// warns; its queries still go where those of that shape go.
+    /// warns; its queries still go where those of that shape go. The log also warns of a shape that
+    /// widens a property it inherits, which is used as it is.
     pub fn new(name: impl Into<String>, shapes: impl IntoIterator<Item = ShapeData>) -> Result<Self> {
         let built_in = Registry::default();
         let mut own: Vec<ShapeData> = Vec::new();
@@ -148,6 +149,9 @@ impl ShapeCatalog {
         let shapes = catalog.own.get_or_init(|| shapes);
         catalog.all.get_or_init(|| built_in.with_all(shapes));
         catalogs.insert(content, catalog);
+        for problem in shapes.iter().flat_map(ShapeMeta::override_problems) {
+            log::warn!("Shape catalog \"{}\": {problem}", catalog.name);
+        }
         Ok(ShapeCatalog(catalog))
     }
 

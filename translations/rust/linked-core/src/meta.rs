@@ -494,13 +494,18 @@ impl ShapeMeta {
     fn own_problems(&'static self) -> &'static [String] {
         self.checked.get_or_init(|| {
             let mut problems = self.problems.clone();
-            // What a store holds was checked by who wrote it.
-            if let Some(parent) = self.parent().filter(|_| self.catalog().is_none()) {
-                for property in &self.properties {
-                    problems.extend(override_problem(self, property, parent));
-                }
+            // A catalog warns of these where it is made: its shapes are used all the same.
+            if self.catalog().is_none() {
+                problems.extend(self.override_problems());
             }
             problems
+        })
+    }
+
+    pub(crate) fn override_problems(&'static self) -> impl Iterator<Item = String> {
+        let parent = self.parent().into_iter();
+        parent.flat_map(move |parent| {
+            self.properties.iter().filter_map(move |property| override_problem(self, property, parent))
         })
     }
 }
@@ -531,6 +536,39 @@ fn override_problem(
     if let (Some(high), Some(own)) = (base.max_count, property.max_count) {
         if own > high {
             return refused(format!("max_count cannot be increased ({high} -> {own})."));
+        }
+    }
+    // The furthest shape that conflicts: those below it may only have inherited the count.
+    let conflicting = |conflicts: &dyn Fn(&PropertyMeta) -> bool| {
+        let own = parent.lineage().filter_map(|above| {
+            above.properties.iter().find(|own| own.label == property.label).map(|own| (above, own))
+        });
+        own.filter(|(_, own)| !own.deactivated && conflicts(own)).last()
+    };
+    if let Some(max) = property.max_count {
+        if let Some((above, own)) = conflicting(&|own| own.min_count.is_some_and(|min| min > max)) {
+            let advice = if max == 0 { "Make it optional" } else { "Lower its min_count" };
+            return refused(format!(
+                "max_count {max} is below the min_count {} of {above}, which requires the property. \
+                 {advice} in {above}, or do not extend {above}.",
+                own.min_count.unwrap_or_default(),
+                above = above.name,
+            ));
+        }
+    }
+    if let Some(min) = property.min_count {
+        if let Some((above, own)) = conflicting(&|own| own.max_count.is_some_and(|max| max < min)) {
+            let max = own.max_count.unwrap_or_default();
+            let advice = if max == 0 {
+                "disallows the property. Allow it"
+            } else {
+                "allows no more. Raise its max_count"
+            };
+            return refused(format!(
+                "min_count {min} is above the max_count {max} of {above}, which {advice} in {above}, \
+                 or do not extend {above}.",
+                above = above.name,
+            ));
         }
     }
     if let (Some(wide), Some(own)) = (base.node_kind, property.node_kind) {
@@ -1175,8 +1213,16 @@ impl PropertyDef {
         if self.disallow {
             return match inherited {
                 Some(inherited) => {
-                    let copy =
+                    let mut copy =
                         PropertyMeta { id, owner: shape.this, max_count: Some(0), ..inherited.clone() };
+                    if copy.deactivated {
+                        // The prohibition is active. What the inactive property asks for would need a value.
+                        copy.deactivated = false;
+                        copy.details.deactivated = Some(false);
+                        copy.min_count = None;
+                        copy.details.has_value = None;
+                        copy.details.equals = None;
+                    }
                     (copy, problems)
                 }
                 None => {

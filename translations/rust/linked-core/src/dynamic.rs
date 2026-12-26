@@ -60,7 +60,7 @@ impl<C: Cardinality> Node<Dynamic, C> {
     }
 
     /// The literals of a property, dots between the steps. A property with several values is
-    /// compared with `eq` only, which holds when one of them is equal.
+    /// compared with `equals` only, which holds when one of them is equal.
     pub fn value(&self, path: &str) -> Prop<Any, Optional> {
         Prop::new(self.walk(path, |property| {
             property.is_list().then_some("is a list: it can only be selected and set.").or_else(|| {

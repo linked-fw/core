@@ -180,18 +180,12 @@ async fn run(case: &Value, headers: &[String]) -> Vec<String> {
         let answers = exchanges.iter().map(|exchange| run.reply(&exchange["answer"]));
         *replies.lock().expect("no panic before") = answers.collect();
         let answer = call(&store, step).await;
-        // What the contract says of libraries, and core does otherwise.
-        let library = step["library"].as_str();
         if let Err(error) = &answer {
-            if store.may_have_happened(error) != (library == Some("unknown")) {
+            if store.may_have_happened(error) != (step["outcomeUnknown"] == true) {
                 run.problems.push(format!("whether the outcome is unknown: {error} in {step}"));
             }
         }
         match (answer, step.get("error")) {
-            (Err(_), None) if library.is_some() => {}
-            (Ok(value), _) if matches!(library, Some("unknown" | "error")) => {
-                run.problems.push(format!("answered {value}, not an error"));
-            }
             (Ok(value), None) => {
                 let wanted = as_sent(step.get("value").unwrap_or(&Value::Null));
                 // A list without a value for its context is an empty list here: its type is a list.

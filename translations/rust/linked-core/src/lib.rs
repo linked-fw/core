@@ -154,7 +154,7 @@ pub use triples::{Term, Triple, Triples, TriplesTerms};
 pub use turtle::Turtle;
 
 /// The version of the wire that [`Query::to_json`] writes.
-pub const WIRE_VERSION: &str = "1.10";
+pub const WIRE_VERSION: &str = "1.11";
 
 /// What a file with shapes or queries needs: `use linked_core::prelude::*;`.
 pub mod prelude {

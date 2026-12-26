@@ -113,7 +113,7 @@ fn check(case: &Value) -> Result<(), String> {
                 ("OntologyGraph", r#"["package","modified"]"#),
             ] {
                 let read = format!(
-                    r#"{{"v":"1.10","shape":"https://linked.cm/shape/core/{shape}","fields":{fields}}}"#
+                    r#"{{"v":"1.11","shape":"https://linked.cm/shape/core/{shape}","fields":{fields}}}"#
                 );
                 exchanges.push(json!({"method": "readQuery", "wire": read, "answer": []}));
             }

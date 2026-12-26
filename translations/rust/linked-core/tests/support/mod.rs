@@ -7,6 +7,18 @@ use std::task::{Context, Poll, Waker};
 
 use linked_core::{Answer, BoxFuture, Dataset, DatasetError, GraphQueryError, QueryFeature, Request, Value};
 
+/// The error of a store that did not answer, and may have done what it was asked.
+#[derive(Debug)]
+pub struct Unanswered(pub String);
+
+impl std::fmt::Display for Unanswered {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Unanswered {}
+
 /// A dataset whose answers come from a function, which gets the name of the method and the JSON or
 /// the transaction.
 pub struct Fake<F> {
@@ -33,6 +45,9 @@ impl<F: Fn(&str, &str) -> Result<Value, DatasetError> + Send + Sync> Dataset for
     }
     fn supports(&self) -> &[QueryFeature] {
         &self.supports
+    }
+    fn may_have_happened(&self, error: &DatasetError) -> bool {
+        error.is::<Unanswered>()
     }
     fn read_query<'a>(&'a self, query: &'a Request) -> Answer<'a> {
         self.call("readQuery", query)

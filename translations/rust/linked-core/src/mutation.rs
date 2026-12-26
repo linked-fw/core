@@ -3,7 +3,7 @@
 use std::marker::PhantomData;
 
 use crate::answer::{AnswerReader, Stored, Written};
-use crate::ast::Ast;
+use crate::ast::{Ast, Scope};
 use crate::builtin::{self, Anything, Resource};
 use crate::dataset::{QueryKind, Request};
 use crate::date::{Date, DateTime};
@@ -647,25 +647,20 @@ impl Encoder {
         for change in changes {
             let property = changed_property(change, shape);
             let Some(property) = self.take(property) else { continue };
-            let value = self.action(property, &change.action, shape);
+            // What stands in the data of a node starts at that node.
+            let value = self.apart(change.trail.scope, shape, |own| own.action(property, &change.action));
             out.put(property.label(), value);
         }
         out.into_json()
     }
 
-    /// `shape` is that of the node with the property.
-    fn action(
-        &mut self,
-        property: &'static PropertyMeta,
-        action: &Action,
-        shape: &'static ShapeMeta,
-    ) -> Json {
+    fn action(&mut self, property: &'static PropertyMeta, action: &Action) -> Json {
         match action {
             Action::Unset { .. } => Json::single("@unset", Json::Bool(true)),
             Action::Set(Data::List(values)) => {
-                Json::single("@list", values.iter().map(|value| self.datum(property, value, shape)).collect())
+                Json::single("@list", values.iter().map(|value| self.datum(property, value)).collect())
             }
-            Action::Set(value) => self.datum(property, value, shape),
+            Action::Set(value) => self.datum(property, value),
             Action::Edit { add, remove } => {
                 if property.value_shape().is_none() {
                     self.problem(format!(
@@ -676,7 +671,7 @@ impl Encoder {
                 }
                 let mut out = Object::new();
                 if let Some(add) = add {
-                    out.put("@add", add.iter().map(|value| self.datum(property, value, shape)).collect());
+                    out.put("@add", add.iter().map(|value| self.datum(property, value)).collect());
                 }
                 if let Some(remove) = remove {
                     let ids = remove.iter().filter_map(|id| {
@@ -690,9 +685,9 @@ impl Encoder {
         }
     }
 
-    fn datum(&mut self, property: &'static PropertyMeta, value: &Data, shape: &'static ShapeMeta) -> Json {
+    fn datum(&mut self, property: &'static PropertyMeta, value: &Data) -> Json {
         match value {
-            Data::Value(ast) => self.value(ast, shape),
+            Data::Value(ast) => self.value(ast),
             Data::List(_) => {
                 self.problem(format!("A list inside a list is no value of '{}'.", property.label()));
                 Json::Null
@@ -732,7 +727,7 @@ fn write_data(
     let Some(changes) = changes else {
         return Err(Error::query("The mutation has no data: give it with set()."));
     };
-    let mut encoder = Encoder::default();
+    let mut encoder = Encoder::about(Scope::INNERMOST, shape);
     let json = encoder.data(shape, id, false, changes);
     encoder.finish()?;
     Error::many(ErrorKind::Validation, validate::check(shape, changes, mode))?;
@@ -782,13 +777,14 @@ pub trait Mutations: Queries {
 
     /// Deletes the nodes that meet a condition. [`where_`](Delete::where_) adds another.
     fn delete_where<T: Condition>(condition: impl FnOnce(Self::Fields<Self, One>) -> T) -> Delete<Self, ()> {
-        let node = Handle::wrap(Node::new(Trail::subject(Self::shape())));
-        Delete::new(Some(Self::shape()), Which::Where(condition(node).into_condition()))
+        Delete::<Self, ()>::new(Some(Self::shape()), Which::All).where_(condition)
     }
 }
 
 struct Draft {
     shape: &'static ShapeMeta,
+    /// That of the closures that say which nodes to change.
+    scope: Scope,
     changes: Option<Vec<Change>>,
     id: Option<NodeId>,
     target: Option<Target>,
@@ -807,6 +803,7 @@ impl Clone for Draft {
     fn clone(&self) -> Self {
         Draft {
             shape: self.shape,
+            scope: self.scope,
             changes: self.changes.clone(),
             id: self.id.clone(),
             target: self.target.clone(),
@@ -841,6 +838,7 @@ macro_rules! drafts {
             fn on(shape: &'static ShapeMeta) -> Self {
                 let data = Draft {
                     shape,
+                    scope: Scope::next(),
                     changes: None,
                     id: None,
                     target: None,
@@ -980,7 +978,7 @@ impl<S: Shape, A> Update<S, A> {
     /// With `for_` it is refused: to change one node only if a condition holds, name it in the
     /// condition, `p.equals(id) & …`.
     pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Update<S, ()> {
-        let node = Handle::wrap(Node::new(Trail::subject(self.data.shape)));
+        let node = Handle::wrap(Node::new(Trail::of(self.data.scope, self.data.shape)));
         self.data.aim(Target::Where(condition(node).into_condition()));
         Update { data: self.data, kind: PhantomData }
     }
@@ -1025,7 +1023,7 @@ impl Draft {
             }));
         };
         let data = write_data(self.shape, None, self.changes.as_deref(), Mode::Partial)?;
-        let mut encoder = Encoder::default();
+        let mut encoder = Encoder::about(self.scope, self.shape);
         let mut out = encode::envelope();
         out.put("op", Json::string(op));
         out.put("shape", Json::string(self.shape.id()));
@@ -1035,7 +1033,7 @@ impl Draft {
                 ("for", encoder.take(id).map(|id| ("targetId", id)))
             }
             Target::All => ("forAll", None),
-            Target::Where(condition) => ("where", Some(("where", encoder.condition(condition, self.shape)))),
+            Target::Where(condition) => ("where", Some(("where", encoder.condition(condition)))),
         };
         encoder.finish()?;
         out.put("mode", Json::string(mode));
@@ -1071,6 +1069,8 @@ pub struct Delete<S, A = DeleteResponse> {
 #[derive(Clone)]
 struct DeleteData {
     shape: Option<&'static ShapeMeta>,
+    /// That of the closures that say which nodes to delete.
+    scope: Scope,
     mode: Which,
     transaction: TransactionId,
     problems: Vec<String>,
@@ -1134,7 +1134,7 @@ impl Delete<Dynamic> {
         shape: impl RuntimeShape,
         condition: impl FnOnce(Node<Dynamic, One>) -> T,
     ) -> Delete<Dynamic, ()> {
-        Delete::on(shape, |shape| Which::Where(condition(Node::new(Trail::subject(shape))).into_condition()))
+        Delete::all_from_shape(shape).where_(condition)
     }
 }
 
@@ -1150,7 +1150,8 @@ impl<S: Shape, A> Delete<S, A> {
     /// [`delete_where`](Mutations::delete_where). A delete by id takes none: name the node in the
     /// condition, `p.equals(id) & …`.
     pub fn where_<T: Condition>(mut self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Self {
-        let node = Handle::wrap(Node::new(Trail::subject(self.data.shape.unwrap_or(builtin::root()))));
+        let shape = self.data.shape.unwrap_or(builtin::root());
+        let node = Handle::wrap(Node::new(Trail::of(self.data.scope, shape)));
         let condition = condition(node).into_condition();
         match &mut self.data.mode {
             Which::Where(known) => *known = narrow(Some(known.clone()), condition),
@@ -1167,14 +1168,20 @@ impl<S: Shape, A> Delete<S, A> {
 
 impl<S, A> Delete<S, A> {
     fn new(shape: Option<&'static ShapeMeta>, mode: Which) -> Self {
-        let data = DeleteData { shape, mode, transaction: TransactionId::default(), problems: Vec::new() };
+        let data = DeleteData {
+            shape,
+            scope: Scope::next(),
+            mode,
+            transaction: TransactionId::default(),
+            problems: Vec::new(),
+        };
         Delete { data, kind: PhantomData }
     }
 
     fn write(&self) -> Result<Json> {
-        let DeleteData { shape, mode, transaction, problems } = &self.data;
+        let DeleteData { shape, scope, mode, transaction, problems } = &self.data;
         Error::many(ErrorKind::Query, problems.clone())?;
-        let mut encoder = Encoder::default();
+        let mut encoder = Encoder::about(*scope, shape.unwrap_or(builtin::root()));
         let mut out = encode::envelope();
         out.put("op", Json::string("delete"));
         if let Some(shape) = shape {
@@ -1197,7 +1204,7 @@ impl<S, A> Delete<S, A> {
             Which::All => out.put("mode", Json::string("all")),
             Which::Where(condition) => {
                 out.put("mode", Json::string("where"));
-                out.put("where", encoder.condition(condition, shape.unwrap_or(builtin::root())));
+                out.put("where", encoder.condition(condition));
             }
         }
         encoder.finish()?;

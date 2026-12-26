@@ -4,8 +4,9 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use crate::answer::{values, Checked, FromAnswer, Misfit, Outcome, Read, Reader, Row};
-use crate::ast::{Ast, Scope, Segments};
+use crate::ast::{Ast, Scope};
 use crate::depth::{too_deep, MAX_DEPTH};
+use crate::encode::is_literal;
 use crate::expr::kind::Kind;
 use crate::expr::Expr;
 use crate::fieldset::FieldSet;
@@ -22,6 +23,9 @@ use crate::{Value, ValueType};
 #[doc(hidden)]
 pub struct RawField {
     pub(crate) item: Item,
+    /// That of the closure that selects it, or of several when sets of fields were merged. A path given
+    /// by name needs none.
+    pub(crate) scopes: Vec<Scope>,
     pub(crate) name: Option<String>,
 }
 
@@ -31,6 +35,8 @@ pub(crate) enum Item {
     Count(Trail),
     Computed(Ast),
     Sub(Trail, Sub),
+    /// A literal of a node around the one that is selected of.
+    Outer(Trail),
 }
 
 /// What is read of the nodes of a relation.
@@ -56,32 +62,90 @@ impl Sub {
         let depth = 1 + fields.iter().flatten().map(RawField::depth).max().unwrap_or(0);
         Sub { shape, fields, limit: None, offset: None, order: Vec::new(), card: false, depth }
     }
+
+    /// Takes the fields of another selection of the same nodes too, when it reads the same of them.
+    pub fn combine(&mut self, other: Sub, combine: impl FnOnce(Vec<RawField>) -> Vec<RawField>) -> bool {
+        let same = (self.limit, self.offset, &self.order) == (other.limit, other.offset, &other.order);
+        if same {
+            let fields = combine(self.fields.take().into_iter().chain(other.fields).flatten().collect());
+            self.fields = Some(fields);
+            self.card |= other.card;
+            self.depth = self.depth.max(other.depth);
+        }
+        same
+    }
 }
 
-impl<R> Fields<R> {
-    /// A path in a field that starts at another node than this one.
-    pub(crate) fn path_from_elsewhere(&self, own: Scope) -> Option<&Segments> {
-        self.list.iter().find_map(|field| match &field.item {
-            Item::Computed(ast) => ast.path_from_elsewhere(own),
-            Item::Path(trail) | Item::Count(trail) | Item::Sub(trail, _) => {
-                (![own, Scope::INNERMOST].contains(&trail.scope)).then_some(&trail.path)
-            }
+impl<R: 'static> Fields<R> {
+    /// The fields as a closure with this scope gave them.
+    pub(crate) fn said_by(self, scope: Scope) -> Self {
+        let Fields { list, read } = self;
+        Fields::new(list.into_iter().map(|field| field.said_by(scope)).collect(), move |checked| {
+            read(Checked { scope: Some(scope), ..checked })
         })
     }
 }
 
+/// Whether a path starts at another node than the one with this scope.
+fn is_outer(trail: &Trail, own: Scope) -> bool {
+    trail.context.is_none() && ![own, Scope::INNERMOST].contains(&trail.scope)
+}
+
 impl RawField {
     pub(crate) fn new(item: Item) -> Self {
-        RawField { item, name: None }
+        RawField { item, scopes: Vec::new(), name: None }
+    }
+
+    /// Of an outer node only a value has a form on the wire.
+    fn said_by(self, own: Scope) -> Self {
+        if !self.scopes.is_empty() {
+            return self;
+        }
+        let refused = |trail: Trail| {
+            let what = match trail.labels() {
+                path if path.is_empty() => "an outer node itself".to_owned(),
+                path => format!("'{path}' of an outer node"),
+            };
+            trail.fail(format!(
+                "A sub-select cannot have {what} as a field. Select it there, next to the sub-select; a property \
+                 of an outer node with at most one literal and a computed value can be used here."
+            ))
+        };
+        let item = match self.item {
+            Item::Path(trail) if is_outer(&trail, own) => {
+                let single = trail.path.iter().all(|property| !property.is_list() && property.is_single());
+                match single && trail.path.last().is_some_and(|property| is_literal(property)) {
+                    true => Item::Outer(trail.unfiltered("a property of an outer node")),
+                    false => Item::Path(refused(trail)),
+                }
+            }
+            Item::Count(trail) if is_outer(&trail, own) => Item::Count(refused(trail)),
+            Item::Sub(trail, sub) if is_outer(&trail, own) => Item::Sub(refused(trail), sub),
+            item => item,
+        };
+        RawField { item, scopes: vec![own], name: self.name }
+    }
+
+    /// Whether it reads a value of another node than the one its closure is about.
+    pub(crate) fn is_of_outer(&self, own: Option<Scope>) -> bool {
+        match (&self.item, own) {
+            (Item::Outer(_), _) => true,
+            (Item::Path(trail), Some(own)) => is_outer(trail, own),
+            _ => false,
+        }
+    }
+
+    /// The name it goes by in its row, when it has a path.
+    pub(crate) fn first_label(&self) -> Option<&'static str> {
+        match &self.item {
+            Item::Outer(trail) => trail.path.last().map(|property| property.label()),
+            _ => self.segments().first().map(|property| property.label()),
+        }
     }
 
     pub(crate) fn path(path: Vec<&'static PropertyMeta>) -> Self {
         // Which shape the end is read as shows only in a sub-select, and this is a plain path.
-        RawField::new(Item::Path(Trail {
-            path,
-            scope: Scope::INNERMOST,
-            ..Trail::subject(crate::builtin::root())
-        }))
+        RawField::new(Item::Path(Trail::by_name(path)))
     }
 
     pub(crate) fn property(property: &'static PropertyMeta) -> Self {
@@ -96,7 +160,7 @@ impl RawField {
     fn depth(&self) -> usize {
         let filter = |trail: &Trail| trail.filter.as_ref().map_or(0, |filter| filter.condition.depth());
         match &self.item {
-            Item::Path(trail) | Item::Count(trail) => filter(trail),
+            Item::Path(trail) | Item::Count(trail) | Item::Outer(trail) => filter(trail),
             Item::Computed(ast) => ast.depth(),
             Item::Sub(trail, sub) => sub.depth.max(filter(trail) + 1),
         }
@@ -105,6 +169,7 @@ impl RawField {
     /// What it reads, for a message.
     pub(crate) fn described(&self) -> String {
         match self.segments() {
+            _ if matches!(self.item, Item::Outer(_)) => "a value of an outer node".to_owned(),
             [] => "a computed value".to_owned(),
             path => format!("'{}'", crate::handle::labels(path)),
         }
@@ -114,7 +179,7 @@ impl RawField {
     pub(crate) fn segments(&self) -> &[&'static PropertyMeta] {
         match &self.item {
             Item::Path(trail) | Item::Count(trail) | Item::Sub(trail, _) => &trail.path,
-            Item::Computed(_) => &[],
+            Item::Computed(_) | Item::Outer(_) => &[],
         }
     }
 
@@ -128,13 +193,13 @@ impl RawField {
         }
     }
 
-    /// The key it has in its row. Core drops the name of a sub-select and of a filtered path, and of
-    /// a name with dots all but the last part.
+    /// The key it has in its row. Of a name with dots core keeps the last part.
     pub(crate) fn key(&self) -> String {
-        let label = self.segments().last().map(|property| property.label());
+        let label = match &self.item {
+            Item::Outer(_) => self.first_label(),
+            _ => self.segments().last().map(|property| property.label()),
+        };
         let without = match (&self.item, label) {
-            (Item::Sub(..), Some(label)) => return label.to_owned(),
-            (_, Some(label)) if self.is_filtered() => return label.to_owned(),
             (_, Some(label)) => label,
             (Item::Computed(_), None) => "expr",
             (_, None) => "value",
@@ -590,7 +655,9 @@ impl<S: Shape, R, C> SubSelect<S, R, C> {
         for trail in keys(member).into_trails(Seal) {
             let mut trail = trail.unfiltered("a sort key of a sub-select");
             if trail.scope != own {
-                trail = Trail { problem: Some(self.trail.outer(&trail.path)), ..trail };
+                trail = trail.fail(
+                    "A sub-select is sorted by properties of its nodes, not by those of an outer node.",
+                );
             }
             match (trail.problem, &trail.path[..]) {
                 (Some(problem), _) => self.trail = self.trail.fail(problem),

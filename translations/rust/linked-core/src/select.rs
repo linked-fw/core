@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use crate::answer::{AnswerReader, Checked, FromAnswer, Layout, Misfit, Read, Reader, Row, Stored};
-use crate::ast::{Ast, Logic};
+use crate::ast::{Ast, Logic, Scope};
 use crate::dataset::{QueryKind, Request};
 use crate::encode::{self, Encoder};
 use crate::error::{Result, NO_VALUE_YET};
@@ -201,6 +201,8 @@ pub(crate) enum Subject {
 #[derive(Clone, Debug)]
 pub(crate) struct SelectData {
     pub shape: &'static ShapeMeta,
+    /// That of the closures that speak of the nodes.
+    pub scope: Scope,
     pub fields: Option<Vec<RawField>>,
     pub preloads: Vec<RawField>,
     pub filter: Option<Ast>,
@@ -208,7 +210,8 @@ pub(crate) struct SelectData {
     pub limit: Option<u64>,
     pub offset: Option<u64>,
     pub subject: Option<Subject>,
-    pub subjects: Vec<String>,
+    /// The nodes that the query is about when it names several; none of them is nobody.
+    pub subjects: Option<Vec<String>>,
     pub one: bool,
     pub nobody: bool,
     pub minus: Vec<Minus>,
@@ -249,6 +252,7 @@ impl<S> Select<S> {
     pub(crate) fn on(shape: &'static ShapeMeta) -> Self {
         let data = SelectData {
             shape,
+            scope: Scope::next(),
             fields: None,
             preloads: Vec::new(),
             filter: None,
@@ -256,7 +260,7 @@ impl<S> Select<S> {
             limit: None,
             offset: None,
             subject: None,
-            subjects: Vec::new(),
+            subjects: None,
             one: false,
             nobody: false,
             minus: Vec::new(),
@@ -325,9 +329,7 @@ impl<S, R, C> Select<S, R, C> {
     /// Reads this node. `None` reads nobody: the query answers nothing, which is what a caller
     /// without a node wants.
     pub fn for_(mut self, node: impl Into<NodeId>) -> Select<S, R, Optional> {
-        self.data.subjects.clear();
-        self.data.subject = None;
-        self.data.nobody = false;
+        self.data.about_everyone();
         self.data.one = true;
         match node.into().0 {
             IdSource::Nobody => self.data.nobody = true,
@@ -341,17 +343,20 @@ impl<S, R, C> Select<S, R, C> {
         self.answering(read)
     }
 
-    /// Reads these nodes: an array, a `Vec` or a tuple. An empty list, `()`, reads every node
-    /// of the shape again, as `forAll()` does in core.
+    /// Reads these nodes: an array, a `Vec` or a tuple. An empty list reads nobody: the query is not
+    /// sent and answers an empty list. For every node of the shape see [`all`](Self::all).
     pub fn for_all(mut self, nodes: impl NodeIds) -> Select<S, R, Many> {
-        self.data.subjects.clear();
-        self.data.subject = None;
-        self.data.nobody = false;
-        self.data.one = false;
-        for node in nodes.into_ids(Seal) {
-            let id = self.check(read_id(node.0));
-            self.data.subjects.extend(id);
-        }
+        self.data.about_everyone();
+        let ids = nodes.into_ids(Seal).into_iter();
+        self.data.subjects = Some(ids.filter_map(|node| self.check(read_id(node.0))).collect());
+        let read = self.read.clone();
+        self.answering(read)
+    }
+
+    /// Reads every node of the shape, as a query does from the start: it takes back what
+    /// [`for_`](Self::for_), [`for_all`](Self::for_all) and [`one`](Self::one) said of the nodes.
+    pub fn all(mut self) -> Select<S, R, Many> {
+        self.data.about_everyone();
         let read = self.read.clone();
         self.answering(read)
     }
@@ -426,12 +431,12 @@ pub(crate) fn read_data_id(source: IdSource) -> Result<String, String> {
 
 impl<S: Shape, R, C> Select<S, R, C> {
     fn node(&self) -> S::Fields<S, One> {
-        Handle::wrap(Node::new(Trail::subject(self.data.shape)))
+        Handle::wrap(Node::new(Trail::of(self.data.scope, self.data.shape)))
     }
 
     /// Selects these fields instead of any selected before.
     pub fn select<T: Selection>(self, fields: impl FnOnce(S::Fields<S, One>) -> T) -> Select<S, T::Row, C> {
-        let fields = fields(self.node()).into_fields(Seal);
+        let fields = fields(self.node()).into_fields(Seal).said_by(self.data.scope);
         self.selecting(fields)
     }
 
@@ -540,6 +545,7 @@ impl<S, R: Send + 'static, C: Cardinality> Select<S, R, C> {
         let nothing = if self.data.one { Value::Null } else { Value::Array(Vec::new()) };
         Ok(Request::new(QueryKind::Select, self.write()?)
             .about(self.data.shape)
+            .unreadable(encode::shared_key(self.data.fields.iter().flatten(), self.data.shape))
             .answered_if(self.data.has_nobody(), nothing))
     }
 
@@ -597,6 +603,18 @@ impl SelectData {
         }
     }
 
+    fn about_everyone(&mut self) {
+        self.subjects = None;
+        self.subject = None;
+        self.nobody = false;
+        self.one = false;
+    }
+
+    /// Whether the query names no node at all, as one of `None` or of an empty list.
+    pub fn is_of_nobody(&self) -> bool {
+        self.nobody || self.subjects.as_ref().is_some_and(Vec::is_empty)
+    }
+
     pub fn layout(&self) -> Layout {
         Layout::rows(self.fields.iter().flatten().chain(&self.preloads))
     }
@@ -604,7 +622,7 @@ impl SelectData {
     /// Whether the query is about nobody, or about a context that has no node yet: core answers
     /// those itself.
     pub fn has_nobody(&self) -> bool {
-        self.nobody || matches!(self.subject, Some(Subject::Context(_)))
+        self.is_of_nobody() || matches!(self.subject, Some(Subject::Context(_)))
     }
 
     /// Whether the wire must say that `min` or `max` is used, and which.
@@ -728,13 +746,13 @@ impl AskQuery {
 }
 
 impl SortKey {
-    pub(crate) fn write(&self, order: Order, shape: &'static ShapeMeta, encoder: &mut Encoder) -> Json {
+    pub(crate) fn write(&self, order: Order, encoder: &mut Encoder) -> Json {
         match self {
             SortKey::Path(trail) => {
                 if trail.context.is_some() {
                     encoder.problem(context_problem("a sort key"));
                 }
-                encoder.sort_path(trail, order, shape)
+                encoder.sort_path(trail, order)
             }
             SortKey::Computed(ast) => {
                 if ast.is_aggregate() {
@@ -744,7 +762,7 @@ impl SortKey {
                     );
                 }
                 Json::Object(vec![
-                    ("value".to_owned(), encoder.value(ast, shape)),
+                    ("value".to_owned(), encoder.value(ast)),
                     ("direction".to_owned(), Json::string(order.as_str())),
                 ])
             }

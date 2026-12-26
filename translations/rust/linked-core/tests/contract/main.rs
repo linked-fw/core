@@ -58,6 +58,9 @@ suite::features! {
     "where.quantifiers" => where_::where_quantifiers;
     "where.quantifier-nesting" => where_::where_quantifier_nesting;
     "where.quantifier-logic" => where_::where_quantifier_logic;
+    "where.outer" => where_::where_outer;
+    "where.node-path" => where_::where_node_path;
+    "where.quantifier-bare" => where_::where_quantifier_bare;
     "where.cast" => where_::where_cast;
     "where.existence" => where_::where_existence;
     "where.terms" => where_::where_terms;

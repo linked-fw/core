@@ -272,6 +272,20 @@ pub struct Part {
     sku: Option<String>,
 }
 
+/// Has values of datatypes that the library does not know.
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, target_class = field("Booking"))]
+pub struct Booking {
+    #[property(path = field("name"), node_kind = shacl::Literal)]
+    name: Option<Anything>,
+    #[property(path = field("during"), datatype = field("span"))]
+    during: Option<String>,
+    #[property(path = field("break"), datatype = field("span"))]
+    breaks: Vec<String>,
+    #[property(path = field("bookingCode"), datatype = field("code"))]
+    code: Option<String>,
+}
+
 #[derive(Shape)]
 #[shape(package = FIELD_NOTES, target_class = field("Notice"))]
 pub struct Notice {
@@ -315,6 +329,16 @@ pub struct Notice {
 pub fn set_up() {
     linked_core::Prefix::add("field", "https://example.org/field/");
     linked_core::Prefix::add("ex", "https://data.example.org/");
-    linked_core::registry::register::<(Employee, Dog, Metric, Topic, PressReleaseShape, Route, Part, Notice)>()
-        .expect("shapes with an IRI of their own");
+    linked_core::registry::register::<(
+        Employee,
+        Dog,
+        Metric,
+        Topic,
+        PressReleaseShape,
+        Route,
+        Part,
+        Notice,
+        Booking,
+    )>()
+    .expect("shapes with an IRI of their own");
 }

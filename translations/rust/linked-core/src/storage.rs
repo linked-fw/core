@@ -192,10 +192,12 @@ impl LinkedStorage {
     /// ```
     ///
     /// The function may commit or roll back itself. When a query failed and it gives `Ok` all the
-    /// same, that is an error, as nothing it wrote is there.
+    /// same, that is an error, as nothing it wrote is there. When a store may have kept something of it, the
+    /// error is a [`TransactionError::Unknown`](crate::TransactionError::Unknown) with the text of the
+    /// function's own error, so that [`ExecError::outcome_unknown`] tells.
     pub fn transaction<T, E, F, Fut>(work: F) -> impl Future<Output = Result<T, E>>
     where
-        E: From<ExecError>,
+        E: From<ExecError> + std::fmt::Display + 'static,
         F: FnOnce(Transaction) -> Fut,
         Fut: Future<Output = Result<T, E>>,
     {
@@ -208,7 +210,7 @@ impl Storage {
     /// gives an error. See [`LinkedStorage::transaction`].
     pub async fn transaction<T, E, F, Fut>(&self, work: F) -> Result<T, E>
     where
-        E: From<ExecError>,
+        E: From<ExecError> + std::fmt::Display + 'static,
         F: FnOnce(Transaction) -> Fut,
         Fut: Future<Output = Result<T, E>>,
     {

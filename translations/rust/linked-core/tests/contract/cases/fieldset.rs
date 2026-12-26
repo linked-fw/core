@@ -65,4 +65,17 @@ pub fn fieldset_compose(t: &mut Feature) {
         "merge-shapes",
         Fields(FieldSet::merge(&[labels(&["name"]), Topic::fields(|topic| topic.name()).untyped()])),
     );
+    let upper = || Person::fields(|p| p.name().ucase().named("upper")).untyped();
+    let lower = || Person::fields(|p| p.name().lcase().named("lower")).untyped();
+    let moas = || Person::fields(|p| p.friends().where_(|f| f.name().equals("Moa")).name()).untyped();
+    t.case("merge-computed", Fields(FieldSet::merge(&[upper(), lower()])));
+    t.case("merge-computed-same", Fields(FieldSet::merge(&[upper(), upper()])));
+    t.case("merge-filtered", Fields(FieldSet::merge(&[moas(), labels(&["friends.name"])])));
+    let title = Person::fields(|p| p.name().named("title")).untyped();
+    t.case("merge-named", Fields(FieldSet::merge(&[title, labels(&["name"])])));
+    let names = Person::fields(|p| p.friends().select(|f| f.name())).untyped();
+    let more = Person::fields(|p| p.friends().select(|f| (f.name(), f.hobby()))).untyped();
+    t.case("merge-nested", Fields(FieldSet::merge(&[names, more])));
+    t.case("add-computed", Fields(upper().add(lower())));
+    t.case("add-filtered", Fields(labels(&["friends.name"]).add(moas())));
 }

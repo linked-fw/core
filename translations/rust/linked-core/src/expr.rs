@@ -26,7 +26,7 @@ use crate::handle::{Context, Count, Exists, Node, Prop, Single};
 use crate::iri::Iri;
 use crate::meta::Constant;
 use crate::seal::Seal;
-use crate::shape::Shape;
+use crate::shape::{AsNode, Shape};
 
 /// What kind of value a property or an expression holds. It decides which methods there are and
 /// what a value can be compared with.
@@ -151,31 +151,6 @@ pub trait Operands<K> {
     fn into_asts(self) -> Vec<Ast>;
 }
 
-/// One of several values of the kind `K`: what can be compared, and paths to nodes, which have no
-/// form on the wire outside a list.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` is not a `{K}` value",
-    label = "expected a list of `{K}` values",
-    note = "text takes `&str` and `String`, numbers take integers and floats, dates take `DateTime` and `Date`, \
-            and nodes take an `Iri` (`iri(\"https://…\")`), a `Context` or a path, never a plain string"
-)]
-pub trait Member<K> {
-    #[doc(hidden)]
-    fn into_member(self) -> Ast;
-}
-
-impl<K, T: Operand<K>> Member<K> for T {
-    fn into_member(self) -> Ast {
-        self.into_ast()
-    }
-}
-
-impl<S, C> Member<Ref> for Node<S, C> {
-    fn into_member(self) -> Ast {
-        self.trail.to_ast()
-    }
-}
-
 /// What [`concat()`] and the method of the same name add up: one text or several.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not text to put together",
@@ -213,31 +188,31 @@ impl<C: Single, V> TextParts for Prop<Text, C, V> {
     }
 }
 
-impl<K, T: Member<K>, const N: usize> Operands<K> for [T; N] {
+impl<K, T: Operand<K>, const N: usize> Operands<K> for [T; N] {
     fn into_asts(self) -> Vec<Ast> {
-        self.into_iter().map(Member::into_member).collect()
+        self.into_iter().map(Operand::into_ast).collect()
     }
 }
 
-impl<K, T: Member<K>> Operands<K> for Vec<T> {
+impl<K, T: Operand<K>> Operands<K> for Vec<T> {
     fn into_asts(self) -> Vec<Ast> {
-        self.into_iter().map(Member::into_member).collect()
+        self.into_iter().map(Operand::into_ast).collect()
     }
 }
 
-impl<K, T: Member<K> + Clone> Operands<K> for &[T] {
+impl<K, T: Operand<K> + Clone> Operands<K> for &[T] {
     fn into_asts(self) -> Vec<Ast> {
-        self.iter().cloned().map(Member::into_member).collect()
+        self.iter().cloned().map(Operand::into_ast).collect()
     }
 }
 
-impl<K, T: Member<K> + Clone, const N: usize> Operands<K> for &[T; N] {
+impl<K, T: Operand<K> + Clone, const N: usize> Operands<K> for &[T; N] {
     fn into_asts(self) -> Vec<Ast> {
         self.as_slice().into_asts()
     }
 }
 
-impl<K, T: Member<K> + Clone> Operands<K> for &Vec<T> {
+impl<K, T: Operand<K> + Clone> Operands<K> for &Vec<T> {
     fn into_asts(self) -> Vec<Ast> {
         self.as_slice().into_asts()
     }
@@ -245,11 +220,11 @@ impl<K, T: Member<K> + Clone> Operands<K> for &Vec<T> {
 
 macro_rules! operand_tuples {
     ($(($($name:ident)*))*) => {$(
-        impl<K, $($name: Member<K>),*> Operands<K> for ($($name,)*) {
+        impl<K, $($name: Operand<K>),*> Operands<K> for ($($name,)*) {
             fn into_asts(self) -> Vec<Ast> {
                 #[allow(non_snake_case)]
                 let ($($name,)*) = self;
-                vec![$($name.into_member()),*]
+                vec![$($name.into_ast()),*]
             }
         }
     )*};
@@ -376,10 +351,20 @@ impl<S: Shape> Operand<Any> for Context<S> {
     }
 }
 
-impl<S, C> Operands<Ref> for Node<S, C> {
-    fn into_asts(self) -> Vec<Ast> {
-        vec![self.trail.to_ast()]
+/// A path to a node, or the node itself: `f.best_friend().equals(&p)`.
+impl<T: AsNode> Operand<Ref> for T {
+    fn into_ast(self) -> Ast {
+        self.as_node().trail.to_ast()
     }
+}
+impl<S, C> Operand<Ref> for &Node<S, C> {
+    fn into_ast(self) -> Ast {
+        self.trail.to_ast()
+    }
+}
+impl<T: AsNode> Typed for T {
+    type Kind = Ref;
+    fn sealed(_: Seal) {}
 }
 
 macro_rules! expression_operands {
@@ -768,13 +753,13 @@ arithmetic! {
     [C: Single, V] Prop<Any, C, V>;
 }
 
-/// Something that holds or does not: a comparison, or a condition on the members of a relation. A
-/// boolean property is compared: `p.published().equals(true)`.
+/// Something that holds or does not: a comparison, a condition on the members of a relation, or a
+/// boolean property, which holds when it is true: `Article::query().where_(|a| a.published())`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a condition",
     label = "expected a condition, such as `p.name().equals(\"Moa\")`",
     note = "`where_` takes a comparison, or `some`, `every` or `none` of a relation",
-    note = "a boolean property by itself is no condition: compare it, `p.published().equals(true)`"
+    note = "a property by itself is a condition only when it holds a boolean"
 )]
 pub trait Condition {
     #[doc(hidden)]
@@ -786,26 +771,26 @@ pub trait Condition {
     message = "`{Self}` is no condition on single values",
     label = "expected a comparison",
     note = "`some`, `every` and `none` ask about the members of a relation; only `where_` can do that",
-    note = "a boolean property by itself is no condition: compare it, `p.published().equals(true)`"
+    note = "a property by itself is a condition only when it holds a boolean"
 )]
 pub trait SingleCondition: Condition {}
 
 macro_rules! conditions {
-    ($($kind:ty)*) => {$(
-        impl<V> Condition for Expr<$kind, V> {
+    ($([$($generics:tt)*] $type:ty),*) => {$(
+        impl<$($generics)*> Condition for $type {
             fn into_condition(self) -> Ast {
-                self.ast
+                self.as_ast()
             }
         }
-        impl<V> SingleCondition for Expr<$kind, V> {}
-        combined!([V] Expr<$kind, V>);
-        impl<V> ops::BitAnd<Exists> for Expr<$kind, V> {
+        impl<$($generics)*> SingleCondition for $type {}
+        combined!([$($generics)*] $type);
+        impl<$($generics)*> ops::BitAnd<Exists> for $type {
             type Output = Exists;
             fn bitand(self, other: Exists) -> Exists {
                 Exists { ast: other.ast.join(Logic::And, self.as_ast()) }
             }
         }
-        impl<V> ops::BitOr<Exists> for Expr<$kind, V> {
+        impl<$($generics)*> ops::BitOr<Exists> for $type {
             type Output = Exists;
             fn bitor(self, other: Exists) -> Exists {
                 Exists { ast: other.ast.join(Logic::Or, self.as_ast()) }
@@ -837,9 +822,7 @@ macro_rules! combined {
         }
     )*};
 }
-conditions!(Bool Any);
-// Core writes a bare boolean property in these places only.
-combined!([C: Single, V] Prop<Bool, C, V>, [C: Single, V] Prop<Any, C, V>);
+conditions!([V] Expr<Bool, V>, [V] Expr<Any, V>, [C: Single, V] Prop<Bool, C, V>, [C: Single, V] Prop<Any, C, V>);
 
 impl Condition for Exists {
     fn into_condition(self) -> Ast {

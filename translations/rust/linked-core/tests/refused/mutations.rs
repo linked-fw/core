@@ -34,6 +34,14 @@ fn main() {
     let _ = linked_core::registry::current().sync_shape(String::shape().id());
     // upsert/top-level-id
     let _ = Person::upsert(|p| p.name().set("Moa")).with_id(one);
+    // update.bulk/all-list
+    let _ = Person::update(|p| p.hobby().set("Chess")).for_all([one]);
+    // update.bulk/all-empty-list
+    let _ = Person::update(|p| p.hobby().set("Chess")).for_all(());
+    // delete/all-list
+    let _ = Person::delete_all([one]);
+    // delete/all-builder-list
+    let _ = Person::delete_all().all([one]);
     // delete/no-mode
     let _ = Delete::<Person>::new();
     // delete/into

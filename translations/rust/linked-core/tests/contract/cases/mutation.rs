@@ -276,6 +276,9 @@ pub fn update_bulk(t: &mut Feature) {
     // In core the later target counts. Here a second one is refused, and this is what results.
     t.case("all-after-one", chess().for_all());
     t.case("one-after-one", chess().for_(entity("p2")));
+    const NO_LIST: &str = "a write to every node takes no argument";
+    t.no_compile("all-list", NO_LIST);
+    t.no_compile("all-empty-list", NO_LIST);
     t.no_compile("one-after-where", "an update that answers nothing for its many nodes has no for_()");
     let moa = || chess().where_(|p| p.name().equals("Moa"));
     t.case("where-after-one", chess().for_(entity("p1")).where_(|p| p.name().equals("Moa")));
@@ -318,6 +321,9 @@ pub fn delete(t: &mut Feature) {
     t.case("where-quantifier", Person::delete_where(|p| p.friends().none(|f| f.name().is_defined())));
     t.case("builder-ids", Delete::from_shape(iri_of::<Person>(), [entity("p1")]));
     t.case("none", Person::delete(Vec::<Iri>::new()));
+    const NO_LIST: &str = "a delete of every node takes no argument";
+    t.no_compile("all-list", NO_LIST);
+    t.no_compile("all-builder-list", NO_LIST);
     t.no_compile("no-mode", "every way to make a delete says which nodes");
     t.no_compile("into", NO_GRAPH);
     let moa = || Person::delete_where(|p| p.name().equals("Moa"));

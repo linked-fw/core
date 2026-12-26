@@ -8,6 +8,10 @@ fn names() -> Select<Person, Option<String>> {
     Person::select(|p| p.name())
 }
 
+fn titles() -> Select<Article, String> {
+    Article::select(|a| a.title())
+}
+
 fn counts() -> Select<Metric, Option<i32>> {
     Metric::select(|m| m.counted())
 }
@@ -157,8 +161,25 @@ pub fn where_logic(t: &mut Feature) {
     t.case("several-double-not", names().where_(|p| !!p.nick_names().equals("S")));
     t.case("several-not-or", names().where_(|p| !(p.nick_names().equals("S") | p.name().equals("Moa"))));
     t.case("several-not-field", Person::select(|p| p.nick_names()).where_(|p| !p.nick_names().equals("X")));
-    for case in ["boolean-property-alone", "boolean-property-last", "boolean-property-last-or"] {
-        t.no_compile(case, "a property is no condition: write `.equals(true)`");
+    t.case("boolean-property-alone", names().where_(|p| p.is_real_person()));
+    t.case("boolean-property-last", names().where_(|p| p.name().equals("Moa") & p.is_real_person()));
+    t.case("boolean-property-last-or", names().where_(|p| p.name().equals("Moa") | p.is_real_person()));
+    t.case("boolean-property-both", titles().where_(|a| a.published() & !a.published()));
+    t.case("boolean-property-path", names().where_(|p| p.best_friend().is_real_person()));
+    t.case(
+        "boolean-property-outer",
+        names().where_(|p| p.friends().some(|f| f.name().equals("Moa") & p.is_real_person())),
+    );
+    // The struct says that it is a text, which is no condition; read by name it can be one.
+    let by_name = || Select::from_shape(Article::shape().id()).select(|a| a.value("title"));
+    t.case("untyped-property", by_name().where_(|a| a.value("title").equals("Dikes") & a.value("legacyId")));
+    t.case("untyped-property-not", by_name().where_(|a| !a.value("legacyId")));
+    t.case("untyped-property-alone", by_name().where_(|a| a.value("legacyId")));
+    for case in ["other-datatype", "other-datatype-last", "other-datatype-not"] {
+        t.no_compile(case, "a date is no condition");
+    }
+    for case in ["relation", "relation-last", "node"] {
+        t.no_compile(case, "a node is no condition");
     }
     t.case("double-not", names().where_(|p| !!p.name().equals("Moa")));
     t.case("boolean-property", names().where_(|p| p.is_real_person() & p.name().equals("Moa")));
@@ -242,6 +263,102 @@ pub fn where_quantifiers(t: &mut Feature) {
         }),
     );
     t.case("outer-alone", names().where_(|p| p.friends().every(|_| p.name().equals("Moa"))));
+    t.case("boolean-property-alone", names().where_(|p| p.friends().some(|f| f.is_real_person())));
+    t.case("boolean-property-every-one", names().where_(|p| p.friends().every(|f| f.is_real_person())));
+    t.no_compile("relation-alone", "a node is no condition");
+}
+
+/// Conditions that use the node around them: the closure takes it as it is.
+pub fn where_outer(t: &mut Feature) {
+    t.case("node", names().where_(|p| p.friends().some(|f| f.best_friend().equals(&p))));
+    t.case("node-is-member", names().where_(|p| p.friends().some(|f| f.equals(&p))));
+    t.case("node-on-the-left", names().where_(|p| p.friends().some(|f| p.equals(f))));
+    t.case("left", names().where_(|p| p.friends().some(|f| p.name().equals(f.name()))));
+    t.case("one-of", names().where_(|p| p.friends().some(|f| f.one_of((&p, p.best_friend())))));
+    t.case("not-equals", names().where_(|p| p.friends().some(|f| f.name().not_equals(p.name()))));
+    t.case(
+        "operators",
+        names().where_(|p| {
+            p.friends().some(|f| f.birth_date().lt(p.birth_date()) & f.name().not_equals(p.name()))
+        }),
+    );
+    t.case(
+        "quantifier",
+        names().where_(|p| p.friends().some(|f| p.friends().some(|g| g.name().equals(f.hobby())))),
+    );
+    t.case(
+        "two-out",
+        names().where_(|p| {
+            p.friends()
+                .some(|f| f.friends().some(|g| g.name().equals(p.name()) & g.hobby().equals(f.hobby())))
+        }),
+    );
+    t.case("size", names().where_(|p| p.friends().some(|f| f.friends().size().gt(p.friends().size()))));
+    t.case("size-left", names().where_(|p| p.friends().some(|_| p.friends().size().gt(1))));
+    t.case("computed", names().where_(|p| p.friends().some(|f| f.name().strlen().gt(p.name().strlen()))));
+    t.case(
+        "cast",
+        names()
+            .where_(|p| p.friends().some(|f| f.name().strlen().gt(p.pets().as_::<Dog>().guard_dog_level()))),
+    );
+    t.case("boolean", names().where_(|p| p.friends().some(|f| p.is_real_person() & f.name().equals("Moa"))));
+    t.case("every", names().where_(|p| p.friends().every(|f| f.hobby().equals(p.hobby()))));
+    t.case(
+        "filtered",
+        names().where_(|p| {
+            p.friends().where_(|f| f.hobby().equals(p.hobby())).some(|f| f.name().not_equals(p.name()))
+        }),
+    );
+    t.case("implicit-some", names().where_(|p| p.friends().equals(p.best_friend())));
+    t.case("minus", names().minus(|p| p.friends().some(|f| f.name().equals(p.name()))));
+    t.case("sort-filter", names().order_by(|p| p.friends().where_(|f| f.hobby().equals(p.hobby())).name()));
+    t.case("count", names().where_(|p| p.friends().some(|f| f.name().equals(p.name()))).count());
+    t.case(
+        "update",
+        Person::update(|p| p.hobby().set("Go")).where_(|p| p.friends().some(|f| f.name().equals(p.name()))),
+    );
+    t.case("delete", Person::delete_where(|p| p.friends().some(|f| f.name().equals(p.name()))));
+    let mut other = None;
+    let _ = names().where_(|p| {
+        let is_moa = p.name().equals("Moa");
+        other = Some(p);
+        is_moa
+    });
+    let other = other.expect("the closure was called");
+    t.case("other-query", names().where_(|p| p.friends().some(|f| f.name().equals(other.name()))));
+}
+
+pub fn where_node_path(t: &mut Feature) {
+    t.case("path", names().where_(|p| p.best_friend().equals(p.first_pet())));
+    t.case("subject", names().where_(|p| p.best_friend().equals(&p)));
+    t.case("subject-left", names().where_(|p| p.equals(p.best_friend())));
+}
+
+pub fn where_quantifier_bare(t: &mut Feature) {
+    let players =
+        |p: &<Person as Shape>::Fields<Person, One>| p.friends().where_(|f| f.hobby().equals("Chess"));
+    t.case("some", names().where_(|p| p.friends().some_exist()));
+    t.case("none", names().where_(|p| p.friends().none_exist()));
+    t.case("filtered-some", names().where_(|p| players(&p).some_exist()));
+    t.case("filtered-none", names().where_(|p| players(&p).none_exist()));
+    t.case("nested", names().where_(|p| p.friends().some(|f| f.pets().none_exist())));
+    t.case("earlier-none", names().where_(|p| players(&p).friends().none(|f| f.name().equals("Moa"))));
+    t.case("earlier-every", names().where_(|p| players(&p).friends().every(|f| f.name().equals("Moa"))));
+    t.case("earlier-equals", names().where_(|p| players(&p).friends().equals(entity("p2"))));
+    t.case(
+        "earlier-far",
+        names().where_(|p| players(&p).best_friend().friends().some(|f| f.name().equals("Moa"))),
+    );
+    t.case(
+        "earlier-outer",
+        names().where_(|p| {
+            p.friends()
+                .where_(|f| f.hobby().not_equals(p.hobby()))
+                .friends()
+                .some(|g| g.name().not_equals(p.name()))
+        }),
+    );
+    t.case("earlier-size", names().where_(|p| players(&p).friends().size().gt(1)));
 }
 
 pub fn where_quantifier_nesting(t: &mut Feature) {
@@ -398,6 +515,11 @@ pub fn where_quantifier_logic(t: &mut Feature) {
         names().where_(|p| p.name().equals("Semmy") | p.friends().some(|f| f.name().equals("Jinx"))),
         names().where_(|p| p.friends().some(|f| f.name().equals("Jinx")) | p.name().equals("Semmy")),
     );
+    t.case(
+        "and-boolean-property",
+        names().where_(|p| p.friends().some(|f| f.name().equals("Jinx")) & p.is_real_person()),
+    );
+    t.no_compile("and-relation", "a node is no condition");
 }
 
 pub fn where_cast(t: &mut Feature) {

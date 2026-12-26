@@ -100,6 +100,7 @@ pub fn shape_hash_shapes(t: &mut Feature) {
     t.hash("Sealed", Sealed::shape());
     t.hash("Resealed", Resealed::shape());
     t.hash("Reopened", Reopened::shape());
+    t.hash("Awake", Awake::shape());
     t.hash("Blank", Blank::shape());
     t.hash("Translated", Translated::shape());
     t.hash("NativeTypes", NativeTypes::shape());

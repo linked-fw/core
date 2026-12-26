@@ -149,7 +149,8 @@ async fn a_dropped_commit_is_unknown() {
     assert_eq!(tx.state(), TransactionState::Unknown);
     let error = within_a_second(tx.commit()).await.expect_err("over").to_string();
     assert!(error.contains("outcome is not known"), "{error}");
-    within_a_second(tx.rollback()).await.expect_err("over");
+    within_a_second(tx.rollback()).await.expect("nothing more to do");
+    assert_eq!(tx.state(), TransactionState::Unknown);
 }
 
 /// It waits for a query, so nothing was committed.

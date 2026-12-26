@@ -181,6 +181,28 @@ pub struct Reopened {
     stated: Vec<String>,
 }
 
+/// A required property that is switched off.
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, target_class = field("Dormant"))]
+pub struct Dormant {
+    #[property(
+        path = field("idle"),
+        min_count = 1,
+        has_value = "x",
+        equals = field("note"),
+        max_length = 9,
+        deactivated
+    )]
+    idle: Vec<String>,
+}
+
+#[derive(Shape)]
+#[shape(package = FIELD_NOTES, extends = Dormant, target_class = field("Awake"))]
+pub struct Awake {
+    #[property(disallow)]
+    idle: Vec<String>,
+}
+
 /// Empty texts, which count as values and not as descriptions.
 #[derive(Shape)]
 #[shape(package = FIELD_NOTES, target_class = field("Blank"), description = "")]
@@ -286,7 +308,7 @@ pub struct NativeTypes {
 pub fn every_shape() -> Registry {
     registry()
         .with::<(Clash, Patterns, Unsealed, HalfSealed, Sealed, Restated, Resealed, Reopened, Blank)>()
-        .with::<(Translated, NativeTypes)>()
+        .with::<(Translated, NativeTypes, Dormant, Awake)>()
 }
 
 #[test]

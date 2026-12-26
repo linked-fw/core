@@ -79,6 +79,10 @@ impl Cardinality for Many {
 #[derive(Clone, Debug)]
 pub struct PathFilter {
     pub(crate) index: usize,
+    /// That of the closure that states the condition.
+    pub(crate) scope: Scope,
+    /// What the members are read as.
+    pub(crate) shape: &'static ShapeMeta,
     pub(crate) condition: Ast,
 }
 
@@ -106,11 +110,16 @@ pub struct Trail {
 }
 
 impl Trail {
+    /// A node with a scope of its own.
     pub(crate) fn subject(shape: &'static ShapeMeta) -> Self {
+        Trail::of(Scope::next(), shape)
+    }
+
+    pub(crate) fn of(scope: Scope, shape: &'static ShapeMeta) -> Self {
         Trail {
             context: None,
             path: Vec::new(),
-            scope: Scope::next(),
+            scope,
             shape,
             catalog: shape.catalog(),
             filter: None,
@@ -118,31 +127,14 @@ impl Trail {
         }
     }
 
+    /// A path that starts at the node it is written for.
+    pub(crate) fn by_name(path: Segments) -> Self {
+        Trail { path, ..Trail::of(Scope::INNERMOST, crate::builtin::root()) }
+    }
+
     /// The start of a path from one of the nodes at the end of this one.
     fn member(&self) -> Self {
         Trail { catalog: self.catalog, ..Trail::subject(self.shape) }
-    }
-
-    /// What a closure says about one of the nodes at the end, which has this scope.
-    fn about(&self, member: Scope, condition: impl FnOnce() -> Ast) -> Ast {
-        let condition = inner_condition(condition);
-        match condition.path_from_elsewhere(member) {
-            Some(path) => Ast::Invalid(self.outer(path)),
-            None => condition,
-        }
-    }
-
-    pub(crate) fn outer(&self, path: &Segments) -> String {
-        let path = match labels(path) {
-            path if path.is_empty() => "an outer node itself".to_owned(),
-            path => format!("'{path}' of an outer node"),
-        };
-        format!(
-            "What is said about the members of '{}' uses {path}. A query has no form for that: the store would \
-             read it off the member. Use only the paths of the argument of the closure, and put what does not \
-             depend on the member outside.",
-            self.labels()
-        )
     }
 
     pub(crate) fn step(&self, property: &'static PropertyMeta, shape: &'static ShapeMeta) -> Self {
@@ -194,7 +186,7 @@ impl Trail {
         labels(&self.path)
     }
 
-    fn filtered(mut self, condition: Ast) -> Self {
+    fn filtered(mut self, scope: Scope, condition: Ast) -> Self {
         if self.context.is_some() {
             return self.fail(context_problem("filtered"));
         }
@@ -202,7 +194,7 @@ impl Trail {
             return self.fail("A path takes one where_(). To say more about the members, use some(), every() or none() inside it.");
         }
         let index = self.path.len().saturating_sub(1);
-        self.filter = Some(Arc::new(PathFilter { index, condition }));
+        self.filter = Some(Arc::new(PathFilter { index, scope, shape: self.shape, condition }));
         self
     }
 
@@ -222,19 +214,30 @@ impl Trail {
         }
     }
 
-    /// A condition on the members. A filter right before it is a part of what is asked of them.
-    pub(crate) fn quantified(&self, predicate: Ast, negated: bool) -> Ast {
-        if let Some(filter) = self.filter.as_ref().filter(|filter| filter.index + 1 == self.path.len()) {
-            let predicate = filter.condition.clone().join(Logic::And, predicate);
-            return Trail { filter: None, ..self.clone() }.quantified(predicate, negated);
-        }
-        if let Some(problem) = self.no_value() {
-            return Ast::Invalid(problem);
+    /// A condition on the members, which have the scope `member`. What a filter before it says of the
+    /// same members is a part of what is asked of them. A filter on an earlier relation asks for one of
+    /// those that has such members.
+    fn quantified(&self, member: Scope, predicate: Ast, negated: bool) -> Ast {
+        if let Some(problem) = &self.problem {
+            return Ast::Invalid(problem.clone());
         }
         if self.context.is_some() {
             return Ast::Invalid(context_problem("asked about its members"));
         }
-        Quantified::new((self.path.clone(), self.scope), self.shape, predicate, negated).into()
+        let start = (self.path.clone(), self.scope);
+        let Some(filter) = self.filter.as_deref() else {
+            return Quantified::new(start, self.shape, vec![member], predicate, negated).into();
+        };
+        let condition = filter.condition.clone();
+        if filter.index + 1 == self.path.len() {
+            let predicate = condition.join(Logic::And, predicate);
+            return Quantified::new(start, self.shape, vec![filter.scope, member], predicate, negated).into();
+        }
+        let (before, after) = self.path.split_at(filter.index + 1);
+        let after = Trail { path: after.to_vec(), scope: filter.scope, filter: None, ..self.clone() };
+        let predicate = after.quantified(member, predicate, false).join(Logic::And, condition);
+        let start = (before.to_vec(), self.scope);
+        Quantified::new(start, filter.shape, vec![filter.scope], predicate, negated).into()
     }
 }
 
@@ -286,8 +289,9 @@ impl<K: Kind, C: Cardinality, V> Prop<K, C, V> {
         condition: impl FnOnce(Prop<K, One, V>) -> T,
     ) -> Prop<K, C::OrNone, V> {
         let member = self.trail.member();
-        let condition = self.trail.about(member.scope, || condition(Prop::new(member)).into_condition());
-        Prop::new(self.trail.clone().filtered(condition))
+        let scope = member.scope;
+        let condition = inner_condition(|| condition(Prop::new(member)).into_condition());
+        Prop::new(self.trail.clone().filtered(scope, condition))
     }
 }
 
@@ -422,10 +426,11 @@ impl<S, C> Node<S, C> {
 }
 
 impl<S: Shape, C: Cardinality> Node<S, C> {
-    /// A condition on one of the nodes.
-    fn about_member<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Ast {
+    /// A condition on one of the nodes, and the scope that the node has in it.
+    fn about_member<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> (Scope, Ast) {
         let member = self.trail.member();
-        self.trail.about(member.scope, || condition(Handle::wrap(Node::new(member))).into_condition())
+        let scope = member.scope;
+        (scope, inner_condition(|| condition(Handle::wrap(Node::new(member))).into_condition()))
     }
 
     /// The node itself, past any property that has the name of a method.
@@ -469,10 +474,7 @@ impl<S: Shape, C: Cardinality> Node<S, C> {
         let member = self.trail.member();
         let scope = member.scope;
         match one_deeper(|| fields(Handle::wrap(Node::new(member))).into_fields(Seal)) {
-            Some(fields) => match fields.path_from_elsewhere(scope) {
-                Some(path) => SubSelect::failed(self.trail.clone(), self.trail.outer(path)),
-                None => SubSelect::new(self.trail.clone(), fields),
-            },
+            Some(fields) => SubSelect::new(self.trail.clone(), fields.said_by(scope)),
             None => SubSelect::failed(self.trail.clone(), sub_select_too_deep()),
         }
     }
@@ -538,28 +540,48 @@ impl<S: Shape, C: Single> Node<S, C> {
 impl<S: Shape> Node<S, Many> {
     /// Whether one of the nodes is this one.
     pub fn equals(&self, node: impl Operand<crate::expr::kind::Ref>) -> Exists {
-        let member = Ast::Path(Vec::new(), Scope::INNERMOST);
-        let predicate = self.trail.about(Scope::INNERMOST, || Ast::call("=", [member, node.into_ast()]));
-        Exists { ast: self.trail.quantified(predicate, false) }
+        let member = Scope::next();
+        let predicate = Ast::call("=", [Ast::Path(Vec::new(), member), node.into_ast()]);
+        Exists { ast: self.trail.quantified(member, predicate, false) }
     }
 
     /// Holds when at least one of the nodes meets the condition.
     ///
-    /// Paths on the wire start at the node the closure is about, so a property of an outer node cannot
-    /// be used inside it. After a [`where_`](Self::where_) on the relation it is about the nodes that
-    /// meet that condition too.
+    /// The closure can use the nodes around it too: `p.friends().some(|f| f.hobby().equals(p.hobby()))`.
+    /// After a [`where_`](Self::where_) on the relation it is about the nodes that meet that condition too.
+    /// To ask whether there is a node at all, see [`some_exist`](Self::some_exist).
     pub fn some<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        Exists { ast: self.trail.quantified(self.about_member(condition), false) }
+        let (member, condition) = self.about_member(condition);
+        Exists { ast: self.trail.quantified(member, condition, false) }
     }
 
     /// Holds when every node meets the condition, also when there is none.
     pub fn every<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        Exists { ast: self.trail.quantified(self.about_member(condition).negated(), true) }
+        let (member, condition) = self.about_member(condition);
+        Exists { ast: self.trail.quantified(member, condition.negated(), true) }
     }
 
     /// Holds when no node meets the condition.
     pub fn none<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> Exists {
-        Exists { ast: self.trail.quantified(self.about_member(condition), true) }
+        let (member, condition) = self.about_member(condition);
+        Exists { ast: self.trail.quantified(member, condition, true) }
+    }
+
+    /// Holds when there is a node: `p.friends().some_exist()`, or one that meets a filter:
+    /// `p.friends().where_(|f| f.hobby().equals("Chess")).some_exist()`.
+    pub fn some_exist(&self) -> Exists {
+        self.exist(false)
+    }
+
+    /// Holds when there is no node, or none that meets a filter before it.
+    pub fn none_exist(&self) -> Exists {
+        self.exist(true)
+    }
+
+    fn exist(&self, negated: bool) -> Exists {
+        let member = Scope::next();
+        let bound = Ast::call("BOUND", [Ast::Path(Vec::new(), member)]);
+        Exists { ast: self.trail.quantified(member, bound, negated) }
     }
 
     /// How many nodes there are. Selected after a [`where_`](Self::where_) it counts those that meet
@@ -571,7 +593,8 @@ impl<S: Shape> Node<S, Many> {
     /// Goes on with the nodes that meet a condition:
     /// `p.friends().where_(|f| f.hobby().equals("Chess")).name()`. A path takes one filter.
     pub fn where_<T: Condition>(&self, condition: impl FnOnce(S::Fields<S, One>) -> T) -> S::Fields<S, Many> {
-        Handle::wrap(Node::new(self.trail.clone().filtered(self.about_member(condition))))
+        let (member, condition) = self.about_member(condition);
+        Handle::wrap(Node::new(self.trail.clone().filtered(member, condition)))
     }
 }
 

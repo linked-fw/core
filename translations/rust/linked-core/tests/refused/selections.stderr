@@ -20,13 +20,13 @@ error[E0277]: a query cannot be sorted by `linked_core::Count`
    = note: a select does not sort by a count; group it, or read the count and sort the result
    = help: the following other types implement trait `AsNode`:
              ArticleFields<__S, __C>
+             BookingFields<__S, __C>
              DogFields<__S, __C>
              EmployeeFields<__S, __C>
              EntryFields<__S, __C>
              MetricFields<__S, __C>
              NodeShapeFields<__S, __C>
              NoticeFields<__S, __C>
-             PartFields<__S, __C>
            and $N others
    = note: required for `linked_core::Count` to implement `SortKeys`
 note: required by a bound in `linked_core::Select::<S, R, C>::order_by`
@@ -45,13 +45,13 @@ error[E0277]: a query cannot be sorted by `&str`
    = note: a select does not sort by a count; group it, or read the count and sort the result
    = help: the following other types implement trait `AsNode`:
              ArticleFields<__S, __C>
+             BookingFields<__S, __C>
              DogFields<__S, __C>
              EmployeeFields<__S, __C>
              EntryFields<__S, __C>
              MetricFields<__S, __C>
              NodeShapeFields<__S, __C>
              NoticeFields<__S, __C>
-             PartFields<__S, __C>
            and $N others
    = note: required for `&str` to implement `SortKeys`
 note: required by a bound in `linked_core::Select::<S, R, C>::order_by`
@@ -70,13 +70,13 @@ error[E0277]: a query cannot be sorted by `()`
    = note: a select does not sort by a count; group it, or read the count and sort the result
    = help: the following other types implement trait `AsNode`:
              ArticleFields<__S, __C>
+             BookingFields<__S, __C>
              DogFields<__S, __C>
              EmployeeFields<__S, __C>
              EntryFields<__S, __C>
              MetricFields<__S, __C>
              NodeShapeFields<__S, __C>
              NoticeFields<__S, __C>
-             PartFields<__S, __C>
            and $N others
    = note: required for `()` to implement `SortKeys`
 note: required by a bound in `linked_core::Select::<S, R, C>::order_by`
@@ -132,13 +132,13 @@ error[E0277]: the trait bound `&str: AsNode` is not satisfied
    |
    = help: the following other types implement trait `AsNode`:
              ArticleFields<__S, __C>
+             BookingFields<__S, __C>
              DogFields<__S, __C>
              EmployeeFields<__S, __C>
              EntryFields<__S, __C>
              MetricFields<__S, __C>
              NodeShapeFields<__S, __C>
              NoticeFields<__S, __C>
-             PartFields<__S, __C>
            and $N others
    = note: required for `&str` to implement `Selectable`
 

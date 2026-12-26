@@ -1,5 +1,6 @@
 //! Queries that count together or not at all.
 
+use std::any::Any;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
@@ -57,6 +58,8 @@ struct State {
     taken_back: bool,
     /// A store without transactions carried out a write, which stays.
     kept: bool,
+    /// A write or a commit got no clear answer, and may have been carried out.
+    unclear: bool,
     /// Why nothing of it may be committed.
     failure: Option<String>,
     stores: Vec<Reached>,
@@ -174,10 +177,11 @@ pub enum TransactionState {
     /// Everything was taken back, and nothing it wrote is there.
     RolledBack,
     /// It counts in part: it was committed in some of its stores and not in others, or it was taken
-    /// back and a store without transactions keeps what it wrote there.
+    /// back and a store without transactions keeps what it wrote there. Another part of it may have got
+    /// no clear answer: the error of the query or the commit [says](ExecError::outcome_unknown).
     Failed,
-    /// A store gave no answer of its own to a commit, or to a write outside a transaction, or the
-    /// future of either was dropped. Whether it was carried out is not known: read what is there.
+    /// A store gave no clear answer to a commit, or one without transactions gave none to a write, or
+    /// the future of either was dropped. Whether it was carried out is not known: read what is there.
     Unknown,
 }
 
@@ -191,10 +195,13 @@ pub enum TransactionError {
     Partial {
         /// Which stores.
         message: String,
-        /// What the store that refused said.
+        /// The store that is not among them gave no clear answer, and may have committed too.
+        unknown: bool,
+        /// What that store said.
         cause: DatasetError,
     },
-    /// A store broke off before it answered the commit, and may have carried it out.
+    /// A store gave no clear answer to a commit or a write that could not be taken back, and may have
+    /// carried it out.
     Unknown {
         /// Which store.
         message: String,
@@ -243,7 +250,27 @@ impl State {
 
     fn set_taken_back(&mut self) {
         self.taken_back = true;
-        self.phase = if self.kept { TransactionState::Failed } else { TransactionState::RolledBack };
+        if self.phase == TransactionState::Open {
+            self.phase = if self.kept { TransactionState::Failed } else { TransactionState::RolledBack };
+        }
+    }
+
+    /// A store without transactions carried out a write.
+    fn keep(&mut self) {
+        self.kept = true;
+        if let TransactionState::RolledBack | TransactionState::Unknown = self.phase {
+            self.phase = TransactionState::Failed;
+        }
+    }
+
+    /// Something that cannot be taken back got no clear answer.
+    fn lose(&mut self, reason: impl Into<String>) {
+        self.fail(reason);
+        self.unclear = true;
+        let counts = self.kept || self.stores.iter().any(|reached| reached.committed);
+        if let TransactionState::Open | TransactionState::RolledBack = self.phase {
+            self.phase = if counts { TransactionState::Failed } else { TransactionState::Unknown };
+        }
     }
 
     fn ended(&self, action: &str) -> ExecError {
@@ -255,15 +282,12 @@ impl State {
                 format!("failed ({failure})")
             }
             (TransactionState::Committed, _) => "was committed".to_owned(),
+            (_, Some(failure)) if self.unclear => {
+                format!("ended without a clear answer ({failure}), so its outcome is not known")
+            }
             (TransactionState::Failed, _) if !self.taken_back => "failed to commit in every store".to_owned(),
-            (TransactionState::Unknown, Some(failure)) => {
-                format!("ended without an answer ({failure}), so its outcome is not known")
-            }
-            (TransactionState::Unknown, None) => "ended without an answer".to_owned(),
-            (TransactionState::RolledBack | TransactionState::Failed, Some(failure)) => {
-                format!("was rolled back after a failed query ({failure})")
-            }
-            (TransactionState::RolledBack | TransactionState::Failed, None) => "was rolled back".to_owned(),
+            (_, Some(failure)) => format!("was rolled back after a failed query ({failure})"),
+            (_, None) => "was rolled back".to_owned(),
         };
         let stays = match self.taken_back && self.kept {
             true => {
@@ -318,6 +342,7 @@ impl Transaction {
             rolling_back: false,
             taken_back: false,
             kept: false,
+            unclear: false,
             failure: None,
             stores: Vec::new(),
             running: Vec::new(),
@@ -349,21 +374,20 @@ impl Transaction {
     ///
     /// When the first store refuses, all is rolled back and its error comes out. When a later one
     /// does not commit, what the earlier ones committed stays, and that is a
-    /// [`TransactionError::Partial`]. When the only answer that counts does not come, of the first
-    /// store, that may have committed: a [`TransactionError::Unknown`], after which only a read tells
-    /// what is there. So it is when this future is dropped before it is done.
+    /// [`TransactionError::Partial`]. When the first store gives no clear answer, it may have committed:
+    /// a [`TransactionError::Unknown`], after which only a read tells what is there. So it is when this
+    /// future is dropped before it is done.
     pub async fn commit(&self) -> Result<(), ExecError> {
         if !self.start_ending(|state| state.ending = true) {
             return Err(self.refuse("commit").await);
         }
         let sent = AtomicBool::new(false);
         let mut guard = Unless(Some(|| {
-            let mut state = self.lock();
-            state.fail("the commit was dropped before it was done");
-            if sent.load(Ordering::Relaxed) && state.phase == TransactionState::Open {
-                state.phase = TransactionState::Unknown;
+            let reason = "the commit was dropped before it was done";
+            match sent.load(Ordering::Relaxed) {
+                true => self.lock().lose(reason),
+                false => self.lock().fail(reason),
             }
-            drop(state);
             self.take_back_later();
         }));
         self.finish_running().await;
@@ -391,7 +415,7 @@ impl Transaction {
                 let mut state = self.lock();
                 state.fail(cause.to_string());
                 match (index, unknown) {
-                    (0, true) => state.phase = TransactionState::Unknown,
+                    (_, true) => state.lose(cause.to_string()),
                     (0, false) => state.set_taken_back(),
                     _ => state.phase = TransactionState::Failed,
                 }
@@ -417,7 +441,7 @@ impl Transaction {
                         committed.join(", "),
                         dataset.name()
                     );
-                    ExecError::Transaction(TransactionError::Partial { message, cause })
+                    ExecError::Transaction(TransactionError::Partial { message, unknown, cause })
                 }
             });
         }
@@ -427,12 +451,13 @@ impl Transaction {
     }
 
     /// Takes everything back in every store it reached, once the queries under way are done. It
-    /// does nothing when that has happened already, and is an error after a commit. When this future
+    /// does nothing when that has happened already or the outcome is
+    /// [unknown](TransactionState::Unknown), and is an error after a commit. When this future
     /// is dropped, call it again.
     pub async fn rollback(&self) -> Result<(), ExecError> {
         {
             let mut state = self.lock();
-            if state.taken_back {
+            if state.taken_back || state.phase == TransactionState::Unknown {
                 return Ok(());
             }
             let commits = state.ending && !state.owes_rollback();
@@ -503,10 +528,7 @@ impl Transaction {
     }
 
     fn set_taken_back(&self) {
-        let mut state = self.lock();
-        if state.phase == TransactionState::Open {
-            state.set_taken_back();
-        }
+        self.lock().set_taken_back();
     }
 
     fn take_back_later(&self) {
@@ -531,14 +553,22 @@ impl Transaction {
     }
 
     /// Ends it as the result of the function that used it says.
-    pub(crate) async fn finish<T, E: From<ExecError>>(&self, result: Result<T, E>) -> Result<T, E> {
+    pub(crate) async fn finish<T, E>(&self, result: Result<T, E>) -> Result<T, E>
+    where
+        E: From<ExecError> + fmt::Display + 'static,
+    {
         let value = match result {
             Ok(value) => value,
             Err(error) => {
                 // It fails when the function committed before, and then the error of the function
                 // is the one to see.
                 let _ = self.rollback().await;
-                return Err(error);
+                let says_so =
+                    (&error as &dyn Any).downcast_ref::<ExecError>().is_some_and(ExecError::outcome_unknown);
+                return Err(match self.lock().unclear && !says_so {
+                    true => self.unclear(error.to_string()).into(),
+                    false => error,
+                });
             }
         };
         if self.lock().is_open() {
@@ -553,7 +583,11 @@ impl Transaction {
             let _ = self.rollback().await;
         }
         let state = self.lock();
-        if let TransactionState::Unknown | TransactionState::Open = state.phase {
+        if state.unclear {
+            let failure = state.failure.clone().unwrap_or_default();
+            drop(state);
+            return Err(self.unclear(failure).into());
+        } else if state.phase == TransactionState::Open {
             return Err(state.ended("commit").into());
         } else if let Some(failure) = &state.failure {
             let left = match state.kept {
@@ -569,6 +603,19 @@ impl Transaction {
         Ok(value)
     }
 
+    /// The error of a function whose transaction may have left something, whatever the function said.
+    fn unclear(&self, cause: String) -> ExecError {
+        let stores = self.lock().direct();
+        let place = if stores.is_empty() { "a store".to_owned() } else { stores.join(", ") };
+        ExecError::Transaction(TransactionError::Unknown {
+            message: format!(
+                "{cause}. The transaction did not come to a clear end: {place} gave no clear answer and may have \
+                 kept what it was sent. Read what is there before you write it again."
+            ),
+            cause: cause.into(),
+        })
+    }
+
     /// Sends a query. `direct` becomes true when a store without transactions gets a write.
     async fn send(&self, dataset: Shared, request: Request, direct: &AtomicBool) -> Result<Value, ExecError> {
         let opened = self.enter(&dataset).await;
@@ -578,29 +625,22 @@ impl Transaction {
             return Err(self.lock().ended("run a query in"));
         }
         match place {
-            Place::Transaction(id) => resolve(&*dataset, &request.inside(&id)).await,
+            Place::Transaction(id) => match resolve(&*dataset, &request.inside(&id)).await {
+                // Whatever became of it, it is rolled back with the rest.
+                Err(ExecError::Unknown(error)) => Err(ExecError::Dataset(error)),
+                result => result,
+            },
             Place::Direct => {
                 direct.store(request.kind().is_write(), Ordering::Relaxed);
                 let result = resolve(&*dataset, &request).await;
-                if result.is_ok() && request.kind().is_write() {
-                    self.lock().kept = true;
-                }
-                if let Err(ExecError::Dataset(error)) = &result {
-                    if request.kind().is_write() && dataset.may_have_happened(error) {
-                        self.lose(error.to_string());
-                    }
+                match &result {
+                    // An answer that cannot be read is one: the store carried it out.
+                    Ok(_) | Err(ExecError::Answer(_)) if request.kind().is_write() => self.lock().keep(),
+                    Err(ExecError::Unknown(error)) => self.lock().lose(error.to_string()),
+                    _ => {}
                 }
                 result
             }
-        }
-    }
-
-    /// A write that cannot be taken back may have been carried out.
-    fn lose(&self, reason: String) {
-        let mut state = self.lock();
-        if state.phase == TransactionState::Open {
-            state.fail(reason);
-            state.phase = TransactionState::Unknown;
         }
     }
 
@@ -668,7 +708,7 @@ impl Transaction {
             if lock(&result).is_none() {
                 let reason = "a query was dropped before its answer";
                 if direct.load(Ordering::Relaxed) {
-                    self.lose(reason.to_owned());
+                    self.lock().lose(reason);
                 }
                 self.lock().fail(reason);
                 self.take_back_later();

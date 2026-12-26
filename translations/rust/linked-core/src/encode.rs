@@ -2,12 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use crate::ast::{Ast, Logic, Quantified};
+use crate::ast::{Ast, Logic, Quantified, Scope};
 use crate::error::{Error, ErrorKind, Result};
 use crate::group::Grouping;
 use crate::handle::{context_problem, member_shape, PathFilter, Trail};
 use crate::json::{Json, Object};
-use crate::meta::{name_problem, PropertyMeta, ShapeMeta};
+use crate::meta::{name_problem, NodeKind, PropertyMeta, ShapeMeta};
 use crate::ontologies::xsd;
 use crate::registry;
 use crate::select::{Minus, Order, SelectData, Subject};
@@ -15,11 +15,19 @@ use crate::selection::{Item, RawField, Sub};
 use crate::WIRE_VERSION;
 
 /// Writes the parts of a query and keeps what is wrong with them.
-#[derive(Default)]
 pub(crate) struct Encoder {
     problems: Vec<String>,
+    /// The nodes that what is written can speak of, the innermost last.
+    frames: Vec<Frame>,
     /// The relation whose filter is written, in a sort key.
     sorted_by: Option<&'static PropertyMeta>,
+}
+
+/// A node that a part of a query is about.
+struct Frame {
+    /// The closures that speak of it.
+    scopes: Vec<Scope>,
+    shape: &'static ShapeMeta,
 }
 
 /// An object that starts with the version of the wire.
@@ -37,6 +45,54 @@ pub(crate) fn debug(f: &mut std::fmt::Formatter<'_>, name: &str, written: Result
 }
 
 impl Encoder {
+    /// For what is said of a node with this shape.
+    pub fn about(scope: Scope, shape: &'static ShapeMeta) -> Self {
+        Encoder { problems: Vec::new(), frames: vec![Frame { scopes: vec![scope], shape }], sorted_by: None }
+    }
+
+    /// Writes what is said of a node further in.
+    pub fn inside<T>(
+        &mut self,
+        scopes: Vec<Scope>,
+        shape: &'static ShapeMeta,
+        write: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        self.frames.push(Frame { scopes, shape });
+        let written = write(self);
+        self.frames.pop();
+        written
+    }
+
+    /// Writes what is said of the same node by closures with scopes of their own.
+    pub fn as_said_by<T>(&mut self, scopes: &[Scope], write: impl FnOnce(&mut Self) -> T) -> T {
+        let known = self.innermost().scopes.len();
+        self.innermost().scopes.extend(scopes);
+        let written = write(self);
+        self.innermost().scopes.truncate(known);
+        written
+    }
+
+    /// Writes data of a node that nothing outside of it can be used in.
+    pub fn apart<T>(
+        &mut self,
+        scope: Scope,
+        shape: &'static ShapeMeta,
+        write: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let around = std::mem::replace(&mut self.frames, vec![Frame { scopes: vec![scope], shape }]);
+        let written = write(self);
+        self.frames = around;
+        written
+    }
+
+    fn innermost(&mut self) -> &mut Frame {
+        self.frames.last_mut().expect("a query is about a node")
+    }
+
+    fn shape(&self) -> &'static ShapeMeta {
+        self.frames.last().expect("a query is about a node").shape
+    }
+
     pub fn problem(&mut self, problem: impl Into<String>) {
         let problem = problem.into();
         if !self.problems.contains(&problem) {
@@ -55,9 +111,30 @@ impl Encoder {
 
     // Paths -----------------------------------------------------------------------------------
 
+    /// A path that starts at the node with this scope, with a `^` for every node that is left.
+    pub fn path(&mut self, path: &[&'static PropertyMeta], scope: Scope) -> String {
+        let is_here = |frame: &Frame| scope == Scope::INNERMOST || frame.scopes.contains(&scope);
+        let Some((left, frame)) = self.frames.iter().rev().enumerate().find(|(_, frame)| is_here(frame))
+        else {
+            let what = match crate::handle::labels(path) {
+                path if path.is_empty() => "A node".to_owned(),
+                path => format!("'{path}'"),
+            };
+            self.problem(format!(
+                "{what} belongs to another query, or to a closure that has returned. Use the parameters of this \
+                 query and of the closures around this place."
+            ));
+            // No other path is written like this one.
+            return format!("{scope:?}.{}", crate::handle::labels(path));
+        };
+        let own = self.path_from(path, frame.shape);
+        let steps = std::iter::repeat_n("^", left).chain((!own.is_empty()).then_some(own.as_str()));
+        steps.collect::<Vec<_>>().join(".")
+    }
+
     /// A path that starts at `shape`. Where it takes a property the shape before it does not have,
     /// it says which shape the property is of.
-    pub fn path(&mut self, path: &[&'static PropertyMeta], shape: &'static ShapeMeta) -> String {
+    fn path_from(&mut self, path: &[&'static PropertyMeta], shape: &'static ShapeMeta) -> String {
         let mut current = shape;
         let mut steps = Vec::new();
         for property in path {
@@ -85,8 +162,7 @@ impl Encoder {
 
     // Values ----------------------------------------------------------------------------------
 
-    /// A value whose paths start at `shape`.
-    pub fn value(&mut self, ast: &Ast, shape: &'static ShapeMeta) -> Json {
+    pub fn value(&mut self, ast: &Ast) -> Json {
         match ast {
             Ast::Text(text) => Json::string(text),
             Ast::Number(number) => {
@@ -99,16 +175,19 @@ impl Encoder {
             Ast::Date(moment) => Json::single("@date", Json::string(moment.to_string())),
             Ast::Node(iri) => Json::single("@id", Json::string(crate::iri::exact(iri.clone()))),
             Ast::Context { name, property, value } => {
-                let property = property.map(|property| self.path(&[property], shape));
+                let property = property.map(|property| self.path_from(&[property], self.shape()));
                 Json::Context { name: name.clone(), property, value: value.clone() }
             }
-            Ast::Path(path, _) => {
-                let text = self.path(path, shape);
+            Ast::Path(path, scope) => {
+                let text = self.path(path, *scope);
                 Json::single("@path", Json::String(text))
             }
             Ast::Call(name, args) => {
                 self.days(args);
-                let args: Vec<_> = args.iter().map(|arg| self.value(arg, shape)).collect();
+                if let "and" | "or" | "not" = *name {
+                    args.iter().for_each(|arg| self.no_condition(arg, false));
+                }
+                let args: Vec<_> = args.iter().map(|arg| self.value(arg)).collect();
                 Json::call(name, args)
             }
             Ast::Quantified(_) => {
@@ -148,61 +227,80 @@ impl Encoder {
         }
     }
 
-    pub fn condition(&mut self, ast: &Ast, shape: &'static ShapeMeta) -> Json {
+    /// Refuses a path that cannot be true or false. One that states no datatype may hold a boolean; as
+    /// the whole of a condition it is more likely a mistake.
+    fn no_condition(&mut self, ast: &Ast, alone: bool) {
+        let what = match ast {
+            Ast::Path(path, _) => path.last().copied(),
+            Ast::Context { property, .. } => *property,
+            _ => return,
+        };
+        let what = match what {
+            None => "a node".to_owned(),
+            Some(property) => match property.datatype() {
+                Some(datatype) if datatype == xsd::boolean.as_str() => return,
+                Some(datatype) => format!("'{}', which holds values of <{datatype}>,", property.label()),
+                None if !is_literal(property) => format!("the relation '{}'", property.label()),
+                None if alone => format!("'{}', which states no datatype,", property.label()),
+                None => return,
+            },
+        };
+        self.problem(format!(
+            "Not a condition: {what} is neither true nor false. A condition is a comparison, `some`, `every` or \
+             `none` of a relation, or a property that holds `xsd:boolean`."
+        ));
+    }
+
+    pub fn condition(&mut self, ast: &Ast) -> Json {
         if let Ast::Call(_, args) = ast {
             self.days(args);
         }
         match ast {
-            // A boolean property alone has no other form.
-            Ast::Call("and" | "or" | "not", args) if args.iter().any(|arg| matches!(arg, Ast::Path(..))) => {
-                self.value(ast, shape)
-            }
-            Ast::Path(path, _) => {
-                let path = crate::handle::labels(path);
-                self.problem(format!("'{path}' alone is no condition: compare it, with equals(true)."));
-                Json::Null
+            // Beside a property that is a condition itself, the others have no shorter form.
+            Ast::Call("and" | "or" | "not", args) if args.iter().any(is_path) => self.value(ast),
+            path if is_path(path) => {
+                self.no_condition(path, true);
+                Json::call("and", vec![self.value(path)])
             }
             Ast::Call("and", args) => {
-                let parts: Vec<_> = args.iter().map(|arg| self.condition(arg, shape)).collect();
+                let parts: Vec<_> = args.iter().map(|arg| self.condition(arg)).collect();
                 merge(parts)
             }
-            Ast::Call("or", args) => {
-                Json::single("or", args.iter().map(|arg| self.condition(arg, shape)).collect())
-            }
+            Ast::Call("or", args) => Json::single("or", args.iter().map(|arg| self.condition(arg)).collect()),
             Ast::Call("not", args) if args.len() == 1 => {
-                let inner = self.condition(&args[0], shape);
+                let inner = self.condition(&args[0]);
                 Json::single("not", inner)
             }
             Ast::Call(name @ ("in" | "not-in"), args) => match args.split_first() {
-                Some((Ast::Path(path, _), members)) => {
-                    let path = self.path(path, shape);
-                    let members = members.iter().map(|member| self.value(member, shape)).collect();
+                Some((Ast::Path(path, scope), members)) => {
+                    let path = self.path(path, *scope);
+                    let members = members.iter().map(|member| self.value(member)).collect();
                     let word = if *name == "in" { "oneOf" } else { "notOneOf" };
                     Json::single(path, Json::single(word, members))
                 }
-                _ => self.value(ast, shape),
+                _ => self.value(ast),
             },
             Ast::Call(sign @ ("=" | "!=" | ">" | ">=" | "<" | "<="), args) => match &args[..] {
-                [Ast::Path(path, _), other] => {
-                    let path = self.path(path, shape);
-                    let other = self.value(other, shape);
+                [Ast::Path(path, scope), other] => {
+                    let path = self.path(path, *scope);
+                    let other = self.value(other);
                     Json::single(path, if *sign == "=" { other } else { Json::single(*sign, other) })
                 }
-                _ => self.value(ast, shape),
+                _ => self.value(ast),
             },
-            Ast::Quantified(quantified) => self.quantified(quantified, shape),
-            _ => self.value(ast, shape),
+            Ast::Quantified(quantified) => self.quantified(quantified),
+            _ => self.value(ast),
         }
     }
 
-    fn quantified(&mut self, quantified: &Quantified, shape: &'static ShapeMeta) -> Json {
-        let Quantified { path, member, predicate, negated, chain, .. } = quantified;
+    fn quantified(&mut self, quantified: &Quantified) -> Json {
+        let Quantified { path, scope, member, members, predicate, negated, chain, .. } = quantified;
         let (kind, predicate) = match (negated, predicate) {
             (true, Ast::Call("not", args)) if args.len() == 1 => ("every", &args[0]),
             (true, _) => ("none", predicate),
             (false, _) => ("some", predicate),
         };
-        let mut key = self.path(path, shape);
+        let mut key = self.path(path, *scope);
         let declared = path.last().map(|relation| member_shape(relation));
         let declared = declared.and_then(|shape| self.take(shape)).flatten();
         if declared.is_none_or(|declared| declared.id() != member.id()) {
@@ -211,17 +309,10 @@ impl Encoder {
             }
             key.push_str(&format!(".as({})", member.name()));
         }
-        let predicate = match predicate {
-            // "None that is not": this one place takes a boolean property alone.
-            alone @ Ast::Path(..) if kind == "every" => {
-                let alone = self.value(alone, member);
-                Json::call("and", vec![alone])
-            }
-            predicate => self.condition(predicate, member),
-        };
+        let predicate = self.inside(members.clone(), member, |inner| inner.condition(predicate));
         let mut json = Json::single(format!("{key}.{kind}"), predicate);
         for (logic, link) in chain {
-            let link = self.condition(link, shape);
+            let link = self.condition(link);
             let word = if *logic == Logic::And { "and" } else { "or" };
             json = Json::single(word, Json::Array(vec![json, link]));
         }
@@ -232,15 +323,19 @@ impl Encoder {
     fn count(&mut self, value: Option<u64>) -> Option<Json> {
         value.map(|value| match Ast::count(value) {
             Ast::Number(number) => Json::Number(number),
-            other => self.value(&other, crate::builtin::root()),
+            other => self.value(&other),
         })
     }
 
     // Fields ----------------------------------------------------------------------------------
 
-    pub fn fields(&mut self, fields: &[RawField], shape: &'static ShapeMeta) -> Json {
+    pub fn fields(&mut self, fields: &[RawField]) -> Json {
         self.different_names(fields);
-        fields.iter().map(|field| self.field(field, shape)).collect()
+        fields.iter().map(|field| self.field(field)).collect()
+    }
+
+    pub fn field(&mut self, field: &RawField) -> Json {
+        self.as_said_by(&field.scopes, |encoder| encoder.write_field(field))
     }
 
     /// Refuses a name given to a field that another one has in the result: one of the two values
@@ -248,7 +343,7 @@ impl Encoder {
     fn different_names(&mut self, fields: &[RawField]) {
         let mut seen: BTreeMap<&str, &RawField> = BTreeMap::new();
         for field in fields {
-            let first = field.segments().first().map(|property| property.label());
+            let first = field.first_label();
             let Some(name) = field.name.as_deref().or(first) else { continue };
             let Some(known) = seen.insert(name, field) else { continue };
             if known.name.is_some() || field.name.is_some() {
@@ -262,7 +357,7 @@ impl Encoder {
         }
     }
 
-    fn field(&mut self, field: &RawField, shape: &'static ShapeMeta) -> Json {
+    fn write_field(&mut self, field: &RawField) -> Json {
         let name = field.name.as_ref().map(Json::string);
         if let Some(problem) = field.name.as_deref().and_then(name_problem) {
             self.problem(problem);
@@ -271,12 +366,8 @@ impl Encoder {
             self.problem("The name of a field in the result cannot be empty.");
         }
         let (trail, sub, counted) = match &field.item {
-            Item::Computed(ast) => {
-                let mut out = Object::new();
-                out.put("value", self.value(ast, shape));
-                out.put_some("customKey", name);
-                return out.into_json();
-            }
+            Item::Computed(ast) => return self.computed(ast, name),
+            Item::Outer(trail) => return self.computed(&trail.to_ast(), name),
             Item::Path(trail) => (trail, None, false),
             Item::Count(trail) => (trail, None, true),
             Item::Sub(trail, sub) => (trail, Some(sub), false),
@@ -285,7 +376,7 @@ impl Encoder {
         if trail.context.is_some() {
             self.problem(context_problem("selected"));
         }
-        let path = self.path(&trail.path, shape);
+        let path = self.path(&trail.path, trail.scope);
         let mut out = Object::new();
         if let Some(sub) = sub.filter(|sub| sub.fields.is_some()) {
             let expected = trail.path.last().and_then(|property| property.value_shape());
@@ -299,14 +390,17 @@ impl Encoder {
         out.put_some("customKey", name);
         if let Some(filter) = &trail.filter {
             let members = trail.path.get(filter.index).and_then(|property| property.value_shape());
-            self.path_filter(filter, members.unwrap_or(shape), &mut out);
+            self.path_filter(filter, members, &mut out);
         }
         if let Some(sub) = sub {
             out.put_some("limit", self.count(sub.limit));
             out.put_some("offset", self.count(sub.offset));
             page(sub, &mut out);
         }
-        let fields = sub.and_then(|sub| Some(self.fields(sub.fields.as_ref()?, sub.shape)));
+        let fields = sub.and_then(|sub| {
+            let fields = sub.fields.as_ref()?;
+            Some(self.inside(Vec::new(), sub.shape, |inner| inner.fields(fields)))
+        });
         match (out.is_empty(), fields) {
             (true, None) => Json::String(path),
             (true, Some(fields)) => Json::single(path, fields),
@@ -317,15 +411,23 @@ impl Encoder {
         }
     }
 
-    /// The filter of a path, whose paths start at `from`.
-    fn path_filter(&mut self, filter: &PathFilter, from: &'static ShapeMeta, out: &mut Object) {
-        out.put("where", self.condition(&filter.condition, from));
+    fn computed(&mut self, ast: &Ast, name: Option<Json>) -> Json {
+        let mut out = Object::new();
+        out.put("value", self.value(ast));
+        out.put_some("customKey", name);
+        out.into_json()
+    }
+
+    /// The filter of a path, whose members have the shape `from`; literals have none.
+    fn path_filter(&mut self, filter: &PathFilter, from: Option<&'static ShapeMeta>, out: &mut Object) {
+        let from = from.unwrap_or(self.shape());
+        out.put("where", self.inside(vec![filter.scope], from, |inner| inner.condition(&filter.condition)));
         out.put("whereIndex", Json::Number(filter.index as f64));
     }
 
-    pub fn sort_path(&mut self, trail: &Trail, order: Order, shape: &'static ShapeMeta) -> Json {
+    pub fn sort_path(&mut self, trail: &Trail, order: Order) -> Json {
         self.trail(trail);
-        let path = self.path(&trail.path, shape);
+        let path = self.path(&trail.path, trail.scope);
         let direction = Json::string(order.as_str());
         let Some(filter) = &trail.filter else {
             return Json::single(path, direction);
@@ -336,18 +438,20 @@ impl Encoder {
         let mut out = Object::new();
         out.put("direction", direction);
         self.sorted_by = trail.path.get(filter.index).copied();
-        self.path_filter(filter, members.unwrap_or(shape), &mut out);
+        self.path_filter(filter, members, &mut out);
         self.sorted_by = None;
         Json::single(path, out.into_json())
     }
 
-    fn minus(&mut self, minus: &Minus, shape: &'static ShapeMeta) -> Json {
+    fn minus(&mut self, minus: &Minus) -> Json {
         match minus {
             Minus::Shape(shape) => Json::single("shapeId", Json::string(shape.id())),
-            Minus::Condition(condition) => Json::single("where", self.condition(condition, shape)),
+            Minus::Condition(condition) => Json::single("where", self.condition(condition)),
             Minus::Paths(trails) => {
                 for trail in trails {
                     self.trail(trail);
+                    // It is written in another way, and refused all the same when it is of another node.
+                    self.path(&trail.path, trail.scope);
                     if trail.context.is_some() {
                         self.problem(context_problem("a path to leave out"));
                     }
@@ -363,6 +467,55 @@ impl Encoder {
             }
         }
     }
+}
+
+/// Two different values that an answer has under one key, as neither has a name. The wire takes such
+/// a query, and one of the values would be read as both.
+pub(crate) fn shared_key<'a>(
+    fields: impl IntoIterator<Item = &'a RawField>,
+    shape: &'static ShapeMeta,
+) -> Option<String> {
+    let mut seen: BTreeMap<String, (&RawField, bool, String)> = BTreeMap::new();
+    for field in fields {
+        if let Item::Sub(_, sub) = &field.item {
+            if let Some(problem) = shared_key(sub.fields.iter().flatten(), sub.shape) {
+                return Some(problem);
+            }
+        }
+        let is_value = matches!(field.item, Item::Computed(_) | Item::Outer(_));
+        if !is_value && field.segments().len() != 1 {
+            continue;
+        }
+        let written = Encoder::about(Scope::INNERMOST, shape).field(field).to_text();
+        match seen.get(&field.key()) {
+            Some((known, known_is_value, other)) if (is_value || *known_is_value) && *other != written => {
+                return Some(format!(
+                    "Two fields have the name \"{}\" in the result: {} and {}. Give one of them another name \
+                     with named().",
+                    field.key(),
+                    known.described(),
+                    field.described()
+                ));
+            }
+            Some(_) => {}
+            None => {
+                seen.insert(field.key(), (field, is_value, written));
+            }
+        }
+    }
+    None
+}
+
+/// Whether it is the value of a property, or a node.
+fn is_path(ast: &Ast) -> bool {
+    matches!(ast, Ast::Path(..) | Ast::Context { .. })
+}
+
+/// Whether the property holds literals and says so.
+pub(crate) fn is_literal(property: &PropertyMeta) -> bool {
+    let names_nodes = property.value_shape().is_some() || property.class().is_some();
+    let kind = property.node_kind();
+    property.datatype().is_some() || (!names_nodes && kind.is_none_or(|kind| kind == NodeKind::Literal))
 }
 
 /// The parts of an `and` as one object when that says the same, else as a list.
@@ -398,7 +551,7 @@ fn page(sub: &Sub, out: &mut Object) {
 fn start(data: &SelectData) -> Result<Encoder> {
     Error::many(ErrorKind::Query, data.problems.clone())?;
     data.shape.check()?;
-    Ok(Encoder::default())
+    Ok(Encoder::about(data.scope, data.shape))
 }
 
 fn subjects(data: &SelectData, out: &mut Object) {
@@ -409,13 +562,11 @@ fn subjects(data: &SelectData, out: &mut Object) {
             Subject::Context(name) => Json::Context { name: name.clone(), property: None, value: None },
         }),
     );
-    if !data.subjects.is_empty() {
-        out.put("subjects", Json::strings(&data.subjects));
-    }
+    out.put_some("subjects", data.subjects.as_ref().map(Json::strings));
 }
 
 fn graphs_and_transaction(data: &SelectData, out: &mut Object) {
-    if data.nobody {
+    if data.is_of_nobody() {
         out.put("nullSubject", Json::Bool(true));
     }
     if !data.graphs.is_empty() {
@@ -426,7 +577,7 @@ fn graphs_and_transaction(data: &SelectData, out: &mut Object) {
 
 fn minus_entries(data: &SelectData, encoder: &mut Encoder, out: &mut Object) {
     if !data.minus.is_empty() {
-        out.put("minusEntries", data.minus.iter().map(|minus| encoder.minus(minus, data.shape)).collect());
+        out.put("minusEntries", data.minus.iter().map(|minus| encoder.minus(minus)).collect());
     }
 }
 
@@ -449,7 +600,7 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
     if data.fields.is_some() || !data.preloads.is_empty() {
         let mut fields = data.fields.clone().unwrap_or_default();
         fields.extend(data.preloads.iter().cloned());
-        out.put("fields", encoder.fields(&fields, data.shape));
+        out.put("fields", encoder.fields(&fields));
     }
     out.put_some("limit", encoder.count(data.limit));
     out.put_some("offset", encoder.count(data.offset));
@@ -457,9 +608,9 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
     if data.one {
         out.put("one", Json::Bool(true));
     }
-    out.put_some("where", data.filter.as_ref().map(|filter| encoder.condition(filter, data.shape)));
+    out.put_some("where", data.filter.as_ref().map(|filter| encoder.condition(filter)));
     if !data.order.is_empty() {
-        let keys = data.order.iter().map(|(key, order)| key.write(*order, data.shape, &mut encoder));
+        let keys = data.order.iter().map(|(key, order)| key.write(*order, &mut encoder));
         out.put("sortBy", keys.collect());
     }
     minus_entries(data, &mut encoder, &mut out);
@@ -469,7 +620,10 @@ pub(crate) fn select(data: &SelectData, grouping: Option<&Grouping>) -> Result<J
             operation(&mut out);
         }
         out.put("groupBy", Json::strings(&grouping.keys));
-        out.put_some("having", grouping.having.as_ref().map(|having| encoder.condition(having, data.shape)));
+        // A condition on the groups speaks of the fields.
+        let fields = data.fields.iter().flatten().flat_map(|field| &field.scopes);
+        encoder.innermost().scopes.extend(fields);
+        out.put_some("having", grouping.having.as_ref().map(|having| encoder.condition(having)));
         if !grouping.order.is_empty() {
             let keys = grouping.order.iter().map(|(name, order)| {
                 let mut key = Object::new();
@@ -494,7 +648,7 @@ pub(crate) fn answer(data: &SelectData, op: &str, named: bool) -> Result<Json> {
         out.put("shape", Json::string(data.shape.id()));
     }
     subjects(data, &mut out);
-    out.put_some("where", data.filter.as_ref().map(|filter| encoder.condition(filter, data.shape)));
+    out.put_some("where", data.filter.as_ref().map(|filter| encoder.condition(filter)));
     minus_entries(data, &mut encoder, &mut out);
     graphs_and_transaction(data, &mut out);
     encoder.finish()?;

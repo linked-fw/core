@@ -1,7 +1,7 @@
 //! The methods of a node that a property of the same name would hide.
 
 /// By name, in order. A test of `linked-core` keeps the list complete.
-const METHODS: [&str; 29] = [
+const METHODS: [&str; 31] = [
     "add",
     "as_",
     "as_node",
@@ -16,6 +16,7 @@ const METHODS: [&str; 29] = [
     "is_not_defined",
     "named",
     "none",
+    "none_exist",
     "not_one_of",
     "one_of",
     "preload_for",
@@ -25,6 +26,7 @@ const METHODS: [&str; 29] = [
     "set",
     "size",
     "some",
+    "some_exist",
     "str",
     "this",
     "type_property",

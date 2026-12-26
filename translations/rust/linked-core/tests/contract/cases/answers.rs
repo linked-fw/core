@@ -23,6 +23,7 @@ pub fn count(t: &mut Feature) {
     t.case("minus", Person::query().minus_shape::<Employee>().minus(|p| p.hobby()).count());
     t.case("context", Person::query().for_(user()).count());
     t.case("nobody", Person::query().for_(None::<&str>).count());
+    t.case("nobody-list", Person::query().for_all(()).count());
     t.case("nobody-where", Person::query().where_(|p| p.name().equals("Semmy")).for_(None::<&str>).count());
     t.case("one", Person::query().one().count());
     t.case("graphs", Person::query().from("urn:graph:a").count());
@@ -59,6 +60,7 @@ pub fn ask(t: &mut Feature) {
     t.case("graphs", Person::query().from("urn:graph:a").where_(|p| p.name().equals("Moa")).exists());
     t.case("quantifier", Person::query().where_(|p| p.friends().some(|f| f.name().equals("Moa"))).exists());
     t.case("nobody", Person::query().for_(None::<&str>).exists());
+    t.case("nobody-list", Person::query().for_all(()).exists());
     t.case("nobody-shapeless", Resource::exists(None::<&str>));
     t.case("shapeless", Resource::exists(entity("p1")));
     t.case("shapeless-builder", Resource::exists(entity("p1")));

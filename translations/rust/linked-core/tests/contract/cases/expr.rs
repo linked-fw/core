@@ -164,6 +164,13 @@ pub fn expr_functions(t: &mut Feature) {
     t.case("count", person(|_| expr::count().named("n")));
     t.case("concat-one", person(|p| expr::concat([p.name().str()]).named("x")));
     t.case("first-defined-one", person(|p| expr::first_defined([p.name().str()]).named("x")));
+    t.case("concat-properties", person(|p| expr::concat((p.name(), " ", p.hobby())).named("x")));
+    t.case("first-defined-size", person(|p| expr::first_defined((p.friends().size(), 0)).named("x")));
+    t.case("if-then-property", person(|p| expr::if_then(p.is_real_person(), p.name(), p.hobby()).named("x")));
+    t.case("not-property", names().where_(|p| p.is_real_person().not()));
+    t.case("computed-argument", person(|p| p.name().ucase().concat(p.hobby()).named("x")));
+    t.case("computed-argument-size", names().where_(|p| p.name().strlen().gt(p.friends().size())));
+    t.case("relation-argument", person(|p| expr::first_defined((p.best_friend(), p.first_pet())).named("x")));
 }
 
 pub fn expr_aggregates(t: &mut Feature) {

@@ -177,6 +177,7 @@ pub fn group_by(t: &mut Feature) {
     t.case("paging", hobbies().group_by(["hobby"]).limit(10).offset(20));
     t.case("where", hobbies().where_(|p| p.name().is_defined()).group_by(["hobby"]));
     t.case("graphs", hobbies().group_by(["hobby"]).from("urn:graph:a"));
+    t.case("nobody", hobbies().for_all(()).group_by(["hobby"]));
     t.case("subjects", hobbies().for_all([entity("p1"), entity("p2")]).group_by(["hobby"]));
     t.case(
         "everything",

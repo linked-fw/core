@@ -344,8 +344,11 @@ async fn a_commit_without_an_answer_has_an_unknown_outcome() {
     assert!(error.to_string().contains("may have committed the transaction or not"), "{error}");
     assert!(matches!(error, ExecError::Transaction(TransactionError::Unknown { .. })));
     assert_eq!(tx.state(), TransactionState::Unknown);
-    let after = tx.rollback().await.expect_err("over").to_string();
+    // Everything was taken back where that was possible, so this does nothing.
+    tx.rollback().await.expect("nothing left to do");
+    let after = Person::delete("urn:a").exec_on(&tx).await.expect_err("over").to_string();
     assert!(after.contains("its outcome is not known"), "{after}");
+    assert_eq!(tx.state(), TransactionState::Unknown);
 }
 
 /// The warning about such a store comes one time; what happens is the same every time.
@@ -358,14 +361,16 @@ async fn a_store_without_transactions_behaves_the_same_each_time() {
         let tx = storage.begin();
         Person::create(|p| p.name().set("Moa")).exec_on(&tx).await.expect("created");
         Person::delete("urn:a").exec_on(&tx).await.expect_err("no answer");
-        assert_eq!(tx.state(), TransactionState::Unknown);
+        // The first write was kept, whatever became of the second.
+        assert_eq!(tx.state(), TransactionState::Failed);
         let hidden = storage
             .transaction(|tx| async move {
                 let _ = Person::delete("urn:a").exec_on(&tx).await;
                 Ok::<(), ExecError>(())
             })
             .await;
-        assert!(hidden.expect_err("not hidden").to_string().contains("its outcome is not known"));
+        let hidden = hidden.expect_err("not hidden");
+        assert!(hidden.outcome_unknown() && hidden.to_string().contains("may have kept"), "{hidden}");
         let calls = methods(&server);
         assert!(!calls.iter().any(|call| call == "beginTransaction" || call == "rollback"), "{calls:?}");
         assert_eq!(calls.iter().filter(|call| *call == "deleteQuery").count(), 2);

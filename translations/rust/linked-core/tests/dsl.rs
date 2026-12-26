@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use linked_core::{expr, ontologies::shacl, prelude::*, registry};
 use linked_core::{
-    fields, nested, Anything, Context, Date, DateTime, Delete, ExecError, FieldSet, One, Resource, Select,
+    fields, nested, Anything, Context, Date, DateTime, Delete, ExecError, FieldSet, Resource, Select,
 };
 use serde_json::json;
 
@@ -131,13 +131,14 @@ fn a_condition_and_a_quantifier_go_in_either_order() {
 }
 
 #[test]
-fn a_boolean_property_is_compared() {
-    // By itself it is no condition (see tests/refused); the wire has it bare in `&`, `|`
-    // and `!`, and then writes that as a list.
+fn a_boolean_property_is_a_condition() {
     let compared = Person::query().where_(|p| p.name().equals("Moa") & p.retired().equals(true));
     assert_eq!(condition(compared), r#"{"name":"Moa","retired":true"#);
+    // The wire writes one that stands alone as a part of an `and` or a `not`.
     let bare = Person::query().where_(|p| !p.retired());
     assert_eq!(condition(bare), r#"["not",{"@path":"retired"}]"#);
+    let alone = Person::query().where_(|p| p.retired());
+    assert_eq!(condition(alone), r#"["and",{"@path":"retired"}]"#);
 }
 
 #[test]
@@ -154,7 +155,6 @@ fn a_filter_that_would_be_lost_is_refused() {
     let moas = |p: &PersonFields| p.friends().where_(|f| f.name().equals("Moa"));
     for text in [
         refusal(Person::query().where_(|p| moas(&p).name().equals("Kim"))),
-        refusal(Person::query().where_(|p| moas(&p).friends().some(|f| f.height().gt(1)))),
         refusal(Person::query().where_(|p| moas(&p).size().gt(1))),
         refusal(Person::select(|p| moas(&p).height().max())),
         refusal(Person::select(|p| moas(&p).size() + 1)),
@@ -271,23 +271,27 @@ fn what_a_nested_field_set_would_lose_is_refused() {
 }
 
 #[test]
-fn what_a_merge_would_lose_is_refused() {
+fn a_merge_loses_nothing() {
     let length = || Person::fields(|p| p.name().strlen()).untyped();
     let upper = || Person::fields(|p| p.name().ucase()).untyped();
-    let friends = |name: bool| match name {
-        true => Person::fields(|p| p.friends().select(|f| f.name())).untyped(),
-        false => Person::fields(|p| p.friends().select(|f| f.height())).untyped(),
+    let names = || Person::fields(|p| p.friends().select(|f| f.name())).untyped();
+    let heights = || Person::fields(|p| p.friends().select(|f| f.height())).untyped();
+    let fields = |set: FieldSet| {
+        let json = set.to_json().expect("a set");
+        json[json.find(r#""fields":"#).expect("fields") + 9..json.len() - 1].to_owned()
     };
-    assert!(FieldSet::merge(&[length(), length()]).to_json().is_ok());
-    assert!(friends(true).add(friends(true)).to_json().is_ok());
-    for set in [
-        FieldSet::merge(&[length(), upper()]),
-        FieldSet::merge(&[friends(true), friends(false)]),
-        length().add(upper()),
-        friends(true).add(friends(false)),
-    ] {
-        assert!(set.to_json().expect_err("a refusal").to_string().contains("would be lost"));
-    }
+    let (one, other) =
+        (r#"{"value":["STRLEN",{"@path":"name"}]}"#, r#"{"value":["UCASE",{"@path":"name"}]}"#);
+    assert_eq!(fields(FieldSet::merge(&[length(), length()])), format!("[{one}]"));
+    assert_eq!(fields(FieldSet::merge(&[length(), upper()])), format!("[{one},{other}]"));
+    assert_eq!(fields(length().add(upper())), format!("[{one},{other}]"));
+    assert_eq!(fields(names().add(heights())), r#"[{"friends":["name","height"]}]"#);
+    let friends = || FieldSet::labels::<Person>(["friends"]);
+    assert_eq!(fields(friends().add(names())), r#"[{"friends":["name"]}]"#);
+    assert_eq!(fields(names().add(friends())), r#"[{"friends":["name"]}]"#);
+    let two = Person::fields(|p| p.friends().select(|f| f.height()).limit(2)).untyped();
+    let error = names().add(two).to_json().expect_err("a refusal").to_string();
+    assert!(error.contains("differ in limit, offset or order"), "{error}");
 }
 
 #[test]
@@ -654,39 +658,136 @@ fn several_values_of_a_context_are_counted_and_not_summed_up() {
 
 /// The store would read the path off the friend, and answer or change other people than the query says.
 #[test]
-fn a_path_of_an_outer_node_is_refused() {
-    fn both<T: expr::Condition>(
-        condition: impl Fn(<Person as Shape>::Fields<Person, One>) -> T,
-    ) -> [String; 4] {
-        [
-            refusal(Person::query().where_(&condition)),
-            refusal(Person::delete_where(&condition)),
-            refusal(Person::delete_where(|p| p.name().equals("x")).where_(&condition)),
-            refusal(Person::update(|p| p.name().set("x")).where_(&condition)),
-        ]
+fn a_closure_can_use_the_nodes_around_it() {
+    fn both<T: expr::Condition>(condition: impl Fn(PersonFields) -> T, written: &str) {
+        for json in [
+            json(Person::query().where_(&condition)),
+            json(Person::delete_where(&condition)),
+            json(Person::update(|p| p.name().set("x")).where_(&condition)),
+        ] {
+            assert!(json.contains(&format!(r#""where":{written}}}"#)), "{json}");
+        }
     }
-    let refused = [
-        both(|p| p.friends().some(|f| f.name().equals(p.name()))),
-        both(|p| p.friends().every(|f| f.name().strlen().gt(p.name().strlen()))),
-        both(|p| p.friends().none(|_| p.name().equals("x"))),
-        both(|p| p.friends().some(|_| p.friends().size().gt(1))),
-        both(|p| p.friends().some(|_| p.equals(iri("urn:x")))),
-        both(|p| p.friends().some(|f| f.partner().one_of((p.partner(),)))),
-        both(|p| p.friends().some(|_| p.friends().some(|g| g.name().equals("x")))),
-        both(|p| p.friends().some(|f| f.friends().some(|g| g.name().equals(f.name())))),
-        both(|p| p.friends().some(|f| f.name().equals("x") & !p.friends().some(|g| g.name().equals("y")))),
-        both(|p| p.name().equals("x") & p.friends().some(|f| f.name().equals(p.name()))),
-        both(|p| !p.friends().some(|f| f.name().equals(p.name()))),
-    ];
-    for text in refused.iter().flatten() {
-        assert!(text.contains("What is said about the members of 'friends' uses"), "{text}");
-        assert!(text.contains("of an outer node") || text.contains("an outer node itself"), "{text}");
-    }
+    both(
+        |p| p.friends().some(|f| f.name().equals(p.name())),
+        r#"{"friends.some":{"name":{"@path":"^.name"}}}"#,
+    );
+    both(
+        |p| p.friends().every(|f| f.name().strlen().gt(p.name().strlen())),
+        r#"{"friends.every":[">",["STRLEN",{"@path":"name"}],["STRLEN",{"@path":"^.name"}]]}"#,
+    );
+    both(
+        |p| p.friends().some(|f| f.friends().some(|g| g.name().equals(f.name()) & g.partner().equals(&p))),
+        r#"{"friends.some":{"friends.some":{"name":{"@path":"^.name"},"partner":{"@path":"^.^"}}}}"#,
+    );
+    both(
+        |p| p.friends().some(|f| f.partner().one_of((p.partner(),))),
+        r#"{"friends.some":{"partner":{"oneOf":[{"@path":"^.partner"}]}}}"#,
+    );
+    // The condition before the quantifier is about the outer node, and stays with it.
+    both(
+        |p| !p.friends().some(|f| p.retired() & f.name().contains(p.name())),
+        r#"{"friends.none":["and",{"@path":"^.retired"},["CONTAINS",{"@path":"name"},{"@path":"^.name"}]]}"#,
+    );
+    // A second condition is about the same nodes as the first.
+    let twice = Person::delete_where(|p| p.name().equals("x"))
+        .where_(|p| p.friends().some(|f| f.name().equals(p.name())));
+    assert!(json(twice).contains(r#"{"@path":"^.name"}"#));
     registry::register::<Person>().unwrap();
     let dynamic = Delete::where_from_shape(Person::shape().id(), |p| {
         p.nodes("friends").some(|f| f.value("name").equals(p.value("name")))
     });
-    assert!(refusal(dynamic).contains("'name' of an outer node"));
+    assert!(json(dynamic).contains(r#""where":{"friends.some":{"name":{"@path":"^.name"}}}"#));
+}
+
+#[test]
+fn a_linked_path_keeps_its_node_as_an_argument() {
+    let far = |f: &PersonFields, p: &PersonFields| {
+        (f.name().concat(p.partner().name()).equals("x"), f.name().starts_with(p.partner().name()))
+    };
+    let query = Person::query().where_(|p| {
+        p.friends().some(|f| {
+            let (joined, starts) = far(&f, &p);
+            joined
+                & starts
+                & expr::first_defined((p.partner().name(), f.partner().name())).equals(p.name())
+                & expr::if_then(p.partner().retired(), p.height(), f.height()).lt(p.friends().height().max())
+        })
+    });
+    let text = condition(query);
+    for part in [
+        r#"["CONCAT",{"@path":"name"},{"@path":"^.partner.name"}]"#,
+        r#"["STRSTARTS",{"@path":"name"},{"@path":"^.partner.name"}]"#,
+        r#"["COALESCE",{"@path":"^.partner.name"},{"@path":"partner.name"}],{"@path":"^.name"}"#,
+        r#"["IF",{"@path":"^.partner.retired"},{"@path":"^.height"},{"@path":"height"}]"#,
+        r#"["max",{"@path":"^.friends.height"}]"#,
+    ] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+}
+
+#[test]
+fn a_path_does_not_leave_its_query() {
+    let mut kept = None;
+    let _ = Person::query().where_(|p| {
+        kept = Some(p.clone());
+        p.name().equals("x")
+    });
+    let kept = kept.expect("the closure was called");
+    for text in [
+        refusal(Person::query().where_(|_| kept.name().equals("x"))),
+        refusal(Person::query().where_(|p| p.partner().equals(&kept))),
+        refusal(Person::query().where_(|p| p.friends().some(|f| f.name().equals(kept.name())))),
+        refusal(Person::select(|_| kept.height().max())),
+        refusal(Person::query().minus(|_| kept.name())),
+        refusal(Person::delete_where(|_| kept.name().equals("x"))),
+        refusal(Person::update(|p| p.name().set(kept.name().ucase())).for_("urn:x")),
+        // The data of a new node is about that node alone.
+        refusal(
+            Person::update(|p| p.partner().set(Person::node(|f| f.name().set(p.name().ucase()))))
+                .for_("urn:x"),
+        ),
+        // Neither does one of a closure that returned.
+        refusal(Person::query().where_(|p| {
+            let mut friend = None;
+            let some = p.friends().some(|f| {
+                friend = Some(f.name());
+                f.name().equals("x")
+            });
+            some & friend.expect("a path").equals("y")
+        })),
+    ] {
+        assert!(text.contains("belongs to another query, or to a closure that has returned"), "{text}");
+    }
+}
+
+#[test]
+fn a_nested_select_reads_values_of_the_outer_node() {
+    let query = json(Person::select(|p| p.friends().select(|f| fields! { name: f.name(), of: p.name() })));
+    assert!(
+        query.contains(r#"[{"name":{"customKey":"name"}},{"value":{"@path":"^.name"},"customKey":"of"}]"#),
+        "{query}"
+    );
+    // A set of fields with a nested select of its own, used further in.
+    let card = Person::fields(|p| p.friends().select(|f| fields! { name: f.name(), of: p.name() }));
+    let nested = json(Person::select(|p| p.friends().select(|f| f.partner().preload_for(&card))));
+    assert!(nested.contains(r#""of""#) && nested.contains(r#"{"@path":"^.name"}"#), "{nested}");
+    let merged =
+        FieldSet::merge(&[card.untyped(), Person::fields(|q| q.friends().select(|_| q.height())).untyped()]);
+    let merged = merged.to_json().unwrap();
+    assert!(merged.contains(r#"{"value":{"@path":"^.height"}}"#), "{merged}");
+}
+
+#[test]
+fn two_values_under_one_key_are_not_sent() {
+    let dataset = Fake::new(|_, json| panic!("sent {json}"));
+    let query = Person::select(|p| (p.name().strlen(), p.height() + 1));
+    query.to_json().expect("the contract has this form");
+    let error = block_on(query.exec_on(&dataset)).expect_err("a refusal").to_string();
+    assert!(error.contains("Two fields have the name \"expr\" in the result"), "{error}");
+    let query = Person::select(|p| p.friends().select(|f| (f.name(), p.name())));
+    let error = block_on(query.exec_on(&dataset)).expect_err("a refusal").to_string();
+    assert!(error.contains("Two fields have the name \"name\" in the result"), "{error}");
 }
 
 #[test]
