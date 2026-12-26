@@ -44,7 +44,8 @@ pub enum Ast {
         property: Option<&'static PropertyMeta>,
         value: Option<String>,
     },
-    Path(Segments, Scope),
+    /// The properties, the node they start at, and the name that the end shares with other paths.
+    Path(Segments, Scope, Option<Arc<str>>),
     /// An operator, a function or an aggregate with its arguments.
     Call(&'static str, Args),
     /// A condition on the members of a relation.
@@ -244,6 +245,19 @@ impl Ast {
                     || quantified.chain.iter().any(|(_, link)| link.any_call(wanted))
             }
             _ => false,
+        }
+    }
+
+    /// The name of a shared node that a path in it ends at.
+    pub fn shared_name(&self) -> Option<&str> {
+        match self {
+            Ast::Path(_, _, name) => name.as_deref(),
+            Ast::Call(_, args) => args.iter().find_map(Ast::shared_name),
+            Ast::Quantified(quantified) => {
+                let links = quantified.chain.iter().map(|(_, link)| link);
+                std::iter::once(&quantified.predicate).chain(links).find_map(Ast::shared_name)
+            }
+            _ => None,
         }
     }
 

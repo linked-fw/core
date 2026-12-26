@@ -215,3 +215,9 @@ fn a_literal_keeps_its_text_as_it_is() {
     assert_eq!(json["data"]["spans"], json!({"@list": [span("1..2")]}));
     assert_eq!(json.get("requires"), None);
 }
+
+#[test]
+fn a_create_calls_no_extension() {
+    let error = Hall::create(|h| h.during().set(h.during().widen(1))).to_json().unwrap_err();
+    assert!(error.to_string().contains("cannot call the query extension 'span'"), "{error}");
+}

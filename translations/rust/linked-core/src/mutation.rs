@@ -946,7 +946,14 @@ impl<S> Create<S> {
         let mut out = encode::envelope();
         out.put("op", Json::string("create"));
         out.put("shape", Json::string(draft.shape.id()));
-        let (data, _) = write_data(draft.shape, draft.id.as_ref(), draft.changes.as_deref(), Mode::Complete)?;
+        let (data, extensions) =
+            write_data(draft.shape, draft.id.as_ref(), draft.changes.as_deref(), Mode::Complete)?;
+        if let Some(extension) = extensions.first() {
+            return Err(Error::query(format!(
+                "A create cannot call the query extension '{extension}': it has values only. Compute the value before, \
+                 or change the node with an update afterwards."
+            )));
+        }
         out.put("data", data);
         out.put_some("txId", draft.transaction.0.as_ref().map(Json::string));
         Ok(out.into_json())

@@ -210,7 +210,7 @@ impl Trail {
                 property: self.path.first().copied(),
                 value: value.clone().and_then(Result::ok),
             },
-            None => Ast::Path(self.path.clone(), self.scope),
+            None => Ast::Path(self.path.clone(), self.scope, self.shared.as_deref().map(Arc::from)),
         }
     }
 
@@ -626,7 +626,7 @@ impl<S: Shape> Node<S, Many> {
     /// Whether one of the nodes is this one.
     pub fn equals(&self, node: impl Operand<crate::expr::kind::Ref>) -> Exists {
         let member = Scope::next();
-        let predicate = Ast::call("=", [Ast::Path(Vec::new(), member), node.into_ast()]);
+        let predicate = Ast::call("=", [Ast::Path(Vec::new(), member, None), node.into_ast()]);
         Exists { ast: self.trail.quantified(member, predicate, false) }
     }
 
@@ -665,7 +665,7 @@ impl<S: Shape> Node<S, Many> {
 
     fn exist(&self, negated: bool) -> Exists {
         let member = Scope::next();
-        let bound = Ast::call("BOUND", [Ast::Path(Vec::new(), member)]);
+        let bound = Ast::call("BOUND", [Ast::Path(Vec::new(), member, None)]);
         Exists { ast: self.trail.quantified(member, bound, negated) }
     }
 

@@ -892,3 +892,39 @@ fn a_name_and_its_operator_write_the_same() {
         Employee::select(|e| (e.friends().size() + 1).named("n")),
     );
 }
+
+#[test]
+fn a_shared_name_is_never_lost() {
+    let refused = [
+        Person::select(|p| p.friends().select(|f| (p.name().shared_as("h"), f.name().shared_as("h"))))
+            .to_json(),
+        Person::select(|p| p.friends().shared_as("x").size()).to_json(),
+        Person::select(|p| p.friends().name().shared_as("x").min().named("a")).to_json(),
+        Person::select(|p| p.name().shared_as("x").ucase().named("a")).to_json(),
+        Person::select(|p| p.name()).order_by(|p| p.name().shared_as("x")).to_json(),
+        Person::query().minus(|p| p.name().shared_as("x")).to_json(),
+    ];
+    for refused in refused {
+        let error = refused.unwrap_err().to_string();
+        assert!(error.contains("names the end of a path that is selected as it is"), "{error}");
+    }
+}
+
+#[test]
+fn a_value_of_the_outer_node_in_a_sub_select_is_one_value() {
+    let refused = [
+        Person::select(|p| p.friends().select(|f| (f.name(), p.friends().name()))).to_json(),
+        Person::select(|p| p.friends().select(|f| (f.name(), p.friends().friends().name()))).to_json(),
+        Person::select(|p| p.friends().select(|f| (f.name(), p.friends().size()))).to_json(),
+        Person::select(|p| p.friends().select(|f| (f.name(), p.partner()))).to_json(),
+    ];
+    for (index, refused) in refused.into_iter().enumerate() {
+        assert!(refused.is_err(), "{index} {refused:?}");
+    }
+}
+
+#[test]
+fn minus_takes_the_nodes_of_a_shape_as_a_condition_only() {
+    let error = Person::query().minus(|_| Person::match_all()).to_json().unwrap_err();
+    assert!(error.to_string().contains("some_exist()"), "{error}");
+}

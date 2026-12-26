@@ -197,7 +197,7 @@ impl Encoder {
                 let property = property.map(|property| self.path_from(&[property], self.shape()));
                 Json::Context { name: name.clone(), property, value: value.clone() }
             }
-            Ast::Path(path, scope) => {
+            Ast::Path(path, scope, _) => {
                 let text = self.path(path, *scope);
                 Json::single("@path", Json::String(text))
             }
@@ -230,7 +230,7 @@ impl Encoder {
     /// one stands.
     fn days(&mut self, args: &[Ast]) {
         let day = args.iter().find_map(|arg| match arg {
-            Ast::Path(path, _) => {
+            Ast::Path(path, _, _) => {
                 path.last().filter(|property| property.datatype() == Some(xsd::date.as_str()))
             }
             _ => None,
@@ -251,7 +251,7 @@ impl Encoder {
     /// the whole of a condition it is more likely a mistake.
     fn no_condition(&mut self, ast: &Ast, alone: bool) {
         let what = match ast {
-            Ast::Path(path, _) => path.last().copied(),
+            Ast::Path(path, _, _) => path.last().copied(),
             Ast::Context { property, .. } => *property,
             _ => return,
         };
@@ -292,7 +292,7 @@ impl Encoder {
                 Json::single("not", inner)
             }
             Ast::Call(name @ ("in" | "not-in"), args) => match args.split_first() {
-                Some((Ast::Path(path, scope), members)) => {
+                Some((Ast::Path(path, scope, _), members)) => {
                     let path = self.path(path, *scope);
                     let members = members.iter().map(|member| self.value(member)).collect();
                     let word = if *name == "in" { "oneOf" } else { "notOneOf" };
@@ -301,7 +301,7 @@ impl Encoder {
                 _ => self.value(ast),
             },
             Ast::Call(sign @ ("=" | "!=" | ">" | ">=" | "<" | "<="), args) => match &args[..] {
-                [Ast::Path(path, scope), other] => {
+                [Ast::Path(path, scope, _), other] => {
                     let path = self.path(path, *scope);
                     let other = self.value(other);
                     Json::single(path, if *sign == "=" { other } else { Json::single(*sign, other) })
@@ -408,7 +408,9 @@ impl Encoder {
             out.put("aggregation", Json::string("count"));
         }
         out.put_some("customKey", name);
-        if !counted {
+        if counted {
+            self.no_shared_name(trail.shared.as_deref(), "counts");
+        } else {
             out.put_some("sharedAs", trail.shared.as_ref().map(Json::string));
         }
         if let Some(filter) = &trail.filter {
@@ -435,10 +437,22 @@ impl Encoder {
     }
 
     fn computed(&mut self, ast: &Ast, name: Option<Json>) -> Json {
+        self.no_shared_name(ast.shared_name(), "computed values, and values of a node around");
         let mut out = Object::new();
         out.put("value", self.value(ast));
         out.put_some("customKey", name);
         out.into_json()
+    }
+
+    /// Refuses a name of a shared node where the wire has no place for it: without it the rows would not
+    /// have to agree.
+    fn no_shared_name(&mut self, name: Option<&str>, what: &str) {
+        if let Some(name) = name {
+            self.problem(format!(
+                "shared_as(\"{name}\") names the end of a path that is selected as it is; {what} have no such name. \
+                 Compare them in where_() instead."
+            ));
+        }
     }
 
     /// The filter of a path, whose members have the shape `from`; literals have none.
@@ -450,6 +464,7 @@ impl Encoder {
 
     pub fn sort_path(&mut self, trail: &Trail, order: Order) -> Json {
         self.trail(trail);
+        self.no_shared_name(trail.shared.as_deref(), "sort keys");
         let path = self.path(&trail.path, trail.scope);
         let direction = Json::string(order.as_str());
         let Some(filter) = &trail.filter else {
@@ -475,6 +490,13 @@ impl Encoder {
                     self.trail(trail);
                     // It is written in another way, and refused all the same when it is of another node.
                     self.path(&trail.path, trail.scope);
+                    self.no_shared_name(trail.shared.as_deref(), "paths to leave out");
+                    if trail.path.iter().any(|property| crate::builtin::is_match(property)) {
+                        self.problem(
+                            "minus() cannot leave out by the nodes of match_all() as a path: give it a condition, \
+                             `Shape::match_all().some_exist()`.",
+                        );
+                    }
                     if trail.context.is_some() {
                         self.problem(context_problem("a path to leave out"));
                     }

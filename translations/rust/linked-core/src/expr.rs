@@ -940,7 +940,7 @@ pub fn now() -> Expr<Moment> {
 
 /// How many nodes there are; in a grouped select, how many each group has.
 pub fn count() -> Expr<Number, Counted> {
-    Expr::call("count", [Ast::Path(Vec::new(), Scope::INNERMOST)])
+    Expr::call("count", [Ast::Path(Vec::new(), Scope::INNERMOST, None)])
 }
 
 /// Texts one after the other, at least two: `concat((p.name(), " & ", p.hobby()))`.
