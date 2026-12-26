@@ -18,7 +18,8 @@ import java.util.function.UnaryOperator;
  * @param <N> the generated model of one member
  * @param <S> the generated model of the set itself
  */
-public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N, S>> extends Selection.Item {
+public abstract class NodeSetPath<N extends NodePath<N>, S extends NodeSetPath<N, S>> extends Selection.Item
+        implements Operand<AnyExpression> {
 
     final Route route;
 

@@ -3,7 +3,6 @@ package cm.linked.query;
 import static cm.linked.query.Expr.concat;
 import static cm.linked.query.Linked.fields;
 import static cm.linked.query.Linked.iri;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
@@ -74,14 +73,6 @@ class RefusalsTest {
         refused("something to sort by", () -> Person_.select(p -> p.name).orderBy(p -> Linked.fields()));
     }
 
-    @Test
-    void addsNoSecondFilterForAPath() {
-        FieldSet chess = FieldSet.of(Person_.SHAPE, p -> p.friends().where(f -> f.hobby.eq("Chess")).name);
-        FieldSet go = FieldSet.of(Person_.SHAPE, p -> p.friends().where(f -> f.hobby.eq("Go")).name);
-        assertThrows(IllegalArgumentException.class, () -> FieldSet.merge(chess, go));
-        assertEquals(chess.toJson(), FieldSet.merge(chess, chess).toJson());
-    }
-
     /** Java joins texts with the {@code toString} of whatever else is there. */
     @Test
     void doesNotCompareWithTheTextOfAPath() {
@@ -135,9 +126,8 @@ class RefusalsTest {
     @Test
     void comparesAPlainBoolean() {
         for (Function<Person_.Node, Condition> condition : List.<Function<Person_.Node, Condition>>of(
-                p -> Expr.val(true),
-                p -> p.friends().some(f -> Expr.val(true)),
-                p -> p.friends().none(f -> Expr.val(false)))) {
+                p -> Expr.val(true), p -> p.friends().some(f -> Expr.val(true)), p -> p.friends()
+                        .none(f -> Expr.val(false)))) {
             refused(".eq(true)", () -> Person_.select().where(condition));
             refused(".eq(true)", () -> Person_.deleteWhere(condition));
             refused(".eq(true)", () -> Person_.select().minus(condition));
@@ -299,7 +289,6 @@ class RefusalsTest {
                     """
                     Person_.select(p -> p.name).where(p -> p.name.eq(p.friends().size()))              | SizeExpression cannot be converted
                     Person_.select(p -> p.friends().size().plus(1).as("x"))                            | cannot find symbol
-                    Person_.select(p -> p.name).where(p -> p.name.strlen().gt(p.friends().size()))     | SizeExpression cannot be converted
                     Person_.select(p -> p.name).where(p -> p.name.eq("x").and(p.hobby))                | StringPath cannot be converted
                     Person_.select(p -> p.name).where(p -> p.nickNames)                                | StringSetPath cannot be converted to Condition
                     Person_.select(p -> p.name).inTransaction("t").where(p -> p.name.eq("x"))          | cannot find symbol

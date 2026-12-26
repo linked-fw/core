@@ -5,9 +5,9 @@ import java.util.stream.Stream;
 
 /**
  * An expression whose type is only known where the query runs, such as a field of a grouped select. It compares with
- * any value: a string, a number, a boolean, a date, a {@link NodeReference} or an expression.
+ * any value: a string, a number, a boolean, a date, a {@link NodeReference} or an {@link Operand}.
  */
-public class AnyExpression extends Expression {
+public class AnyExpression extends Expression implements Operand<AnyExpression> {
 
     AnyExpression(Term term) {
         super(term);
@@ -19,32 +19,32 @@ public class AnyExpression extends Expression {
 
     /** Whether the value is this one. */
     public final BooleanExpression eq(Object value) {
-        return new BooleanExpression(binary("=", Terms.argument(this, value)));
+        return new BooleanExpression(binary("=", Terms.of(value)));
     }
 
     /** Whether the value is another than this one. */
     public final BooleanExpression neq(Object value) {
-        return new BooleanExpression(binary("!=", Terms.argument(this, value)));
+        return new BooleanExpression(binary("!=", Terms.of(value)));
     }
 
     /** Whether the value is greater than this one. */
     public final BooleanExpression gt(Object value) {
-        return new BooleanExpression(binary(">", Terms.argument(this, value)));
+        return new BooleanExpression(binary(">", Terms.of(value)));
     }
 
     /** Whether the value is this one or greater. */
     public final BooleanExpression gte(Object value) {
-        return new BooleanExpression(binary(">=", Terms.argument(this, value)));
+        return new BooleanExpression(binary(">=", Terms.of(value)));
     }
 
     /** Whether the value is less than this one. */
     public final BooleanExpression lt(Object value) {
-        return new BooleanExpression(binary("<", Terms.argument(this, value)));
+        return new BooleanExpression(binary("<", Terms.of(value)));
     }
 
     /** Whether the value is this one or less. */
     public final BooleanExpression lte(Object value) {
-        return new BooleanExpression(binary("<=", Terms.argument(this, value)));
+        return new BooleanExpression(binary("<=", Terms.of(value)));
     }
 
     /** Whether the value is one of these. */
@@ -52,9 +52,7 @@ public class AnyExpression extends Expression {
         return new BooleanExpression(new Term.In(
                 false,
                 term(),
-                Stream.of(Checks.given(values, "The values"))
-                        .map(value -> Terms.argument(this, value))
-                        .toList()));
+                Stream.of(Checks.given(values, "The values")).map(Terms::of).toList()));
     }
 
     /** Whether the value is none of these. */
@@ -62,9 +60,7 @@ public class AnyExpression extends Expression {
         return new BooleanExpression(new Term.In(
                 true,
                 term(),
-                Stream.of(Checks.given(values, "The values"))
-                        .map(value -> Terms.argument(this, value))
-                        .toList()));
+                Stream.of(Checks.given(values, "The values")).map(Terms::of).toList()));
     }
 
     /** The same expression, known to be a string. */

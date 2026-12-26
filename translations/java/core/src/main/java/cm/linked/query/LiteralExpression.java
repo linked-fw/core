@@ -9,11 +9,11 @@ import java.util.stream.Stream;
  * An expression whose value is a literal.
  *
  * @param <V> the Java type of the value
- * @param <O> the expressions it can be compared with
+ * @param <O> what it can be compared with
  * @param <E> the expressions computed from it that keep its type
  */
-public abstract class LiteralExpression<V, O extends Expression, E extends LiteralExpression<V, O, E>>
-        extends Expression {
+public abstract class LiteralExpression<V, O extends Operand<?>, E extends LiteralExpression<V, O, E>>
+        extends Expression implements Operand<E> {
 
     LiteralExpression(Term term) {
         super(term);

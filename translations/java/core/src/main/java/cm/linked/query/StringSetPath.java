@@ -5,7 +5,7 @@ import cm.linked.wire.Term;
 /**
  * A property with any number of strings, or one read across a set of nodes.
  */
-public final class StringSetPath extends ValueSetPath<String, StringExpression, StringExpression> {
+public final class StringSetPath extends ValueSetPath<String, Operand<StringExpression>, StringExpression> {
 
     StringSetPath(Route route) {
         super(route);

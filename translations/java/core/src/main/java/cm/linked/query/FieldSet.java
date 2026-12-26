@@ -2,22 +2,20 @@ package cm.linked.query;
 
 import cm.linked.shape.PropertyDefinition;
 import cm.linked.shape.ShapeDefinition;
-import cm.linked.wire.Depth;
 import cm.linked.wire.Encoder;
 import cm.linked.wire.PropertyPath;
 import cm.linked.wire.SelectModel;
 import cm.linked.wire.SelectModel.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * A selection on a shape that stands on its own: to share between queries, to put together from labels, or to send.
@@ -78,35 +76,25 @@ public final class FieldSet extends Selection implements Fragment {
     }
 
     /**
-     * The fields of several sets of one shape, each path once.
+     * The fields of several sets of one shape. A field that is there already is left out, and what several sets read of
+     * one relation comes together in one sub-select.
      *
-     * @throws IllegalArgumentException when the sets are of different shapes, or hold two different computed fields
+     * @throws IllegalArgumentException when the sets are of different shapes, or two fields have one name
      */
     public static FieldSet merge(FieldSet... sets) {
         if (sets.length == 0) {
             throw new IllegalArgumentException("FieldSet.merge needs at least one set.");
         }
         ShapeDefinition shape = sets[0].shape;
-        List<Field> merged = new ArrayList<>();
-        Map<String, Field> seen = new HashMap<>();
+        List<Field> all = new ArrayList<>();
         for (FieldSet set : sets) {
             if (!set.shape.id().equals(shape.id())) {
                 throw new IllegalArgumentException("Cannot merge field sets of different shapes: " + shape.name()
                         + " and " + set.shape.name() + ".");
             }
-            for (Field field : set.fields) {
-                boolean unseen = field.path() == null
-                        ? addsComputed(shape, merged, field)
-                        : addsPath(
-                                seen.putIfAbsent(field.path().labels() + (field.count() ? ":count" : ""), field),
-                                field);
-                if (unseen) {
-                    merged.add(field);
-                }
-            }
+            all.addAll(set.fields);
         }
-        Fields.checkNames(merged);
-        return new FieldSet(shape, merged);
+        return new FieldSet(shape, combined(shape, all));
     }
 
     /** The set with more paths, leaving out those it already has. */
@@ -114,45 +102,51 @@ public final class FieldSet extends Selection implements Fragment {
         return add(of(shape, paths));
     }
 
-    /** The set with the fields of another, leaving out the paths it already has. */
+    /** The set with the fields of another, as {@link #merge} puts them together. */
     public FieldSet add(FieldSet other) {
-        Map<String, Field> present = new HashMap<>();
-        fields.stream()
-                .filter(field -> field.path() != null)
-                .forEach(field -> present.putIfAbsent(field.path().labels(), field));
-        List<Field> longer = new ArrayList<>(fields);
-        other.fields.stream()
-                .filter(field -> field.path() == null
-                        ? addsComputed(shape, fields, field)
-                        : addsPath(present.get(field.path().labels()), field))
-                .forEach(longer::add);
-        Fields.checkNames(longer);
-        return new FieldSet(shape, longer);
+        return new FieldSet(
+                shape,
+                combined(
+                        shape,
+                        Stream.concat(fields.stream(), other.fields.stream()).toList()));
     }
 
-    /** Whether a path is new. One that is there with another filter cannot be added, nor left out unnoticed. */
-    private static boolean addsPath(Field present, Field path) {
-        if (present != null && !Depth.guard(() -> Objects.equals(present.filter(), path.filter()))) {
-            throw new IllegalArgumentException(
-                    "Field sets that are put together cannot filter one path in two ways, as " + "they do '"
-                            + path.path().labels() + "'. Read both in one FieldSet.of(shape, p -> fields(…)).");
+    /** Each field once, and the fields of equal relations together. */
+    private static List<Field> combined(ShapeDefinition shape, List<Field> fields) {
+        Map<String, Field> combined = new LinkedHashMap<>();
+        for (Field field : fields) {
+            combined.merge(own(shape, field), field, FieldSet::both);
         }
-        return present == null;
+        List<Field> all = List.copyOf(combined.values());
+        Fields.checkNames(all);
+        return all;
     }
 
-    /** Whether a computed field is new. Sets that meet hold one at most: nothing tells two of them apart. */
-    private static boolean addsComputed(ShapeDefinition shape, List<Field> present, Field computed) {
-        Optional<Field> first =
-                present.stream().filter(field -> field.path() == null).findFirst();
-        if (first.isEmpty()) {
-            return true;
+    /** What tells a field from another: all that is written of it but the fields inside it. */
+    private static String own(ShapeDefinition shape, Field field) {
+        SelectModel.SubSelect nested = field.selection();
+        PropertyDefinition last = field.path() == null ? null : field.path().last();
+        ShapeDefinition read = nested != null ? nested.shape() : last == null ? null : last.valueShape();
+        Field alone = nested == null
+                ? field
+                : field.with(new SelectModel.SubSelect(
+                        nested.shape(), List.of(), nested.limit(), nested.offset(), nested.sort(), false));
+        return (read == null ? "" : read.id()) + "\n" + Encoder.encodeFields(shape, List.of(alone));
+    }
+
+    private static Field both(Field one, Field other) {
+        SelectModel.SubSelect mine = one.selection();
+        SelectModel.SubSelect more = other.selection();
+        if (mine == null || more == null) {
+            return mine == null ? other : one;
         }
-        String known = Encoder.encodeFields(shape, List.of(first.get()));
-        if (!known.equals(Encoder.encodeFields(shape, List.of(computed)))) {
-            throw new IllegalArgumentException("Field sets that are put together hold one computed field at most. Name "
-                    + "all computed fields in one FieldSet.of(shape, p -> fields(…)).");
+        if (mine.preload() != more.preload()) {
+            throw new IllegalArgumentException("'" + one.path().labels() + "' is selected in one field set and "
+                    + "preloaded for a component in another. Add the fields of the component to the select.");
         }
-        return false;
+        return one.with(mine.with(combined(
+                mine.shape(),
+                Stream.concat(mine.fields().stream(), more.fields().stream()).toList())));
     }
 
     /** The set with paths from a relation on: {@code addUnder("friends", "name", "hobby")}. */

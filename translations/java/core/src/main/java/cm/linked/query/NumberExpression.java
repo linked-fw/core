@@ -3,8 +3,7 @@ package cm.linked.query;
 import cm.linked.wire.Term;
 
 /** An expression whose value is a number. */
-public non-sealed class NumberExpression extends ComparableExpression<Number, NumberExpression, NumberExpression>
-        implements NumberOperand {
+public class NumberExpression extends ComparableExpression<Number, Operand<NumberExpression>, NumberExpression> {
 
     private static final int GREATEST_POWER = 20;
 
@@ -26,9 +25,9 @@ public non-sealed class NumberExpression extends ComparableExpression<Number, Nu
         return wrap(binary("+", Terms.of(other)));
     }
 
-    /** The sum with another expression. */
-    public final NumberExpression plus(NumberExpression other) {
-        return wrap(binary("+", other.term()));
+    /** The sum with another expression, or a number of members. */
+    public final NumberExpression plus(Operand<NumberExpression> other) {
+        return wrap(binary("+", Terms.of(other)));
     }
 
     /** The difference with a number. */
@@ -36,9 +35,9 @@ public non-sealed class NumberExpression extends ComparableExpression<Number, Nu
         return wrap(binary("-", Terms.of(other)));
     }
 
-    /** The difference with another expression. */
-    public final NumberExpression minus(NumberExpression other) {
-        return wrap(binary("-", other.term()));
+    /** The difference with another expression, or a number of members. */
+    public final NumberExpression minus(Operand<NumberExpression> other) {
+        return wrap(binary("-", Terms.of(other)));
     }
 
     /** The product with a number. */
@@ -46,9 +45,9 @@ public non-sealed class NumberExpression extends ComparableExpression<Number, Nu
         return wrap(binary("*", Terms.of(other)));
     }
 
-    /** The product with another expression. */
-    public final NumberExpression times(NumberExpression other) {
-        return wrap(binary("*", other.term()));
+    /** The product with another expression, or a number of members. */
+    public final NumberExpression times(Operand<NumberExpression> other) {
+        return wrap(binary("*", Terms.of(other)));
     }
 
     /** The value divided by a number. */
@@ -56,9 +55,9 @@ public non-sealed class NumberExpression extends ComparableExpression<Number, Nu
         return wrap(binary("/", Terms.of(other)));
     }
 
-    /** The value divided by another expression. */
-    public final NumberExpression divide(NumberExpression other) {
-        return wrap(binary("/", other.term()));
+    /** The value divided by another expression, or a number of members. */
+    public final NumberExpression divide(Operand<NumberExpression> other) {
+        return wrap(binary("/", Terms.of(other)));
     }
 
     /** The value without its sign. */

@@ -29,6 +29,10 @@ final class Terms {
         }
         if (value instanceof Expression expression) {
             return expression.term();
+        } else if (value instanceof SizeExpression count) {
+            return count.term();
+        } else if (value instanceof Selection path && !(value instanceof ListPath) && SortKeys.route(path) != null) {
+            return SortKeys.route(path).term();
         } else if (value instanceof NodeReference node) {
             return of(node);
         } else if (value instanceof String text) {
@@ -41,25 +45,6 @@ final class Terms {
             throw new IllegalArgumentException("An enum is no value; give its name() or another string for it.");
         }
         return new Term.Value(instant(value));
-    }
-
-    static Term of(NumberOperand number) {
-        return number instanceof SizeExpression count ? of(count) : of((Expression) number);
-    }
-
-    static Term of(SizeExpression count) {
-        return Checks.given(count, "The count").term();
-    }
-
-    /** The term of an argument of a property or a computed value. Only a property takes a count, as in the core. */
-    static Term argument(Expression of, Object value) {
-        if (value instanceof SizeExpression count && of.route != null) {
-            return of(count);
-        } else if (value instanceof SizeExpression) {
-            throw new IllegalArgumentException("A count is no argument of a computed value. Turn it round, "
-                    + "p.friends().size().lt(p.name.strlen()), or use it with a property.");
-        }
-        return of(value);
     }
 
     static Term of(NodeOperand node) {

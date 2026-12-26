@@ -7,11 +7,11 @@ import cm.linked.wire.Term;
  * A set of literals.
  *
  * @param <V> the Java type of the values
- * @param <O> the expressions they can be compared with
+ * @param <O> what they can be compared with
  * @param <E> the expression of one of them
  */
-public abstract class ValueSetPath<V, O extends Expression, E extends LiteralExpression<V, O, E>>
-        extends Selection.Item {
+public abstract class ValueSetPath<V, O extends Operand<?>, E extends LiteralExpression<V, O, E>> extends Selection.Item
+        implements Operand<E> {
 
     final Route route;
 

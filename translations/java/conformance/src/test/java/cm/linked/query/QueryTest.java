@@ -222,13 +222,37 @@ class QueryTest {
                         () -> Person_.select(
                                 p -> p.friends().select(f -> f.name).orderBy(f -> f.bestFriend().name)))
                 .contains("its own properties only"));
+    }
+
+    /** What is equal in all that is written comes once; what one relation is read for comes together. */
+    @Test
+    void putsFieldSetsTogether() {
         FieldSet length = FieldSet.of(Person_.SHAPE, p -> p.name.strlen().as("length"));
-        FieldSet upper = FieldSet.of(Person_.SHAPE, p -> p.name.ucase().as("upper"));
-        assertTrue(message(IllegalArgumentException.class, () -> FieldSet.merge(length, upper))
-                .contains("one computed field at most"));
-        assertTrue(message(IllegalArgumentException.class, () -> length.add(upper))
-                .contains("one computed field at most"));
         assertEquals(length.toJson(), FieldSet.merge(length, length).toJson());
+        FieldSet friends = FieldSet.of(Person_.SHAPE, "friends");
+        FieldSet names = FieldSet.of(Person_.SHAPE, p -> p.friends().select(f -> f.name));
+        FieldSet hobbies = FieldSet.of(Person_.SHAPE, p -> p.friends().select(f -> f.hobby));
+        FieldSet two =
+                FieldSet.of(Person_.SHAPE, p -> p.friends().select(f -> f.name).limit(2));
+        FieldSet card = FieldSet.of(Person_.SHAPE, p -> p.friends().preloadFor(FieldSet.of(Person_.SHAPE, "name")));
+        assertEquals("[{\"friends\":[\"name\"]}]", fieldsOf(FieldSet.merge(friends, names)));
+        assertEquals("[{\"friends\":[\"name\"]}]", fieldsOf(names.add("friends")));
+        assertEquals("[{\"friends\":[\"name\",\"hobby\"]}]", fieldsOf(names.add(hobbies)));
+        assertEquals(
+                "[{\"friends\":{\"limit\":2,\"fields\":[\"name\"]}},{\"friends\":[\"hobby\"]}]",
+                fieldsOf(FieldSet.merge(two, hobbies)));
+        assertTrue(
+                message(IllegalArgumentException.class, () -> names.add(card)).contains("preloaded for a component"));
+        assertTrue(message(
+                        IllegalArgumentException.class,
+                        () -> length.add(
+                                FieldSet.of(Person_.SHAPE, p -> p.name.ucase().as("length"))))
+                .contains("Two fields have the name"));
+    }
+
+    private static String fieldsOf(FieldSet set) {
+        String json = set.toJson();
+        return json.substring(json.indexOf("\"fields\":") + 9, json.length() - 1);
     }
 
     @Test

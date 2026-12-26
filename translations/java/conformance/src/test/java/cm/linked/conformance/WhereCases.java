@@ -75,6 +75,7 @@ final class WhereCases {
         quantifiers(cases.feature("where.quantifiers"));
         quantifierLogic(cases.feature("where.quantifier-logic"));
         quantifierNesting(cases.feature("where.quantifier-nesting"));
+        nodePath(cases.feature("where.node-path"));
         quantifierBare(cases.feature("where.quantifier-bare"));
     }
 
@@ -106,7 +107,7 @@ final class WhereCases {
                         "node-invalid",
                         "a relation compares with a reference to a node, not with a string",
                         "Person_.select(p -> p.name).where(p -> p.bestFriend().eq(\"p3\"))",
-                        "String cannot be converted to NodeReference");
+                        "String cannot be converted to NodeOperand");
     }
 
     private static void compare(Cases cases) {
@@ -203,12 +204,12 @@ final class WhereCases {
                 .query(
                         "untyped-property-not",
                         untyped(a -> a.value("legacyId").asBoolean().not()))
-                .refused(
-                        "untyped-property-alone",
-                        untyped(a -> a.value("legacyId").asBoolean()))
+                .refused("untyped-property-alone", untyped(a -> a.value("legacyId")
+                        .asBoolean()))
                 .refused("other-datatype", untyped(a -> a.bool("publishedOn")))
                 .refused("other-datatype-last", untyped(a -> a.bool("published").and(a.bool("publishedOn"))))
-                .refused("other-datatype-not", untyped(a -> a.bool("publishedOn").not()))
+                .refused(
+                        "other-datatype-not", untyped(a -> a.bool("publishedOn").not()))
                 .doesNotCompile(
                         "relation",
                         NO_CONDITION,
@@ -476,9 +477,9 @@ final class WhereCases {
                 .query("not-twice", people(p -> Expr.not(hasJinx(p).and(p.name.eq("Semmy")))
                         .not()))
                 // Core refuses this order. Here it is written the way core writes the other one.
-                .query("and-boolean-property", people(p -> p.friends()
-                        .some(f -> f.name.eq("Jinx"))
-                        .and(p.isRealPerson)))
+                .query(
+                        "and-boolean-property",
+                        people(p -> p.friends().some(f -> f.name.eq("Jinx")).and(p.isRealPerson)))
                 .doesNotCompile(
                         "and-relation",
                         NO_CONDITION,
@@ -524,6 +525,12 @@ final class WhereCases {
                         .every(f -> f.friends().some(g -> g.name.eq("Moa")).or(f.name.eq("Jinx")))))
                 .query("chain-inside-none", people(p -> p.friends()
                         .none(f -> f.friends().some(g -> g.name.eq("Moa")).and(f.name.eq("Jinx")))));
+    }
+
+    private static void nodePath(Cases cases) {
+        cases.query("path", people(p -> p.bestFriend().eq(p.firstPet())))
+                .query("subject", people(p -> p.bestFriend().eq(p)))
+                .query("subject-left", people(p -> p.eq(p.bestFriend())));
     }
 
     private static void quantifierBare(Cases cases) {

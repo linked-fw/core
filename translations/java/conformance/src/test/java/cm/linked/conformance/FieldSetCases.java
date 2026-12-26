@@ -20,6 +20,15 @@ final class FieldSetCases {
         return FieldSet.of(Person_.SHAPE, paths);
     }
 
+    private static final FieldSet UPPER =
+            FieldSet.of(Person_.SHAPE, p -> p.name.ucase().as("upper"));
+
+    private static final FieldSet LOWER =
+            FieldSet.of(Person_.SHAPE, p -> p.name.lcase().as("lower"));
+
+    private static final FieldSet MOAS =
+            FieldSet.of(Person_.SHAPE, p -> p.friends().where(f -> f.name.eq("Moa")).name);
+
     static void define(Cases cases) {
         cases.feature("fieldset")
                 .fields("labels", () -> person("name", "friends"))
@@ -70,6 +79,19 @@ final class FieldSetCases {
                         "merge-aggregate",
                         () -> FieldSet.merge(person("friends"), FieldSet.of(Person_.SHAPE, p -> p.friends()
                                 .size())))
+                .fields("merge-computed", () -> FieldSet.merge(UPPER, LOWER))
+                .fields("merge-computed-same", () -> FieldSet.merge(UPPER, UPPER))
+                .fields("merge-filtered", () -> FieldSet.merge(MOAS, person("friends.name")))
+                .fields(
+                        "merge-named",
+                        () -> FieldSet.merge(FieldSet.of(Person_.SHAPE, p -> p.name.as("title")), person("name")))
+                .fields(
+                        "merge-nested",
+                        () -> FieldSet.merge(
+                                FieldSet.of(Person_.SHAPE, p -> p.friends().select(f -> f.name)),
+                                FieldSet.of(Person_.SHAPE, p -> p.friends().select(f -> fields(f.name, f.hobby)))))
+                .fields("add-computed", () -> UPPER.add(LOWER))
+                .fields("add-filtered", () -> person("friends.name").add(MOAS))
                 .query("in-select", () -> Person_.select(person("name").add("hobby"))
                         .limit(3))
                 .fields("empty", () -> person("name").remove("name"))

@@ -14,7 +14,8 @@ import java.util.stream.Stream;
  *
  * @param <N> the generated model itself
  */
-public abstract class NodePath<N extends NodePath<N>> extends Selection.Item implements NodeOperand {
+public abstract class NodePath<N extends NodePath<N>> extends Selection.Item
+        implements NodeOperand, Operand<AnyExpression> {
 
     final Route route;
 
@@ -23,8 +24,8 @@ public abstract class NodePath<N extends NodePath<N>> extends Selection.Item imp
         this.route = route;
     }
 
-    /** Whether this is the given node. */
-    public final BooleanExpression eq(NodeReference node) {
+    /** Whether this is the given node: a reference, or a path such as {@code p.firstPet()}. */
+    public final BooleanExpression eq(NodeOperand node) {
         return new BooleanExpression(new Term.Binary("=", route.term(), Terms.of(ofThis(node))));
     }
 

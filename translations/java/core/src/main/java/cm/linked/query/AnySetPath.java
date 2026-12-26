@@ -4,9 +4,9 @@ import cm.linked.wire.SelectModel.Field;
 import cm.linked.wire.Term;
 
 /** A property with literals of any type, or one read across a set of nodes. */
-public final class AnySetPath extends Selection.Item {
+public final class AnySetPath extends Selection.Item implements Operand<AnyExpression> {
 
-    private final Route route;
+    final Route route;
 
     AnySetPath(Route route) {
         this.route = route;

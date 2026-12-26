@@ -133,6 +133,10 @@ final class SelectCases {
 
     private static void cast(Cases cases) {
         cases.query("set", people(p -> p.pets().as(Dog_.SHAPE).guardDogLevel))
+                .query("same-shape", () -> names().where(
+                                p -> p.bestFriend().as(Person_.SHAPE).name.eq("Moa")))
+                .query("behind-set", () -> Article_.select(a -> a.title)
+                        .where(a -> a.related().topics().as(Topic_.SHAPE).some(t -> t.name.eq("Birds"))))
                 .query("single", people(p -> p.firstPet().as(Dog_.SHAPE).guardDogLevel))
                 .query("inherited-property", people(p -> p.pets().as(Dog_.SHAPE).bestFriend()))
                 .query("alone", people(p -> p.pets().as(Dog_.SHAPE)))

@@ -89,6 +89,11 @@ public record SelectModel(
         public Field named(String newName) {
             return new Field(path, value, count, newName, filter, selection);
         }
+
+        /** The same field with another selection inside it. */
+        public Field with(SubSelect newSelection) {
+            return new Field(path, value, count, name, filter, newSelection);
+        }
     }
 
     /**
@@ -111,7 +116,13 @@ public record SelectModel(
      * @param preload whether a component asks for it, rather than the select itself
      */
     public record SubSelect(
-            ShapeDefinition shape, List<Field> fields, Long limit, Long offset, List<SortKey> sort, boolean preload) {}
+            ShapeDefinition shape, List<Field> fields, Long limit, Long offset, List<SortKey> sort, boolean preload) {
+
+        /** The same with other fields. */
+        public SubSelect with(List<Field> newFields) {
+            return new SubSelect(shape, newFields, limit, offset, sort, preload);
+        }
+    }
 
     /**
      * One key to sort by.

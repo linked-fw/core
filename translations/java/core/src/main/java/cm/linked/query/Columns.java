@@ -50,8 +50,17 @@ final class Columns {
         }
     }
 
-    /** The nodes a relation leads to, as rows of their own. */
-    record Nodes(PropertyDefinition property, boolean many, Columns rows) implements Column {}
+    /**
+     * The nodes a relation leads to, as rows of their own.
+     *
+     * @param apart whether no other field over the relation adds to these rows, as they are named
+     */
+    record Nodes(PropertyDefinition property, boolean many, Columns rows, boolean apart) implements Column {
+
+        Nodes(PropertyDefinition property, boolean many, Columns rows) {
+            this(property, many, rows, false);
+        }
+    }
 
     /** A number of values. */
     record Size() implements Column {}
@@ -208,14 +217,20 @@ final class Columns {
             row = row.through(path.get(i), path.get(i + 1).declaringShape());
         }
         if (field.selection() != null) {
-            Columns nested = row.through(last, field.selection().shape());
+            Columns nested = field.name() == null
+                    ? row.through(last, field.selection().shape())
+                    : new Columns(field.selection().shape(), true);
             field.selection().fields().forEach(nested::add);
+            if (field.name() != null) {
+                row.put(key(field.name()), new Nodes(last, !last.isSingle(), nested, true));
+            }
             return;
         }
         Column column = column(last, row.shape);
-        boolean filtered = field.filter() != null && field.filter().segment() == path.size() - 1;
-        String key = field.name() == null || filtered ? last.label() : key(field.name());
-        if (column instanceof Nodes nodes) {
+        String key = key(field.name() == null ? last.label() : field.name());
+        if (column instanceof Nodes nodes && field.name() != null && field.filter() != null) {
+            row.put(key, new Nodes(last, nodes.many, nodes.rows, true));
+        } else if (column instanceof Nodes nodes) {
             // Paths that go on from here have the nodes under the label, and this name is not used then.
             if (row.columns.get(last.label()) instanceof Nodes known && known.property == last) {
                 return;
@@ -230,7 +245,7 @@ final class Columns {
     private Columns through(PropertyDefinition relation, ShapeDefinition read) {
         Columns rows = null;
         for (Map.Entry<String, Column> entry : List.copyOf(columns.entrySet())) {
-            if (entry.getValue() instanceof Nodes nodes && nodes.property == relation) {
+            if (entry.getValue() instanceof Nodes nodes && nodes.property == relation && !nodes.apart) {
                 rows = nodes.rows;
                 if (!entry.getKey().equals(relation.label())) {
                     columns.remove(entry.getKey());

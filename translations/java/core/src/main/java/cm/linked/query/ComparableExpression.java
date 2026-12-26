@@ -6,10 +6,10 @@ import cm.linked.wire.Term;
  * A literal with an order: a string, a number or a date.
  *
  * @param <V> the Java type of the value
- * @param <O> the expressions it can be compared with
+ * @param <O> what it can be compared with
  * @param <E> the expressions computed from it that keep its type
  */
-public abstract class ComparableExpression<V, O extends Expression, E extends ComparableExpression<V, O, E>>
+public abstract class ComparableExpression<V, O extends Operand<?>, E extends ComparableExpression<V, O, E>>
         extends LiteralExpression<V, O, E> {
 
     ComparableExpression(Term term) {

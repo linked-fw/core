@@ -204,7 +204,10 @@ final class PropertyRules {
 
     /** An override may only narrow: whatever is valid for the shape must be valid for the one it extends. */
     private static void checkNarrows(
-            String shapeName, PropertyDefinition.Builder property, PropertyDefinition inherited, ShapeDefinition parent) {
+            String shapeName,
+            PropertyDefinition.Builder property,
+            PropertyDefinition inherited,
+            ShapeDefinition parent) {
         refuse(shapeName, property.label, widening(property, inherited, parent));
     }
 
@@ -284,16 +287,19 @@ final class PropertyRules {
                 }
                 String name = above.name();
                 if (property.maxCount != null && own.minCount() != null && own.minCount() > property.maxCount) {
-                    problem = "maxCount " + property.maxCount + " is below the minCount " + own.minCount() + " of " + name
-                            + ", which requires the property. " + (property.maxCount == 0 ? "Make it optional" : "Lower it")
-                            + " in " + name + ", or do not extend " + name;
+                    problem =
+                            "maxCount " + property.maxCount + " is below the minCount " + own.minCount() + " of " + name
+                                    + ", which requires the property. "
+                                    + (property.maxCount == 0 ? "Make it optional" : "Lower it")
+                                    + " in " + name + ", or do not extend " + name;
                 } else if (property.minCount != null && own.maxCount() != null && own.maxCount() < property.minCount) {
-                    problem = "minCount " + property.minCount + " is above the maxCount " + own.maxCount() + " of " + name
-                            + ", which "
-                            + (own.maxCount() == 0
-                                    ? "disallows the property. Allow it"
-                                    : "allows no more. Raise its maxCount")
-                            + " in " + name + ", or do not extend " + name;
+                    problem =
+                            "minCount " + property.minCount + " is above the maxCount " + own.maxCount() + " of " + name
+                                    + ", which "
+                                    + (own.maxCount() == 0
+                                            ? "disallows the property. Allow it"
+                                            : "allows no more. Raise its maxCount")
+                                    + " in " + name + ", or do not extend " + name;
                 }
             }
         }

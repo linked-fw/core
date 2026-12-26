@@ -51,7 +51,9 @@ final class ShapeCases {
                 .doesNotCompile(
                         "min-above-max",
                         narrower,
-                        shape("Section", "@LiteralProperty(path = NS + \"position\", minCount = 2) Integer position();"),
+                        shape(
+                                "Section",
+                                "@LiteralProperty(path = NS + \"position\", minCount = 2) Integer position();"),
                         "minCount 2 is above the maxCount 1 of Section")
                 .doesNotCompile(
                         "require-disallowed",

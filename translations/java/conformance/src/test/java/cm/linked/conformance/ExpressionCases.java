@@ -197,6 +197,16 @@ final class ExpressionCases {
                 .query("if-then-where", people(p -> Expr.ifThen(p.name.eq("Quinn"), Expr.val("quinn"), p.hobby.str())
                         .eq("quinn")))
                 .query("not", person(p -> Expr.not(p.name.eq("Moa"))))
+                .query("concat-properties", person(p -> Expr.concat(p.name, " ", p.hobby)))
+                .query(
+                        "first-defined-size",
+                        person(p -> Expr.firstDefined(p.friends().size(), Expr.val(0))))
+                .query("if-then-property", person(p -> Expr.ifThen(p.isRealPerson, p.name, p.hobby)))
+                .query("not-property", people(p -> Expr.not(p.isRealPerson)))
+                .query("computed-argument", person(p -> p.name.ucase().concat(p.hobby)))
+                .query("computed-argument-size", people(p -> p.name.strlen()
+                        .gt(p.friends().size())))
+                .query("relation-argument", person(p -> Expr.firstDefined(p.bestFriend(), p.firstPet())))
                 .query("count", () -> Person_.select(p -> Expr.count().as("n")))
                 .doesNotCompile(
                         "concat-one",

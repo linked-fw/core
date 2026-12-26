@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /** An expression whose value is a string. */
-public class StringExpression extends ComparableExpression<String, StringExpression, StringExpression> {
+public class StringExpression extends ComparableExpression<String, Operand<StringExpression>, StringExpression> {
 
     StringExpression(Term term) {
         super(term);
@@ -21,10 +21,9 @@ public class StringExpression extends ComparableExpression<String, StringExpress
         return new StringExpression(computed);
     }
 
-    /** The string followed by these: strings, numbers, booleans, dates and expressions. */
+    /** The string followed by these: strings, numbers, booleans, dates, node references and operands. */
     public final StringExpression concat(Object... more) {
-        return wrap(call(
-                "CONCAT", Stream.of(more).map(one -> Terms.argument(this, one)).toList()));
+        return wrap(call("CONCAT", Stream.of(more).map(Terms::of).toList()));
     }
 
     /** Whether this text occurs in the string. */

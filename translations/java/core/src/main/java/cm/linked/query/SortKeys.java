@@ -43,6 +43,8 @@ final class SortKeys {
             return nodes.route;
         } else if (item instanceof ValueSetPath<?, ?, ?> values) {
             return values.route;
+        } else if (item instanceof AnySetPath values) {
+            return values.route;
         } else if (item instanceof ListPath list) {
             return list.route;
         }

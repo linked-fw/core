@@ -42,7 +42,7 @@ public final class Expr {
         return new DateTimeExpression<>(Terms.of(value));
     }
 
-    /** These values as one string: strings, numbers, booleans, dates and expressions. */
+    /** These values as one string: strings, numbers, booleans, dates, node references and operands. */
     public static StringExpression concat(Object first, Object second, Object... more) {
         return new StringExpression(new Term.Call(
                 "CONCAT",
@@ -54,37 +54,42 @@ public final class Expr {
     /** The first of these that has a value. Use {@link #val} for a plain value at the end. */
     @SafeVarargs
     @SuppressWarnings("varargs")
-    public static <E extends LiteralExpression<?, ?, E>> E firstDefined(
-            LiteralExpression<?, ?, E> first, LiteralExpression<?, ?, E> second, LiteralExpression<?, ?, E>... more) {
+    public static <E extends Expression> E firstDefined(Operand<E> first, Operand<E> second, Operand<E>... more) {
         List<Term> terms = Stream.concat(Stream.of(first, second), Stream.of(more))
-                .map(expression -> Checks.given(expression, "The expression").term())
+                .map(Terms::of)
                 .toList();
-        return first.wrap(new Term.Call("COALESCE", terms));
+        return like(first, new Term.Call("COALESCE", terms));
     }
 
     /** One of two values, depending on a condition. */
-    public static <E extends LiteralExpression<?, ?, E>> E ifThen(
-            BooleanExpression condition, LiteralExpression<?, ?, E> then, LiteralExpression<?, ?, E> otherwise) {
-        return then.wrap(new Term.Call(
-                "IF",
-                List.of(
-                        Terms.of((Condition) condition),
-                        Checks.given(then, "The first value").term(),
-                        Checks.given(otherwise, "The second value").term())));
+    public static <E extends Expression> E ifThen(BooleanValue condition, Operand<E> then, Operand<E> otherwise) {
+        Term test = Terms.part(Checks.given(condition, "The condition").term());
+        return like(then, new Term.Call("IF", List.of(test, Terms.of(then), Terms.of(otherwise))));
+    }
+
+    /** A computed value of the type an operand has. */
+    @SuppressWarnings("unchecked")
+    private static <E extends Expression> E like(Operand<E> operand, Term computed) {
+        if (operand instanceof LiteralExpression<?, ?, ?> literal) {
+            return (E) literal.wrap(computed);
+        } else if (operand instanceof ValueSetPath<?, ?, ?> set) {
+            return (E) set.wrap(computed);
+        }
+        return (E) (operand instanceof SizeExpression ? new NumberExpression(computed) : new AnyExpression(computed));
     }
 
     /** One of two strings, depending on a condition. */
-    public static StringExpression ifThen(BooleanExpression condition, String then, String otherwise) {
+    public static StringExpression ifThen(BooleanValue condition, String then, String otherwise) {
         return ifThen(condition, val(then), val(otherwise));
     }
 
     /** One of two numbers, depending on a condition. */
-    public static NumberExpression ifThen(BooleanExpression condition, Number then, Number otherwise) {
+    public static NumberExpression ifThen(BooleanValue condition, Number then, Number otherwise) {
         return ifThen(condition, val(then), val(otherwise));
     }
 
     /** Whether a condition does not hold; the same as {@code condition.not()}. */
-    public static BooleanExpression not(BooleanExpression condition) {
+    public static BooleanExpression not(BooleanValue condition) {
         return Checks.given(condition, "The condition").not();
     }
 
