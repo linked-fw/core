@@ -131,30 +131,29 @@ class Relation(Symbolic):
 
     def some(self, condition: MemberCondition = _exists) -> Quantifier:
         """Whether at least one member meets the condition; without one, whether there is any."""
-        found = self._quantified("some", condition, negated=False)
-        return Quantifier(filtered(found, self._filter))
+        return Quantifier(filtered(self._quantified("some", condition), self._filter))
 
     def none(self, condition: MemberCondition = _exists) -> Quantifier:
         """Whether no member meets the condition; without one, whether there is none."""
-        found = self._quantified("none", condition, negated=True)
+        found = replace(self._quantified("none", condition), negated=True)
         return Quantifier(filtered(found, self._filter))
 
     def every(self, condition: MemberCondition) -> Quantifier:
         """Whether every member meets the condition. It holds when there are no members."""
         # "All meet it" is "none does not".
-        found = self._quantified("every", condition, negated=True)
-        found = replace(found, predicate=m.negate(found.predicate))
+        found = self._quantified("every", condition)
+        found = replace(found, predicate=m.negate(found.predicate), negated=True)
         return Quantifier(filtered(found, self._filter))
 
-    def _quantified(self, name: str, condition: MemberCondition, negated: bool) -> m.Quantifier:
+    def _quantified(self, name: str, condition: MemberCondition) -> m.Quantifier:
         self._needs_set(name)
-        return m.Quantifier(self._path, self._condition(condition), negated)
+        return m.Quantifier(self._path, *self._condition(condition))
 
-    def _condition(self, condition: MemberCondition) -> m.Condition:
-        member = Relation(m.Path(self._path.member_shape, member=object()))
-        written = condition_model(condition_on(member, condition))
-        m.refuse_outer(written, member._path.member, self._path.in_python())
-        return m.rooted_at(written, self._path.member_shape)
+    def _condition(self, condition: MemberCondition) -> tuple[m.Condition, m.Scope]:
+        """What a function says of a member, and the scope in which that member is the node."""
+        scope = m.Scope()
+        member = Relation(m.Path(self._path.member_shape, scope=scope))
+        return condition_model(condition_on(member, condition)), scope
 
     def _needs_set(self, name: str) -> None:
         if self._path.is_single:
@@ -174,7 +173,9 @@ class Relation(Symbolic):
         if not self._path.steps:
             raise QueryError("to filter the nodes that are read, .select(...).where(...)")
         self._needs_set("where")
-        return Relation(self._path, filter_on(self._path, self._filter, self._condition(condition)))
+        return Relation(
+            self._path, filter_on(self._path, self._filter, *self._condition(condition))
+        )
 
     # --- what to read of them
 

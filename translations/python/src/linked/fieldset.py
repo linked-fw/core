@@ -51,7 +51,7 @@ class FieldSet:
         """
         if depth < 1:
             raise QueryError("FieldSet.all() needs a depth of 1 or more")
-        return cls._make(shape, _all(shape.__iri__, depth, {shape.__iri__}))
+        return cls._make(shape, _all(shape.__iri__, None, depth, {shape.__iri__}))
 
     @classmethod
     def merge(cls, sets: Iterable[FieldSet]) -> FieldSet:
@@ -139,13 +139,14 @@ def _path(field: m.Field) -> str:
     return str(field.path) if isinstance(field, m.PathField) else ""
 
 
-def _all(shape: str, depth: int, written: set[str]) -> tuple[m.Field, ...]:
+def _all(shape: str, node: m.Scope | None, depth: int, written: set[str]) -> tuple[m.Field, ...]:
     fields = []
     for prop in registry.shape_info(shape).all_properties:
         member = prop.value_shape
         select = None
         if depth > 1 and member and member not in written:
             written.add(member)
-            select = m.SubSelect(_all(member, depth - 1, written))
-        fields.append(m.PathField(m.Path(shape).child(prop), select=select))
+            scope = m.Scope()
+            select = m.SubSelect(scope, _all(member, scope, depth - 1, written))
+        fields.append(m.PathField(m.Path(shape, scope=node).child(prop), select=select))
     return tuple(fields)

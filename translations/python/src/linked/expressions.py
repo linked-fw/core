@@ -26,7 +26,7 @@ from typing import (
 from . import _model as m
 from ._values import LITERAL_TYPES, brief, constant, described, listed, node_id, other_day
 from .errors import QueryError, refuses_deep
-from .metadata import TYPES, PropertyInfo
+from .metadata import ROOT_SHAPE, TYPES, PropertyInfo
 from .nodes import Node
 from .ontologies import shacl, xsd
 from .query_context import Context
@@ -224,15 +224,11 @@ class NodeExpr(ExpressionNode):
         node = _node_operand(other, literal=isinstance(other, LITERAL_TYPES) and may_be_literal)
         if path is None or path.is_single:
             return Condition(m.Call("=", (operand(self), node)))
-        # A set equals a node when one of its members does. A path would start at that member.
-        if any(m.paths_in(node)):
-            raise QueryError(
-                f"{path.in_python()} holds several nodes, and they cannot be compared with what "
-                "is read of the queried node; compare them with a Node or a context"
-            )
+        # A set equals a node when one of its members does.
         cast = path if path.last is TYPES else replace(path, cast=path.member_shape)
-        itself = m.PathValue(m.Path(path.member_shape))
-        found = m.Quantifier(cast, m.Call("=", (itself, node)))
+        member = m.Scope()
+        itself = m.PathValue(m.Path(path.member_shape, scope=member))
+        found = m.Quantifier(cast, m.Call("=", (itself, node)), member)
         return Quantifier(filtered(found, self._filter))
 
     @overload  # type: ignore[override]
@@ -367,17 +363,16 @@ class LiteralExpr(ExpressionNode):
         """Reads the value only when it meets a condition:
         `p.hobby.where(lambda hobby: hobby.equals("Go"))`.
 
-        For selected and sorted fields. The condition can only compare the value itself.
+        For selected and sorted fields. The condition can only be about the value itself.
         """
         return _filtered_literal(self, condition)  # type: ignore[no-any-return]
 
 
 def _filtered_literal(value: Any, condition: Callable[[Any], Predicate]) -> Any:
-    path = path_of(value)
-    itself = m.Path(path.root, member=object())
-    written = condition_model(condition_on(MemberLiteral(m.PathValue(itself)), condition))
-    m.refuse_outer(written, itself.member, path.in_python())
-    return type(value)(value._expression, filter_on(path, None, written))
+    path, member = path_of(value), m.Scope()
+    itself = MemberLiteral(m.PathValue(m.Path(ROOT_SHAPE, scope=member)))
+    written = condition_model(condition_on(itself, condition))
+    return type(value)(value._expression, filter_on(path, None, written, member))
 
 
 class TermExpr(LiteralExpr):
@@ -999,11 +994,19 @@ def filtered(quantifier: m.Quantifier, filter_: m.Filter | None) -> m.Quantifier
     """A condition on the members that a filter leaves, as one on all of them."""
     if filter_ is None:
         return quantifier
-    path = quantifier.path
-    if filter_.segment != len(path.steps) - 1:
-        _refuse_filter()
-    condition = m.rooted_at(filter_.condition, path.member_shape)
-    return replace(quantifier, predicate=m.both(condition, quantifier.predicate))
+    path, at = quantifier.path, filter_.segment + 1
+    if at == len(path.steps):
+        condition = m.moved(filter_.condition, path.member_shape, filter_.scope, quantifier.scope)
+        return replace(quantifier, predicate=m.both(condition, quantifier.predicate))
+    # The filter is on a relation before: one of its members meets it, and has one that is found.
+    before = m.Path(path.root, path.steps[:at], path.steps[at].cast, path.scope)
+    member = m.Path(before.member_shape, scope=filter_.scope)
+    rest = replace(
+        member, steps=(m.Step(path.steps[at].prop), *path.steps[at + 1 :]), cast=path.cast
+    )
+    condition = m.moved(filter_.condition, member.root, filter_.scope, filter_.scope)
+    found = replace(quantifier, path=rest, negated=False)
+    return m.Quantifier(before, m.both(condition, found), filter_.scope, quantifier.negated)
 
 
 def _refuse_filter() -> NoReturn:
@@ -1027,11 +1030,13 @@ def condition_on(member: Any, function: object) -> Predicate:
     return given
 
 
-def filter_on(path: m.Path, existing: m.Filter | None, condition: m.Condition) -> m.Filter:
-    """A filter on the values a path ends in."""
+def filter_on(
+    path: m.Path, existing: m.Filter | None, condition: m.Condition, member: m.Scope
+) -> m.Filter:
+    """A filter on the values a path ends in, each the node of `member`."""
     if existing is not None:
         raise QueryError(
             "a path can hold one .where(); put the second condition on the members with "
             ".some() or .every() inside the first, or in a nested .select()"
         )
-    return m.Filter(len(path.steps) - 1, condition, path.cast).rooted_on(path)
+    return m.Filter(len(path.steps) - 1, condition, member, path.cast)

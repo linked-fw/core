@@ -224,35 +224,112 @@ def test_a_cast_is_written_wherever_a_path_is() -> None:
 # --- members and the node outside
 
 
-def test_another_node_inside_a_function_about_members() -> None:
+def test_a_node_of_another_query() -> None:
+    kept: list[Any] = []
+
+    def keep(node: Any) -> Any:
+        kept.append(node)
+        return node.name.equals("a")
+
+    Person.select().where(keep)
+    Person.select().where(lambda p: p.friends.some(keep))
+    for gone in kept:
+        _refused_with(gone)
+
+
+def _refused_with(gone: Any) -> None:
     refused(
-        "of another node than the one it is about",
-        lambda: Person.select().where(lambda p: p.friends.some(lambda f: f.name.equals(p.hobby))),
-        lambda: Person.select().where(
-            lambda p: p.friends.some(lambda f: f.friends.some(lambda one: one.name == f.name))
-        ),
-        lambda: Person.select().where(
-            lambda p: p.friends.every(lambda f: p.friends.some(lambda one: one.name.equals("a")))
-        ),
-        lambda: Person.select().where(
-            lambda p: p.name.equals("a") & p.friends.none(lambda f: p.name.contains("a"))
-        ),
-        lambda: Person.select().where(lambda p: p.friends.some(lambda one: one.id == p.id)),
-        lambda: Person.select(lambda p: p.friends.where(lambda one: p.best_friend.equals(one.id))),
-        lambda: Person.select(lambda p: p.nick_names.where(lambda name: name.equals(p.name))),
-        lambda: Person.select().minus(lambda q: p.friends.some(lambda f: p.name.equals("a"))),
-        lambda: Person.delete_where(lambda p: p.friends.some(lambda f: f.name.equals(p.hobby))),
+        "of a node that is not there any more",
+        lambda: Person.select(lambda p: gone.name),
+        lambda: Person.select(lambda p: {"x": p.name.concat(gone.name)}),
+        lambda: Person.select(lambda p: p.friends.select(lambda f: gone.name)),
+        lambda: Person.select(lambda p: p.friends.where(lambda f: gone.equals(f))),
+        lambda: Person.select().where(lambda p: gone.name.equals("a")),
+        lambda: Person.select().where(lambda p: gone.friends.some()),
+        lambda: Person.select().where(lambda p: p.friends.equals(gone)),
+        lambda: Person.select().minus(lambda p: gone.hobby),
+        lambda: Person.select().order_by(lambda p: gone.name),
+        lambda: Person.select().preload(lambda p: gone.friends, FieldSet.all(Person)),
+        lambda: FieldSet.for_(Person, lambda p: gone.name),
+        lambda: Person.delete_where(lambda p: p.name.equals(gone.name)),
+        lambda: Person.update(lambda p: {"name": gone.name.ucase()}).for_all(),
     )
+
+
+def test_a_nested_select_does_not_sort_by_a_node_around_it() -> None:
     refused(
-        "cannot be compared", lambda: Person.select().where(lambda p: p.friends == p.best_friend.id)
+        "sorts by properties of its members",
+        lambda: Person.select(lambda p: p.friends.select().order_by(lambda f: p.name)),
     )
-    inside: tuple[Any, ...] = (
-        p.friends.some(lambda f: f.name.equals(f.hobby)),
-        p.friends.some(lambda friend: friend.friends.some(lambda f: f.name.equals("a"))),
-        p.friends.every(lambda friend: friend.best_friend.equals(friend.id)),
-    )
-    for condition in inside:
-        assert Person.delete_where(lambda _: condition).to_json()
+
+
+#: Everything that takes a value of the query, with a text, a number, a moment and a node to start.
+WITH_A_TEXT: tuple[Callable[[Any, Any], Any], ...] = (
+    *(lambda x, y: x == y, lambda x, y: x != y, lambda x, y: x < y, lambda x, y: x >= y),
+    lambda x, y: x.equals(y),
+    lambda x, y: x.not_equals(y),
+    lambda x, y: x.lt(y),
+    lambda x, y: x.lte(y),
+    lambda x, y: x.gt(y),
+    lambda x, y: x.gte(y),
+    lambda x, y: x.one_of(["a", y]),
+    lambda x, y: x.not_one_of([y]),
+    lambda x, y: x.default_to(y).equals("a"),
+    lambda x, y: x.concat("a", y).equals("a"),
+    lambda x, y: (x + y).equals("a"),
+    lambda x, y: x.contains(y),
+    lambda x, y: x.starts_with(y),
+    lambda x, y: x.ends_with(y),
+    lambda x, y: x.matches(y),
+    lambda x, y: x.replace("a", y).equals("a"),
+    lambda x, y: x.before(y).equals("a"),
+    lambda x, y: x.after(y).equals("a"),
+    lambda x, y: x.ucase().concat(y).equals("a"),
+    lambda x, y: Expr.concat("a", y).equals(x),
+    lambda x, y: Expr.first_defined("a", y).equals(x),
+    lambda x, y: Expr.if_then(x.equals("a"), y, 1).equals(2),
+    lambda x, y: x.is_defined().and_(y.equals("a")),
+)
+WITH_A_NUMBER: tuple[Callable[[Any, Any], Any], ...] = (
+    *(lambda x, y: (x + y) > 1, lambda x, y: (x - y) > 1, lambda x, y: (x * y) > 1),
+    *(lambda x, y: (x / y) > 1, lambda x, y: x.plus(y) > 1, lambda x, y: x.minus(y) > 1),
+    *(lambda x, y: x.times(y) > 1, lambda x, y: x.divide(y) > 1, lambda x, y: x.lt(y.abs())),
+)
+WITH_A_NODE: tuple[Callable[[Any, Any], Any], ...] = (
+    lambda x, y: x.best_friend == y,
+    lambda x, y: x.best_friend.equals(y),
+    lambda x, y: x.best_friend.id.equals(y.id),
+    lambda x, y: x.equals(y),
+    lambda x, y: x.best_friend.one_of([y]),
+    lambda x, y: x.not_one_of([y]),
+    lambda x, y: Expr.first_defined(x.best_friend, y).equals(1),
+)
+
+
+def _of_a_friend(build: Callable[[Any, Any], Any]) -> str:
+    """The JSON of a condition on a friend `f` of `p`."""
+    return Person.select().where(lambda p: p.friends.some(lambda f: build(p, f))).to_json()
+
+
+@pytest.mark.parametrize("build", WITH_A_TEXT)
+def test_a_text_that_is_given_keeps_its_node(build: Callable[[Any, Any], Any]) -> None:
+    assert "^.name" in _of_a_friend(lambda p, f: build(f.hobby, p.name))
+    assert "^.bestFriend.name" in _of_a_friend(lambda p, f: build(f.hobby, p.best_friend.name))
+    own = _of_a_friend(lambda p, f: build(f.hobby, f.name))
+    assert "^" not in own
+    assert '"name' in own
+
+
+@pytest.mark.parametrize("build", WITH_A_NUMBER)
+def test_a_number_that_is_given_keeps_its_node(build: Callable[[Any, Any], Any]) -> None:
+    text = _of_a_friend(lambda p, f: build(f.name.strlen(), p.first_pet.as_(Dog).guard_dog_level))
+    assert "^.firstPet.as(Dog).guardDogLevel" in text
+
+
+@pytest.mark.parametrize("build", WITH_A_NODE)
+def test_a_node_that_is_given_keeps_its_node(build: Callable[[Any, Any], Any]) -> None:
+    assert "^.bestFriend" in _of_a_friend(lambda p, f: build(f, p.best_friend))
+    assert '"^"' in _of_a_friend(lambda p, f: build(f, p))
 
 
 # --- counts

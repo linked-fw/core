@@ -211,7 +211,7 @@ class ShapeMeta(type):
             raise QueryError(
                 "update() takes values by name, or one function that gives all of them"
             )
-        return Update._of(values_of(cls, function))
+        return Update._of(*values_of(cls, function))
 
     def upsert(
         cls: Callable[Params, ShapeT],

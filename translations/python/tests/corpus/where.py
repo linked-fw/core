@@ -34,13 +34,6 @@ def chess_friends(person: type[Person]) -> type[Person]:
     return person.friends.where(lambda f: f.hobby.equals("Chess"))
 
 
-def moa_far_inside(person: type[Person]) -> Predicate:
-    moa = person.name.equals("Moa")
-    return person.friends.some(
-        lambda f: f.friends.some(lambda g: g.hobby.equals("Chess").and_(moa))
-    )
-
-
 cases(
     "where.compare",
     {
@@ -414,15 +407,7 @@ refused(
     {
         "relation-alone": lambda: people(lambda p: p.friends.some(lambda f: f.friends)),  # type: ignore[arg-type, return-value]
         "not-a-condition": lambda: people(lambda p: p.friends.some(lambda f: f.name)),  # type: ignore[arg-type, return-value]
-        "outer-path": lambda: people(
-            lambda p: p.friends.some(lambda f: f.name.equals(p.best_friend.name))
-        ),
         "filtered-path": lambda: people(lambda p: chess_friends(p).name.equals("Moa")),
-        "filtered-earlier": lambda: people(
-            lambda p: chess_friends(p).friends.some(lambda f: f.name.equals("Moa"))
-        ),
-        "outer-prebuilt": lambda: people(moa_far_inside),
-        "outer-alone": lambda: people(lambda p: p.friends.every(lambda f: p.name.equals("Moa"))),
     },
 )
 

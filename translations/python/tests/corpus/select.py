@@ -298,9 +298,17 @@ cases(
 refused(
     "select.subselect",
     {
-        "outer-path": lambda: Person.select(lambda p: p.friends.select(lambda f: [f.name, p.name])),
-        "outer-computed": lambda: Person.select(
-            lambda p: p.friends.select(lambda f: {"both": f.name + p.name})
+        "outer-relation": lambda: Person.select(
+            lambda p: p.friends.select(lambda f: [f.name, p.best_friend])
+        ),
+        "outer-set": lambda: Person.select(
+            lambda p: p.friends.select(lambda f: [f.name, p.nick_names])
+        ),
+        "outer-node": lambda: Person.select(
+            lambda p: p.friends.select(lambda f: {"name": f.name, "of": p})
+        ),
+        "outer-size": lambda: Person.select(
+            lambda p: p.friends.select(lambda f: {"name": f.name, "n": p.friends.size()})
         ),
     },
 )
@@ -494,9 +502,6 @@ refused(
             )
         ),
         "not-a-condition": lambda: Person.select(lambda p: p.friends.where(lambda f: f.name)),  # type: ignore[arg-type, return-value]
-        "outer-path": lambda: Person.select(
-            lambda p: p.friends.where(lambda f: f.name.equals(p.name)).name
-        ),
         "computed": lambda: Person.select(
             lambda p: {"len": p.hobby.where(lambda h: h.equals("Go")).strlen()}
         ),

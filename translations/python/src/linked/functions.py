@@ -34,8 +34,7 @@ class Expr:
     @staticmethod
     def count() -> NumExpr:
         """How many nodes there are, in a grouped select per group."""
-        # The root does not matter: a path without steps is the subject of any shape.
-        return NumExpr(m.Call("count", (m.PathValue(m.Path(ROOT_SHAPE)),)))
+        return NumExpr(m.Call("count", (m.PathValue(m.Path(ROOT_SHAPE, scope=m.NODES)),)))
 
     @staticmethod
     def concat(*texts: StrLike) -> StrExpr:

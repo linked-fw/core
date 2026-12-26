@@ -18,7 +18,7 @@ from typing import (
 from . import _model as m
 from . import registry
 from ._answers import read_one, read_rows
-from ._fields import fields_of, is_property, refuse_other
+from ._fields import fields_of, is_property
 from ._values import brief, described, listed, node_id
 from .errors import QueryError, refuses_deep
 from .expressions import (
@@ -123,7 +123,10 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
                 "a select of a shape cannot be a field; select from a relation: "
                 "p.friends.select(...)"
             )
-        select = m.SubSelect(query.fields or (), query.limit, query.offset, query.order)
+        assert query.member is not None
+        select = m.SubSelect(
+            query.member, query.fields or (), query.limit, query.offset, query.order
+        )
         return m.PathField(
             relation._path, name, relation._filter, select=select, preloaded=self._preloaded
         )
@@ -144,15 +147,15 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
     ) -> Self:
         """Also reads what a component needs of a relation:
         `.preload(lambda p: p.pets, PetCard)`."""
-        scope = self._refuse_nested("preload")
+        shape, node = self._refuse_nested("preload"), m.Scope()
         if not callable(relation):
             raise QueryError("preload() takes a function: .preload(lambda p: p.best_friend, Card)")
-        found: Any = relation(_node(scope))
+        found: Any = relation(_node(shape, node))
         if not isinstance(found, Relation):
             raise QueryError(
                 f"preload() reads of a relation, such as p.best_friend; got {brief(found)}"
             )
-        added = m.field_at(preloaded(found, component)._as_field(None), scope)
+        added = m.of_query(preloaded(found, component)._as_field(None), shape, node)
         return self._with(preloads=(*self._model.preloads, added))
 
     # --- which nodes
@@ -205,25 +208,25 @@ class SelectBase(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co, RowT]
     ) -> Self:
         """Sorts by a property or expression, or by a list of them, all in the same direction:
         `.order_by(lambda p: [p.hobby, p.name], "DESC")`."""
-        scope = self._model.shape
-        assert scope is not None
+        shape = self._model.shape
+        assert shape is not None
         if not callable(keys):
             raise QueryError(
                 f"order_by() takes a function: .order_by(lambda p: p.name); got {brief(keys)}"
             )
-        # A nested select sorts by its members, and not by the node outside it.
-        member = None if self._relation is None else object()
-        node: Any = Relation(m.Path(scope, member=member))
-        written: Any = keys(node)
-        found = [_sort_key(key, node, descending(direction)) for key in _several(written)]
+        member = self._model.member
+        node = m.Scope() if member is None else member
+        written: Any = keys(_node(shape, node))
+        found = [_sort_key(key, descending(direction)) for key in _several(written)]
         if not found:
             raise QueryError("order_by() needs something to sort by")
-        order = tuple(m.sort_key_at(key, scope) for key in found)
-        if self._relation is not None:
-            for key in order:
-                if not isinstance(key.key, m.Path) or key.filter or len(key.key.steps) != 1:
-                    raise QueryError("a nested select sorts by properties of its members only")
-        return self._with(order=order)
+        if member is None:
+            return self._with(order=tuple(m.of_query(key, shape, node) for key in found))
+        for key in found:
+            path = key.key if isinstance(key.key, m.Path) else None
+            if path is None or path.scope is not member or key.filter or len(path.steps) != 1:
+                raise QueryError("a nested select sorts by properties of its members only")
+        return self._with(order=tuple(found))
 
     def limit(self, count: int) -> Self:
         return self._with(limit=whole_number(count, "limit"))
@@ -292,10 +295,9 @@ class Select(SelectBase[list[RowT], ShapeT_co, RowT], Generic[ShapeT_co, RowT]):
     def _of_relation(cls, relation: Relation, fields: Any) -> Select[Any, Any]:
         if not relation._path.steps:
             raise QueryError("a nested select starts at a relation, not at the node itself")
-        scope = relation._path.member_shape
-        member = Relation(m.Path(scope, member=object()))
-        found = () if fields is None else fields_of(scope, fields, member)
-        return cls._make(m.SelectQuery(scope, found), relation)
+        shape, member = relation._path.member_shape, m.Scope()
+        found = () if fields is None else fields_of(shape, fields, member)
+        return cls._make(m.SelectQuery(shape, found, member), relation)
 
     @overload
     def select(self, fields: NamedFields[ShapeT_co], /) -> Select[ShapeT_co, Row]: ...
@@ -372,17 +374,15 @@ def _noting(function: Callable[[Any], Any], results: list[object]) -> Callable[[
     return noting
 
 
-def _node(scope: str) -> Any:
+def _node(shape: str, node: m.Scope) -> Any:
     """What a function of a query is called with."""
-    return Relation(m.Path(scope))
+    return Relation(m.Path(shape, scope=node))
 
 
-def condition_at(scope: str, function: object) -> m.Condition:
+def condition_at(shape: str, function: object) -> m.Condition:
     """The condition a function writes on the nodes of a shape."""
-    node = _node(scope)
-    model = condition_model(condition_on(node, function))
-    m.refuse_outer(model, None, registry.shape_info(scope).name)
-    return m.rooted_at(model, scope)
+    node = m.Scope()
+    return m.of_query(condition_model(condition_on(_node(shape, node), function)), shape, node)
 
 
 def _several(value: Any) -> Sequence[Any]:
@@ -422,10 +422,11 @@ def preloaded(relation: Relation, component: Preloadable) -> Select[Any, Any]:
         fields = query._model.fields or ()
     else:
         raise QueryError("a component asks for a select of a shape, not of a relation")
-    member = relation._path.member_shape
     select = Select._of_relation(relation, [])
     select._preloaded = True
-    return select._with(fields=tuple(m.field_at(field, member) for field in fields))
+    shape, member = relation._path.member_shape, select._model.member
+    assert member is not None
+    return select._with(fields=tuple(m.moved(field, shape, None, member) for field in fields))
 
 
 def whole_number(count: int, name: str) -> int:
@@ -434,7 +435,7 @@ def whole_number(count: int, name: str) -> int:
     return count
 
 
-def _exclusion(scope: str, what: Any) -> m.Exclusion:
+def _exclusion(shape: str, what: Any) -> m.Exclusion:
     if isinstance(what, type):
         iri: str = what.__iri__  # type: ignore[attr-defined]
         return m.Exclusion(iri)
@@ -443,11 +444,10 @@ def _exclusion(scope: str, what: Any) -> m.Exclusion:
             "minus() takes a shape, or a function to a condition or properties: "
             f"lambda p: p.hobby.equals('Go'); got {brief(what)}"
         )
-    found = what(_node(scope))
+    node = m.Scope()
+    found = what(_node(shape, node))
     if not isinstance(found, (list, tuple)) and not _is_path(found):
-        model = condition_model(found)
-        m.refuse_outer(model, None, registry.shape_info(scope).name)
-        return m.Exclusion(m.rooted_at(model, scope))
+        return m.Exclusion(m.of_query(condition_model(found), shape, node))
     paths = []
     for item in _several(found):
         path = (
@@ -461,7 +461,7 @@ def _exclusion(scope: str, what: Any) -> m.Exclusion:
             raise QueryError(
                 f"several things to leave out must all be properties, got {brief(item)}"
             )
-        paths.append(path.rooted_at(scope))
+        paths.append(m.of_query(path, shape, node))
     if not paths:
         raise QueryError("minus() needs a shape, a condition or properties")
     return m.Exclusion(tuple(paths))
@@ -476,17 +476,14 @@ def _is_path(value: object) -> bool:
 
 
 @refuses_deep
-def _sort_key(key: object, node: Relation, descending: bool) -> m.SortKey:
+def _sort_key(key: object, descending: bool) -> m.SortKey:
     if isinstance(key, (Relation, ExpressionNode, LiteralSet)):
         if isinstance(key, Relation):
-            refuse_other([key._path], node)
             return m.SortKey(key._path, descending, key._filter)
         if is_property(key):
             assert isinstance(key._expression, m.PathValue)
-            refuse_other([key._expression.path], node)
             return m.SortKey(key._expression.path, descending, key._filter)
         expression = operand(key)
-        refuse_other(m.paths_in(expression), node)
         if any(m.aggregates_in(expression)):
             raise QueryError(
                 "order_by() cannot sort by an aggregate (.size(), .min(), .max(), "

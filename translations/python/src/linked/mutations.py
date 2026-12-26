@@ -66,10 +66,12 @@ def change(
     return Change(add, remove)
 
 
-def _checked(data: Shape, *, complete: bool) -> tuple[m.NodeData, LinkedError | None]:
+def _checked(
+    data: Shape, node: m.Scope | None = None, *, complete: bool
+) -> tuple[m.NodeData, LinkedError | None]:
     """The values, or what is wrong with them."""
     try:
-        return read_data(data, complete=complete), None
+        return read_data(data, node, complete=complete), None
     except (QueryError, ValidationError) as error:
         return m.NodeData(None, None, ()), error.with_traceback(None)
 
@@ -106,11 +108,12 @@ class _ToOneNode(Transactional[AnswerT_co], Generic[AnswerT_co, ShapeT_co]):
         return read_written(self._model.data, self._model.shape, answer)
 
     @classmethod
-    def _of(cls, data: Shape) -> Self:
+    def _of(cls, data: Shape, node: m.Scope | None = None) -> Self:
+        """Computed values are read of `node`."""
         if data.id is not None:
             raise QueryError("the id of a node cannot change; say which node with .for_(...)")
         shape = type(data).__iri__
-        values, flaw = _checked(data, complete=False)
+        values, flaw = _checked(data, node, complete=False)
         return cls(m.UpdateQuery(shape, values, upsert=issubclass(cls, Upsert), flaw=flaw))
 
     def for_(self, node: Target) -> Self:
@@ -161,20 +164,24 @@ class Upsert(_ToOneNode[ShapeT_co, ShapeT_co], Generic[ShapeT_co]):
     __slots__ = ()
 
 
-def values_of(shape: type[ShapeT], function: Callable[[type[ShapeT]], Mapping[str, Any]]) -> ShapeT:
-    """The new values a function computes from the node: `lambda p: {"age": p.age.plus(1)}`."""
+def values_of(
+    shape: type[ShapeT], function: Callable[[type[ShapeT]], Mapping[str, Any]]
+) -> tuple[ShapeT, m.Scope]:
+    """The new values a function computes from the node, `lambda p: {"age": p.age.plus(1)}`, and
+    that node."""
     if not callable(function):
         raise QueryError(
             "values are given by name, update(name='Moa'), or as a function when computed: "
             f"update(lambda p: {{'age': p.age.plus(1)}}); got {brief(function)}"
         )
-    node: Any = Relation(m.Path(shape.__iri__))
+    scope = m.Scope()
+    node: Any = Relation(m.Path(shape.__iri__, scope=scope))
     values = function(node)
     if not isinstance(values, Mapping):
         raise QueryError(
             f"the function gives a dict of new values by property, got {brief(values)}"
         )
-    return shape(**values)
+    return shape(**values), scope
 
 
 class Delete(Transactional[DeleteResult], Generic[ShapeT_co]):

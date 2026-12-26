@@ -107,9 +107,9 @@ QUERIES: dict[str, tuple[Callable[[], Any], str]] = {
         r"\.where\(\.\.\.\)\.",
     ),
     "a field of another shape": (lambda: P.select(lambda p: p.count), "Person has no property"),
-    "a field of an outer node": (
-        lambda: P.select(lambda p: p.friends.select(lambda f: p.name)),
-        "only its own parameter",
+    "a relation of an outer node": (
+        lambda: P.select(lambda p: p.friends.select(lambda f: p.friends)),
+        "single literals and computed values. Select it there",
     ),
     "a cast to no shape": (lambda: p.pets.as_(int), "takes a shape class"),
     "a component of a relation": (

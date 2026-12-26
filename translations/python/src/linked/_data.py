@@ -27,24 +27,25 @@ if TYPE_CHECKING:
 
 
 @refuses_deep
-def read_data(data: Shape, *, complete: bool) -> m.NodeData:
+def read_data(data: Shape, node: m.Scope | None = None, *, complete: bool) -> m.NodeData:
     """The model of a described node.
 
     `complete` data must have every required property. Raises one error with everything that is
-    wrong.
+    wrong. Computed values are read of `node`.
     """
-    reader = _Reader(type(data).__iri__, complete)
-    node = reader.node(data, None)
+    reader = _Reader(type(data).__iri__, node, complete)
+    described = reader.node(data, None)
     if reader.refused is not None:
         raise reader.refused
     if reader.problems:
         raise ValidationError(reader.problems)
-    return node
+    return described
 
 
 class _Reader:
-    def __init__(self, scope: str, complete: bool) -> None:
-        self.scope = scope
+    def __init__(self, shape: str, computed_of: m.Scope | None, complete: bool) -> None:
+        self.shape = shape
+        self.computed_of = computed_of
         self.complete = complete
         self.problems: list[str] = []
         self._open: list[Shape] = []
@@ -122,7 +123,7 @@ class _Reader:
         return m.ValueList(items) if many else items[0]
 
     def _expression(self, value: Any) -> m.Expression:
-        expression = m.expression_at(operand(value), self.scope)
+        expression = m.of_query(operand(value), self.shape, self.computed_of)
         if isinstance(expression, m.PathValue):
             raise QueryError(
                 f"a property alone ({expression.path}) cannot be a value; "

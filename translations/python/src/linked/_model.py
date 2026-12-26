@@ -9,14 +9,27 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Literal, TypeAlias
+from typing import Any, Literal, TypeAlias, TypeVar
 
 from . import registry
 from ._json import Json
 from .errors import LinkedError, QueryError, refuses_deep
 from .metadata import ROOT_SHAPE, PropertyInfo
 
+PartT = TypeVar("PartT")
+
 # --- paths ----------------------------------------------------------------------------------
+
+
+class Scope:
+    """The node that a function of a query is called with. Each function has one of its own, and a
+    path knows the one it starts at, so it can be used in the functions further in."""
+
+    __slots__ = ()
+
+
+#: What `Expr.count()` counts: the nodes of the query, wherever it is written.
+NODES = Scope()
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,8 +48,8 @@ class Path:
     steps: tuple[Step, ...] = ()
     #: The shape the end of the path is read as, when `.as_()` says another than its own.
     cast: str | None = None
-    #: The member a function was called with, when the path starts at one: `lambda friend: ...`.
-    member: object | None = field(default=None, compare=False, repr=False)
+    #: The node it starts at; `None` is the node of the query.
+    scope: Scope | None = field(default=None, compare=False, repr=False)
 
     @property
     def last(self) -> PropertyInfo | None:
@@ -57,21 +70,21 @@ class Path:
         return self.last.value_shape or ROOT_SHAPE
 
     def child(self, prop: PropertyInfo) -> Path:
-        return Path(self.root, (*self.steps, Step(prop, self.cast)), member=self.member)
+        return Path(self.root, (*self.steps, Step(prop, self.cast)), scope=self.scope)
 
-    def rooted_at(self, scope: str) -> Path:
-        """The same labels followed from another shape, which must extend this path's root."""
-        if self.root == scope:
-            return self
-        if not registry.is_sub_shape(scope, self.root):
-            raise _out_of_scope(self, scope)
-        path = Path(scope)
+    def rooted_at(self, shape: str, scope: Scope | None) -> Path:
+        """The same labels followed from another node, of a shape that extends this path's root."""
+        if self.root == shape:
+            return replace(self, scope=scope)
+        if not registry.is_sub_shape(shape, self.root):
+            raise _out_of_scope(self, shape)
+        path = Path(shape, scope=scope)
         for step in self.steps:
             owner = step.cast or path.member_shape
             prop = registry.shape_info(owner).find(step.prop.label)
             if prop is None:  # only when an override narrowed to a shape without the property
-                raise _out_of_scope(self, scope)
-            path = Path(scope, (*path.steps, Step(prop, step.cast)))
+                raise _out_of_scope(self, shape)
+            path = replace(path, steps=(*path.steps, Step(prop, step.cast)))
         return replace(path, cast=self.cast)
 
     def in_python(self) -> str:
@@ -83,12 +96,12 @@ class Path:
         return ".".join(step.prop.label for step in self.steps)
 
 
-def _out_of_scope(path: Path, scope: str) -> QueryError:
-    root, here = registry.shape_info(path.root).name, registry.shape_info(scope).name
+def _out_of_scope(path: Path, shape: str) -> QueryError:
+    root, here = registry.shape_info(path.root).name, registry.shape_info(shape).name
     what = f"{root}.{path}" if path.steps else root
     hint = (
         f"read the relation as {root} first, with `.as_({root})`"
-        if registry.is_sub_shape(path.root, scope)
+        if registry.is_sub_shape(path.root, shape)
         else f"use the properties of {here}; a path always starts at the shape it is used on, "
         "inside `.some()` and the like at the member"
     )
@@ -162,7 +175,9 @@ class Quantifier:
     """
 
     path: Path
+    #: What holds of a member, which is the node of `scope`.
     predicate: Condition
+    scope: Scope = field(compare=False, repr=False)
     negated: bool = False
     links: tuple[tuple[Literal["and", "or"], Condition], ...] = ()
 
@@ -171,22 +186,6 @@ class Quantifier:
 
 
 Condition: TypeAlias = "Expression | Quantifier"
-
-
-def refuse_outer(condition: Condition, member: object | None, relation: str) -> None:
-    """Refuses a condition on the members of a relation that reads another node: JSON has only the
-    labels, which would be read of the member. `member` is `None` at the node of the query."""
-    todo: list[Condition] = [condition]
-    while todo:
-        part = todo.pop()
-        path = part.path if isinstance(part, (Quantifier, PathValue)) else None
-        if path is not None and path.member is not member:
-            raise QueryError(
-                f"the condition on {relation} reads {path.in_python()}, of another node than the "
-                "one it is about, which a query has no form for; inside a function use only its "
-                "own parameter"
-            )
-        todo += [link for _, link in part.links] if isinstance(part, Quantifier) else parts_of(part)
 
 
 def both(left: Condition, right: Condition) -> Condition:
@@ -214,50 +213,6 @@ def negate(condition: Condition) -> Condition:
 
 def _negate_link(link: Condition) -> Condition:
     return link.operand if isinstance(link, Not) else negate(link)
-
-
-@refuses_deep
-def rooted_at(condition: Condition, scope: str) -> Condition:
-    """The condition with every path starting at `scope`."""
-    return _condition_at(condition, scope)
-
-
-def _condition_at(condition: Condition, scope: str) -> Condition:
-    if isinstance(condition, Quantifier):
-        path = condition.path.rooted_at(scope)
-        return replace(
-            condition,
-            path=path,
-            predicate=_condition_at(condition.predicate, path.member_shape),
-            links=tuple((op, _condition_at(link, scope)) for op, link in condition.links),
-        )
-    return _expression_at(condition, scope)
-
-
-@refuses_deep
-def expression_at(expression: Expression, scope: str) -> Expression:
-    """The expression with every path starting at `scope`."""
-    return _expression_at(expression, scope)
-
-
-def _expression_at(expression: Expression, scope: str) -> Expression:
-    match expression:
-        case PathValue(path):
-            return PathValue(path.rooted_at(scope))
-        case Call(name, args):
-            return Call(name, tuple(_expression_at(arg, scope) for arg in args))
-        case Membership(value, members, negated):
-            return Membership(
-                _expression_at(value, scope),
-                tuple(_expression_at(member, scope) for member in members),
-                negated,
-            )
-        case Logic(operator, left, right):
-            return Logic(operator, _expression_at(left, scope), _expression_at(right, scope))
-        case Not(operand):
-            return Not(_expression_at(operand, scope))
-        case _:
-            return expression
 
 
 def expressions_of(condition: Condition) -> Iterator[Expression]:
@@ -290,14 +245,6 @@ def reads_outside_aggregates(expression: Expression) -> bool:
     return any(reads_outside_aggregates(part) for part in parts_of(expression))
 
 
-def paths_in(expression: Expression) -> Iterator[Path]:
-    """The paths an expression reads."""
-    if isinstance(expression, PathValue):
-        yield expression.path
-    for part in parts_of(expression):
-        yield from paths_in(part)
-
-
 def parts_of(expression: Expression) -> tuple[Expression, ...]:
     match expression:
         case Call(_, args):
@@ -317,26 +264,22 @@ def parts_of(expression: Expression) -> tuple[Expression, ...]:
 
 @dataclass(frozen=True, slots=True)
 class Filter:
-    """A condition on the values of one segment of a path, read as the shape `cast` when the
-    filter was written after a cast. A cast after the filter does not touch it."""
+    """A condition on the values of one segment of a path, each the node of `scope`, read as the
+    shape `cast` when the filter was written after a cast. A cast after the filter does not touch
+    it."""
 
     segment: int
     condition: Condition
+    scope: Scope = field(compare=False, repr=False)
     cast: str | None = None
-
-    def rooted_on(self, path: Path) -> Filter:
-        """The same filter, with its condition starting at the members of `path`."""
-        prop = path.steps[self.segment].prop
-        if not prop.is_relation:
-            return self
-        scope = self.cast or prop.value_shape or ROOT_SHAPE
-        return replace(self, condition=rooted_at(self.condition, scope))
 
 
 @dataclass(frozen=True, slots=True)
 class SubSelect:
-    """What a relation field reads of its members, which have the member shape of its path."""
+    """What a relation field reads of its members, which have the member shape of its path and are
+    the node of `scope`."""
 
+    scope: Scope = field(compare=False, repr=False)
     fields: tuple[Field, ...] = ()
     limit: int | None = None
     offset: int | None = None
@@ -365,36 +308,11 @@ class ComputedField:
 Field: TypeAlias = "PathField | ComputedField"
 
 
-def field_at(field: Field, scope: str) -> Field:
-    """The field with every path starting at `scope`."""
-    if isinstance(field, ComputedField):
-        return replace(field, value=expression_at(field.value, scope))
-    path = field.path.rooted_at(scope)
-    select = field.select
-    if select is not None:
-        member = path.member_shape
-        select = replace(
-            select,
-            fields=tuple(field_at(inner, member) for inner in select.fields),
-            order=tuple(sort_key_at(key, member) for key in select.order),
-        )
-    return replace(
-        field, path=path, filter=field.filter and field.filter.rooted_on(path), select=select
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class SortKey:
     key: Path | Expression
     descending: bool
     filter: Filter | None = None
-
-
-def sort_key_at(key: SortKey, scope: str) -> SortKey:
-    if not isinstance(key.key, Path):
-        return replace(key, key=expression_at(key.key, scope))
-    path = key.key.rooted_at(scope)
-    return replace(key, key=path, filter=key.filter and key.filter.rooted_on(path))
 
 
 @dataclass(frozen=True, slots=True)
@@ -415,6 +333,8 @@ class Grouping:
 class SelectQuery:
     shape: str | None
     fields: tuple[Field, ...] | None = None
+    #: Of a nested select, the member that its fields are read of.
+    member: Scope | None = field(default=None, compare=False, repr=False)
     preloads: tuple[PathField, ...] = ()
     where: Condition | None = None
     order: tuple[SortKey, ...] = ()
@@ -439,6 +359,104 @@ class TallyQuery:
     select: SelectQuery
     graphs: tuple[str, ...] = ()
     transaction: str | None = None
+
+
+# --- the nodes that paths start at ------------------------------------------------------------
+
+
+@refuses_deep
+def of_query(part: PartT, shape: str, node: Scope | None = None) -> PartT:
+    """A part of a query on `shape` whose node is `node`, as it is kept: that node is `None` from
+    now on. It is a whole, so every other node its paths start at is one it goes through."""
+    here = (shape, None)
+    moved: PartT = _Moving({None: here, node: here}, is_whole=True).part(part)
+    return moved
+
+
+@refuses_deep
+def moved(part: PartT, shape: str, from_: Scope | None, to: Scope) -> PartT:
+    """The part with the paths of one node starting at another one, of the shape `shape`."""
+    found: PartT = _Moving({from_: (shape, to)}, is_whole=False).part(part)
+    return found
+
+
+class _Moving:
+    """Lets paths start at other nodes."""
+
+    def __init__(
+        self, nodes: Mapping[Scope | None, tuple[str, Scope | None]], *, is_whole: bool
+    ) -> None:
+        self.nodes = nodes
+        self.is_whole = is_whole
+
+    def inside(self, scope: Scope, shape: str) -> _Moving:
+        return _Moving({**self.nodes, scope: (shape, scope)}, is_whole=self.is_whole)
+
+    def path(self, path: Path) -> Path:
+        node = self.nodes.get(path.scope)
+        if node is not None:
+            return path.rooted_at(*node)
+        if self.is_whole and path.scope is not NODES:
+            raise of_another_query(path)
+        return path
+
+    def part(self, part: Any) -> Any:
+        match part:
+            case Path():
+                return self.path(part)
+            case Quantifier():
+                path = self.path(part.path)
+                return replace(
+                    part,
+                    path=path,
+                    predicate=self.inside(part.scope, path.member_shape).part(part.predicate),
+                    links=tuple((op, self.part(link)) for op, link in part.links),
+                )
+            case PathValue(path):
+                return PathValue(self.path(path))
+            case Call(name, args):
+                return Call(name, tuple(map(self.part, args)))
+            case Membership(value, members, negated):
+                return Membership(self.part(value), tuple(map(self.part, members)), negated)
+            case Logic(operator, left, right):
+                return Logic(operator, self.part(left), self.part(right))
+            case Not(operand):
+                return Not(self.part(operand))
+            case ComputedField():
+                return replace(part, value=self.part(part.value))
+            case PathField():
+                path, select = self.path(part.path), part.select
+                if select is not None:
+                    member = self.inside(select.scope, path.member_shape)
+                    select = replace(
+                        select,
+                        fields=tuple(map(member.part, select.fields)),
+                        order=tuple(map(member.part, select.order)),
+                    )
+                filter_ = part.filter and self._filter(part.filter, path)
+                return replace(part, path=path, filter=filter_, select=select)
+            case SortKey(Path() as key):
+                path = self.path(key)
+                return replace(
+                    part, key=path, filter=part.filter and self._filter(part.filter, path)
+                )
+            case SortKey():
+                return replace(part, key=self.part(part.key))
+            case _:
+                return part
+
+    def _filter(self, filter_: Filter, path: Path) -> Filter:
+        prop = path.steps[filter_.segment].prop
+        shape = (prop.is_relation and (filter_.cast or prop.value_shape)) or ROOT_SHAPE
+        return replace(filter_, condition=self.inside(filter_.scope, shape).part(filter_.condition))
+
+
+def of_another_query(path: Path) -> QueryError:
+    return QueryError(
+        f"{path.in_python()} is read of a node that is not there any more, of another query or of "
+        "a function that has returned; use the parameters of this query and of the functions "
+        "around"
+    )
 
 
 # --- mutations ------------------------------------------------------------------------------

@@ -1,9 +1,10 @@
 """The shapes the contract's cases are about."""
 
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from linked import Node, Shape
-from linked.expressions import NodeExpr
+from linked._model import Path
+from linked.relations import Relation
 
 ShapeT = TypeVar("ShapeT", bound=Shape)
 
@@ -28,12 +29,7 @@ data = Terms("https://data.example.org/")
 
 
 def node(shape: type[ShapeT]) -> type[ShapeT]:
-    """The node that the functions of a query get, to look at what is made of it."""
-    seen: list[type[ShapeT]] = []
-
-    def fields(p: type[ShapeT]) -> NodeExpr:
-        seen.append(p)
-        return p.id
-
-    shape.select(fields)
-    return seen[0]
+    """The node of a query on this shape, whichever query it is: what is made of the parameter of a
+    function belongs to one query only."""
+    found: Any = Relation(Path(shape.__iri__))
+    return found  # type: ignore[no-any-return]

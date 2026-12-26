@@ -18,63 +18,77 @@ if TYPE_CHECKING:
 
 
 @refuses_deep
-def fields_of(scope: str, fields: Any, start: Relation | None = None) -> tuple[m.Field, ...]:
+def fields_of(shape: str, fields: Any, member: m.Scope | None = None) -> tuple[m.Field, ...]:
     """What a select reads: `fields` as a function of the node, a `FieldSet`, or labels.
 
-    `start` is the member of a nested select; of its fields those that are `None` are left out.
+    `member` is the node of a nested select; of its fields those that are `None` are left out.
     """
     from .fieldset import FieldSet
 
     if isinstance(fields, FieldSet):
-        return one_of_each_name(m.field_at(field, scope) for field in fields._fields)
-    if isinstance(fields, (list, tuple)):
-        return labelled_fields(scope, fields)
-    if not callable(fields) or isinstance(fields, type):
+        found = fields._fields
+    elif isinstance(fields, (list, tuple)):
+        found = labelled_fields(shape, fields)
+    elif not callable(fields) or isinstance(fields, type):
         raise QueryError(
             "the fields are written as a function: .select(lambda p: [p.name, p.age]), or given as "
             f"a FieldSet or a list of labels; got {fields!r}"
         )
-    node = Relation(m.Path(scope)) if start is None else start
-    return one_of_each_name(_written(scope, fields(node), node, nested=start is not None))
+    else:
+        node = m.Scope() if member is None else member
+        written = fields(Relation(m.Path(shape, scope=node)))
+        found = tuple(_written(shape, written, member))
+        if member is None:
+            return one_of_each_name(m.of_query(field, shape, node) for field in found)
+    return one_of_each_name(_of_node(field, shape, member) for field in found)
 
 
-def _written(scope: str, value: Any, node: Relation, *, nested: bool) -> Iterator[m.Field]:
+def _of_node(field: m.Field, shape: str, member: m.Scope | None) -> m.Field:
+    """A field of a field set or labels, as one of this node."""
+    if member is None:
+        return m.of_query(field, shape)
+    return m.moved(field, shape, None, member)
+
+
+def _written(shape: str, value: Any, member: m.Scope | None) -> Iterator[m.Field]:
     """The fields a function gives: one, a list of them, or a dict that names them."""
     from .fieldset import FieldSet
 
     if isinstance(value, Mapping):
         for name, item in in_order(value):
-            if item is not None or not nested:
-                yield _of_node(field_of(scope, item, name), node)
+            if item is not None or member is None:
+                yield _own(field_of(item, name), member)
     elif isinstance(value, (list, tuple)):
         for item in value:
             if isinstance(item, Mapping):
                 raise QueryError(
                     "a dict that names the fields has all of them; it cannot be part of a list"
                 )
-            if item is not None or not nested:
-                yield from _written(scope, item, node, nested=nested)
+            if item is not None or member is None:
+                yield from _written(shape, item, member)
     elif isinstance(value, FieldSet):
-        yield from (m.field_at(field, scope) for field in value._fields)
+        yield from (_of_node(field, shape, member) for field in value._fields)
     else:
-        yield _of_node(field_of(scope, value, None), node)
+        yield _own(field_of(value, None), member)
 
 
-def _of_node(field: m.Field, node: Relation) -> m.Field:
-    """Refuses a field of another node than the one that is read. JSON has only labels, so it
-    would be read of this one."""
-    paths = [field.path] if isinstance(field, m.PathField) else m.paths_in(field.value)
-    refuse_other(paths, node)
-    return field
-
-
-def refuse_other(paths: Iterable[m.Path], node: Relation) -> None:
-    for path in paths:
-        if path.member is not node._path.member:
-            raise QueryError(
-                f"{path.in_python()} is a property of another node than the one that is read here; "
-                "inside a function use only its own parameter"
-            )
+def _own(field: m.Field, member: m.Scope | None) -> m.Field:
+    """A nested select reads its member. Of the nodes around it, it can have computed values, and
+    a single literal is one."""
+    if member is None or isinstance(field, m.ComputedField) or field.path.scope is member:
+        return field
+    path = field.path
+    if (
+        path.last is None
+        or path.last.is_relation
+        or not path.is_single
+        or field != m.PathField(path, field.name)
+    ):
+        raise QueryError(
+            f"a nested select cannot have {path.in_python()} of a node around it as a field: only "
+            "single literals and computed values. Select it there, beside the nested select"
+        )
+    return m.ComputedField(m.PathValue(path), field.name)
 
 
 def labelled_fields(scope: str, items: Iterable[Any]) -> tuple[m.Field, ...]:
@@ -87,7 +101,7 @@ def labelled_fields(scope: str, items: Iterable[Any]) -> tuple[m.Field, ...]:
         if isinstance(item, str):
             fields.append(m.PathField(path_by_labels(scope, item)))
         elif isinstance(item, FieldSet):
-            fields += (m.field_at(field, scope) for field in item._fields)
+            fields += (m.of_query(field, scope) for field in item._fields)
         elif isinstance(item, Mapping):
             for label, inner in in_order(item):
                 relation = path_by_labels(scope, label)
@@ -128,13 +142,9 @@ def _result_name(field: m.Field) -> str | None:
 
 
 @refuses_deep
-def field_of(scope: str, item: object, name: str | None) -> m.Field:
+def field_of(item: object, name: str | None) -> m.Field:
     if name == "":
         raise QueryError("a field of the result needs a name that is not empty")
-    return m.field_at(_field(item, name), scope)
-
-
-def _field(item: object, name: str | None) -> m.Field:
     from .select import SelectBase
 
     if isinstance(item, SelectBase):
@@ -209,7 +219,7 @@ def nested_fields(relation: m.Path, fields: FieldSet) -> tuple[m.Field, ...]:
                 f"a field set nested under {relation} can have plain paths only; read names, "
                 f"filters, counts, expressions and nested selects with {relation}.select(...)"
             )
-        inner = field.path.rooted_at(relation.member_shape)
+        inner = field.path.rooted_at(relation.member_shape, None)
         path = relation
         for step in inner.steps:
             path = m.Path(path.root, (*path.steps, m.Step(step.prop, step.cast or path.cast)))
