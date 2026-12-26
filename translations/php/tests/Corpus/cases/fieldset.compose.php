@@ -48,4 +48,5 @@ return [
         ->add(fn($p) => ['lower' => $p->name->lcase()]),
     'add-filtered' => fn() => FieldSet::for(Person::class, ['friends.name'])
         ->add([FieldSet::for(Person::class, fn($p) => $p->friends->where(fn($f) => $f->name->equals('Moa'))->name)]),
+    'shared-nodes' => fn() => FieldSet::for(Person::class, ['bestFriend.hobby as hobby', 'hobby as hobby']),
 ];

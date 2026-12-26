@@ -87,10 +87,21 @@ final class Fields
      */
     private static function placed(Field $field, array $scopes): Field
     {
+        if ($field instanceof PathField && $field->path->shared !== null && ($field->isCount || !$field->path->endsShared())) {
+            throw new QueryException(\sprintf(
+                'sharedAs(\'%1$s\') names the end of a path, and %2$s "%3$s" goes on from it. Select the path itself: $p->friends->sharedAs(\'%1$s\')->select(fn($f) => $f->name).',
+                $field->path->shared->name,
+                $field->isCount ? 'the size of' : 'the field',
+                $field->path->labels(),
+            ));
+        }
         if (!$field instanceof PathField || $field->path->scope === null || \in_array($field->path->scope, $scopes, true)) {
             return $field;
         }
         $path = $field->path;
+        if ($path->shared !== null) {
+            throw new QueryException(\sprintf('sharedAs(\'%s\') has no place on "%s" of the node around the related ones. Give it the name there, beside the related nodes.', $path->shared->name, $path->labels()));
+        }
         $last = $path->last();
         if ($last === null || $last->isRelation() || $last->list !== null || $path->isMany() || $path->filter !== null || $field->isCount || $field->selection !== null) {
             throw new QueryException(\sprintf(
@@ -201,7 +212,7 @@ final class Fields
     }
 
     /**
-     * Names: `['name', 'bestFriend.name', 'friends' => ['name', 'hobby'], $fieldSet]`.
+     * Names: `['name', 'bestFriend.name', 'friends' => ['name', 'hobby'], 'hobby as mine', $fieldSet]`.
      *
      * @param array<mixed> $names
      *
@@ -214,7 +225,7 @@ final class Fields
             if (\is_int($key)) {
                 array_push($fields, ...match (true) {
                     $item instanceof FieldSet => $item->fields(),
-                    \is_string($item) => [Members::path($shape, $item)->toField()],
+                    \is_string($item) => [self::ofName($item, $shape)],
                     \is_array($item) => self::ofNames($item, $shape),
                     $item instanceof \Closure => throw new QueryException('A closure stands alone, not in an array: it can return a list itself.'),
                     default => throw new QueryException(\sprintf('Fields are given as names or field sets; this list has %s.', get_debug_type($item))),
@@ -234,7 +245,22 @@ final class Fields
         return $fields;
     }
 
-    /** A field of related nodes as a longer path; that is all core keeps of it. */
+    /** `'name'`, `'bestFriend.name'`, or `'bestFriend.hobby as hobby'` for {@see NodePath::sharedAs()}. */
+    private static function ofName(string $name, NodeShape $shape): Field
+    {
+        $parts = explode(' as ', $name, 2);
+        $found = Members::path($shape, $parts[0]);
+        if (!isset($parts[1])) {
+            return $found->toField();
+        }
+
+        return match (true) {
+            $found instanceof NodePath, $found instanceof LiteralExpression, $found instanceof LiteralSet => $found->sharedAs($parts[1])->toField(),
+            default => throw new QueryException(\sprintf('"%s" of %s is an ordered list: it has no end to share.', $parts[0], $shape->name)),
+        };
+    }
+
+    /** A field of related nodes as a longer path; that is all core keeps of it, and a shared name. */
     private static function below(Path $relation, Field $field): Field
     {
         if (!$field instanceof PathField || $field->name !== null || $field->isCount || $field->selection !== null || $field->path->filter !== null || $relation->filter !== null) {
@@ -244,7 +270,9 @@ final class Fields
             ));
         }
 
-        return new PathField(new Path([...$relation->segments, ...$field->path->segments]));
+        $path = new Path([...$relation->segments, ...$field->path->segments]);
+
+        return new PathField($field->path->shared === null ? $path : $path->endingAs($field->path->shared->name));
     }
 
     /**

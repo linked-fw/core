@@ -25,6 +25,7 @@ final class CountQuery extends Query
         if ($select->shape->isRoot()) {
             throw new QueryException('Shape::count() would count every node of every type. Count the nodes of a shape: Person::count().');
         }
+        SelectEncoder::refuseSharedNodes($select);
         $this->query = clone $select;
         $this->query->fields = $this->query->orderBy = null;
         $this->query->preloads = [];

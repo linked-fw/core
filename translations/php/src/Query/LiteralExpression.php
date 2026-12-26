@@ -24,6 +24,7 @@ use Linked\Ontology\Xsd;
 abstract class LiteralExpression implements Operand, Selectable
 {
     use ExplainsMistakes;
+    use SharesNodes;
 
     /** @use ComparesTerms<TValue|\BackedEnum|Operand> */
     use ComparesTerms;
@@ -192,6 +193,16 @@ abstract class LiteralExpression implements Operand, Selectable
     protected function operand(mixed $value, string $method): Value
     {
         return Values::of($value, $method);
+    }
+
+    protected function sharedPath(): ?Path
+    {
+        return $this->value instanceof Path && !$this->isComputed ? $this->value : null;
+    }
+
+    protected function withSharedPath(Path $path): static
+    {
+        return $this->replacedBy($path);
     }
 
     /** Another value of the same type. */

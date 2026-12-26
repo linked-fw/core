@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linked\Encoding;
 
+use Linked\Exception\QueryException;
 use Linked\Json\JsonObject;
 use Linked\Meta\NodeShape;
 use Linked\Model\Condition;
@@ -27,18 +28,17 @@ final class SelectEncoder
     public static function select(SelectQuery $query): JsonObject
     {
         $fields = [...($query->fields ?? []), ...$query->preloads];
-        $computed = array_column(QueryFeature::ofAggregates([
-            ...SelectionEncoder::aggregates($fields),
-            ...Conditions::aggregates($query->where),
-        ]), 'value');
-        $operation = ['op' => 'select', 'requires' => $query->groupBy === null ? $computed : [QueryFeature::GroupBy->value, ...$computed]];
+        // The aggregates of `having` are left out; `features()` has them.
+        $needs = self::needs($query, [...SelectionEncoder::aggregates($fields), ...Conditions::aggregates($query->where)]);
+        $operation = ['op' => 'select', 'requires' => array_column($needs, 'value')];
+        $isFirst = $needs !== [] && $needs !== [QueryFeature::GroupBy];
         $where = self::target($query);
         $at = self::start($query);
 
         return JsonObject::ofPresent([
             'v' => Wire::VERSION,
             'shape' => $query->shape->id,
-            ...($computed === [] ? [] : $operation),
+            ...($isFirst ? $operation : []),
             'fields' => $query->fields === null && $fields === [] ? null : SelectionEncoder::fields($fields, $at),
             'limit' => $query->limit,
             'offset' => $query->offset,
@@ -50,7 +50,7 @@ final class SelectEncoder
             'minusEntries' => $where['minusEntries'],
             'nullSubject' => $where['nullSubject'],
             'graphs' => $where['graphs'],
-            ...($query->groupBy !== null && $computed === [] ? $operation : []),
+            ...($needs !== [] && !$isFirst ? $operation : []),
             'groupBy' => $query->groupBy,
             'having' => $query->having === null ? null : ExpressionEncoder::condition($query->having, $at),
             'groupOrderBy' => $query->groupOrderBy === [] ? null : array_map(
@@ -63,14 +63,34 @@ final class SelectEncoder
     /** @return list<QueryFeature> what a dataset needs to support to answer it */
     public static function features(SelectQuery $query): array
     {
-        return [
-            ...$query->groupBy === null ? [] : [QueryFeature::GroupBy],
-            ...QueryFeature::ofAggregates([
-                ...SelectionEncoder::aggregates([...($query->fields ?? []), ...$query->preloads]),
-                ...Conditions::aggregates($query->where),
-                ...Conditions::aggregates($query->having),
-            ]),
-        ];
+        return self::needs($query, [
+            ...SelectionEncoder::aggregates([...($query->fields ?? []), ...$query->preloads]),
+            ...Conditions::aggregates($query->where),
+            ...Conditions::aggregates($query->having),
+        ]);
+    }
+
+    /** A count or an ask has no selection, and so no place for what has to hold in it. */
+    public static function refuseSharedNodes(SelectQuery $query): void
+    {
+        if (SelectionEncoder::shareNodes([...($query->fields ?? []), ...$query->preloads])) {
+            throw new QueryException('This select has paths that end at the same node, with sharedAs(): a count or an ask cannot hold them. Compare the paths in where() instead.');
+        }
+    }
+
+    /**
+     * In the order that the wire has them.
+     *
+     * @param array<string, true> $aggregates
+     *
+     * @return list<QueryFeature>
+     */
+    private static function needs(SelectQuery $query, array $aggregates): array
+    {
+        $aggregates = QueryFeature::ofAggregates($aggregates);
+        $shared = SelectionEncoder::shareNodes([...($query->fields ?? []), ...$query->preloads]) ? [QueryFeature::SharedNodes] : [];
+
+        return $query->groupBy === null ? [...$aggregates, ...$shared] : [...$shared, QueryFeature::GroupBy, ...$aggregates];
     }
 
     public static function count(SelectQuery $query): JsonObject

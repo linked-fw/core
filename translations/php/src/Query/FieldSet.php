@@ -37,7 +37,7 @@ final class FieldSet
      *
      * @param class-string<T>|NodeShape<T>         $shape  a shape class or its IRI, or a shape found with {@see Shapes}
      * @param \Closure(One<T>): mixed|array<mixed> $fields a closure as for {@see Select::select()}, or names for fields that are only known
-     *                                                     at run time: `['name', 'friends.name', 'friends' => ['name'], $otherSet]`
+     *                                                     at run time: `['name', 'friends.name', 'friends' => ['name'], 'hobby as mine', $otherSet]`
      *
      * @return self<T>
      */

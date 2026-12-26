@@ -34,7 +34,7 @@ trait ExplainsMistakes
         'eq' => 'equals', 'is' => 'equals', 'neq' => 'notEquals', 'ne' => 'notEquals', 'in' => 'oneOf', 'notIn' => 'notOneOf',
         'greaterThan' => 'gt', 'greaterThanOrEqual' => 'gte', 'lessThan' => 'lt', 'lessThanOrEqual' => 'lte',
         'count' => 'size', 'length' => 'strlen', 'toUpper' => 'ucase', 'toLower' => 'lcase', 'like' => 'matches',
-        'isNull' => 'isNotDefined', 'isNotNull' => 'isDefined', 'any' => 'some', 'all' => 'every',
+        'isNull' => 'isNotDefined', 'isNotNull' => 'isDefined', 'any' => 'some', 'all' => 'every', 'as' => 'sharedAs',
     ];
 
     /** How else to do what a method that is not there was meant for; starts with a space. */

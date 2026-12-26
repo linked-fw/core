@@ -25,6 +25,7 @@ final class AskQuery extends Query
     /** @internal */
     public function __construct(SelectQuery $select)
     {
+        SelectEncoder::refuseSharedNodes($select);
         $this->query = clone $select;
         $this->query->fields = $this->query->orderBy = null;
         $this->query->preloads = [];

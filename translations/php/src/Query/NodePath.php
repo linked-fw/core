@@ -22,6 +22,7 @@ use Linked\Shapes;
 abstract class NodePath implements Operand, Selectable
 {
     use ExplainsMistakes;
+    use SharesNodes;
 
     /**
      * The names leave `path` and `shape` to the properties of shapes.
@@ -132,6 +133,16 @@ abstract class NodePath implements Operand, Selectable
         return $property === null
             ? 'a ' . $this->queryShape->name
             : \sprintf('%s (%s %s)', $property->describe(), $this instanceof Many ? 'many of' : 'one', $this->queryShape->name);
+    }
+
+    protected function sharedPath(): Path
+    {
+        return $this->queryPath;
+    }
+
+    protected function withSharedPath(Path $path): static
+    {
+        return new static($path, $this->queryShape);
     }
 
     /** @internal */

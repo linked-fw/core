@@ -25,10 +25,11 @@ use Linked\NodeReference;
 final class LiteralSet implements Operand, Selectable
 {
     use ExplainsMistakes;
+    use SharesNodes;
 
     /** @internal */
     public function __construct(
-        private readonly Path $path,
+        private Path $path,
         private readonly LiteralType $type,
     ) {}
 
@@ -39,7 +40,7 @@ final class LiteralSet implements Operand, Selectable
      */
     public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $value): BooleanExpression
     {
-        $method = 'equals() on ' . $this->describe();
+        $method = $this->method('equals');
         Values::refuseOtherKind($this->type, $value, $method);
 
         return new BooleanExpression(new Operation('=', Days::together([Values::usable($this->path, $method), Values::of($value, $method)])));
@@ -84,7 +85,7 @@ final class LiteralSet implements Operand, Selectable
     private function aggregate(string $name): LiteralExpression
     {
         // @phpstan-ignore return.type (the literal type says which class it is)
-        return LiteralExpression::typed($this->type, new Operation($name, [Values::usable($this->path, $name . '() on ' . $this->describe())]));
+        return LiteralExpression::typed($this->type, new Operation($name, [Values::usable($this->path, $this->method($name))]));
     }
 
     protected function advise(string $method): string
@@ -99,6 +100,24 @@ final class LiteralSet implements Operand, Selectable
             $last->member,
             $method,
         );
+    }
+
+    protected function sharedPath(): Path
+    {
+        return $this->path;
+    }
+
+    protected function withSharedPath(Path $path): static
+    {
+        $next = clone $this;
+        $next->path = $path;
+
+        return $next;
+    }
+
+    protected function method(string $name): string
+    {
+        return \sprintf('%s() on %s', $name, $this->describe());
     }
 
     protected function describe(): string

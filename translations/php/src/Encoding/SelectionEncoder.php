@@ -49,6 +49,7 @@ final class SelectionEncoder
             'shape' => $fields === null ? null : self::shapeToName($field->path, $selection),
             'aggregation' => $field->isCount ? 'count' : null,
             'customKey' => $field->name,
+            'sharedAs' => $field->path->shared?->name,
             ...self::filter($field->path, $at),
             'limit' => $selection?->limit,
             'offset' => $selection?->offset,
@@ -87,6 +88,22 @@ final class SelectionEncoder
             'where' => ExpressionEncoder::condition($path->filter->condition, $at->inside($start ?? $at->shape, [$path->filter->scope])),
             'whereIndex' => $path->filter->index,
         ];
+    }
+
+    /**
+     * Whether paths among them have to end at the same node, also those of sub-selections and of components.
+     *
+     * @param list<Field> $fields
+     */
+    public static function shareNodes(array $fields): bool
+    {
+        foreach ($fields as $field) {
+            if ($field instanceof PathField && ($field->path->shared !== null || self::shareNodes($field->selection->fields ?? []))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

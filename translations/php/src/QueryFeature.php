@@ -10,6 +10,8 @@ enum QueryFeature: string
     case GroupBy = 'groupBy';
     case Min = 'min';
     case Max = 'max';
+    /** Paths of a selection that end at the same node: `sharedAs()`. */
+    case SharedNodes = 'sharedNodes';
     /** Deleting nodes whatever their shape: `Shape::delete($node)`. */
     case ShapelessDelete = 'shapelessDelete';
     /** Reading triples by predicate or by the node they point to. */

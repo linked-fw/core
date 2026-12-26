@@ -115,6 +115,12 @@ final class MistakesTest extends TestCase
             FieldSet::for(Person::class, static fn($p) => $p->friends->select(static fn($f) => $f->hobby)->limit(2)),
         ]), 'both select of "friends", with another order, limit or offset'];
         yield 'an update of everyone with nodes' => [static fn() => self::call(Person::update(['name' => 'Moa']), 'forAll', []), 'takes no nodes', '->oneOf($nodes)'];
+        yield 'a shared end of the node around' => [static fn() => Person::select(static fn($p) => $p->friends->select(static fn($f) => $p->name->sharedAs('x'))), 'has no place on "name" of the node around'];
+        yield 'a shared end that is counted' => [static fn() => Person::select(static fn($p) => $p->friends->sharedAs('x')->size()), 'the size of "friends" goes on from it'];
+        yield 'a shared end of what is computed' => [static fn() => Person::select(static fn($p) => $p->name->ucase()->sharedAs('x')), 'only a property has an end to share'];
+        yield 'a shared end of a list' => [static fn() => FieldSet::for(Article::class, ['keywords as x']), 'is an ordered list'];
+        yield 'a shared end without a name' => [static fn() => FieldSet::for(Person::class, ['hobby as ']), 'needs a name'];
+        yield 'as() on a literal' => [static fn() => Person::select(static fn($p) => self::call($p->name, 'as', 'x')), 'Write sharedAs().'];
         yield 'null for every node' => [static fn() => Person::select(static fn($p) => $p->name)->forAll(null), 'for nobody, give an empty list'];
         yield 'a node of another query' => [static function () {
             $other = null;
