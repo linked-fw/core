@@ -12,6 +12,9 @@ internal abstract record Term;
 /// <summary>A string, a double or a boolean.</summary>
 internal sealed record LiteralTerm(object Value) : Term;
 
+/// <summary>A literal of a datatype that has no type in C#.</summary>
+internal sealed record TypedTerm(string Text, string Datatype) : Term;
+
 /// <summary>A date and time, in UTC.</summary>
 internal sealed record DateTerm(DateTime Utc) : Term
 {

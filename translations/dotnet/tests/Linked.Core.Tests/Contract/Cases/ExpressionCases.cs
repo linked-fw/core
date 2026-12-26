@@ -227,4 +227,22 @@ internal static class ExpressionCases
         ["true"] = () => Person.Create(() => new Person { IsRealPerson = true }),
         ["false"] = () => Person.Create(() => new Person { IsRealPerson = false }),
     };
+
+    private const string Code = Ns.Field + "code";
+
+    public static readonly Feature ValuesTypedLiteralsCases = new("values.typed-literals")
+    {
+        ["equals"] = () => Topic.Select(t => t.Name).Where(t => t.Get<TypedLiteral>("name") == new TypedLiteral("A-1", Code)),
+        ["not-equals"] = () => Topic.Select(t => t.Name).Where(t => t.Get<TypedLiteral>("name") != new TypedLiteral("A-1", Code)),
+        ["one-of"] = () => Topic.Select(t => t.Name).Where(t => new object[] { new TypedLiteral("A-1", Code), "x" }.Contains(t.Name)),
+        ["argument"] = () => Topic.Select(t => new { X = Expr.FirstDefined<object>(t.Name, new TypedLiteral("A-1", Code)) }),
+        ["empty"] = () => Booking.Select(b => b.Name).Where(b => b.Code == new TypedLiteral("", Code)),
+        ["create"] = () => Booking.Create(() => new Booking { Name = "Hall", Code = new TypedLiteral("A-1", Code) }),
+        ["create-with-id"] = () => Booking.Create(new Booking { Id = Entity("b2").Id, Code = new TypedLiteral("A-1", Code) }),
+        ["fields"] = () => Booking.Select(b => new object?[] { b.Name, b.Code }),
+        ["update"] = () => Booking.Update(b => new Booking { Code = new TypedLiteral("A-1", Code) }).For(Entity("b1")),
+        ["list"] = () => Article.Update(new NodeData { { "keywords", new object[] { new TypedLiteral("A-1", Code), "b" } } }).For(Entity("a1")),
+        ["no-datatype"] = () => Booking.Select(b => b.Name).Where(b => b.Code == new TypedLiteral("A-1", "")),
+        ["other-datatype"] = () => Article.Update(new NodeData { { "title", new TypedLiteral("A-1", Code) } }).For(Entity("a1")),
+    };
 }

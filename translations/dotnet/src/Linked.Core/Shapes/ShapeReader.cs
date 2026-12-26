@@ -439,13 +439,16 @@ internal sealed record ValueType(Type Element, bool IsMany, bool IsNullable)
         _ when Element == typeof(DateTimeOffset) => Xsd.dateTime,
         _ when Element == typeof(DateOnly) => Xsd.date,
         _ when Element == typeof(TimeOnly) => Xsd.time,
+        _ when IsTyped => TypedLiteral.DatatypeOf(Element),
         _ => null,
     };
 
+    private bool IsTyped => typeof(TypedLiteral).IsAssignableFrom(Element);
+
     private ValueType Checked(PropertyInfo member) =>
-        IsRelation || Element == typeof(object) || Element == typeof(string) || Element.IsEnum || Datatype is not null
+        IsRelation || Element == typeof(object) || Element == typeof(string) || Element.IsEnum || IsTyped || Datatype is not null
             ? this
             : throw new ShapeException(
                 $"{member.DeclaringType!.Name}.{member.Name} has the type {Element.Name}, which holds no RDF value. Use a string, number, " +
-                "boolean, date, enum or shape class, a list of one, or object.");
+                "boolean, date, enum, TypedLiteral or shape class, a list of one, or object.");
 }

@@ -134,7 +134,7 @@ internal sealed partial class Translator
 
     private static bool IsNode(Term term) => term is ReferenceTerm or ContextTerm or DescriptionTerm or PathTerm { IsNode: true };
 
-    private static bool IsGiven(Term term) => term is LiteralTerm or DateTerm or ReferenceTerm or ContextTerm or NothingTerm or DescriptionTerm;
+    private static bool IsGiven(Term term) => term is LiteralTerm or TypedTerm or DateTerm or ReferenceTerm or ContextTerm or NothingTerm or DescriptionTerm;
 
     private static string Mirror(string name) => name switch
     {

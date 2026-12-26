@@ -105,6 +105,8 @@ internal static class Values
                 return new LiteralTerm(character.ToString());
             case Enum constant:
                 return new LiteralTerm(EnumText(constant));
+            case TypedLiteral typed:
+                return new TypedTerm(typed.Value, typed.Datatype);
             case DateTime date:
                 // A date without a zone is taken as UTC: what a query says must not depend on where it is built.
                 return date.Kind == DateTimeKind.Local ? new DateTerm(date.ToUniversalTime()) { Local = date } : new DateTerm(date);
@@ -177,7 +179,7 @@ internal static class Values
 
     private static string TextToSortBy(Term item)
     {
-        if (item is not (LiteralTerm or DateTerm or ReferenceTerm))
+        if (item is not (LiteralTerm or TypedTerm or DateTerm or ReferenceTerm))
         {
             throw new QueryException("A set without an order can hold plain values and references only. Use a list.");
         }

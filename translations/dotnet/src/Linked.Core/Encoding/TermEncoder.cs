@@ -80,6 +80,9 @@ internal static class TermEncoder
             case LiteralTerm { Value: double number }:
                 json.Number(number);
                 break;
+            case TypedTerm typed:
+                json.Object(w => w.Key("@value").String(typed.Text).Key("@type").String(typed.Datatype));
+                break;
             case DateTerm date:
                 json.Object(w => w.Key("@date").Date(date.Utc));
                 break;

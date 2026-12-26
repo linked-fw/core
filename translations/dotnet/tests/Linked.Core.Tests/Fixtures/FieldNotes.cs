@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 namespace Linked.Tests.Fixtures;
 
 public enum ArticleStatus
@@ -224,6 +225,19 @@ public class Route : Shape
     public IReadOnlyList<string> Aliases { get; set; } = [];
 }
 
+/// <summary>Whole numbers from one to another: <c>1..5</c>.</summary>
+[Datatype(Ns.Field + "span")]
+public sealed partial record Span : TypedLiteral
+{
+    public Span(string value)
+        : base(Form().IsMatch(value) ? value : throw new FormatException($"Not a span: {value}"))
+    {
+    }
+
+    [GeneratedRegex(@"^-?\d+\.\.-?\d+\z")]
+    private static partial Regex Form();
+}
+
 /// <summary>Has datatypes that the library does not know.</summary>
 [Shape(Ns.Field + "Booking", Package = Packages.FieldNotes)]
 public class Booking : Shape
@@ -231,14 +245,14 @@ public class Booking : Shape
     [Property(Ns.Field + "name")]
     public string? Name { get; set; }
 
-    [Property(Ns.Field + "during", Datatype = Ns.Field + "span")]
-    public string? During { get; set; }
+    [Property(Ns.Field + "during")]
+    public Span? During { get; set; }
 
-    [Property(Ns.Field + "break", Datatype = Ns.Field + "span")]
-    public IReadOnlyList<string> Breaks { get; set; } = [];
+    [Property(Ns.Field + "break")]
+    public IReadOnlyList<Span> Breaks { get; set; } = [];
 
     [Property(Ns.Field + "bookingCode", Datatype = Ns.Field + "code")]
-    public string? Code { get; set; }
+    public TypedLiteral? Code { get; set; }
 }
 
 [Shape(Package = Packages.Inventory)]

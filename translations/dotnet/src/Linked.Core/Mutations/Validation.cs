@@ -232,6 +232,11 @@ internal sealed partial class Validation
             return;
         }
 
+        if (value is TypedTerm typed && typed.Datatype == property.Datatype)
+        {
+            return;
+        }
+
         var literal = (value as LiteralTerm)?.Value;
         var (fits, expected) = property.Datatype switch
         {
@@ -321,14 +326,15 @@ internal sealed partial class Validation
     }
 
     /// <summary>Whether the value is there to check: not a computed one, a context or nothing.</summary>
-    private static bool IsData(Term value) => value is LiteralTerm or DateTerm or ReferenceTerm or DescriptionTerm or ListTerm;
+    private static bool IsData(Term value) => value is LiteralTerm or TypedTerm or DateTerm or ReferenceTerm or DescriptionTerm or ListTerm;
 
-    private static bool IsLiteral(Term value) => value is LiteralTerm or DateTerm;
+    private static bool IsLiteral(Term value) => value is LiteralTerm or TypedTerm or DateTerm;
 
     private static string Text(double number) => double.IsFinite(number) ? new JsonWriter().Number(number).ToString() : number.ToString();
 
     private static string Describe(Term value) => value switch
     {
+        TypedTerm typed => $"a <{typed.Datatype}> literal",
         DateTerm => "a date",
         LiteralTerm { Value: string } => "a string",
         LiteralTerm { Value: bool } => "a boolean",

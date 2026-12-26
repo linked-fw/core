@@ -204,6 +204,7 @@ await Person.Update(p => new Person { Knows = p.Knows.Add(jinx) }).For(customer)
 | `double`, `float` | `xsd:double` |
 | `decimal`, `bool`, `DateTime`, `DateOnly`, `TimeOnly` | `xsd:decimal`, `xsd:boolean`, `xsd:dateTime`, `xsd:date`, `xsd:time` |
 | an enum | one of its names, in camel case |
+| `TypedLiteral`, or a record of yours derived from it | a literal of any other datatype |
 | a shape class | a node of that shape |
 
 `Name` is `name` in the JSON. Where the type is not enough, `[Property]` has the options of SHACL: `Required`, `MinCount`, `MaxCount`, `MinLength`, `MaxLength`, `Pattern`, `MinInclusive`, `In`, `Datatype`, `NodeKind`, `Class`, `Contains`, `List`, `LanguageIn`, `UniqueLang` and more. One attribute serves literals and relations, as the C# type tells them apart. `Pattern` is a JavaScript regular expression, as every store reads it that way, with JavaScript's flags but `v`: `\d` is an ASCII digit, and `$` the very end. A property without `[Property]` is yours, and unknown to queries.

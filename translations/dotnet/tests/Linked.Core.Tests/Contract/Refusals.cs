@@ -134,6 +134,8 @@ internal static class Refusals
         ["where.quantifier-bare/earlier-size"] = "it reads a filtered set. In a condition, put the filter in Any(…) or All(…)",
         ["where.match/filtered-size"] = "it reads a filtered set. In a condition, put the filter in Any(…) or All(…)",
         ["select.match/outside"] = "Article.Match(…) is a set inside a lambda of another query.",
+        ["values.typed-literals/no-datatype"] = "A typed literal needs the IRI of its datatype.",
+        ["values.typed-literals/other-datatype"] = "Property 'title' expects xsd:string (a string), but was given a <https://example.org/field/code> literal.",
         ["context/subjects-unset"] = "The context \"user\" has no value, and the query needs it:",
         ["context/remove-unset"] = "The context \"user\" has no value, and the query needs it:",
         ["context/path-nested"] = "of a context, a query reads the own properties only.",

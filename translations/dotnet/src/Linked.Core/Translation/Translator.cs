@@ -351,6 +351,11 @@ internal sealed partial class Translator
             return new CallTerm("STRLEN", Text(receiver));
         }
 
+        if (name == nameof(TypedLiteral.Value) && typeof(TypedLiteral).IsAssignableFrom(type))
+        {
+            return new CallTerm("STR", receiver);
+        }
+
         if (receiver is ContextPathTerm or ContextTerm)
         {
             throw Unsupported(member, "of a context, a query compares properties as they are.");
@@ -587,6 +592,7 @@ internal sealed partial class Translator
     {
         NothingTerm => new LiteralTerm(""),
         LiteralTerm { Value: string } => term,
+        TypedTerm typed => new LiteralTerm(typed.Text),
         LiteralTerm { Value: bool flag } => new LiteralTerm(flag ? "True" : "False"),
         LiteralTerm { Value: double number } => new LiteralTerm(new JsonWriter().Number(number).ToString()),
         _ when type == typeof(string) => Text(term),

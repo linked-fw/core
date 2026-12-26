@@ -229,6 +229,16 @@ internal static partial class AnswerReader
             return node is not null && value.EnumerateObject().Skip(1).Any() ? node(value, target, place) : Reference(id, target);
         }
 
+        if (Typed(value) is { } typed && !typeof(Shape).IsAssignableFrom(target))
+        {
+            return Literal(Text(typed.Value, place), Text(typed.Datatype, place), target, place);
+        }
+
+        if (value.ValueKind == JsonValueKind.String && typeof(TypedLiteral).IsAssignableFrom(target))
+        {
+            return Literal(Text(value, place), TypedLiteral.DatatypeOf(target) ?? throw place.Wrong("is a text without a datatype."), target, place);
+        }
+
         if (Moment(value) is { } moment)
         {
             value = moment;
@@ -253,9 +263,28 @@ internal static partial class AnswerReader
     private static JsonElement? Moment(JsonElement value) =>
         value.ValueKind == JsonValueKind.Object && value.TryGetProperty("__dt", out var text) && text.ValueKind == JsonValueKind.String ? text : null;
 
+    /// <summary>
+    /// A literal of a datatype JSON has no value for: <c>{"@value", "@type"}</c>. A data server writes <c>{"lexical", "datatype"}</c>.
+    /// </summary>
+    private static (JsonElement Value, JsonElement Datatype)? Typed(JsonElement value)
+    {
+        return Pair("@value", "@type") ?? Pair("lexical", "datatype");
+
+        (JsonElement, JsonElement)? Pair(string text, string datatype) => value.ValueKind == JsonValueKind.Object
+            && value.TryGetProperty(text, out var given) && given.ValueKind == JsonValueKind.String
+            && value.TryGetProperty(datatype, out var type) && type.ValueKind == JsonValueKind.String
+            && value.GetPropertyCount() == 2 ? (given, type) : null;
+    }
+
+    private static TypedLiteral Literal(string text, string datatype, Type target, Place place) =>
+        target == typeof(object) ? TypedLiteral.Make(typeof(TypedLiteral), text, datatype) ?? throw place.Wrong("is a literal without a datatype.")
+        : typeof(TypedLiteral).IsAssignableFrom(target) && TypedLiteral.Make(target, text, datatype) is { } literal ? literal
+        : throw place.Wrong($"is a <{datatype}> literal, which is no {NameOf(target)}. Declare the property as TypedLiteral to read any.");
+
     /// <summary>A value whose type nobody has said.</summary>
     public static object? Natural(JsonElement value, Place place) => value.ValueKind switch
     {
+        JsonValueKind.Object when Typed(value) is not null => Single(value, typeof(TypedLiteral), place),
         JsonValueKind.Object when Moment(value) is { } moment => Single(moment, typeof(DateTimeOffset), place),
         JsonValueKind.Null or JsonValueKind.Undefined => null,
         JsonValueKind.String => Text(value, place),
