@@ -6,6 +6,7 @@ namespace Linked\Meta;
 
 use Linked\Exception\ShapeException;
 use Linked\Node;
+use Linked\PackageRegistry;
 use Linked\Shape;
 use Linked\ShapeCatalog;
 use Linked\Shapes;
@@ -65,7 +66,17 @@ final readonly class PropertyShape
         public ?string $enum = null,
         /** Where its shapes are; null for the registered ones. */
         public ?ShapeCatalog $catalog = null,
+        /** Of every node of a shape, whatever leads to it: that shape. No shape has such a property; a query does. */
+        public ?NodeShape $matched = null,
     ) {}
+
+    /** Every node of a shape, as the step of a path that needs no relation to them. */
+    public static function matching(NodeShape $shape): self
+    {
+        $label = \sprintf('match(%s)', $shape->name);
+
+        return new self(PackageRegistry::core()->shapeIri('Shape') . '.$match/' . $shape->id, $label, $label, nodeKind: NodeKind::Iri, valueShape: $shape->class ?? $shape->id, matched: $shape);
+    }
 
     /** Whether it may have more than one value. */
     public function isMany(): bool
@@ -90,6 +101,7 @@ final readonly class PropertyShape
     public function valueNodeShape(): NodeShape
     {
         return match (true) {
+            $this->matched !== null => $this->matched,
             $this->valueShape === null => null,
             $this->catalog !== null => $this->catalog->tryGet($this->valueShape),
             default => $this->namedShape(),
@@ -99,13 +111,17 @@ final readonly class PropertyShape
     /** The shape it names for its values, if it names one. */
     public function namedShape(): ?NodeShape
     {
-        return $this->valueShape === null ? null : $this->shape($this->valueShape);
+        return $this->matched ?? ($this->valueShape === null ? null : $this->shape($this->valueShape));
     }
 
     /** The IRI of the shape it names for its values. */
     public function valueShapeIri(): ?string
     {
-        return $this->catalog !== null || $this->valueShape === null ? $this->valueShape : Shapes::iriOf(self::classOf($this->valueShape));
+        return match (true) {
+            $this->matched !== null => $this->matched->id,
+            $this->catalog !== null || $this->valueShape === null => $this->valueShape,
+            default => Shapes::iriOf(self::classOf($this->valueShape)),
+        };
     }
 
     /**

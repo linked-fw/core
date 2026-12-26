@@ -133,7 +133,7 @@ final class Select extends Query
      */
     public function minus(string|NodeShape|\Closure $what): self
     {
-        $entry = $what instanceof \Closure ? $this->minusEntry($what($this->node())) : Members::beside($this->shape, $what);
+        $entry = $what instanceof \Closure ? $this->minusEntry(Callbacks::run($what, $this->node())) : Members::beside($this->shape, $what);
 
         return $this->with(static function (SelectQuery $query) use ($entry): void {
             $query->minus[] = $entry;
@@ -150,7 +150,7 @@ final class Select extends Query
     public function orderBy(\Closure $keys, string $direction = 'ASC'): self
     {
         $direction = Direction::of($direction);
-        $values = Fields::sortKeys($keys($this->node()));
+        $values = Fields::sortKeys(Callbacks::run($keys, $this->node()));
         foreach ($values as $value) {
             if (Conditions::aggregates($value) !== []) {
                 throw new QueryException('A select cannot be sorted by a count, min or max. Group it and sort the groups: ->groupBy(\'node\')->orderBy(\'n\', \'DESC\').');

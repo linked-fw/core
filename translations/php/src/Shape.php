@@ -9,6 +9,7 @@ use Linked\Query\ContextNode;
 use Linked\Query\Create;
 use Linked\Query\Delete;
 use Linked\Query\FieldSet;
+use Linked\Query\Many;
 use Linked\Query\One;
 use Linked\Query\Select;
 use Linked\Query\Update;
@@ -142,6 +143,21 @@ abstract class Shape
     public static function deleteWhere(\Closure $condition): Delete
     {
         return Delete::of(static::class)->where($condition);
+    }
+
+    /**
+     * Every node of this shape, or those that meet a condition, inside the closure of another query. No relation has to
+     * lead to them; the condition says how they belong to the nodes around:
+     *
+     *     Person::select(fn($p) => ['articles' => Article::match(fn($a) => $a->author->equals($p))->select(fn($a) => $a->title)])
+     *
+     * @param \Closure(One<static>): Condition|null $condition
+     *
+     * @return Many<static>
+     */
+    final public static function match(?\Closure $condition = null): Many
+    {
+        return Many::match(static::class, $condition);
     }
 
     /**

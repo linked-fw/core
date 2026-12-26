@@ -22,7 +22,7 @@ final class Members
     /** What reading a property off a path gives. */
     public static function read(NodeShape $shape, Path $path, string $name): Selectable
     {
-        return self::proxy(self::property($shape, $name), $path);
+        return self::proxy(self::property($shape, $name), $path->readAs($shape));
     }
 
     public static function proxy(PropertyShape $property, Path $path): Selectable

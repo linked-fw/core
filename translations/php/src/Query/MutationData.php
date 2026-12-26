@@ -41,7 +41,7 @@ final class MutationData
     public static function read(array|\Closure $data, NodeShape $shape, Scope $scope = new Scope()): NodeData
     {
         if ($data instanceof \Closure) {
-            $data = $data(new One(new Path(scope: $scope), $shape));
+            $data = Callbacks::run($data, new One(new Path(scope: $scope), $shape));
         }
         if (!\is_array($data) || $data !== [] && array_is_list($data)) {
             throw new QueryException(\sprintf('The data of a %s is an array of its properties: [\'%s\' => …].', $shape->name, $shape->allProperties()[0]->member));

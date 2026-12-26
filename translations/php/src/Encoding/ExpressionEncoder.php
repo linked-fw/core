@@ -37,10 +37,12 @@ final class ExpressionEncoder
     {
         [$labels, $current] = $at->start($path);
         foreach ($path->segments as $segment) {
-            $current ??= $segment->declaringShape();
-            if ($current->property($segment->label)?->id !== $segment->id) {
-                $current = $segment->declaringShape();
-                $labels[] = 'as(' . $current->name . ')';
+            if ($segment->matched === null) {
+                $current ??= $segment->declaringShape();
+                if ($current->property($segment->label)?->id !== $segment->id) {
+                    $current = $segment->declaringShape();
+                    $labels[] = 'as(' . $current->name . ')';
+                }
             }
             $labels[] = $segment->label;
             if ($segment->valueShape !== null) {

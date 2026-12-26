@@ -35,6 +35,14 @@ final readonly class Path implements Value
         return new self($this->segments, new Filter(\count($this->segments) - 1, $condition, $scope, $member), $this->scope);
     }
 
+    /** The same path, to go on from: nodes that were filtered right before are now read as that shape. */
+    public function readAs(NodeShape $shape): self
+    {
+        return $this->filter?->index === \count($this->segments) - 1 && $this->filter->member !== null
+            ? $this->filtered($this->filter->condition, $this->filter->scope, $shape)
+            : $this;
+    }
+
     /** The same path without its filter. */
     public function unfiltered(): self
     {

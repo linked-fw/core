@@ -40,7 +40,7 @@ final class Fields
     public static function from(\Closure|FieldSet|array $given, NodeShape $shape, Scope $scope = new Scope()): Selection
     {
         if ($given instanceof \Closure) {
-            $given = $given(new One(new Path(scope: $scope), $shape));
+            $given = Callbacks::run($given, new One(new Path(scope: $scope), $shape));
             $fields = self::ofResult($given);
         } else {
             $fields = $given instanceof FieldSet ? $given->fields() : self::ofNames($given, $shape);

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Linked\Query;
 
 use Linked\Exception\QueryException;
+use Linked\Meta\NodeShape;
+use Linked\Meta\PropertyShape;
 use Linked\Model\Conditions;
 use Linked\Model\Count;
 use Linked\Model\Operation;
@@ -24,6 +26,30 @@ use Linked\Shape;
  */
 final class Many extends NodePath
 {
+    /**
+     * Every node of a shape, or those that meet a condition, whether or not a relation leads to them. It stands in the
+     * closure of another query. {@see Shape::match()} is the same for a class.
+     *
+     * @template T of Shape
+     *
+     * @param class-string<T>|NodeShape<T>     $shape
+     * @param \Closure(One<T>): Condition|null $condition
+     *
+     * @return self<T>
+     */
+    public static function match(string|NodeShape $shape, ?\Closure $condition = null): self
+    {
+        $method = \sprintf('%s::match()', $shape instanceof NodeShape ? $shape->name : substr((string) strrchr('\\' . $shape, '\\'), 1));
+        $around = Callbacks::around($method);
+        if (!$around instanceof One) {
+            throw new QueryException($method . ' cannot choose groups: they have no nodes. Choose the nodes with where() before groupBy().');
+        }
+        $shape = Members::beside($around->queryShape, $shape);
+        $nodes = new self(new Path([PropertyShape::matching($shape)], scope: $around->queryPath->scope), $shape);
+
+        return $condition === null ? $nodes : $nodes->where($condition);
+    }
+
     /** @param \Closure(One<TShape>): Condition|null $condition without one, whether there is any */
     public function some(?\Closure $condition = null): QuantifierCondition
     {
@@ -50,7 +76,6 @@ final class Many extends NodePath
     public function equals(string|int|float|bool|\DateTimeInterface|\BackedEnum|NodeReference|Operand|null $node): QuantifierCondition
     {
         $method = $this->method('equals');
-
 
         return $this->someMeet(new Operation('=', [new Path(), Values::node($node, $method, $this->queryPath->last())]), new Scope());
     }
@@ -109,7 +134,7 @@ final class Many extends NodePath
 
         return new QuantifierCondition(new Quantifier(
             $filtered,
-            $filter->member ?? $this->queryShape,
+            $rest === [] ? $this->queryShape : $filter->member ?? $this->queryShape,
             Conditions::and($filter->condition, $next),
             $rest === [] ? [$filter->scope, $scope] : [$filter->scope],
             $isNegated,
