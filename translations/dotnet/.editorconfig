@@ -1,0 +1,45 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{csproj,props,targets,json,yml}]
+indent_size = 2
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_sort_system_directives_first = true
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
+csharp_prefer_braces = when_multiline:suggestion
+# Linked<Person>.Select(...) is how generic code starts a query: the shape is the type argument, the row is inferred.
+dotnet_diagnostic.CA1000.severity = none
+# Members of a query API mirror C# names the reader already knows (Select, Property, Shape).
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.CA1720.severity = none
+# Building a query happens once per query and is dwarfed by sending it; these trade clear signatures for nanoseconds.
+dotnet_diagnostic.CA1859.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1870.severity = none
+
+[src/Linked.Core/Ontologies/*.cs]
+# A term has the name it has in its vocabulary: rdfs:label and rdfs:Literal, and class_ where C# has a word of that name.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1708.severity = none
+
+[tests/**.cs]
+# Test names are sentences, and fixtures are written the way a reader of the README would write them.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1822.severity = none
+# Written with strings where the contract has strings.
+dotnet_diagnostic.CA1847.severity = none
+dotnet_diagnostic.CA1860.severity = none
+dotnet_diagnostic.CA1862.severity = none
+dotnet_diagnostic.CA1865.severity = none

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Linked</RootNamespace>
+    <PackageId>Linked.Core</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Declare SHACL shapes as C# classes and write linked-data queries in C# expressions; every query becomes DSL-JSON.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/linked-fw/core</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Authors>Semantu</Authors>
+    <Copyright>Copyright (c) 2026 Semantu</Copyright>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <EmbeddedResource Include="Data/core.ttl" LogicalName="data/core.ttl" />
+    <InternalsVisibleTo Include="Linked.Core.Tests" />
+  </ItemGroup>
+</Project>
