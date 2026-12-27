@@ -57,6 +57,7 @@ const random = (seed: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 let next = random(0);
+let current: World;
 const pick = <T>(from: readonly T[]): T => from[Math.floor(next() * from.length)];
 const NAMES = ['Moa', 'Jinx', 'Quinn'];
 
@@ -113,7 +114,7 @@ function nodes(routed: boolean): Path<FanNode> {
   const from = (w: World) => w.contexts[name];
   const at = (steps: string) => () => steps.split('.').reduce((node, step) => node[step], context(name));
   const make = (steps: string, of: (node: any, w: World) => (FanNode | undefined)[], several?: string): Path<FanNode> => ({
-    text: `${name}.${steps}`, dsl: at(steps), several: several && `${name}.${several}`,
+    text: `${name}.${steps}`, dsl: at(steps), several: several && `${current.contexts[name]?.id ?? 'ghost'}.${several}`,
     of: (w) => [...new Set(from(w) ? of(from(w), w).filter(Boolean) as FanNode[] : [])],
   });
   if (name === 'star') {
@@ -136,7 +137,7 @@ function values(key: 'name' | 'level' | 'tags', routed: boolean): Path<string | 
   const path = own ? {text: own, dsl: () => context(own), several: undefined, of: (w: World) => [w.contexts[own]].filter(Boolean) as FanNode[]} : nodes(routed);
   return {
     text: `${path.text}.${key}`, dsl: () => path.dsl()[key],
-    several: path.several ?? (key === 'tags' ? `${path.text}.tags` : undefined),
+    several: path.several ?? (key === 'tags' ? `${path.of(current)[0]?.id}.tags` : undefined),
     of: (w) => path.of(w).flatMap((node) => node[key] ?? []),
   };
 }
@@ -239,7 +240,7 @@ describe.each([['in one graph', false], ['in a graph for each shape', true]] as 
     const wrong: string[] = [];
     let some = 0;
     for (let round = 0; round < ROUNDS; round++) {
-      const w = world();
+      const w = current = world();
       for (let i = 0; i < 25; i++) {
         const {text, dsl, holds} = condition(2, routed);
         const expected = w.fans.filter((x) => holds(x, w)).map(({id}) => id).sort();

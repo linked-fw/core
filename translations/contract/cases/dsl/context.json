@@ -157,6 +157,13 @@
       "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"friends.bestFriend.name\"}}}"
     },
     {
+      "id": "context/path-same-node",
+      "title": "two contexts that stand for one node are read as that node: here one value has to be both texts, as with one context",
+      "kind": "select",
+      "ts": "setQueryContext('user', entity('p3'), Person);\nsetQueryContext('author', entity('p3'), Person);\nreturn Person.select((p) => p.name).where(() =>\n  getQueryContext<Person>('user').nickNames.equals('Jin' as any).and(getQueryContext<Person>('author').nickNames.equals('J' as any)));",
+      "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"and\":[[\"=\",{\"@ctx\":\"user\",\"@path\":\"nickNames\"},\"Jin\"],[\"=\",{\"@ctx\":\"author\",\"@path\":\"nickNames\"},\"J\"]]}}"
+    },
+    {
       "id": "context/path-shape",
       "title": "with its shape as the second argument, before the context has a value",
       "kind": "select",

@@ -214,6 +214,10 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
       ]).map((wire) => decode(null, {shape: PERSON, ...wire}, {with: 'main'})),
       {note: 'The store would match every node in place of one that is lost.'},
     ),
+    catalogs('count-argument', 'a count is of a path, not of a text, a node or `null`', both,
+      ['x', null, {}, {'@id': one}, {'@ctx': 'user'}].map((counted) => decode(null, {op: 'select', shape: PERSON, fields: ['name'], where: ['=', ['count', counted], 1]}, {with: 'main'})),
+      {note: 'Any of these would count 1.'},
+    ),
     catalogs('target-path', 'a path is no target', both, ['@ctx', '@id'].flatMap((key) => {
       const target = {[key]: key === '@ctx' ? 'user' : one, '@path': 'assignee'};
       return [

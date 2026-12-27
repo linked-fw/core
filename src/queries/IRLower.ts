@@ -49,6 +49,11 @@ const stepOf = (propertyShapeId: string): Pick<IRTraversePattern, 'property' | '
   return {property: known.property, node, shape: known.shape};
 };
 
+/** A step from a node as a key. That of a query context is of its node: filled in for a server, the query has no more. */
+const stepKey = (from: string, propertyShapeId: string): string => {
+  const {property, node} = stepOf(propertyShapeId);
+  return `${from}:${property}${node === undefined ? '' : ` ${node}`}`;
+};
 
 /**
  * Creates a memoized traversal resolver that deduplicates (fromAlias, propertyShapeId)
@@ -63,13 +68,11 @@ export function createTraversalResolver<P>(
   const seen = new Map<string, string>();
 
   const resolve = (fromAlias: string, propertyShapeId: string): string => {
-    // Two contexts are two nodes, also while they stand for the same one.
-    const step = stepOf(propertyShapeId);
-    const key = `${fromAlias}:${propertyShapeId}`;
+    const key = stepKey(fromAlias, propertyShapeId);
     if (seen.has(key)) return seen.get(key)!;
     const toAlias = generateAlias();
     seen.set(key, toAlias);
-    patterns.push(createPattern(fromAlias, toAlias, step));
+    patterns.push(createPattern(fromAlias, toAlias, stepOf(propertyShapeId)));
     return toAlias;
   };
 
@@ -78,7 +81,7 @@ export function createTraversalResolver<P>(
 
 /**
  * What an inline filter or a selected field says, the same for two written alike: its expressions and
- * paths, with the unique placeholders of traced paths numbered by first use.
+ * paths, with the unique placeholders of traced paths numbered by first use, and a query context as its node.
  */
 function writtenKey(what: DesugaredWhere | DesugaredSelection): string {
   const seen = new Map<string, number>();
@@ -91,6 +94,9 @@ function writtenKey(what: DesugaredWhere | DesugaredSelection): string {
     // A date is another value than the text it is written as, which `value` already is.
     if (this[key] instanceof Date) return {date: value};
     return value instanceof Map ? [...value].map(([placeholder, path]) => [numbered(placeholder), path])
+      : key === 'contextName' ? undefined
+      : value?.kind === 'reference_expr' && value.contextName !== undefined ? {...value, value: resolveContextId(value.contextName, true)}
+      : typeof value === 'string' && key !== 'value' && knownNodeStepOf(value) ? stepKey('', value)
       : (key === 'sourceAlias' || key === 'alias') && typeof value === 'string' ? numbered(value)
       : value;
   });
@@ -119,7 +125,7 @@ class LoweringContext {
 
   /** The traversal of an unfiltered step, shared by every path that takes it. */
   getOrCreateTraversal(fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number): string {
-    const key = `${fromAlias}:${propertyShapeId}`;
+    const key = stepKey(fromAlias, propertyShapeId);
     const existing = this.traverseMap.get(key);
     if (existing) return existing;
     const toAlias = this.createTraversal(fromAlias, propertyShapeId, pathExpr, maxCount);

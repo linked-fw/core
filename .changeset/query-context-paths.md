@@ -20,6 +20,7 @@ Person.select((p) => p.name).where((p) => user.friends.some((f) => f.equals(p)))
 
 - A context whose node is not an instance of the shape it is read as now gives no value, as `.for(id)` gives no row. Before, its properties were read whatever its type. The data has to hold the type.
 - JSON with an id that is empty or no text is refused, wherever an id is read. It could match every node.
+- `["count", x]` in JSON, where `x` is a text, a node or `null`, is refused. It counted 1.
 - JSON with another member beside `@id` or `@ctx` (but `@path`), or a target with a `@path`, is refused. It was dropped.
 - The IR kind `context_property_expr` is gone: a context is a `traverse` with `node` and `shape`.
 

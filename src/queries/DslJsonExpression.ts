@@ -326,6 +326,9 @@ function headToIR(head: string, args: IRExpression[]): IRExpression {
     return {kind: 'binary_expr', operator: head as IRBinaryOperator, left: args[0], right: args[1]};
   }
   if (typeof head === 'string') assertExtensionCall(head);
+  if (head === 'count' && args.some((arg, i) => i > 0 || arg.kind === 'reference_expr' || (arg.kind === 'literal_expr' && typeof arg.value !== 'number'))) {
+    throw new Error('["count", …] counts the values of one path: a text, null, an object without "@path" or a second argument is refused.');
+  }
   if (AGGREGATES.has(head) || (typeof head === 'string' && extensionAggregate(head))) {
     return {kind: 'aggregate_expr', name: head as never, args};
   }

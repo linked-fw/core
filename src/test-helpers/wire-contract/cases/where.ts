@@ -765,6 +765,12 @@ export const whereFeatures = [
       const user = getQueryContext<Person>('user');
       return Person.select((p) => p.name).where((p) => p.name.equals(user.friends.bestFriend.name as any));
     }),
+    wire('path-same-node', 'two contexts that stand for one node are read as that node: here one value has to be both texts, as with one context', () => {
+      setQueryContext('user', entity('p3'), Person);
+      setQueryContext('author', entity('p3'), Person);
+      return Person.select((p) => p.name).where(() =>
+        getQueryContext<Person>('user').nickNames.equals('Jin' as any).and(getQueryContext<Person>('author').nickNames.equals('J' as any)));
+    }),
     wire('path-shape', 'with its shape as the second argument, before the context has a value', () => {
       const user = getQueryContext('user', Person);
       return Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));

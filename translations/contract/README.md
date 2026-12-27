@@ -80,7 +80,7 @@ Paths of a query context (SPEC 15). In the JSON of what could be written before,
 3. Write a path of any length, through sets and casts. `context/path-nested` was refused and is written now, and so is `/quantifier`; new are `/path-through-set`, `/path-cast` and `/update-computed-nested`.
 4. Write `some`, `none` and `every` on a relation of a context as `["some",{"@ctx","@path"},condition]` (`context/quantifier*`).
 5. Only if your library reads JSON: `{"@id","@path"}`, and the refusals (`catalogs.decode/node-path`, `/node-path-malformed`, `/target-path`, `/empty-id`). An empty id is refused in every place.
-6. Only if it runs queries itself: a context node that is no instance of the shape its path starts at has no values.
+6. Only if it runs queries itself: two contexts with one node are that node (`context/path-same-node`), and a context node that is no instance of the shape its path starts at has no values.
 7. Only if it sends to a data server: SPEC 28 says what a path becomes, and when. The `store` cases still refuse it.
 
 ## Using it from a language
