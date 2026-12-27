@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["linked-core", "linked-core-derive", "examples/billing"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/linked-fw/core"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# What a selection answers is a type like the selection.
+type_complexity = "allow"

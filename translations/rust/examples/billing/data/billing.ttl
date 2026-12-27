@@ -1,0 +1,18 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix bill: <https://example.org/ont/billing/> .
+
+<https://example.org/ont/billing/> a owl:Ontology .
+bill:Invoice a owl:Class ; rdfs:label "Invoice" ; rdfs:comment "A bill for one customer." .
+bill:InvoiceLine a owl:Class ; rdfs:label "Invoice line" .
+bill:Status a owl:Class ; rdfs:label "Status of an invoice" .
+bill:Draft a bill:Status ; rdfs:label "Draft" .
+bill:Sent a bill:Status ; rdfs:label "Sent" .
+bill:Paid a bill:Status ; rdfs:label "Paid" .
+bill:number a owl:DatatypeProperty ; rdfs:domain bill:Invoice .
+bill:issuedOn a owl:DatatypeProperty ; rdfs:domain bill:Invoice .
+bill:customer a owl:ObjectProperty ; rdfs:domain bill:Invoice .
+bill:status a owl:ObjectProperty ; rdfs:domain bill:Invoice ; rdfs:range bill:Status .
+bill:line a owl:ObjectProperty ; rdfs:domain bill:Invoice ; rdfs:range bill:InvoiceLine .
+bill:description a owl:DatatypeProperty ; rdfs:domain bill:InvoiceLine .
+bill:amount a owl:DatatypeProperty ; rdfs:domain bill:InvoiceLine .

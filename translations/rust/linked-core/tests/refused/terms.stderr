@@ -1,0 +1,28 @@
+error[E0425]: cannot find value `Persn` in module `schema`
+  --> tests/refused/terms.rs:10:32
+   |
+ 5 | ontology! {
+   | --------- similarly named constant `Person` defined here
+...
+10 | #[shape(target_class = schema::Persn)]
+   |                                ^^^^^
+   |
+help: a constant with a similar name exists
+   |
+10 | #[shape(target_class = schema::Person)]
+   |                                    +
+
+error[E0425]: cannot find value `nmae` in module `schema`
+  --> tests/refused/terms.rs:12:31
+   |
+ 5 | ontology! {
+   | --------- similarly named constant `name` defined here
+...
+12 |     #[property(path = schema::nmae)]
+   |                               ^^^^
+   |
+help: a constant with a similar name exists
+   |
+12 -     #[property(path = schema::nmae)]
+12 +     #[property(path = schema::name)]
+   |

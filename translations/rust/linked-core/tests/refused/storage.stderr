@@ -1,0 +1,5 @@
+error[E0599]: no method named `begin` found for struct `linked_core::Transaction` in the current scope
+ --> tests/refused/storage.rs:6:16
+  |
+6 |     let _ = tx.begin();
+  |                ^^^^^ method not found in `linked_core::Transaction`

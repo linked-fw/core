@@ -1,0 +1,49 @@
+error[E0308]: mismatched types
+ --> tests/refused/triples.rs:7:46
+  |
+7 |     let _ = Triples::for_node("ex:p1").limit(1.5);
+  |                                        ----- ^^^ expected `u64`, found floating-point number
+  |                                        |
+  |                                        arguments to this method are incorrect
+  |
+note: method defined here
+ --> src/triples.rs
+  |
+  |     pub fn limit(mut self, count: u64) -> Self {
+  |            ^^^^^
+
+error[E0599]: no method named `with_any_predicate` found for struct `linked_core::TriplesTerms` in the current scope
+ --> tests/refused/triples.rs:9:42
+  |
+9 |     let _ = Triples::to_any_of(["ex:a"]).with_any_predicate(["ex:b"]);
+  |                                          ^^^^^^^^^^^^^^^^^^
+  |
+help: there is a method `with_predicate` with a similar name
+  |
+9 -     let _ = Triples::to_any_of(["ex:a"]).with_any_predicate(["ex:b"]);
+9 +     let _ = Triples::to_any_of(["ex:a"]).with_predicate(["ex:b"]);
+  |
+
+error[E0308]: mismatched types
+  --> tests/refused/triples.rs:11:22
+   |
+11 |     let _: Triples = Triples::to_any_of(["ex:a"]);
+   |            -------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Triples`, found `TriplesTerms`
+   |            |
+   |            expected due to this
+
+error[E0277]: `linked_core::Iri` is not an iterator
+  --> tests/refused/triples.rs:13:32
+   |
+13 |     let _ = Triples::to_any_of(iri("ex:a"));
+   |             ------------------ ^^^^^^^^^^^ `linked_core::Iri` is not an iterator
+   |             |
+   |             required by a bound introduced by this call
+   |
+   = help: the trait `Iterator` is not implemented for `linked_core::Iri`
+   = note: required for `linked_core::Iri` to implement `IntoIterator`
+note: required by a bound in `linked_core::Triples::to_any_of`
+  --> src/triples.rs
+   |
+   |     pub fn to_any_of<T: Into<Iri>>(nodes: impl IntoIterator<Item = T>) -> TriplesTerms {
+   |                                                ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Triples::to_any_of`
