@@ -11,6 +11,7 @@ import {
   withShapeCatalog,
 } from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
+import {serverContextStandIns} from '../queries/QueryContext.js';
 import {graphs} from '../ontologies/graphs.js';
 import type {Instance, Template} from './LiveQueryStore.js';
 
@@ -27,7 +28,8 @@ export type LiveIndexes = {
  *
  * Precise where it is cheap, conservative where it is not:
  * 1. A change with known ids reaches the instances that mention those ids and
- *    read one of the written predicates on a projected node (`narrow`).
+ *    read one of the written predicates on a projected node (`narrow`), and those
+ *    about a server context whose node the client does not know.
  * 2. A written predicate that a template filters, sorts or reads on hidden
  *    nodes (`filter ∪ hidden`) reaches every instance of that template —
  *    membership or order may have changed for nodes no result mentions.
@@ -90,6 +92,13 @@ export function selectInstances(
         if (e.op === 'delete' || (byProp.has(inst.template) && intersects(index.depsOf(inst.template).narrow, e.props))) {
           add(inst);
         }
+      }
+    }
+    // An instance about a server context does not say which node it is about, unless its answer does.
+    for (const id of serverContextStandIns()) {
+      for (const inst of index.instancesById.get(id) ?? []) {
+        const known = inst.params.subject === id && !!(inst.state.data as {id?: string} | null | undefined)?.id;
+        if (!known && byProp.has(inst.template) && intersects(index.depsOf(inst.template).narrow, e.props)) add(inst);
       }
     }
   }

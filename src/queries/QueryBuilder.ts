@@ -37,8 +37,8 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {NodeReferenceValue} from './QueryFactory.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {FieldSet, type FieldSetFieldJSON, type FieldSetEntry} from './FieldSet.js';
-import {PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {encodeContextRef, resolvedId, targetFromJSON, targetRef, type ContextRefJSON} from './ContextRef.js';
+import {isUnsetContext, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
+import {encodeContextRef, encodeNodeId, resolvedId, targetFromJSON, targetRef, type ContextRefJSON} from './ContextRef.js';
 import {checkPageCount} from './pageCount.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {
@@ -79,7 +79,7 @@ export type QueryBuilderJSON = {
   offset?: number;
   /** A node id, or a `{@ctx: name}` context reference resolved at lowering. */
   subject?: string | ContextRefJSON;
-  subjects?: string[];
+  subjects?: (string | ContextRefJSON)[];
   /** `.one()` — unwrap a single result. */
   one?: boolean;
   where?: WherePathJSON;
@@ -382,10 +382,11 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
 
   /**
    * Whether the query has a pending (lazy) context that hasn't resolved yet.
-   * Returns true when .for() received a PendingQueryContext whose value isn't available yet.
+   * Returns true when .for() received a PendingQueryContext whose value isn't available yet. A server
+   * context is never pending: the server has its value.
    */
   hasPendingContext(): boolean {
-    return !!(this._pendingContextName && !this._subject?.id);
+    return isUnsetContext(this._subject);
   }
 
   /** Target several entities by ID, or all when no list is given. An empty list is nobody: the answer is `[]`. */
@@ -882,7 +883,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     }
     // An empty list goes with `nullSubject`, so that a reader that skips the list reads nobody too.
     if (this._subjects) {
-      json.subjects = this._subjects.map(resolvedId);
+      json.subjects = this._subjects.map(encodeNodeId);
     }
     if (this._singleResult) {
       json.one = true;

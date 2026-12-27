@@ -10,8 +10,8 @@ import {assertQuerySupported, resolveMutationDispatch} from './queryDispatch.js'
 import type {IDataset} from '../interfaces/IDataset.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {PendingQueryContext, getQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {type ContextRefJSON, encodeContextRef, targetFromJSON, targetRef} from './ContextRef.js';
+import {PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
+import {type ContextRefJSON, encodeContextRef, resolveContextId, targetFromJSON, targetRef} from './ContextRef.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import {type WhereClause, type WherePath, processWhereClauses} from './SelectQuery.js';
 import type {ExpressionUpdateProxy, ExpressionUpdateResult} from '../expressions/ExpressionMethods.js';
@@ -358,7 +358,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
   /** Resolve the target id from an explicit id or a query-context reference. */
   private _resolveTargetId(): string | undefined {
     if (this._targetId) return this._targetId;
-    if (this._targetContextName) return getQueryContext(this._targetContextName)?.id;
+    if (this._targetContextName) return resolveContextId(this._targetContextName, false);
     return undefined;
   }
 

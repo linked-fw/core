@@ -19,6 +19,7 @@ import {catalogOf, withShapeCatalog} from '../utils/ShapeClass.js';
 import {isOutcomeUnknown, markOutcome} from '../utils/outcomeUnknown.js';
 import {ALL_QUERY_FEATURES, type QueryFeature} from './queryFeatures.js';
 import {inTransaction, txIdOf} from './transactionQuery.js';
+import {loadServerContexts} from './serverContext.js';
 
 /**
  * Abstraction boundary between the DSL layer (Shape) and the storage layer
@@ -170,6 +171,8 @@ export function assertReadSupported(target: FeatureTarget, query: ReadQuery): vo
  * - a **terms read** must answer an array of IRIs, of which only the list's own are kept (each
  *   once, in the list's order); an empty list answers `[]` without asking.
  *
+ * The server contexts the read uses get their values before it is sent.
+ *
  * Errors propagate: "could not read" is never an empty answer, `false` or `0`.
  */
 export async function resolveRead<Q extends ReadQuery>(
@@ -179,6 +182,8 @@ export async function resolveRead<Q extends ReadQuery>(
   const nobody = answerForNobody(query);
   if (nobody) return nobody.answer as ReadResult<Q>;
   assertReadSupported(target, query);
+  const contexts = loadServerContexts(query);
+  if (contexts) await contexts;
   const kind = readKindOf(query);
   if (kind === 'ask' && !(target?.supports ?? []).includes('ask')) {
     return existenceBySelect(target, query as AskQuery) as Promise<ReadResult<Q>>;
@@ -448,6 +453,8 @@ function instrumentDispatch(d: QueryDispatch, target?: IDataset): QueryDispatch 
     result.then(undefined, (err) => { if (isOutcomeUnknown(err)) markOutcome(err, true); });
     return result;
   };
+  // Its server contexts have their values before the query is lowered or sent.
+  const send = <R>(query: object, run: () => Promise<R>): Promise<R> => loadServerContexts(query)?.then(run) ?? Promise.resolve(run());
   const wrapped: QueryDispatch = {
     readQuery<Q extends ReadQuery>(query: Q): Promise<ReadResult<Q>> {
       const result = resolveRead(d, query);
@@ -455,17 +462,17 @@ function instrumentDispatch(d: QueryDispatch, target?: IDataset): QueryDispatch 
       return result;
     },
     createQuery<R = any>(query: CreateQuery): Promise<R> {
-      const result = written(Promise.resolve(d.createQuery<R>(query)));
+      const result = written(send(query, () => d.createQuery<R>(query)));
       notifyDispatch({kind: 'create', query, result, target});
       return result;
     },
     updateQuery<R = any>(query: UpdateQuery): Promise<R> {
-      const result = written(Promise.resolve(d.updateQuery<R>(query)));
+      const result = written(send(query, () => d.updateQuery<R>(query)));
       notifyDispatch({kind: 'update', query, result, target});
       return result;
     },
     deleteQuery(query: DeleteQuery): Promise<DeleteResponse> {
-      const result = written(Promise.resolve(d.deleteQuery(query)));
+      const result = written(send(query, () => d.deleteQuery(query)));
       notifyDispatch({kind: 'delete', query, result, target});
       return result;
     },

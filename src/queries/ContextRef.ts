@@ -18,7 +18,7 @@
  * appear: the select subject, the update target, where-clause arguments, and
  * mutation field values. One marker, one resolver, everywhere.
  */
-import {getQueryContext, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
+import {contextIdOf, isServerContext, leavesContext, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
 
@@ -70,7 +70,7 @@ export function resolveContextId(
   name: string,
   required: boolean,
 ): string | undefined {
-  const id = getQueryContext(name)?.id;
+  const id = contextIdOf(name);
   if (!id && required) {
     throw new UnresolvedContextError(name);
   }
@@ -85,6 +85,25 @@ export function resolveContextId(
 export function resolvedId(ref: NodeReferenceValue): string {
   if (!ref.id && isLinkedInstance(ref, PendingQueryContext)) throw new UnresolvedContextError(ref.contextName);
   return ref.id;
+}
+
+/**
+ * A node reference where the wire has a place for ids (`subjects`, `@remove`): its id, as
+ * {@link resolvedId}. A server context has none in the process that writes it, and stays a reference.
+ */
+export function encodeNodeId(ref: NodeReferenceValue): string | ContextRefJSON {
+  return isLinkedInstance(ref, PendingQueryContext) && isServerContext(ref.contextName) ? encodeContextRef(ref.contextName) : resolvedId(ref);
+}
+
+/** The names of the query contexts in a query's DSL-JSON, itself or a path of them. */
+export function contextNamesIn(json: unknown, names: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(json)) for (const item of json) contextNamesIn(item, names);
+  else if (json && typeof json === 'object') {
+    const name = (json as Record<string, unknown>)[CONTEXT_REF_KEY];
+    if (typeof name === 'string') names.add(name);
+    else for (const item of Object.values(json)) contextNamesIn(item, names);
+  }
+  return names;
 }
 
 /** The node an object names on its own, `{"@id": …}` or `{"@ctx": …}`. Any other member would say more than the node. */
@@ -117,7 +136,7 @@ export type ResolveQueryContext = (name: string) => string | typeof KEEP_CONTEXT
 /** Answered for a context that whoever reads the JSON fills in: it stays `{"@ctx": name}`. */
 export const KEEP_CONTEXT = Symbol('keep this query context');
 
-/** The places of an envelope that hold a node's IRI as text; everywhere else a node is `{"@id": iri}`. */
+/** The members of an envelope that hold a node's IRI as text, as `@remove` does; everywhere else a node is `{"@id": iri}`. */
 const IRI_PLACES: ReadonlySet<string> = new Set(['subject', 'subjects', 'targetId', 'ids']);
 
 /**
@@ -125,10 +144,11 @@ const IRI_PLACES: ReadonlySet<string> = new Set(['subject', 'subjects', 'targetI
  * whose contexts are not those of the caller. `{"@ctx": "user"}` becomes `{"@id": iri}` (the IRI
  * as text where a target stands), and a path of a context keeps its path: `{"@id": iri, "@path": "name"}`.
  *
- * `resolve` gives the id of a context, by default its value in this process now. A context without
- * one throws {@link UnresolvedContextError}, so that nothing is sent.
+ * `resolve` gives the id of a context, by default its value in this process now; a server context
+ * that this process has no provider for stays. A context without a value throws
+ * {@link UnresolvedContextError}, so that nothing is sent.
  */
-export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (name) => resolveContextId(name, false)): J {
+export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (name) => (leavesContext(name) ? KEEP_CONTEXT : resolveContextId(name, false))): J {
   const fill = (value: unknown, isTarget: boolean): unknown => {
     if (Array.isArray(value)) return value.map((item) => fill(item, isTarget));
     if (!value || typeof value !== 'object') return value;
@@ -140,7 +160,7 @@ export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (na
       if (!id) throw new UnresolvedContextError(name as string);
       return isTarget ? id : {'@id': id, ...rest};
     }
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item, false)]));
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item, key === '@remove')]));
   };
   if (!json || typeof json !== 'object') return json;
   return Object.fromEntries(Object.entries(json).map(([key, item]) => [key, fill(item, IRI_PLACES.has(key))])) as J;

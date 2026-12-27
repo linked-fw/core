@@ -5,7 +5,7 @@
  */
 import {LinkedStorage} from '../utils/LinkedStorage.js';
 import type {IDataset} from '../interfaces/IDataset.js';
-import {subscribeQueryContext, UnresolvedContextError} from '../queries/QueryContext.js';
+import {belongsToRequest, isServerContext, subscribeQueryContext, UnresolvedContextError} from '../queries/QueryContext.js';
 import {resolveContextId} from '../queries/ContextRef.js';
 import {subscribeQueryDispatch, type QueryDispatchEvent} from '../queries/queryDispatch.js';
 import {
@@ -638,6 +638,14 @@ export class LiveQueryStore {
       }
       return;
     }
+    const {contextName, contextNames = []} = inst.params;
+    const ofRequest = [...contextNames, ...(contextName ? [contextName] : [])].find(belongsToRequest);
+    if (ofRequest !== undefined) {
+      // One request's answer would be the next one's too, and a refetch runs in whichever request wrote.
+      const error = new Error(`A live query cannot read the query context "${ofRequest}" in a server: its value belongs to one request. Run the query without .live().`);
+      this._setState(inst, {...IDLE, status: 'error', error});
+      return;
+    }
     if (inst.template.depsProvisional) this.depsOf(inst.template); // a context may have landed
     const seq = ++inst.seq;
     inst.inflight = true;
@@ -712,8 +720,20 @@ export class LiveQueryStore {
    * A query context changed. An instance whose *subject* is that context is
    * re-keyed to the new id (the builder resolves the context lazily, so it is
    * reused); an instance that reads it elsewhere (a condition, a field) just fetches again.
+   *
+   * A server context has no value here to tell one login from the next, so everything read with it
+   * is dropped: a listener sees `loading`, never the data of who was signed in before.
    */
   private _onContextChange(name: string): void {
+    if (isServerContext(name)) {
+      for (const t of [...this._templates.values()]) {
+        for (const inst of [...t.instances.values()]) {
+          if (inst.params.contextName !== name && !inst.params.contextNames?.includes(name)) continue;
+          this._forget(inst);
+        }
+      }
+      return;
+    }
     const resolved = resolveContextId(name, false);
     for (const t of [...this._templates.values()]) {
       for (const inst of [...t.instances.values()]) {
@@ -747,6 +767,20 @@ export class LiveQueryStore {
         }
       }
     }
+  }
+
+  /** Drop what an instance has, and its request in flight; fetch again for whoever watches it. */
+  private _forget(inst: Instance): void {
+    inst.seq++;
+    if (inst.listeners.size === 0) {
+      this._dropInstance(inst);
+      return;
+    }
+    inst.inflight = false;
+    inst.staleWhileInflight = false;
+    this._collectIds(inst, undefined);
+    this._setState(inst, IDLE);
+    void this._fetch(inst);
   }
 
   // -------------------------------------------------------------------------

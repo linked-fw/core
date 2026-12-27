@@ -60,11 +60,20 @@ export {
 } from './utils/ShapeCatalog.js';
 export {
   getQueryContext,
+  scopeQueryContexts,
   setQueryContext,
   subscribeQueryContext,
   PendingQueryContext,
   UnresolvedContextError,
 } from './queries/QueryContext.js';
+export type {ServerContextProvider, ServerContextValue} from './queries/QueryContext.js';
+export {
+  defineServerContext,
+  fillServerContexts,
+  provideServerContext,
+  refreshServerContexts,
+  UnknownServerContextError,
+} from './queries/serverContext.js';
 export {subscribeQueryDispatch, assertQuerySupported} from './queries/queryDispatch.js';
 export {ALL_QUERY_FEATURES} from './queries/queryFeatures.js';
 export type {QueryFeature} from './queries/queryFeatures.js';
