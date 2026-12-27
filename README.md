@@ -1651,10 +1651,23 @@ const ctx = await Person.select((p) => p.name).where((p) =>
 );
 ```
 
-A context's own property can be compared with and selected (`getQueryContext('user').name`): it is
-the user's, never the selected node's. A path of more steps (`user.bestFriend.name`), and a callback
-on a context's relation (`user.knows.some(…)`), have no form in a query and are refused; set a
-context of its own for the node in between.
+Give the shape as the second argument to read properties off the context, also before it has a value.
+They are typed from the shape, and any path works that works on `p`:
+
+```typescript
+const user = getQueryContext('user', Person);
+
+Person.select((p) => p.name).where((p) => p.hobby.equals(user.bestFriend.hobby));
+Person.select((p) => p.name).where((p) => user.knows.some((k) => k.equals(p)));
+Person.select((p) => ({name: p.name, mine: user.knows.size()}));
+```
+
+The path is resolved by the query itself; nothing is loaded up front. The node must be an instance of
+that shape, as with `.for(id)`: if it is not, its values are missing. Without the second argument
+the shape is the one given to `setQueryContext`, so the context has to be set first.
+
+When a query goes to a data server, the client fills in its contexts first. A store you write that sends
+queries does that with `fillQueryContexts(query.toJSON())`.
 
 #### Preload
 Preloading appends another query to the current query so the combined data is loaded in one round-trip. This is helpful when rendering a nested tree of components and loading all data at once.
@@ -2200,7 +2213,7 @@ Every envelope carries a wire version (`v`) and the target shape. A select:
 
 ```json
 {
-  "v": "1.11",
+  "v": "1.12",
   "shape": "https://schema.org/Person",
   "fields": ["name", "hobby"],
   "limit": 10
@@ -2211,7 +2224,7 @@ A create:
 
 ```json
 {
-  "v": "1.11",
+  "v": "1.12",
   "op": "create",
   "shape": "https://schema.org/Person",
   "data": { "name": "Alice", "hobby": "Chess" }
@@ -2221,19 +2234,20 @@ A create:
 An update targeting one node, and a delete by id:
 
 ```json
-{ "v": "1.11", "op": "update", "shape": "https://schema.org/Person", "mode": "for",
+{ "v": "1.12", "op": "update", "shape": "https://schema.org/Person", "mode": "for",
   "data": { "hobby": "Go" }, "targetId": "https://my.app/alice" }
 ```
 ```json
-{ "v": "1.11", "op": "delete", "shape": "https://schema.org/Person", "mode": "ids",
+{ "v": "1.12", "op": "delete", "shape": "https://schema.org/Person", "mode": "ids",
   "ids": ["https://my.app/alice"] }
 ```
 
 A query can also reference the current **context** (e.g. the signed-in user) without resolving it
-yet — it travels as an `{"@ctx"}` marker and is resolved wherever the query is finally run:
+yet: it travels as an `{"@ctx"}` marker. The client fills it in before the query goes to a data server; a
+store that is called directly resolves it itself:
 
 ```json
-{ "v": "1.11", "shape": "https://schema.org/Person",
+{ "v": "1.12", "shape": "https://schema.org/Person",
   "fields": ["name"], "subject": { "@ctx": "user" }, "one": true }
 ```
 

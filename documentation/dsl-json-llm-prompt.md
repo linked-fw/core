@@ -13,10 +13,10 @@ the given shapes.
 ## Grammar
 
 ```
-ENVELOPE   select:   { "v":"1.11", "shape":<iri>, "fields":[…], "where":<cond>,
+ENVELOPE   select:   { "v":"1.12", "shape":<iri>, "fields":[…], "where":<cond>,
                        "sortBy":[{path:"ASC"|"DESC"}], "limit":n, "offset":n,
                        "subject":<id|{"@ctx":"user"}>, "one":true }
-           mutate:   { "v":"1.11", "op":"create|update|upsert|delete", "shape":<iri>, … }
+           mutate:   { "v":"1.12", "op":"create|update|upsert|delete", "shape":<iri>, … }
 
 PATH       "a.b.c"                 dotted labels; "x.as(Shape).y" cast; no calls
            "^.a" in a nested where/select: a path of the row around it
@@ -33,7 +33,7 @@ CONDITION  { "name":"Alice" }                       equals (implicit)
 
 VALUE      "x" | 42 | true                          literal      (system value-tags are @-sigiled)
            { "@id":<iri> }                          node reference
-           { "@ctx":"user" } | { "@ctx":"user","@path":"name" }   current-context ref
+           { "@ctx":"user" } | { "@ctx":"user","@path":"a.b" }    current-context ref
            { "@date":"<ISO-8601>" }                 a Date
            { "@value":"…", "@type":<iri> }        a literal of another datatype
            { "@list":[ <value>… ] }                 a list (multi-valued)
@@ -63,7 +63,7 @@ MUTATE     create/update data is path-keyed:
 - **Multi-valued** literals/refs → `{ "@list":[…] }` (a bare array is a computed S-expr, not a list).
 - **Computed / function / arithmetic** expressions → the S-expr tier `["op", …]`. Function names are
   SPARQL-style uppercase (`STRLEN`, `UCASE`, `ABS`, `CONCAT`, …); aggregate is `count`.
-- **Current user / context** → `{ "@ctx":"<name>" }` (or `{ "@ctx":"<name>","@path":"<prop>" }`); never
+- **Current user / context** → `{ "@ctx":"<name>" }` (or `{ "@ctx":"<name>","@path":"a.b" }`); never
   invent an id.
 - Combining a quantifier with other conditions must be **quantifier-first**:
   `{ "friends.some":{…}, "name":"Alice" }` (implicit AND) is fine; do not nest the quantifier under a
