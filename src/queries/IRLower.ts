@@ -49,9 +49,6 @@ const stepOf = (propertyShapeId: string): Pick<IRTraversePattern, 'property' | '
   return {property: known.property, node, shape: known.shape};
 };
 
-/** A step from a node as a key: the same for two that reach the same. */
-const stepKey = (from: string, {property, node}: ReturnType<typeof stepOf>): string =>
-  `${from}:${property}${node === undefined ? '' : ` ${node}`}`;
 
 /**
  * Creates a memoized traversal resolver that deduplicates (fromAlias, propertyShapeId)
@@ -66,8 +63,9 @@ export function createTraversalResolver<P>(
   const seen = new Map<string, string>();
 
   const resolve = (fromAlias: string, propertyShapeId: string): string => {
+    // Two contexts are two nodes, also while they stand for the same one.
     const step = stepOf(propertyShapeId);
-    const key = stepKey(fromAlias, step);
+    const key = `${fromAlias}:${propertyShapeId}`;
     if (seen.has(key)) return seen.get(key)!;
     const toAlias = generateAlias();
     seen.set(key, toAlias);
@@ -121,7 +119,7 @@ class LoweringContext {
 
   /** The traversal of an unfiltered step, shared by every path that takes it. */
   getOrCreateTraversal(fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number): string {
-    const key = stepKey(fromAlias, stepOf(propertyShapeId));
+    const key = `${fromAlias}:${propertyShapeId}`;
     const existing = this.traverseMap.get(key);
     if (existing) return existing;
     const toAlias = this.createTraversal(fromAlias, propertyShapeId, pathExpr, maxCount);
@@ -213,6 +211,11 @@ class LoweringContext {
 
   dropTraversal(toAlias: string): void {
     this.patterns = this.patterns.filter((p) => !(p.kind === 'traverse' && p.to === toAlias));
+  }
+
+  /** Whether `alias` is the node of a query context, or reached from one. */
+  isOfContext(alias: string): boolean {
+    return this.traversalsUpTo(alias).some((step) => step.node !== undefined);
   }
 
   /** The traversal that reaches `alias`; none for the root. */
@@ -819,8 +822,9 @@ export const lowerSelectQuery = (
       const property = resolved.kind === 'property_expr' ? findPropertyShapeById(resolved.property) : undefined;
       return [{
         kind: 'expression',
-        // An outer path selected as it is (`d.shops.select((s) => [s.name, d.name])`) has its property's name.
-        key: key || (resolved.kind === 'property_expr' ? resolved.property : 'expr'),
+        // An outer path selected as it is (`d.shops.select((s) => [s.name, d.name])`) has its property's name,
+        // one of a query context is computed: a node may have a property of that name itself.
+        key: key || (resolved.kind === 'property_expr' && !ctx.isOfContext(resolved.sourceAlias) ? resolved.property : 'expr'),
         expression: resolved.kind === 'property_expr' && property
           ? {
               ...resolved,

@@ -969,7 +969,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (json.offset !== undefined) {
       builder = builder.offset(json.offset) as SelectBuilder<S>;
     }
-    if (json.subject) {
+    if (json.subject !== undefined) {
       // A `{@ctx}` subject rehydrates as a pending context (preserving the name
       // so it re-serializes as a context reference and resolves live).
       builder = builder.for(targetFromJSON(json.subject)) as SelectBuilder<S>;

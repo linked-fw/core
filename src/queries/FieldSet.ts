@@ -37,7 +37,7 @@ type QueryBuilderObjectLike = {
   subject?: QueryBuilderObjectLike;
   wherePath?: unknown;
 };
-const isQueryBuilderObject = (obj: any): obj is QueryBuilderObjectLike =>
+export const isQueryBuilderObject = (obj: any): obj is QueryBuilderObjectLike =>
   obj !== null &&
   typeof obj === 'object' &&
   'property' in obj &&

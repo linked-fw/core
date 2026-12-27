@@ -3214,6 +3214,363 @@
       "note": "What is dropped in silence makes another query."
     },
     {
+      "id": "catalogs.decode/empty-id",
+      "title": "an id or a name that is empty or no text is refused, wherever one is read",
+      "catalogs": {
+        "main": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.done",
+                "label": "done",
+                "path": {
+                  "id": "https://example.org/catalog/task/done"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#boolean"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.assignee",
+                "label": "assignee",
+                "path": {
+                  "id": "https://example.org/catalog/task/assignee"
+                },
+                "maxCount": 1,
+                "valueShape": {
+                  "id": "https://linked.cm/shape/core/Person"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.blockedBy",
+                "label": "blockedBy",
+                "path": {
+                  "id": "https://example.org/catalog/task/blockedBy"
+                },
+                "valueShape": {
+                  "id": "https://example.org/catalog/shape/Task"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://linked.cm/shape/core/Person",
+            "label": "Person",
+            "targetClass": {
+              "id": "https://example.org/catalog/Person"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://linked.cm/shape/core/Person.name",
+                "label": "name",
+                "path": {
+                  "id": "https://example.org/catalog/person/name"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://linked.cm/shape/core/Person.team",
+                "label": "team",
+                "path": {
+                  "id": "https://example.org/catalog/person/team"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              }
+            ]
+          }
+        ],
+        "draft": [
+          {
+            "id": "https://example.org/catalog/shape/Task",
+            "label": "Task",
+            "targetClass": {
+              "id": "https://example.org/catalog/Task"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/Task.title",
+                "label": "title",
+                "path": {
+                  "id": "https://example.org/catalog/task/title"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                }
+              },
+              {
+                "id": "https://example.org/catalog/shape/Task.priority",
+                "label": "priority",
+                "path": {
+                  "id": "https://example.org/catalog/task/priority"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://example.org/catalog/shape/UrgentTask",
+            "label": "UrgentTask",
+            "targetClass": {
+              "id": "https://example.org/catalog/UrgentTask"
+            },
+            "propertyShapes": [
+              {
+                "id": "https://example.org/catalog/shape/UrgentTask.deadline",
+                "label": "deadline",
+                "path": {
+                  "id": "https://example.org/catalog/urgenttask/deadline"
+                },
+                "maxCount": 1,
+                "nodeKind": {
+                  "id": "http://www.w3.org/ns/shacl#Literal"
+                },
+                "datatype": {
+                  "id": "http://www.w3.org/2001/XMLSchema#date"
+                }
+              }
+            ],
+            "extends": {
+              "id": "https://example.org/catalog/shape/Task"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@id\":\"\",\"@path\":\"name\"}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@ctx\":\"\",\"@path\":\"name\"}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@id\":\"\"}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@ctx\":\"\"}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":[\"\"]}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"update\",\"mode\":\"for\",\"targetId\":\"\",\"data\":{\"name\":\"x\"}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"update\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@id\":\"\",\"@path\":\"name\"}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"create\",\"data\":{\"__id\":\"\",\"name\":\"x\"}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"fields\":[\"name\"],\"subject\":\"\"}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"fields\":[\"name\"],\"subjects\":[\"\"]}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"count\",\"subject\":\"\"}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@id\":5,\"@path\":\"name\"}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@ctx\":5,\"@path\":\"name\"}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@id\":5}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@ctx\":5}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":[5]}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"update\",\"mode\":\"for\",\"targetId\":5,\"data\":{\"name\":\"x\"}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"update\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@id\":5,\"@path\":\"name\"}}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"create\",\"data\":{\"__id\":5,\"name\":\"x\"}}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"fields\":[\"name\"],\"subject\":5}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"fields\":[\"name\"],\"subjects\":[5]}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "in": null,
+          "do": "decode",
+          "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"count\",\"subject\":5}",
+          "with": "main",
+          "error": {
+            "name": "Error"
+          }
+        }
+      ],
+      "note": "The store would match every node in place of one that is lost."
+    },
+    {
       "id": "catalogs.decode/target-path",
       "title": "a path is no target",
       "catalogs": {

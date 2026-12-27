@@ -19,6 +19,7 @@ Person.select((p) => p.name).where((p) => user.friends.some((f) => f.equals(p)))
 **Changed:**
 
 - A context whose node is not an instance of the shape it is read as now gives no value, as `.for(id)` gives no row. Before, its properties were read whatever its type. The data has to hold the type.
+- JSON with an id that is empty or no text is refused, wherever an id is read. It could match every node.
 - JSON with another member beside `@id` or `@ctx` (but `@path`), or a target with a `@path`, is refused. It was dropped.
 - The IR kind `context_property_expr` is gone: a context is a `traverse` with `node` and `shape`.
 
@@ -26,5 +27,7 @@ Person.select((p) => p.name).where((p) => user.friends.some((f) => f.equals(p)))
 
 - An update with a computed value over a path that misses a step (`p.bestFriend.bestFriend.name`) matched every such link in the store. It now has no value.
 - `having` on a grouped select that compares with a property of a context answered no group. Of several values one is enough, as in `where`.
+- A write on a store with shape graphs that reads an inverse relation of a context (`star.fans.size()`) looked in the wrong graph and found no members.
+- The type of a context's property that is a node has its `id`, and an unnamed one is typed as the `expr` it answers.
 - `minus` with a condition that reads only a context removed nothing.
 - `InMemoryDataset` answers a property of a query context instead of refusing it.

@@ -89,7 +89,7 @@ Paths of a query context (SPEC 15). In the JSON of what could be written before,
 2. The call that names a context takes a shape as well. With it, properties can be read before there is a value; without a shape from either side, refuse and name that argument (`context/path-shape`, `/path-shape-override`, `/path-unset`).
 3. Write a path of any length, through sets and casts. `context/path-nested` was refused and is written now, and so is `/quantifier`; new are `/path-through-set`, `/path-cast` and `/update-computed-nested`.
 4. Write `some`, `none` and `every` on a relation of a context as `["some",{"@ctx","@path"},condition]` (`context/quantifier*`).
-5. Only if your library reads JSON: `{"@id","@path"}`, and the refusals (`catalogs.decode/node-path`, `/node-path-malformed`, `/target-path`).
+5. Only if your library reads JSON: `{"@id","@path"}`, and the refusals (`catalogs.decode/node-path`, `/node-path-malformed`, `/target-path`, `/empty-id`). An empty id is refused in every place.
 6. Only if it runs queries itself: a context node that is no instance of the shape its path starts at has no values.
 7. Only if it sends to a data server: SPEC 28 says what a path becomes, and when. The `store` cases still refuse it.
 

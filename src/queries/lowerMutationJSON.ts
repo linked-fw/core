@@ -173,7 +173,7 @@ export function decodeNodeData(
     fields.push({prop, val: decodeValue(val as MutationValueJSON, nodeShape, prop)} as UpdateNodePropertyValue);
   }
   const desc: NodeDescriptionValue = {shape: nodeShape, fields};
-  if (typeof json.__id === 'string') desc.__id = json.__id;
+  if (json.__id !== undefined) desc.__id = bareNode({'@id': json.__id}, '@id');
   return desc;
 }
 

@@ -1,4 +1,4 @@
-import {INTEROP_PASSTHROUGH_KEYS, type QShape, QueryShape} from './SelectQuery.js';
+import {type ContextSource, INTEROP_PASSTHROUGH_KEYS, type QShape, QueryShape} from './SelectQuery.js';
 import {Shape, type ShapeConstructor, createShapeTarget} from '../shapes/Shape.js';
 import {brandLinkedClass, brandLinkedError, isLinkedInstance} from '../utils/linkedError.js';
 import {sharedState} from '../utils/sharedState.js';
@@ -204,16 +204,16 @@ export function asContextRef(value: unknown): PendingQueryContext | undefined {
  * read as a node of that shape, whatever shape it was set with. Without `shape` they can be read
  * only once it is set.
  */
-export function getQueryContext<T extends Shape>(name: string, shape?: ShapeConstructor<T>): QShape<T> {
+export function getQueryContext<T extends Shape>(name: string, shape?: ShapeConstructor<T>): QShape<T, ContextSource, 'queryContext'> {
   // Always by reference: its value is another one in each request.
   const server = contextState.server.get(name);
-  if (server) return pendingContext(name, shape ?? server.shape) as unknown as QShape<T>;
+  if (server) return pendingContext(name, shape ?? server.shape) as unknown as QShape<T, ContextSource, 'queryContext'>;
   const own = requestOf()?.values;
-  const value = (own?.has(name) ? own.get(name) : queryContext.get(name)) as QShape<T> | undefined;
-  if (value) return shape && value.originalValue.nodeShape?.id !== shape.shape.id ? value.as(shape as unknown as typeof Shape) as unknown as QShape<T> : value;
+  const value = (own?.has(name) ? own.get(name) : queryContext.get(name)) as QShape<T, ContextSource, 'queryContext'> | undefined;
+  if (value) return shape && value.originalValue.nodeShape?.id !== shape.shape.id ? value.as(shape as unknown as typeof Shape) as unknown as QShape<T, ContextSource, 'queryContext'> : value;
   // A live reference that gets its id when the context is set: a query of a module is built
   // before that (e.g. before a useEffect has fired).
-  return pendingContext(name, shape) as unknown as QShape<T>;
+  return pendingContext(name, shape) as unknown as QShape<T, ContextSource, 'queryContext'>;
 }
 
 /** A context without a value, whose properties are those of `shape`. Without one, reading a property says what is missing. */
