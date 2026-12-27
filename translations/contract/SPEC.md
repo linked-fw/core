@@ -205,7 +205,7 @@ Without a condition there is no `where`, and the set is every node. What a filte
 | membership | `["in", value, m1, m2, …]`, `["not-in", …]` |
 | logic | `["and", a, b]`, `["or", a, b]`, `["not", a]` |
 | function | `[NAME, arg, …]` |
-| aggregate | `["count", x]`, `["min", x]`, `["max", x]` |
+| aggregate | `["count", x]` (`x` is what a path or a computed value reads: a text, `null` or a node alone is refused, `catalogs.decode/count-argument`), `["min", x]`, `["max", x]` |
 | function or aggregate of an extension (section 35) | `["<extension>.<name>", arg, …]` |
 
 Each `.and` and `.or` call makes one two-part node; nothing is flattened. (An `["and", x]` of one part is written in one place, section 6.)
@@ -596,6 +596,8 @@ Everywhere else it is the reference, whatever happens to its value: conditions, 
 **`{"@id":"<iri>","@path":"bestFriend.name"}`** is the same path from a node by its IRI, and is allowed in the same places (`catalogs.decode/node-path`). No DSL call writes it: it is what a path of a context becomes when the context is filled in (section 28). Any other member beside `@id` or `@ctx` is refused, and so is a `@path` that is no text, is empty, starts with `^` or ends at a cast (`/node-path-malformed`, `/context-path-malformed`). An IRI or a name that is empty or no text is refused wherever a reader takes one: here, as a target, among `subjects` and `ids`, as `__id` and in `@remove` (`/empty-id`). A store must never answer for a node that is lost: with a variable in its place, a delete reaches everyone.
 
 **What such a path reads.** The node must be an instance of the shape the path starts at (the class of the shape or a subclass of it), as a node of `.for(id)` must. If it is not, the value is missing: a comparison is false and its negation true, a count is `0`, a quantifier has no members. That holds in a select, and in the conditions and values of a write. The nodes further on follow the rule of every path: a link is followed by the property, and the type of the node at its end is not asked for; a cast on the way only says on which shape the next property is read. This is the store's work; nothing on the wire shows it.
+
+**A context behaves as the node it stands for.** Two contexts with one node read the same path as one path, just as `p.nickNames` used twice does: `user.nickNames.equals('Jin').and(author.nickNames.equals('J'))` asks for one value that is both (`context/path-same-node`). The JSON keeps the two names, and a filled in query, which has only the node, means the same.
 
 **Without a value**, the JSON of a select can be written with the context as its subject or in its condition: it holds the reference. With the context in `.forAll` there is no form for it, so writing the JSON is refused. **Running** such a select gives `null` in all three cases, "not ready", and sends nothing; so it does in core for a list. A library whose type for a list is a list may give an empty one there, for one node no value. It then cannot tell "not ready" from "no match": say so in the documentation, and how to ask whether the context has a value. A count, an ask and a write are as in section 28.
 

@@ -139,6 +139,10 @@ describe('an inverse relation of a context, stored with its members in another g
   });
 });
 
+test.each(['x', null, {}, {'@id': ex('ann').id}].map((argument) => [JSON.stringify(argument), argument]))('a count of %s is refused', (_name, argument) => {
+  expect(() => fromJSON({op: 'delete', mode: 'where', shape: Fan.shape.id, where: ['=', ['count', argument], 1]} as any)).toThrow(/counts the values of one path/);
+});
+
 test('a selected property without a name is `expr`, beside one of the node with that label', async () => {
   const rows = await F.select((p: any) => [p.name, me().name]).exec(store);
   expect(rows.find((row: any) => row.id === ex('bob').id)).toEqual({id: ex('bob').id, name: 'bob', expr: 'ann'});
@@ -168,12 +172,60 @@ test('a condition on groups that is negated holds when none of several values fi
   }
 });
 
-test('two contexts stay two when they are the same node', async () => {
-  setQueryContext('cr2', ex('ann'), Fan);
-  const both = () => me().tags.equals('x').and(you().tags.equals('y'));
-  expect(short(await F.select().where(both).exec(store))).toEqual(all);
-  await F.delete().where(() => both().not()).exec(store);
-  expect(await left()).toEqual(all);
+describe('two contexts that are the same node are that node, in every form of the query', () => {
+  beforeEach(() => setQueryContext('cr2', ex('ann'), Fan));
+  const forms: ((query: any) => any)[] = [(query) => query, (query) => fromJSON(JSON.parse(JSON.stringify(query))), sent];
+  /** What each form does, on a store of its own, or how it fails. */
+  const each = async (run: (form: (query: any) => any) => Promise<unknown>) => {
+    const answers = [];
+    for (const form of forms) {
+      seed();
+      answers.push(await run(form).catch((error) => String(error)));
+    }
+    expect(answers[1]).toEqual(answers[0]);
+    expect(answers[2]).toEqual(answers[0]);
+    return answers[0];
+  };
+  const conditions: [string, (p: any) => any, string[]][] = [
+    // One value has to fit both, as for `p.tags` used twice.
+    ['and', () => me().tags.equals('x').and(you().tags.equals('y')), []],
+    ['and, the same value', () => me().tags.equals('x').and(you().tags.equals('x')), all],
+    ['or', () => me().tags.equals('q').or(you().tags.equals('y')), all],
+    ['further on', () => me().friends.name.equals('bob').and(you().friends.best.name.equals('dan')), []],
+    ['one side negated', () => me().tags.equals('x').and(you().tags.equals('y').not()), []],
+    ['against the node', (p) => p.name.equals(me().friends.name).and(p.tags.equals(you().friends.tags)), ['bob']],
+    ['beside quantifiers', (p) => p.friends.some((f: any) => f.tags.equals(me().tags).and(f.name.equals(you().friends.name))), ['ann']],
+    ['two quantifiers', () => me().friends.some((f: any) => f.name.equals('bob')).and(you().friends.some((f: any) => f.name.equals('cat'))), all],
+  ];
+  test.each(conditions)('%s', async (_name, condition, expected) => {
+    for (const [test, reached] of [[condition, expected], [(p: any) => condition(p).not(), all.filter((id) => !expected.includes(id))]] as const) {
+      expect(await each(async (form) => short(await form(F.select().where(test)).exec(store)))).toEqual(reached);
+      expect(await each((form) => form(F.select().where(test).toCount()).exec(store))).toBe(reached.length);
+      expect(await each(async (form) => {
+        await form(F.update({note: 'x'}).where(test)).exec(store);
+        return store.store.match(null, namedNode(ex('note').id), null, null).map((q) => q.subject.value.slice(NS.length)).sort();
+      })).toEqual(reached);
+      expect(await each(async (form) => {
+        await form(F.delete().where(test)).exec(store);
+        return left();
+      })).toEqual(all.filter((id) => !reached.includes(id)));
+    }
+  });
+
+  test('fields, filters on a relation, values of an update, and groups', async () => {
+    const queries = [
+      () => F.select((p: any) => ({name: p.name, a: me().best.name, b: you().best.name, n: me().friends.size(), m: you().friends.size()})),
+      () => F.select((p: any) => [p.friends.where((f: any) => f.name.equals(me().best.name)).name, p.friends.where((f: any) => f.name.equals(you().best.name)).tags]),
+      () => F.select((p: any) => [p.friends.where((f: any) => f.equals(me().best)).name, p.friends.where((f: any) => f.equals(you().best)).tags]),
+      () => F.select((p: any) => [p.friends.where((f: any) => f.equals(me())).name, p.friends.where((f: any) => f.equals(you())).tags]),
+      () => F.select((p: any) => ({name: p.name, n: Expr.count()})).groupBy('name').having('name', (n: any) => n.equals(me().friends.name).and(n.equals(you().friends.best.name).not())),
+    ];
+    for (const query of queries) expect(typeof await each((form) => form(query()).exec(store))).toBe('object');
+    expect(await each(async (form) => {
+      await form(F.update(() => ({note: me().best.name.concat(you().best.name)})).forAll()).exec(store);
+      return store.store.match(null, namedNode(ex('note').id), null, null).map((q) => q.object.value);
+    })).toEqual(Array(4).fill('bobbob'));
+  });
 });
 
 test('a missing aggregate passes the negation of a condition, also beside a context', async () => {

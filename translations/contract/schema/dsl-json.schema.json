@@ -227,12 +227,51 @@
           "maxItems": 1
         },
         {
+          "description": "Of a path, of a computed value, or a constant that is a number.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "const": "count"
+            }
+          ],
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "@id": {
+                    "$ref": "#/$defs/iri"
+                  },
+                  "@ctx": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "@path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "@path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "$ref": "#/$defs/expression"
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        {
           "description": "Of the node itself, or of a path.",
           "type": "array",
           "prefixItems": [
             {
               "enum": [
-                "count",
                 "min",
                 "max"
               ]

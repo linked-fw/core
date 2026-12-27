@@ -27,7 +27,7 @@ Part 1 of [plan 130](../plans/130-server-query-contexts.md). How to use it: READ
 
 9. **The IRI of a context stands in each triple from the start.** `VariableRegistry.term` gives it for the alias of the step; nothing is replaced afterwards. A known node without an IRI is an error, and so is a plan in which its alias is left as a variable (`withoutFreeNodes`): that variable would match every node, in a delete too. The JSON reader refuses an empty id in every place.
 10. **An inverse path is read where it is stored**, with its members, also when a write starts it at a context in another graph and the members are in the written one.
-11. **Two contexts are two nodes in the query**, also while both stand for the same one: conditions on several values of each are independent.
+11. **A context behaves as the node it stands for.** Paths are shared by node, not by name: two contexts with one node read one path, as `p.nicks` used twice does (backlog 121, 102). Filling in loses the names, so by name a query would mean something else in process than in a server, also in a delete.
 12. **A selected property without a name answers as `expr`**: under its own label it would clash with the node's. The types say the same.
 
 ## For a data server that checks access

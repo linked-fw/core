@@ -202,3 +202,4 @@ Found by the review of paths of a query context:
 137. **A quantifier on a literal says only "some is not a function"** (`p.nickNames.some(…)`, `user.name.some(…)`), and its JSON names the shape `Shape` as the one that lacks the property.
 138. **A context cannot be written as JSON or cloned**: `JSON.stringify` of one with a value, or of a path of it, gives "Converting circular structure to JSON", and `structuredClone` fails for all of them.
 139. **The negation of a comparison trusts `maxCount: 1`.** In data with two names on one node, `p.name.equals('a').not()` holds for a node named `a` and `b`, in a write too. With several values allowed it does not.
+140. **Malformed JSON often fails with an error of JavaScript**, such as "Cannot read properties of undefined", instead of one that says what is wrong with it. It is refused all the same.
