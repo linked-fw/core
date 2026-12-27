@@ -187,12 +187,19 @@ Each was tried on core 5.4.0. The contract tells libraries not to copy them (SPE
 124. **`Person.select(…).for([a, b])` reads everyone.** It writes `"one":true` without a subject: a list has no `id`. The types refuse it; a call from untyped code or with a cast gets the first of all persons. `update` and `upsert` with a list write mode `for` without a `targetId`, which reader and store refuse.
 125. **Unknown operators and tags in a condition are kept and compared as the text `[object Object]`**: `{"name":{"~":"x"}}`, `{"name":{"@foo":"x"}}`, `{"name":{"in":{"@list":[…]}}}`. Under a `not` that is every node, also in a delete. A path-keyed object as the `value` of a computed field gives that text as its answer. See 117.
 126. **NaN and the infinities are written as `null`** in conditions, `oneOf`, arguments, list members, and data of a property without a datatype. In data the `null` clears the property.
-127. **Ids are not looked at.** `{id: 5}`, `{id: ''}`, `delete({id: undefined})` (`"ids":[null]`) and a context without a value as an id (`{"@id":{"contextName":"user"}}`) are written; with a value the last fails with "Converting circular structure to JSON".
+127. **Ids are not looked at.** `{id: 5}`, `{id: ''}`, `delete({id: undefined})` (`"ids":[null]`) and a context without a value as an id (`{"@id":{"contextName":"user"}}`) are written, and refused where the JSON is read; with a value the last fails with "Converting circular structure to JSON".
 128. **A literal of the property's own XSD datatype is refused**: `new TypedLiteral('99', xsd:decimal)` for a decimal gives "Property 'rating' expects xsd:decimal (a number), but was given a xsd:decimal literal". For a property without a datatype any text passes, `"abc"^^xsd:integer` too.
 129. **`Expr.ifThen` takes anything as its condition**, a text or a relation too, where `Expr.not` checks. `p.name.concat()` without arguments and `orderBy(…, 'DOWN')` are written as well.
 130. **A date in the option `in` never matches**: dates are compared by identity, so every value is refused.
-131. **`Person.update((p) => ({hobby: p.name}))` is refused with "was given a node/object value"**, though the JSON `{"hobby":{"@path":"name"}}` is read and runs. `p.name.str()` works; the message could say so, or the builder take it.
+131. **`Person.update((p) => ({hobby: p.name}))` is refused**, though the JSON `{"hobby":{"@path":"name"}}` is read and runs. The message names what works, `p.name.str()`; the builder could take the path itself.
 132. **`minus` with `min` or `max` adds no `requires`** (`select.minus/aggregate`), like 7 and 39.
 133. **Data that contains itself overflows the stack** instead of being refused.
 134. **Two computed fields without a name are written and fail in the store** ("Duplicate result key"), and a create or an upsert with a computed value is written though nothing runs it (`expr.fields/unnamed-list`, `create/expression`, `upsert/expression`). They could be refused where they are written.
 135. **`toCount()` drops the name of a shared path that stands alone** without a word (`select.shared-nodes/count-one`). It compares nothing, so the number is right.
+
+Found by the review of paths of a query context:
+
+137. **A quantifier on a literal says only "some is not a function"** (`p.nickNames.some(…)`, `user.name.some(…)`), and its JSON names the shape `Shape` as the one that lacks the property.
+138. **A context cannot be written as JSON or cloned**: `JSON.stringify` of one with a value, or of a path of it, gives "Converting circular structure to JSON", and `structuredClone` fails for all of them.
+139. **The negation of a comparison trusts `maxCount: 1`.** In data with two names on one node, `p.name.equals('a').not()` holds for a node named `a` and `b`, in a write too. With several values allowed it does not.
+140. **Malformed JSON often fails with an error of JavaScript**, such as "Cannot read properties of undefined", instead of one that says what is wrong with it. It is refused all the same.

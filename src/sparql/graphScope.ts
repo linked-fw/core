@@ -23,7 +23,7 @@
  *   `VALUES`. A subject's data lives in exactly one graph, so the graph variable is per subject
  *   and the same in every block of that subject (in OPTIONAL, MINUS, UNION, sub-select and EXISTS
  *   patterns too): an OPTIONAL block of a bound subject joins on its graph. The node of a query
- *   context may be of any shape, so it gets one for each value that is read of it.
+ *   context gets one for each value that is read of it: its values may stand in different graphs.
  *
  * Measured on Jena (10 of 100 graphs, ~1M quads): `FROM NAMED` with a graph variable per subject
  * returns exactly the expected rows with inference working inside each graph, at close to the
@@ -155,8 +155,6 @@ export type MutationSubjectGraph =
 export type MutationGraphScope = {
   subjectGraph: MutationSubjectGraph;
   linked: ReadonlyMap<string, readonly string[]>;
-  /** The graphs to read the properties of query contexts in. */
-  contexts?: readonly string[];
   /** Variable names the plan uses outside the algebra (its own graph variable), never reused. */
   reserved?: readonly string[];
 };
@@ -174,7 +172,7 @@ export function scopeMutationWhere(
   scope: MutationGraphScope,
   options?: SparqlOptions,
 ): SparqlAlgebraNode {
-  for (const set of [...scope.linked.values(), ...(scope.contexts ? [scope.contexts] : [])]) {
+  for (const set of scope.linked.values()) {
     if (set.length === 0) throw new Error('A mutation reads a linked node in an empty set of graphs.');
     for (const name of set) {
       if (STORE_RESOLVED_NAMES.has(name)) {
@@ -246,11 +244,9 @@ class SubjectGraphScoper {
       }
       return name;
     };
-    const nodes = [
-      ...[...scope.linked].map(([variable, set]) => [`?${variable}`, set] as const),
-      ...[...this.subjects].flatMap(([key, term]) => (scope.contexts && isContext(term) ? [[key, scope.contexts] as const] : [])),
-    ];
-    for (const [key, set] of nodes) {
+    for (const [key, term] of this.subjects) {
+      const set = scope.linked.get(aliasOf(term) ?? '');
+      if (!set) continue;
       const one = set.length === 1 ? set[0] : undefined;
       if (
         one !== undefined &&
@@ -275,8 +271,7 @@ class SubjectGraphScoper {
     const setOf = (key: string): readonly string[] => {
       if (isUniformScope(scope)) return scope;
       const term = this.subjects.get(key);
-      const own = term?.kind === 'variable' ? scope.bySubject.get(term.name) : undefined;
-      return own ?? scope.otherSubjects;
+      return (term && scope.bySubject.get(aliasOf(term) ?? '')) ?? scope.otherSubjects;
     };
     const sets = new Map<string, readonly string[]>();
     for (const key of this.subjects.keys()) sets.set(key, setOf(key));
@@ -320,7 +315,7 @@ class SubjectGraphScoper {
         else this.forms.set(key, {kind: 'variable', values: set.map(storeName)});
       } else if (set.length === 1 && union.length > 1) {
         this.forms.set(key, {kind: 'fixed', iri: set[0]});
-      } else if (sameSet(set, union) || !this.typed.has(key)) {
+      } else if (sameSet(set, union) || !(this.typed.has(key) || isKnown(this.subjects.get(key)))) {
         this.forms.set(key, {kind: 'variable'});
       } else {
         this.forms.set(key, {kind: 'variable', values: [...set]});
@@ -501,18 +496,22 @@ function isTypeCheck(triple: SparqlTriple): boolean {
   return triple.predicate.kind === 'iri' && triple.predicate.value === RDF_TYPE;
 }
 
-const isContext = (term: SparqlTerm): boolean => term.kind === 'iri' && term.context === true;
+const isKnown = (term: SparqlTerm | undefined): boolean => term?.kind === 'iri' && term.known !== undefined;
+
+/** The alias a term stands for: its variable, or the one a known node is written in place of. */
+export const aliasOf = (term: SparqlTerm): string | undefined =>
+  term.kind === 'variable' ? term.name : term.kind === 'iri' ? term.known : undefined;
 
 /**
- * What is read in one graph: a subject, or one value of a query context's node. Its shape is not known,
- * so each of its values may stand in another graph; a triple read twice into one variable is one value.
+ * What is read in one graph: a subject, or one value of a query context's node. Each of its values
+ * may stand in another graph; a triple read twice into one variable is one value.
  */
 function subjectKey({subject: term, predicate, object}: SparqlTriple): string {
   switch (term.kind) {
     case 'variable':
       return `?${term.name}`;
     case 'iri':
-      return isContext(term) ? `@<${term.value}> ${JSON.stringify([predicate, object])}` : `<${term.value}>`;
+      return isKnown(term) ? `@${aliasOf(term)} ${JSON.stringify([predicate, object])}` : `<${term.value}>`;
     case 'blank':
       return `_:${term.label}`;
     default:

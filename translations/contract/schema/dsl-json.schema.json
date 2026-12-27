@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://linked.cm/schema/dsl-json-1.11.json",
-  "title": "DSL-JSON 1.11",
+  "$id": "https://linked.cm/schema/dsl-json-1.12.json",
+  "title": "DSL-JSON 1.12",
   "description": "Every envelope core writes for a query. The key order, which a schema cannot state, is in SPEC.md.",
   "anyOf": [
     {
@@ -38,7 +38,7 @@
   "$defs": {
     "version": {
       "description": "The wire version, `version.json#wireVersion`.",
-      "const": "1.11"
+      "const": "1.12"
     },
     "iri": {
       "description": "An IRI, a prefixed name or a blank-node label: written as the caller gave it.",
@@ -92,13 +92,19 @@
       "type": "object",
       "properties": {
         "@ctx": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
         "@ctx"
       ],
       "additionalProperties": false
+    },
+    "nodePath": {
+      "description": "What is read of the node beside it: a path as in `{\"@path\"}`, that starts at the node (with `as(Shape).` in front when it is read as another shape than the one the value stands on), and has no `^.`.",
+      "type": "string",
+      "pattern": "^(?!\\^)(as\\([^)]+\\)\\.)*(?!as\\([^)]*\\)$)[^.]"
     },
     "value": {
       "description": "A literal, a tagged value, a path or a computed value.",
@@ -146,6 +152,9 @@
           "properties": {
             "@id": {
               "$ref": "#/$defs/iri"
+            },
+            "@path": {
+              "$ref": "#/$defs/nodePath"
             }
           },
           "required": [
@@ -157,10 +166,11 @@
           "type": "object",
           "properties": {
             "@ctx": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "@path": {
-              "type": "string"
+              "$ref": "#/$defs/nodePath"
             }
           },
           "required": [
@@ -206,12 +216,51 @@
           "maxItems": 1
         },
         {
+          "description": "Of a path, of a computed value, or a constant that is a number.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "const": "count"
+            }
+          ],
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "@id": {
+                    "$ref": "#/$defs/iri"
+                  },
+                  "@ctx": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "@path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "@path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "$ref": "#/$defs/expression"
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        {
           "description": "Of the node itself, or of a path.",
           "type": "array",
           "prefixItems": [
             {
               "enum": [
-                "count",
                 "min",
                 "max"
               ]
@@ -457,6 +506,46 @@
       "anyOf": [
         {
           "$ref": "#/$defs/expression"
+        },
+        {
+          "description": "A quantifier over a relation of a node known by itself: `[kind, {\"@ctx\" or \"@id\", \"@path\"}, condition on a member]`.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "some",
+                "every",
+                "none"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "@ctx": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "@id": {
+                  "$ref": "#/$defs/iri"
+                },
+                "@path": {
+                  "$ref": "#/$defs/nodePath"
+                }
+              },
+              "required": [
+                "@path"
+              ],
+              "minProperties": 2,
+              "maxProperties": 2,
+              "additionalProperties": false
+            },
+            {
+              "$ref": "#/$defs/condition"
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
         },
         {
           "type": "object",

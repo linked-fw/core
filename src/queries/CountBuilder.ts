@@ -25,7 +25,7 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {NodeReferenceValue} from './QueryFactory.js';
 import type {IDataset} from '../interfaces/IDataset.js';
 import {PendingQueryContext} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON, resolvedId} from './ContextRef.js';
+import {encodeContextRef, resolvedId, targetRefFromJSON} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import {extensionFeaturesOfRead, extensionRequires, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
@@ -198,12 +198,10 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     const spec: CountSpec = {shapeClass};
 
     if (json.subject !== undefined) {
-      spec.subject = isContextRefJSON(json.subject)
-        ? new PendingQueryContext(json.subject['@ctx'])
-        : {id: json.subject as string};
+      spec.subject = targetRefFromJSON(json.subject);
     }
     if (json.subjects) {
-      spec.subjects = json.subjects.map((id) => ({id}));
+      spec.subjects = json.subjects.map(targetRefFromJSON);
     }
     if (json.where) {
       spec.where = deserializeWherePath(shapeClass.shape, json.where);

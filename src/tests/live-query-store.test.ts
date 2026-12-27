@@ -436,6 +436,19 @@ describe('LiveQueryStore', () => {
     expect(template.depsProvisional).toBe(false);
   });
 
+  test('a field and a path read off a query context fetch again when it changes', async () => {
+    const user = getQueryContext('user', Person);
+    const live = Person.select((p) => ({name: p.name, theirs: user.bestFriend.name})).live(() => {});
+    await settle();
+    let before = dataset.selects;
+    for (const id of [ids.P2, ids.P1]) {
+      setQueryContext('user', {id}, Person);
+      await settle();
+      expect(dataset.selects).toBe(++before);
+    }
+    expect(live.state.status).toBe('success');
+  });
+
   test('stripSubjects clears the subject of a select and leaves counts alone', () => {
     const q = Team.select((t) => t.name).for(ids.T1);
     expect((stripSubjects(q) as any).toJSON().subject).toBeUndefined();

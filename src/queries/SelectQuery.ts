@@ -44,7 +44,7 @@ import {extensionDatatype, type ExtensionDatatype, type ExtensionMethods} from '
  * serializer/object-protocol probes. Everything else that isn't a decorated
  * property is a genuine misuse and throws. (Symbol keys always pass through.)
  */
-const INTEROP_PASSTHROUGH_KEYS = new Set<string>([
+export const INTEROP_PASSTHROUGH_KEYS = new Set<string>([
   'then',
   '$$typeof',
   'toJSON',
@@ -412,7 +412,9 @@ export type QueryResponseToResultType<
   QShapeType extends Shape = Shape,
   HasName = false,
 > = T extends QueryBuilderObject
-  ? GetQueryObjectResultType<T, {}, false, HasName>
+  ? [FromContext<T>] extends [true]
+    ? HasName extends true ? ContextValue<T> : QResult<QShapeType, {expr: ContextValue<T>}>
+    : GetQueryObjectResultType<T, {}, false, HasName>
   : T extends FieldSet<infer Response, infer Source>
     ? GetNestedQueryResultType<Response, Source, HasName>
     : T extends Array<infer Type>
@@ -482,6 +484,30 @@ export type GetQueryObjectResultType<
                 : QV extends QueryPrimitive<boolean, any, any>
                   ? 'bool'
                   : never & {__error: 'GetQueryObjectResultType: unmatched query value type'};
+
+/** What a query context has for a source, where the node of a query has `null`. */
+export interface ContextSource {
+  readonly queryContext: true;
+}
+
+/** Whether a path starts at a query context (or at a `QShape` of any source): as a field it is one value, not a nested result. */
+type FromContext<Path> = 0 extends 1 & Path
+  ? true
+  : [Path] extends [null]
+  ? false
+  : Path extends ContextSource
+  ? true
+  : Path extends
+      | SetSize<infer Source>
+      | QueryShapeSet<any, infer Source, any>
+      | QueryShape<any, infer Source, any>
+      | QueryPrimitive<any, infer Source, any>
+    ? FromContext<Source>
+    : false;
+
+type ContextValue<Path> = Path extends SetSize<any> ? number
+  : Path extends QueryPrimitive<infer Primitive, any, any> ? NormaliseBoolean<Primitive>
+  : QResult;
 
 export type SetSizeToQueryResult<Source, HasName = false> =
   Source extends QueryShapeSet<
@@ -979,28 +1005,12 @@ export function toExpressionNode(qbo: QueryBuilderObject): ExpressionNode {
   refuseInlineFilter(qbo, 'a condition or a computed value');
   // Check if this is a query context reference. We carry the context *name*
   // (not the resolved id): it serializes as `{@ctx}` and is resolved by `lower()`.
+  // A path of it (`getQueryContext('user').bestFriend.name`) is a path as any other, below.
   const contextName = contextNameOf(qbo);
-  if (contextName !== undefined) {
-    const segments = FieldSet.segmentsFromStart(qbo);
-    if (segments.length > 1) {
-      const path = segments.map((s) => s.label).join('.');
-      throw new Error(
-        `\`getQueryContext('${contextName}').${path}\` is a path of ${segments.length} steps, and a query can read ` +
-          "a query context's own properties only. Set a context of its own for the node in between.",
-      );
-    }
-    if (segments.length > 0) {
-      // Context property access (e.g. getQueryContext('user').name) → context_property_expr
-      const ir = {kind: 'context_property_expr' as const, contextName, property: segments[0].id};
-      return new ExpressionNode(ir);
-    }
-    // Context root reference (e.g. getQueryContext('user')) → reference_expr
-    const ir = {kind: 'reference_expr' as const, contextName};
-    return new ExpressionNode(ir);
-  }
+  if (contextName !== undefined && !qbo.property) return new ExpressionNode({kind: 'reference_expr', contextName});
 
   if (isLinkedInstance(qbo, InlineWhereProxy)) return tracedAliasExpression(traceFrom([], qbo));
-  const segmentIds = traceFrom(FieldSet.collectPropertySegments(qbo).map((s) => s.id), qbo);
+  const segmentIds = traceFrom(FieldSet.pathIdsOf(qbo), qbo);
   // No segments: the root itself (the entity).
   return segmentIds.length === 0 ? tracedAliasExpression(segmentIds) : tracedPropertyExpression(segmentIds);
 }
@@ -1063,9 +1073,6 @@ function wrapWithExpressionProxy<T>(qp: QueryPrimitive<T>, extension?: Extension
         const segments = FieldSet.segmentsFromStart(target);
         // Only intercept if we have valid property segments to trace
         if (segments.length > 0) {
-          // Use toExpressionNode so a context property as the *self* of an
-          // expression (e.g. getQueryContext('user').name.equals(x)) becomes a
-          // context_property_expr, not a root-entity property_expr.
           const baseNode = asExtensionExpression(toExpressionNode(target as unknown as QueryBuilderObject), extension);
           return (...args: any[]) => {
             // A path is not a pattern: the two end at the same value.
@@ -1188,7 +1195,7 @@ function memberShapeClass(set: QueryShapeSet<any>): ShapeConstructor | undefined
  * A function, not a member, so it reserves no name on the query proxies.
  */
 function quantified(set: QueryShapeSet<any>, predicate: ExpressionNode | ExistsCondition, negated: boolean): ExistsCondition {
-  const segmentIds = traceFrom(FieldSet.collectPropertySegments(set).map((s) => s.id), set);
+  const segmentIds = traceFrom(FieldSet.pathIdsOf(set), set);
   // The set's own filter (`d.shops.where(…).some(…)`), on the relation it was written on: the
   // members of that relation are the ones it keeps.
   let filtered: QueryBuilderObject | undefined = set;

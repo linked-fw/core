@@ -755,10 +755,37 @@ export const whereFeatures = [
       const user = getQueryContext<Person>('user');
       return Person.select((p) => p.name).where((p) => p.name.equals(user.name));
     }),
-    refused('path-nested', 'only one property of a context, not a longer path', () => {
+    wire('path-nested', 'a longer path of the context', () => {
       setQueryContext('user', entity('p3'), Person);
       const user = getQueryContext<Person>('user');
       return Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));
+    }),
+    wire('path-through-set', 'also through several values', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where((p) => p.name.equals(user.friends.bestFriend.name as any));
+    }),
+    wire('path-same-node', 'two contexts that stand for one node are read as that node: here one value has to be both texts, as with one context', () => {
+      setQueryContext('user', entity('p3'), Person);
+      setQueryContext('author', entity('p3'), Person);
+      return Person.select((p) => p.name).where(() =>
+        getQueryContext<Person>('user').nickNames.equals('Jin' as any).and(getQueryContext<Person>('author').nickNames.equals('J' as any)));
+    }),
+    wire('path-shape', 'with its shape as the second argument, before the context has a value', () => {
+      const user = getQueryContext('user', Person);
+      return Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));
+    }),
+    wire('path-shape-override', 'a context that is set is read as the shape that is asked', () => {
+      setQueryContext('user', entity('p3'), Person);
+      return Person.select((p) => p.name).where((p) => p.name.equals(getQueryContext('user', Employee).name));
+    }),
+    refused('path-unset', 'a property of a context without a value and without a shape', () =>
+      Person.select((p) => p.name).where((p) => p.name.equals(getQueryContext<Person>('user').name)),
+    ),
+    wire('path-cast', 'a cast on the way', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.as(Employee).department as any));
     }),
     wire(
       'path-other-shape',
@@ -845,10 +872,35 @@ export const whereFeatures = [
       const user = getQueryContext<Person>('user');
       return Person.select((p) => p.name).orderBy((p) => p.name.equals(user.name));
     }),
-    refused('quantifier', 'a condition on a relation of the context', () => {
+    wire('quantifier', 'a condition on a relation of the context', () => {
       setQueryContext('user', entity('p3'), Person);
       const user = getQueryContext<Person>('user');
       return Person.select((p) => p.name).where(() => user.friends.some((f) => f.name.equals('Moa')));
+    }),
+    wire('quantifier-every', 'on a longer one, for every member', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where(() => user.bestFriend.friends.every((f) => f.name.equals('Moa')));
+    }),
+    wire('quantifier-none', 'on another shape: with the cast; beside another condition', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Article.select((a) => a.title).where((a) => user.friends.none((f) => f.name.equals('Moa')).and(a.title.equals('x')));
+    }),
+    wire('quantifier-negated', 'negated, and compared with a node', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where(() => user.friends.equals(entity('p2')).not());
+    }),
+    wire('quantifier-inside', 'inside a quantifier', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.select((p) => p.name).where((p) => p.friends.some((f) => user.friends.some((g) => g.bestFriend.equals(f as any))));
+    }),
+    wire('update-computed-nested', 'a value computed from a longer path', () => {
+      setQueryContext('user', entity('p3'), Person);
+      const user = getQueryContext<Person>('user');
+      return Person.update(() => ({name: user.bestFriend.name.ucase()})).for(entity('p1'));
     }),
     refused('subjects-unset', 'without a value in `.forAll`', () => Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')])),
     refused('remove-unset', 'without a value in `{remove}`', () =>

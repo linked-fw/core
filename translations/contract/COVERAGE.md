@@ -14,11 +14,11 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 753 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 765 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
-| `update` | `where.outer/update`, `context/update-target-then-changed`, `context/update-target-then-set` and 61 more |
+| `update` | `where.outer/update`, `context/update-target-then-changed`, `context/update-target-then-set` and 62 more |
 | `upsert` | `context/upsert-target-then-changed`, `context/upsert-target`, `upsert/one` and 3 more |
 | `create` | `context/create-value`, `create/literals`, `create/order` and 22 more |
 | `delete` | `context/delete-set`, `context/delete`, `delete/one` and 7 more |
@@ -44,7 +44,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `for` | `select.target/reference`, `select.target/string`, `select.target/prefixed` and 21 more |
 | `hasPendingContext` | none: reads the query back, no JSON of its own |
 | `forAll` | `select.target/several`, `select.target/several-strings`, `select.target/several-none` and 24 more |
-| `groupBy` | `select.shared-nodes/grouped`, `group-by/count`, `group-by/context` and 43 more |
+| `groupBy` | `select.shared-nodes/grouped`, `group-by/count`, `group-by/context` and 44 more |
 | `expressionTrees` | none: internal to core |
 | `whereExpression` | none: internal to core |
 | `requiredFeatures` | none: internal to core |
@@ -70,7 +70,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | Member | Cases |
 | --- | --- |
 | `keys` | none: reads the query back, no JSON of its own |
-| `having` | `group-by/having-missing`, `group-by/having-missing-not`, `group-by/having` and 16 more |
+| `having` | `group-by/having-missing`, `group-by/having-missing-not`, `group-by/having` and 17 more |
 | `orderBy` | `group-by/order-missing`, `group-by/order-missing-descending`, `group-by/order` and 3 more |
 | `limit` | `group-by/paging`, `group-by/everything`, `group-by/everything-max` |
 | `offset` | `group-by/paging`, `group-by/everything` |
@@ -90,7 +90,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 
 | Member | Cases |
 | --- | --- |
-| `equals` | `group-by/having-two`, `group-by/having-relation`, `group-by/having-set` and 5 more |
+| `equals` | `group-by/having-two`, `group-by/having-relation`, `group-by/having-set` and 6 more |
 | `eq` | `group-by/having-names` |
 | `notEquals` | `group-by/having-names` |
 | `neq` | `group-by/having-key`, `group-by/having-literals` |
@@ -276,6 +276,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `fromJSON` | none: decodes; every case is decoded and encoded again |
 | `collectPropertySegments` | none: internal to core |
 | `segmentsFromStart` | none: internal to core |
+| `pathIdsOf` | none: internal to core |
 | `inlineFilterOf` | none: internal to core |
 | `extractComponentFieldSet` | none: internal to core |
 | `createFromEntries` | none: internal to core |
@@ -681,8 +682,10 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `getUniquePropertyShapes` | `registry.properties/unique`, `registry.properties/unique-employee` |
 | `getPropertyShape` | `registry.properties/by-label`, `registry.properties/by-label-own` |
 | `nodeTypePropertyShape` | none: the property behind `$type`, see SPEC section 2 |
-| `matchedShapeOf` | none: internal to core |
+| `matchedShapeOf` | none: about a lowered query, which has no form on the wire; for the access check of a data server |
 | `matchPropertyShape` | none: internal to core |
+| `knownNodeStep` | none: internal to core |
+| `knownNodeStepOf` | none: about a lowered query, which has no form on the wire; for the access check of a data server |
 | `getQueryPropertyShape` | none: as `getPropertyShape`, and `$type`; every path of the `dsl` layer uses it |
 | `nodeShapeEquals` | none: internal to core |
 | `addPropertyShape` | none: part of a declaration |

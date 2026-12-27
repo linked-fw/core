@@ -283,6 +283,8 @@ export function findPropertyShapeById(propertyId: string): PropertyShapeData | u
   if (propertyId === NODE_TYPE_PROPERTY_ID) return nodeTypePropertyShape();
   const matched = matchedShapeOf(propertyId);
   if (matched !== undefined) return matchPropertyShape(matched);
+  const known = knownNodeStepOf(propertyId);
+  if (known !== undefined) return knownNodePropertyShape(known.shape);
   const cache = propertyShapeCache.get();
   const cached = cache.get(propertyId);
   if (cached) return cached;
@@ -400,7 +402,10 @@ const MATCH_PROPERTY_PREFIX = childIri(ROOT_SHAPE_IRI, '$match/');
 const MATCH_LABEL = /^match\((.+)\)$/;
 const matchPropertyCache = new RegistryCache<string, PropertyShapeData>();
 
-/** The shape whose nodes a match step reaches, by the step's property id; undefined for any other property. */
+/**
+ * The shape whose nodes a match step reaches, by the step's property id; undefined for any other property.
+ * Public: the access check of a data server asks it of every property a query reads.
+ */
 export function matchedShapeOf(propertyId: string): string | undefined {
   return propertyId.startsWith(MATCH_PROPERTY_PREFIX) ? propertyId.slice(MATCH_PROPERTY_PREFIX.length) : undefined;
 }
@@ -425,6 +430,47 @@ export function matchPropertyShape(shapeId: string): PropertyShapeData {
   } as PropertyShapeData;
   cache.set(shapeId, match);
   return match;
+}
+
+// ---------------------------------------------------------------------------
+// A node known by itself, as the first step of a query path (`getQueryContext('user', Person).name`)
+// ---------------------------------------------------------------------------
+
+const KNOWN_NODE = '/$node';
+const knownNodeCache = new RegistryCache<string, PropertyShapeData>();
+
+/** A node a path starts at, whatever node the query is at: a query context by its name, or an IRI. */
+export type KnownNode = {'@ctx': string} | {'@id': string};
+
+/** The step to `node`, read as a node of a shape: a property id under that shape, with the node after it. */
+export function knownNodeStep(shapeId: string, node: KnownNode): string {
+  return `${shapeId}${KNOWN_NODE}|${'@ctx' in node ? `@ctx:${node['@ctx']}` : `@id:${node['@id']}`}`;
+}
+
+/**
+ * What a {@link knownNodeStep} says; undefined for any other property. `property` is its id without the node.
+ * Public: the access check of a data server asks it of every property a query reads, for the `shape` a context is read as.
+ */
+export function knownNodeStepOf(propertyId: string): {shape: string; property: string; node?: KnownNode} | undefined {
+  const at = propertyId.indexOf(KNOWN_NODE);
+  if (at < 0) return undefined;
+  const property = propertyId.slice(0, at + KNOWN_NODE.length);
+  const [, kind, value] = /^\|@(ctx|id):([^]*)$/.exec(propertyId.slice(property.length)) ?? [];
+  if (kind === undefined && property !== propertyId) return undefined;
+  return {
+    shape: propertyId.slice(0, at), property,
+    ...(kind === undefined ? {} : {node: kind === 'ctx' ? {'@ctx': value} : {'@id': value}}),
+  };
+}
+
+/** That step as a property. Like `match`, its one triple says what the node is: an instance of the shape. */
+function knownNodePropertyShape(shapeId: string): PropertyShapeData {
+  const cache = knownNodeCache.get();
+  const cached = cache.get(shapeId);
+  if (cached) return cached;
+  const step = {...matchPropertyShape(shapeId), id: `${shapeId}${KNOWN_NODE}`, label: KNOWN_NODE.slice(1), maxCount: 1};
+  cache.set(shapeId, step);
+  return step;
 }
 
 /** The shape a `match(Shop)` path segment names. Nested or repeated steps need no other form. */

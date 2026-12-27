@@ -175,6 +175,12 @@ export type IRTraversePattern = {
    */
   filterPatterns?: IRTraversePattern[];
   maxCount?: number;
+  /**
+   * The step to a node the query knows by itself (a query context): `to` is this node when it is an
+   * instance of `shape`, else no node. `property` is `<shape>/$node`.
+   */
+  node?: string;
+  shape?: string;
   /** The key the members have in the result, when the select named it (`{buddies: p.friends.select(…)}`). */
   resultKey?: string;
   /**
@@ -224,7 +230,6 @@ export type IRExpression =
   | IRReferenceExpression
   | IRAliasExpression
   | IRPropertyExpression
-  | IRContextPropertyExpression
   | IRBinaryExpression
   | IRLogicalExpression
   | IRNotExpression
@@ -290,15 +295,6 @@ export type IRPropertyExpression = {
    * reads the members in list order. Set on a projected path, as `maxCount`.
    */
   list?: true;
-};
-
-export type IRContextPropertyExpression = {
-  kind: 'context_property_expr';
-  /** The context entity IRI. Optional only while a `contextName` is unresolved. */
-  contextIri?: string;
-  /** A query-context reference resolved into `contextIri` by `lower()`. */
-  contextName?: string;
-  property: string;
 };
 
 export type IRBinaryOperator =
@@ -396,6 +392,9 @@ export type IRTraversalPattern = {
   from: string;       // source alias
   property: string;   // property IRI
   to: string;         // target alias
+  /** A node known by itself, and the shape it is read as (see {@link IRTraversePattern}). */
+  node?: string;
+  shape?: string;
 };
 
 export type IRUpdateMutation = {

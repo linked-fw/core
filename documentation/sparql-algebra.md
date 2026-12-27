@@ -243,7 +243,9 @@ For `OR` filters, only bindings required by every branch are promoted. For examp
 
 **A negated condition on a path with several values** is a `NOT EXISTS`: the IR holds `not_expr(exists_expr(…))` with paths of its own, so it holds when none of the values fits, and it does not limit a field that reads the same path.
 
-**Query contexts across graphs.** On a store with shape graphs, a write reads the property of a query context (`user.name`) in every graph the routing names, not in the graph of the node it writes.
+**A path of a node that is known** (a query context, or `{"@id","@path"}`) starts with `<iri> rdf:type <class>`, and everything read off it hangs below that triple. So a node that is no instance of the shape has no values, and none of its steps can match another node. The steps after it are triples as in every path.
+
+**Query contexts across graphs.** On a store with shape graphs, the type and each property of such a node are read in the graphs the routing names for its shape, each value in a graph of its own, not in the graph of the node the query reads or writes.
 
 **Unbound-tolerant functions are exempt from promotion.** `BOUND(...)` and `COALESCE(...)` are explicitly designed to observe or paper over an unbound variable, so their arguments never contribute required binding keys — promoting them to a required (inner-join) triple would make `p.hobby.isNotDefined()` or `p.hobby.defaultTo('none').equals('none')` unsatisfiable (the rows the filter exists for are exactly the ones the inner join would drop). `IF(cond, then, else)` promotes only `cond`'s keys — an unbound condition variable fails the row either way, so requiring it is harmless — while `then`/`else` stay optional, since the untaken branch may reference a property the matched entities don't have.
 

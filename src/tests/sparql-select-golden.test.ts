@@ -792,9 +792,10 @@ WHERE {
   }
   FILTER(EXISTS {
     ?a0 <${PROP}hasFriend> ?a1 .
+    <user-1> rdf:type <${PT}> .
     ?a1 <${PROP}name> ?a1_name .
-    <user-1> <${PROP}name> ?__ctx__user_1_name .
-    FILTER(?a1_name = ?__ctx__user_1_name)
+    <user-1> <${PROP}name> ?a2_name .
+    FILTER(?a1_name = ?a2_name)
   })
 }`);
   });

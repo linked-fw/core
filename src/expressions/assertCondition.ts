@@ -14,8 +14,7 @@ const SHACL_LITERAL = 'http://www.w3.org/ns/shacl#Literal';
 export function assertCondition(ir: IRExpression, alone = false): void {
   let what: string;
   switch (ir.kind) {
-    case 'property_expr':
-    case 'context_property_expr': {
+    case 'property_expr': {
       const property = findPropertyShapeById(ir.property);
       // Not known here (IR written by hand): nothing to check it against.
       if (!property) return;

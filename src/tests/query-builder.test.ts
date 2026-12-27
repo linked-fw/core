@@ -822,15 +822,16 @@ describe('where-clause context references', () => {
   });
 
   test('context property as the SELF of an expression resolves (not dropped to root)', () => {
-    // getQueryContext('user').hobby.equals(x) must become a context_property_expr,
+    // getQueryContext('user').hobby.equals(x) must read the context's node,
     // not a property_expr on the root entity.
     setQueryContext('wctx', {id: `${tmpEntityBase}u9`}, Person);
     const q = QueryBuilder.from(Person).select((p: any) => p.name).where((p: any) =>
       (getQueryContext('wctx') as any).hobby.equals('Chess'),
     );
-    const s = JSON.stringify(lower(q as any));
-    expect(s).toContain('context_property_expr');
-    expect(s).toContain(`${tmpEntityBase}u9`); // resolved to the context entity
+    // A step to that node, as a Person, and the property read there.
+    const {patterns: [step], where} = lower(q as any) as any;
+    expect(step).toMatchObject({kind: 'traverse', node: `${tmpEntityBase}u9`, shape: Person.shape.id});
+    expect(where.left).toMatchObject({kind: 'property_expr', sourceAlias: step.to, property: `${Person.shape.id}.hobby`});
     setQueryContext('wctx', null as any);
   });
 

@@ -11,7 +11,7 @@ import type {IDataset} from '../interfaces/IDataset.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import {PendingQueryContext, getQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON, targetRef} from './ContextRef.js';
+import {type ContextRefJSON, encodeContextRef, targetFromJSON, targetRef} from './ContextRef.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import {type WhereClause, type WherePath, processWhereClauses} from './SelectQuery.js';
 import type {ExpressionUpdateProxy, ExpressionUpdateResult} from '../expressions/ExpressionMethods.js';
@@ -32,6 +32,12 @@ import {queryExtensionNames} from '../extensions/queryExtensions.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 
 type UpdateMode = 'for' | 'forAll' | 'where';
+
+/** The target of an envelope, as a builder keeps it. */
+const targetOf = (json: string | ContextRefJSON) => {
+  const target = targetFromJSON(json);
+  return isLinkedInstance(target, PendingQueryContext) ? {targetContextName: target.contextName} : {targetId: target};
+};
 
 /**
  * Internal state bag for UpdateBuilder.
@@ -146,19 +152,11 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
     // Branch on `op` first so each envelope keeps its own narrowed type; an upsert has
     // only the `for` form, so its modes are not the update modes.
     if (json.op === 'upsert') {
-      if (isContextRefJSON(json.targetId)) {
-        return new UpdateBuilder({
-          shape: resolved, data, targetContextName: json.targetId['@ctx'], mode: 'for', upsert: true,
-        });
-      }
-      return new UpdateBuilder({shape: resolved, data, targetId: json.targetId, mode: 'for', upsert: true});
+      return new UpdateBuilder({shape: resolved, data, ...targetOf(json.targetId), mode: 'for', upsert: true});
     }
 
     if (json.mode === 'for') {
-      if (isContextRefJSON(json.targetId)) {
-        return new UpdateBuilder({shape: resolved, data, targetContextName: json.targetId['@ctx'], mode: 'for'});
-      }
-      return new UpdateBuilder({shape: resolved, data, targetId: json.targetId, mode: 'for'});
+      return new UpdateBuilder({shape: resolved, data, ...targetOf(json.targetId!), mode: 'for'});
     }
     if (json.mode === 'forAll') {
       return new UpdateBuilder({shape: resolved, data, mode: 'forAll'});

@@ -17,6 +17,7 @@
  * aggregate names are kept verbatim from the IR (e.g. `STRLEN`, `count`) — no
  * name map, lossless round-trip. Round-trip-through-`lower` is the contract.
  */
+import {bareNode} from './ContextRef.js';
 import type {
   IRExpression,
   IRBinaryOperator,
@@ -38,10 +39,12 @@ import {
   enterScopedPath,
   inInnerScope,
   scopedPathToString,
+  segmentIdsToStringWithCasts,
+  shapeByCastLabel,
   walkPathWithCasts,
   walkRelationWithCast,
 } from './castPaths.js';
-import {findPropertyShapeById, propertyLabelOf, ROOT_SHAPE_IRI} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, type KnownNode, knownNodeStep, knownNodeStepOf, propertyLabelOf, ROOT_SHAPE_IRI} from '../shapes/nodeShapeData.js';
 import {resolveRelationShape} from '../shapes/relationShape.js';
 import {getNodeShape, getQueryShapeClass} from '../utils/ShapeClass.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
@@ -53,7 +56,8 @@ import {assertExtensionCall, extensionAggregate, typedLiteralValue} from '../ext
 // ---------------------------------------------------------------------------
 
 export type DslJsonScalar = string | number | boolean | null;
-export type DslJsonRef = {'@id': string};
+/** A node by its IRI; with a path, what is read from there (1.12). */
+export type DslJsonRef = {'@id': string; '@path'?: string};
 export type DslJsonCtx = {'@ctx': string; '@path'?: string};
 export type DslJsonDate = {'@date': string};
 /** A literal with its datatype: `{"@value": "POINT(4.89 52.37)", "@type": "http://…#wktLiteral"}` (1.11). */
@@ -123,6 +127,33 @@ export function pathToSegmentIds(shape: NodeShapeData, path: string): string[] {
   return [...from.steps, ...walkPathWithCasts(from.shape, from.path).segments.map((s) => s.id)];
 }
 
+/** A path as a value: `{"@path"}`, or one of a known node (`{"@ctx", "@path"}`, `{"@id", "@path"}`). */
+function pathValue(shape: NodeShapeData, segmentIds: readonly string[]): DslJsonPath | DslJsonCtx | DslJsonRef {
+  const start = knownNodeStepOf(segmentIds[0] ?? '');
+  if (!start?.node) return {'@path': scopedPathToString(shape, segmentIds)};
+  // The reader starts at the shape it reads the expression on, so another one is named, also for a
+  // property the two share: the node is read as an instance of it.
+  const read = shapeOfId(start.shape);
+  if (!read) throw new Error(`The shape <${start.shape}> of ${JSON.stringify(start.node)} is not registered.`);
+  const path = segmentIdsToStringWithCasts(read, segmentIds.slice(1));
+  return {...start.node, '@path': read.id === shape.id ? path : `as(${castLabelOf(read)}).${path}`};
+}
+
+/** A `{"@ctx", "@path"}` or `{"@id", "@path"}`: the step to its node, and the path from there on the shape it is read as. */
+function enterKnownNode(shape: NodeShapeData, json: Record<string, unknown>): {step: string; shape: NodeShapeData; path: string} {
+  const {'@path': path, ...node} = json;
+  const [kind, ...others] = Object.keys(node);
+  if (typeof node[kind] !== 'string' || node[kind] === '' || others.length > 0) {
+    throw new Error(`Invalid ${JSON.stringify(json)}: beside "@path" it has "@ctx" (a name) or "@id" (an IRI), as text that is not empty, and nothing else.`);
+  }
+  const [, cast, from] = (typeof path === 'string' && /^(?:as\([^)]+\)\.)*as\(([^)]+)\)\.([^]*)$/.exec(path)) || [undefined, undefined, path];
+  const start = cast === undefined ? shape : shapeByCastLabel(cast, path as string);
+  if (typeof from !== 'string' || from.split('.').every((part) => part === '' || part.startsWith('as(')) || from.startsWith(OUTER)) {
+    throw new Error(`Invalid "@path" ${JSON.stringify(path)} beside "${kind}": it is a path of one property or more, from that node.`);
+  }
+  return {step: knownNodeStep(start.id, node as KnownNode), shape: start, path: from};
+}
+
 // ---------------------------------------------------------------------------
 // refs merging
 // ---------------------------------------------------------------------------
@@ -153,18 +184,14 @@ export function encodeValueExpr(
     case 'reference_expr':
       if (ir.contextName !== undefined) return {'@ctx': ir.contextName};
       return {'@id': ir.value as string};
-    case 'context_property_expr':
-      // The reader resolves the path on the shape it reads the expression on. A property that is
-      // not that shape's own by this label names its shape, as any cast: `as(Person).name`.
-      return {'@ctx': ir.contextName as string, '@path': scopedPathToString(shape, [ir.property])};
     case 'property_expr': {
       const segs = refs.get(ir.sourceAlias);
-      return {'@path': segs ? scopedPathToString(shape, segs) : propertyLabelOf(ir.property)};
+      return segs ? pathValue(shape, segs) : {'@path': propertyLabelOf(ir.property)};
     }
     case 'alias_expr': {
       const segs = refs.get(ir.alias);
       // A bare alias_expr as a value is the node at the end of the traversal.
-      return {'@path': segs ? scopedPathToString(shape, segs) : ir.alias};
+      return segs ? pathValue(shape, segs) : {'@path': ir.alias};
     }
     case 'in_expr':
       return [ir.negated ? 'not-in' : 'in', value(ir.value), ...ir.source.list.map(value)];
@@ -232,22 +259,17 @@ function decodeValueExprInner(
   // Objects: recognized value-objects
   if (json !== null && typeof json === 'object') {
     const o = json as Record<string, unknown>;
-    if ('@id' in o) {
-      return {ir: {kind: 'reference_expr', value: o['@id'] as string}, refs: new Map()};
-    }
-    if ('@ctx' in o) {
-      // Present in any form, it is no bare context: read as one, a write would link the context's node.
+    if ('@id' in o || '@ctx' in o) {
+      // With a path in any form it is not the node: read as one, a write would link that.
       if ('@path' in o) {
-        const [property, ...rest] = typeof o['@path'] === 'string' ? pathToSegmentIds(shape, o['@path']) : [];
-        if (property === undefined || rest.length > 0) {
-          throw new Error(`Invalid "@path" ${JSON.stringify(o['@path'])} beside "@ctx": it names one property of the context.`);
-        }
-        return {
-          ir: {kind: 'context_property_expr', contextName: o['@ctx'] as string, property},
-          refs: new Map(),
-        };
+        const node = enterKnownNode(shape, o);
+        const {ir, _refs} = tracedPropertyExpression([node.step, ...pathToSegmentIds(node.shape, node.path)]);
+        return {ir, refs: _refs};
       }
-      return {ir: {kind: 'reference_expr', contextName: o['@ctx'] as string}, refs: new Map()};
+      const ir: IRExpression = '@id' in o
+        ? {kind: 'reference_expr', value: bareNode(o, '@id')}
+        : {kind: 'reference_expr', contextName: bareNode(o, '@ctx')};
+      return {ir, refs: new Map()};
     }
     if ('@date' in o) {
       return {ir: {kind: 'literal_expr', value: new Date(o['@date'] as string)}, refs: new Map()};
@@ -288,6 +310,7 @@ function propertyOrAlias(
 
 /** Build an IR node from an S-expr head symbol/name + decoded args. */
 function headToIR(head: string, args: IRExpression[]): IRExpression {
+  if (QUANTIFIERS.has(head)) throw new Error(`["${head}", …] is a condition by itself, not a value inside an expression.`);
   if (head === 'and' || head === 'or') {
     args.forEach((arg) => assertCondition(arg));
     return {kind: 'logical_expr', operator: head, expressions: args};
@@ -303,6 +326,9 @@ function headToIR(head: string, args: IRExpression[]): IRExpression {
     return {kind: 'binary_expr', operator: head as IRBinaryOperator, left: args[0], right: args[1]};
   }
   if (typeof head === 'string') assertExtensionCall(head);
+  if (head === 'count' && args.some((arg, i) => i > 0 || arg.kind === 'reference_expr' || (arg.kind === 'literal_expr' && typeof arg.value !== 'number'))) {
+    throw new Error('["count", …] counts the values of one path: a text, null, an object without "@path" or a second argument is refused.');
+  }
   if (AGGREGATES.has(head) || (typeof head === 'string' && extensionAggregate(head))) {
     return {kind: 'aggregate_expr', name: head as never, args};
   }
@@ -311,6 +337,7 @@ function headToIR(head: string, args: IRExpression[]): IRExpression {
 }
 
 const AGGREGATES = new Set(['count', 'sum', 'avg', 'min', 'max']);
+const QUANTIFIERS = new Set<unknown>(['some', 'every', 'none']);
 
 // ---------------------------------------------------------------------------
 // CONDITION tier
@@ -329,8 +356,12 @@ export function encodeCondition(
 
 function encodeExists(ec: ExistsCondition, shape: NodeShapeData): DslJsonCondition {
   // The relation, then its cast when the members are read as another shape than the relation's
-  // own (`p.pets.as(Dog).some(…)` → `pets.as(Dog).some`); the condition's paths start there.
-  let rel = scopedPathToString(shape, ec.pathSegmentIds);
+  // own (`p.pets.as(Dog).some(…)` → `pets.as(Dog).some`); the condition's paths start there. The
+  // relation of a known node (a query context) is no key: `["some", {"@ctx", "@path"}, condition]`.
+  const {'@path': path, ...node} = pathValue(shape, ec.pathSegmentIds) as DslJsonPath;
+  let rel = path;
+  const quantify = (kind: 'some' | 'none' | 'every', condition: DslJsonCondition): DslJsonCondition =>
+    (Object.keys(node).length > 0 ? [kind, {...node, '@path': rel}, condition] : {[`${rel}.${kind}`]: condition}) as DslJsonCondition;
   const relation = ec.pathSegmentIds.length ? findPropertyShapeById(ec.pathSegmentIds[ec.pathSegmentIds.length - 1]) : undefined;
   const natural = relation ? relationMemberShape(relation) : undefined;
   const cast = ec.memberShapeId && ec.memberShapeId !== natural?.id ? shapeOfId(ec.memberShapeId) : undefined;
@@ -340,9 +371,7 @@ function encodeExists(ec: ExistsCondition, shape: NodeShapeData): DslJsonConditi
   if (isLinkedInstance(ec.predicate, ExistsCondition)) {
     // An inner quantifier, on the member's shape. every(fn) was built as NOT EXISTS(NOT fn),
     // which is `none` of the negated inner one: the same members.
-    base = {
-      [`${rel}.${ec.negated ? 'none' : 'some'}`]: inInnerScope(shape, () => encodeCondition(ec.predicate, member)),
-    };
+    base = quantify(ec.negated ? 'none' : 'some', inInnerScope(shape, () => encodeCondition(ec.predicate, member)));
   } else {
     let quantifier: 'some' | 'none' | 'every';
     let predIr = ec.predicate.ir;
@@ -356,7 +385,7 @@ function encodeExists(ec: ExistsCondition, shape: NodeShapeData): DslJsonConditi
     } else {
       quantifier = 'none';
     }
-    base = {[`${rel}.${quantifier}`]: inInnerScope(shape, () => encodeBoolExpr(predIr, predRefs, member))};
+    base = quantify(quantifier, inInnerScope(shape, () => encodeBoolExpr(predIr, predRefs, member)));
   }
   // Fold any chained and/or conditions into nested logical combinators.
   for (const {op, condition} of ec.chain) {
@@ -415,8 +444,7 @@ function encodeBoolExpr(
  * it is written as an S-expr, whose operands are values.
  */
 const isBareValue = (ir: IRExpression): boolean =>
-  ir.kind === 'property_expr' || ir.kind === 'alias_expr' || ir.kind === 'context_property_expr' ||
-  ir.kind === 'literal_expr' || ir.kind === 'reference_expr';
+  ir.kind === 'property_expr' || ir.kind === 'alias_expr' || ir.kind === 'literal_expr' || ir.kind === 'reference_expr';
 
 /**
  * A path key for a left operand that is a single property/alias/context property. A path that
@@ -429,18 +457,10 @@ function pathKeyOf(ir: IRExpression, refs: PropertyRefMap, shape: NodeShapeData)
 }
 
 function pathKeyOfOperand(ir: IRExpression, refs: PropertyRefMap, shape: NodeShapeData): string | null {
-  if (ir.kind === 'property_expr') {
-    const segs = refs.get(ir.sourceAlias);
-    return segs ? scopedPathToString(shape, segs) : propertyLabelOf(ir.property);
-  }
-  if (ir.kind === 'alias_expr') {
-    const segs = refs.get(ir.alias);
-    return segs ? scopedPathToString(shape, segs) : null;
-  }
-  if (ir.kind === 'context_property_expr') {
-    return null; // a context property on the LHS is uncommon; use S-expr
-  }
-  return null;
+  const segs = ir.kind === 'property_expr' ? refs.get(ir.sourceAlias) : ir.kind === 'alias_expr' ? refs.get(ir.alias) : undefined;
+  // A path of a known node (a query context) has no key: such a condition is an S-expr.
+  if (segs) return knownNodeStepOf(segs[0] ?? '') ? null : scopedPathToString(shape, segs);
+  return ir.kind === 'property_expr' ? propertyLabelOf(ir.property) : null;
 }
 
 /** Merge AND conjuncts into one path-keyed object iff all are distinct single-key path conditions. */
@@ -469,8 +489,17 @@ function decodeConditionNode(
   json: DslJsonCondition,
   shape: NodeShapeData,
 ): ExpressionNode | ExistsCondition {
-  // S-expr fallback
   if (Array.isArray(json)) {
+    // A quantifier over a relation of a known node.
+    if (QUANTIFIERS.has(json[0])) {
+      const [kind, of, condition, ...others] = json as unknown[];
+      if (!of || typeof of !== 'object' || !condition || typeof condition !== 'object' || others.length > 0) {
+        throw new Error(`A quantifier is ["${kind}", {"@ctx": …, "@path": relation}, condition]; one of the queried node is a key ("friends.${kind}").`);
+      }
+      const node = enterKnownNode(shape, of as Record<string, unknown>);
+      return decodeQuantifier(kind as string, [node.step], node.shape, node.path, condition as DslJsonCondition, shape);
+    }
+    // S-expr fallback
     const {ir, refs} = decodeValueExpr(json, shape);
     return new ExpressionNode(ir, refs);
   }
@@ -511,23 +540,7 @@ function decodeConditionNode(
     const q = matchQuantifier(keys[0]);
     if (q) {
       const from = enterScopedPath(shape, q.rel);
-      const {relation, cast} = walkRelationWithCast(from.shape, from.path);
-      const segmentIds = [...from.steps, ...relation.segments.map((s) => s.id)];
-      // The condition is on a member: its paths are the member shape's (the cast's, if any).
-      const member = cast ?? memberShapeOf(relation);
-      const predicate = inInnerScope(shape, () => decodeConditionNode(o[keys[0]] as DslJsonCondition, member));
-      if (q.kind === 'some') return new ExistsCondition(segmentIds, predicate, false, [], member.id);
-      if (q.kind === 'none') return new ExistsCondition(segmentIds, predicate, true, [], member.id);
-      // every(fn) = NOT EXISTS(NOT fn)
-      return new ExistsCondition(
-        segmentIds,
-        isLinkedInstance(predicate, ExistsCondition)
-          ? predicate.not()
-          : new ExpressionNode({kind: 'not_expr', expression: predicate.ir}, predicate._refs),
-        true,
-        [],
-        member.id,
-      );
+      return decodeQuantifier(q.kind, from.steps, from.shape, from.path, o[keys[0]] as DslJsonCondition, shape);
     }
   }
 
@@ -553,6 +566,28 @@ function decodeConditionNode(
       ? comparisons[0]
       : {kind: 'logical_expr' as const, operator: 'and' as const, expressions: comparisons};
   return new ExpressionNode(ir, refs);
+}
+
+/** A quantifier over the relation `path` leads to from `start`, reached by `steps`, in a condition on a node of `shape`. */
+function decodeQuantifier(
+  kind: string, steps: readonly string[], start: NodeShapeData, path: string, condition: DslJsonCondition, shape: NodeShapeData,
+): ExistsCondition {
+  const {relation, cast} = walkRelationWithCast(start, path);
+  const segmentIds = [...steps, ...relation.segments.map((s) => s.id)];
+  // The condition is on a member: its paths are the member shape's (the cast's, if any).
+  const member = cast ?? memberShapeOf(relation);
+  const predicate = inInnerScope(shape, () => decodeConditionNode(condition, member));
+  if (kind !== 'every') return new ExistsCondition(segmentIds, predicate, kind === 'none', [], member.id);
+  // every(fn) = NOT EXISTS(NOT fn)
+  return new ExistsCondition(
+    segmentIds,
+    isLinkedInstance(predicate, ExistsCondition)
+      ? predicate.not()
+      : new ExpressionNode({kind: 'not_expr', expression: predicate.ir}, predicate._refs),
+    true,
+    [],
+    member.id,
+  );
 }
 
 function comparisonsFor(

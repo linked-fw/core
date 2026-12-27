@@ -19,6 +19,7 @@ import type {
   IRCreateMutation,
   IRExpression,
   IRFieldValue,
+  IRGraphPattern,
   IRNodeData,
   IRSelectQuery,
   IRUpdateMutation,
@@ -51,6 +52,9 @@ import {typedLiteralValue} from '../extensions/queryExtensions.js';
 type Value = {id: string} | string | number | boolean | Date | TypedLiteral;
 /** subject → predicate → values. */
 type Data = Map<string, Map<string, Value[]>>;
+
+/** The node of each alias of a query; `undefined`: there is none. */
+type Nodes = Map<string, string | undefined>;
 
 /** Options for {@link InMemoryDataset}. */
 export interface InMemoryDatasetOptions {
@@ -114,7 +118,7 @@ const copyData = (data: Data): Data =>
  *   of a shape, and shapeless;
  * - selects, counts and asks of one shape: by subject or subjects, with `limit`/`offset`, a where
  *   clause of `=`/`!=`/`and`/`or`/`not` on the subject's own properties, and fields that are the
- *   subject's own properties (one step, no nested selection).
+ *   subject's own properties (one step, no nested selection). A property of a query context is read as well.
  *
  * One graph: a query that names another graph is refused. Owned values (`contains`) are not
  * cascaded, so a delete of a shape that declares one is refused.
@@ -267,32 +271,48 @@ export class InMemoryDataset implements IDataset {
     throw unsupportedGraphQuery(query, 'InMemoryDataset keeps one graph');
   }
 
+  /**
+   * The nodes a query knows by itself (a query context), by alias: `undefined` for one that is not an
+   * instance of the shape it is read as, so that nothing is read of it. Any other step is refused.
+   */
+  private knownNodes(data: Data, patterns: readonly IRGraphPattern[], nodes: Nodes = new Map()): Nodes {
+    for (const pattern of patterns) {
+      if (pattern.kind === 'join') this.knownNodes(data, pattern.patterns, nodes);
+      else if (pattern.kind === 'traverse' && pattern.node !== undefined && pattern.shape !== undefined) {
+        nodes.set(pattern.to, this.isTyped(data, pattern.node, this.classesOf(pattern.shape)) ? pattern.node : undefined);
+      } else if (pattern.kind !== 'shape_scan') throw new InMemoryQueryRefusal('nested paths or sub-selections');
+    }
+    return nodes;
+  }
+
   /** The subjects a select, count or ask matches, in insertion order. */
   private match(
     data: Data,
     ir: Pick<IRSelectQuery, 'root' | 'patterns' | 'where' | 'subjectId' | 'subjectIds' | 'graphs'>,
   ): string[] {
     this.refuseReadGraphs(ir.graphs);
-    if (ir.patterns.length) throw new InMemoryQueryRefusal('nested paths or sub-selections');
+    const known = this.knownNodes(data, ir.patterns);
     const classes = this.classesOf(ir.root.shape);
     const candidates = ir.subjectIds ?? (ir.subjectId ? [ir.subjectId] : [...data.keys()]);
     return candidates.filter(
       (id) =>
         this.isTyped(data, id, classes) &&
-        (!ir.where || this.truthy(this.evaluate(data, id, ir.root.alias, ir.where))),
+        (!ir.where || this.truthy(this.evaluate(data, new Map(known).set(ir.root.alias, id), ir.root.alias, ir.where))),
     );
   }
 
   private rows(data: Data, ir: IRSelectQuery): SelectResult {
     if (ir.groupBy?.length || ir.having) throw new InMemoryQueryRefusal('grouping');
     if (ir.orderBy?.length) throw new InMemoryQueryRefusal('sorting');
+    const known = this.knownNodes(data, ir.patterns);
     const fields = (ir.resultMap ?? []).map((entry) => {
       const item = ir.projection.find((p) => p.alias === entry.alias);
       const expr = item?.expression;
-      if (!expr || expr.kind !== 'property_expr' || expr.sourceAlias !== ir.root.alias || expr.pathExpr) {
+      if (!expr || expr.kind !== 'property_expr' || !(expr.sourceAlias === ir.root.alias || known.has(expr.sourceAlias)) || expr.pathExpr) {
         throw new InMemoryQueryRefusal('a field that is not one of the subject\'s own properties');
       }
       return {
+        alias: expr.sourceAlias,
         key: propertyLabelOf(entry.key),
         predicate: this.predicate(expr.property),
         single: expr.maxCount === 1,
@@ -304,8 +324,8 @@ export class InMemoryDataset implements IDataset {
     if (ir.limit !== undefined) ids = ids.slice(0, ir.limit);
     const rows = ids.map((id) => {
       const row: ResultRow = {id};
-      const props = data.get(id);
       for (const field of fields) {
+        const props = data.get((known.has(field.alias) ? known.get(field.alias) : id) ?? '');
         const values = (props?.get(field.predicate) ?? []).map(toResult);
         if (field.list) {
           const head = props?.get(field.predicate)?.[0];
@@ -354,8 +374,8 @@ export class InMemoryDataset implements IDataset {
     return cells;
   }
 
-  /** The value of an expression for one subject (`alias` names the subject). */
-  private evaluate(data: Data, subject: string, alias: string, expr: IRExpression): Value | Value[] | boolean | null {
+  /** The value of an expression for one subject, `alias` in `nodes`. */
+  private evaluate(data: Data, nodes: Nodes, alias: string, expr: IRExpression): Value | Value[] | boolean | null {
     switch (expr.kind) {
       case 'literal_expr':
         return expr.datatype !== undefined ? typedLiteralValue(String(expr.value), expr.datatype) : (expr.value as Value | null);
@@ -364,18 +384,18 @@ export class InMemoryDataset implements IDataset {
         return {id: expr.value};
       case 'alias_expr':
         if (expr.alias !== alias) throw new InMemoryQueryRefusal('a reference to another node of the pattern');
-        return {id: subject};
+        return {id: nodes.get(alias)!};
       case 'property_expr':
-        if (expr.sourceAlias !== alias || expr.pathExpr) {
+        if (!nodes.has(expr.sourceAlias) || expr.pathExpr) {
           throw new InMemoryQueryRefusal('a condition on a property of another node');
         }
-        return data.get(subject)?.get(this.predicate(expr.property)) ?? [];
+        return data.get(nodes.get(expr.sourceAlias) ?? '')?.get(this.predicate(expr.property)) ?? [];
       case 'binary_expr': {
         if (expr.operator !== '=' && expr.operator !== '!=') {
           throw new InMemoryQueryRefusal(`the operator ${expr.operator}`);
         }
-        const left = asValues(this.evaluate(data, subject, alias, expr.left));
-        const right = asValues(this.evaluate(data, subject, alias, expr.right));
+        const left = asValues(this.evaluate(data, nodes, alias, expr.left));
+        const right = asValues(this.evaluate(data, nodes, alias, expr.right));
         const equal = left.some((l) => right.some((r) => sameValue(l, r)));
         // As SPARQL: `!=` holds when some pair of values differs (and none is missing).
         if (expr.operator === '=') return equal;
@@ -383,14 +403,14 @@ export class InMemoryDataset implements IDataset {
       }
       case 'logical_expr':
         return expr.operator === 'and'
-          ? expr.expressions.every((e) => this.truthy(this.evaluate(data, subject, alias, e)))
-          : expr.expressions.some((e) => this.truthy(this.evaluate(data, subject, alias, e)));
+          ? expr.expressions.every((e) => this.truthy(this.evaluate(data, nodes, alias, e)))
+          : expr.expressions.some((e) => this.truthy(this.evaluate(data, nodes, alias, e)));
       case 'exists_expr':
         // The negation of a path with several values: a condition on this node itself.
         if (expr.member !== alias || !expr.filter) throw new InMemoryQueryRefusal('a exists_expr condition');
-        return this.evaluate(data, subject, alias, expr.filter);
+        return this.evaluate(data, this.knownNodes(data, [expr.pattern], new Map(nodes)), alias, expr.filter);
       case 'not_expr':
-        return !this.truthy(this.evaluate(data, subject, alias, expr.expression));
+        return !this.truthy(this.evaluate(data, nodes, alias, expr.expression));
       default:
         throw new InMemoryQueryRefusal(`a ${expr.kind} condition`);
     }

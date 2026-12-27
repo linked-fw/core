@@ -28,7 +28,7 @@ export type InstanceParams = {
   subjects?: string[];
   /** The query context the subject comes from (`.for(getQueryContext(name))`). */
   contextName?: string;
-  /** Query contexts referenced inside `where` (`p.x.equals(getQueryContext(name))`): a change refetches, it does not re-key. */
+  /** Query contexts the query reads (`p.x.equals(getQueryContext(name))`, `getQueryContext(name).x`): a change refetches, it does not re-key. */
   contextNames?: string[];
   one?: boolean;
   limit?: number;
@@ -86,28 +86,30 @@ export function splitQuery(query: LiveBuilder): SplitQuery {
     if (j.one && !subject && !params.contextName) params.one = true;
     if (j.limit !== undefined) params.limit = j.limit;
     if (j.offset !== undefined) params.offset = j.offset;
-    liftWhereContexts(json.where, params);
+    liftContexts(templateJson, params);
     return {kind, templateJson, params};
   }
 
   // count / ask: the subject is part of the template; only a context ref is lifted.
   const subject = liftContext(json.subject);
   if (params.contextName && subject) params.subject = subject;
-  liftWhereContexts(json.where, params);
+  const {subject: _subject, ...rest} = json;
+  liftContexts(rest, params);
   return {kind, templateJson: json, params};
 }
 
-/** Every `{@ctx: name}` inside a where clause, so a context change can refetch the instance. */
-function liftWhereContexts(where: unknown, params: InstanceParams): void {
+/** Every query context a template reads, itself or a path of it, so that a change of it refetches the instance. */
+function liftContexts(template: unknown, params: InstanceParams): void {
   const names = new Set<string>();
   const walk = (v: unknown): void => {
     if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === 'object') {
-      if (isContextRefJSON(v)) names.add((v as unknown as Record<string, string>)[CONTEXT_REF_KEY]);
+      const name = (v as Record<string, unknown>)[CONTEXT_REF_KEY];
+      if (typeof name === 'string') names.add(name);
       else Object.values(v as Record<string, unknown>).forEach(walk);
     }
   };
-  walk(where);
+  walk(template);
   if (names.size) params.contextNames = [...names].sort();
 }
 

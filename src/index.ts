@@ -113,10 +113,12 @@ export type {ShapeGraphRouting} from './utils/graphRouting.js';
 export {
   CONTEXT_REF_KEY,
   encodeContextRef,
+  fillQueryContexts,
   isContextRefJSON,
+  KEEP_CONTEXT,
   resolveContextId,
 } from './queries/ContextRef.js';
-export type {ContextRefJSON} from './queries/ContextRef.js';
+export type {ContextRefJSON, ResolveQueryContext} from './queries/ContextRef.js';
 export {PropertyPath, walkPropertyPath} from './queries/PropertyPath.js';
 
 // Phase 3a — FieldSet
@@ -182,11 +184,14 @@ export {queryDependencies, mutationEffects} from './queries/queryDependencies.js
 export type {QueryDependencies, MutationEffects} from './queries/queryDependencies.js';
 export {
   findPropertyShapeById,
+  knownNodeStepOf,
+  matchedShapeOf,
   nodeTypePropertyShape,
   NODE_TYPE_LABEL,
   NODE_TYPE_PROPERTY_ID,
   propertyLabelOf,
 } from './shapes/nodeShapeData.js';
+export type {KnownNode} from './shapes/nodeShapeData.js';
 
 // Live queries — see documentation/live-queries.md
 export {LiveQueryStore, getLiveQueryStore, resetLiveQueryStore, publishChange, invalidate} from './live/LiveQueryStore.js';

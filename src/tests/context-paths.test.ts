@@ -3,6 +3,7 @@ import {Employee, Person} from '../test-helpers/query-fixtures';
 import {getQueryContext, setQueryContext} from '../queries/QueryContext';
 import {fromJSON} from '../queries/fromJSON';
 import {lower} from '../queries/lower';
+import {lowerMutationJSON} from '../queries/lowerMutationJSON';
 import {selectToSparql} from '../sparql/irToAlgebra';
 
 /**
@@ -36,18 +37,30 @@ describe('a property of a query context, selected as a field', () => {
     expect(wire(q).fields).toEqual([{friends: [{value: {'@ctx': 'user', '@path': 'name'}, customKey: 'theirs'}]}]);
   });
 
-  test('is refused when it has several values, or is a path', () => {
+  test('is refused when it has several values', () => {
     expect(() => wire(P.select(() => user().friends))).toThrow(/context/i);
-    expect(() => wire(P.select(() => user().bestFriend.name))).toThrow(/context/i);
     expect(() => wire(P.select(() => user().friends.select((f: any) => f.name)))).toThrow(/context/i);
-    expect(() => wire(P.select(() => user().friends.size()))).toThrow(/context/i);
+    // One value each: a path of single values, and a count.
+    const q = P.select(() => ({best: user().bestFriend.name, many: user().friends.size()}));
+    expect(wire(q).fields).toEqual([
+      {value: {'@ctx': 'user', '@path': 'bestFriend.name'}, customKey: 'best'},
+      {value: ['count', {'@ctx': 'user', '@path': 'friends'}], customKey: 'many'},
+    ]);
   });
 });
 
 describe('a nested path of a query context', () => {
-  test('is refused in a condition and in a computed value', () => {
-    expect(() => wire(names().where((p: any) => p.name.equals(user().bestFriend.name)))).toThrow(/context/i);
-    expect(() => wire(P.select((p: any) => ({same: p.name.equals(user().bestFriend.name)})))).toThrow(/context/i);
+  test('is written in a condition and in a computed value, and read back', () => {
+    const path = {'@ctx': 'user', '@path': 'bestFriend.name'};
+    const where = names().where((p: any) => p.name.equals(user().bestFriend.name));
+    const field = P.select((p: any) => ({same: p.name.equals(user().bestFriend.name)}));
+    expect(wire(where).where).toEqual({name: path});
+    expect(wire(field).fields).toEqual([{value: ['=', {'@path': 'name'}, path], customKey: 'same'}]);
+    for (const q of [where, field]) {
+      expect(wire(fromJSON(wire(q)) as any)).toEqual(wire(q));
+      expect(sparql(fromJSON(wire(q)))).toBe(sparql(q));
+      expect(sparql(q)).toContain('<linked://tmp/entities/p3> <https://example.org/props/bestFriend>');
+    }
   });
 
   test('one property still reads as before', () => {
@@ -67,9 +80,18 @@ describe('a nested path of a query context', () => {
     expect(() => wire(P.delete(user().bestFriend))).toThrow(/context/i);
   });
 
-  test('is refused in an envelope that names more than one property', () => {
-    const envelope = wire(names().where((p: any) => p.name.equals(user().name)));
-    envelope.where.name['@path'] = 'bestFriend.name';
-    expect(() => lower(fromJSON(envelope) as any)).toThrow(/context/i);
+  test('is refused in an envelope as the target of a query, for a context and for a node', () => {
+    const update = wire(P.update({name: 'x'}).for(user()));
+    const remove = wire(P.delete(user()));
+    for (const start of [{'@ctx': 'user'}, {'@id': 'linked://tmp/entities/p3'}]) {
+      const target = {...start, '@path': 'bestFriend'};
+      const envelopes = [
+        {...wire(names().for(user())), subject: target}, {...wire(names().forAll([user()])), subjects: [target]},
+        {...wire(names().for(user()).toCount()), subject: target}, {...wire(names().for(user())._toAsk()), subject: target},
+        {...update, targetId: target}, {...remove, ids: [target]},
+      ];
+      for (const envelope of envelopes) expect(() => fromJSON(envelope)).toThrow(/Invalid/);
+      for (const envelope of envelopes.slice(4)) expect(() => lowerMutationJSON(envelope as any)).toThrow(/Invalid/);
+    }
   });
 });

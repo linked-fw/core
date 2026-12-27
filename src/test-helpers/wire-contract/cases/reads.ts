@@ -126,6 +126,9 @@ export const readFeatures = [
     wire('having-literals', 'a multi-valued literal', () =>
       Person.select((p) => ({nick: p.nickNames, n: Expr.count()})).groupBy('nick').having('nick', (n) => n.neq('Sem')),
     ),
+    wire('having-context', 'compared with a property of a query context, which is no key and no aggregate', () =>
+      Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').having('hobby', (h) => h.equals(getQueryContext('user', Person).bestFriend.hobby)),
+    ),
     wire('having-type', 'the type', () =>
       Person.select((p) => ({kind: p.$type(), n: Expr.count()})).groupBy('kind').having('kind', (k) => k.equals(field('Person') as any)),
     ),
