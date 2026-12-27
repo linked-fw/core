@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.3.1
+
+### Patch Changes
+
+- [#457](https://github.com/linked-fw/core/pull/457) [`4f64bb4`](https://github.com/linked-fw/core/commit/4f64bb43620569379b7d5c3ba6f0a4213adaed8d) Thanks [@flyon](https://github.com/flyon)! - A path given directly to `Expr.concat`, `Expr.firstDefined`, `Expr.ifThen` or `Expr.not`, or to `.and`/`.or` after a quantifier, reads the query's own node again. Since 5.1.0 it read every node that has the property, so a select could answer, and an update write, values of other nodes: check what `Person.update((p) => ({name: Expr.concat(p.name, p.hobby)}))` wrote with 5.1.0 to 5.3.0.
+
 ## 5.3.0
 
 ### Minor Changes
