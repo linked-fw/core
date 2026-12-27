@@ -412,7 +412,9 @@ export type QueryResponseToResultType<
   QShapeType extends Shape = Shape,
   HasName = false,
 > = T extends QueryBuilderObject
-  ? GetQueryObjectResultType<T, {}, false, HasName>
+  ? [FromContext<T>] extends [true]
+    ? HasName extends true ? ContextValue<T> : QResult<QShapeType, {expr: ContextValue<T>}>
+    : GetQueryObjectResultType<T, {}, false, HasName>
   : T extends FieldSet<infer Response, infer Source>
     ? GetNestedQueryResultType<Response, Source, HasName>
     : T extends Array<infer Type>
@@ -445,9 +447,7 @@ export type GetQueryObjectResultType<
     : QV extends QueryList<infer Member, infer Source, infer Property>
     ? CreateQResult<Source, Member[], Property, {}, HasName>
     : QV extends QueryPrimitive<infer Primitive, infer Source, infer Property>
-      ? [HasName, FromContext<Source>] extends [true, true]
-        ? Primitive
-        : CreateQResult<
+      ? CreateQResult<
           Source,
           PrimitiveArray extends true ? Primitive[] : Primitive,
           Property,
@@ -485,12 +485,29 @@ export type GetQueryObjectResultType<
                   ? 'bool'
                   : never & {__error: 'GetQueryObjectResultType: unmatched query value type'};
 
-/** Whether a path starts at a query context, whose source is `any`: under a name it is one value, not a nested result. */
-type FromContext<Source> = 0 extends 1 & Source
+/** What a query context has for a source, where the node of a query has `null`. */
+export interface ContextSource {
+  readonly queryContext: true;
+}
+
+/** Whether a path starts at a query context (or at a `QShape` of any source): as a field it is one value, not a nested result. */
+type FromContext<Path> = 0 extends 1 & Path
   ? true
-  : Source extends QueryShape<any, infer Parent, any>
-    ? FromContext<Parent>
+  : [Path] extends [null]
+  ? false
+  : Path extends ContextSource
+  ? true
+  : Path extends
+      | SetSize<infer Source>
+      | QueryShapeSet<any, infer Source, any>
+      | QueryShape<any, infer Source, any>
+      | QueryPrimitive<any, infer Source, any>
+    ? FromContext<Source>
     : false;
+
+type ContextValue<Path> = Path extends SetSize<any> ? number
+  : Path extends QueryPrimitive<infer Primitive, any, any> ? NormaliseBoolean<Primitive>
+  : QResult;
 
 export type SetSizeToQueryResult<Source, HasName = false> =
   Source extends QueryShapeSet<

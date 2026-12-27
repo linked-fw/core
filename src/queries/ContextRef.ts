@@ -90,8 +90,8 @@ export function resolvedId(ref: NodeReferenceValue): string {
 /** The node an object names on its own, `{"@id": …}` or `{"@ctx": …}`. Any other member would say more than the node. */
 export function bareNode(json: Record<string, unknown>, key: '@id' | '@ctx'): string {
   const value = json[key];
-  if (typeof value !== 'string' || Object.keys(json).length > 1) {
-    throw new Error(`Invalid ${JSON.stringify(json)}: a node is {"${key}": text}, with "@path" for what is read from it, and nothing else.`);
+  if (typeof value !== 'string' || value === '' || Object.keys(json).length > 1) {
+    throw new Error(`Invalid ${JSON.stringify(json)}: a node is {"${key}": text that is not empty}, with "@path" for what is read from it, and nothing else.`);
   }
   return value;
 }
@@ -100,8 +100,9 @@ export function bareNode(json: Record<string, unknown>, key: '@id' | '@ctx'): st
 export function targetFromJSON<T>(target: T): Exclude<T, ContextRefJSON> | PendingQueryContext {
   if (target && typeof target === 'object') {
     if ('@ctx' in target) return new PendingQueryContext(bareNode(target as Record<string, unknown>, '@ctx'));
-    if ('@id' in target) throw new Error(`Invalid target ${JSON.stringify(target)}: it is the IRI as text, or {"@ctx": name}.`);
   }
+  // A target that is lost would read or write other nodes.
+  if (typeof target !== 'string' || target === '') throw new Error(`Invalid target ${JSON.stringify(target)}: it is the IRI as text that is not empty, or {"@ctx": name}.`);
   return target as Exclude<T, ContextRefJSON>;
 }
 

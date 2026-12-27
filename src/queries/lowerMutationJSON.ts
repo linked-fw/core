@@ -137,7 +137,7 @@ function decodeValueInner(
         decodeValue(v, currentShape, prop),
       ) as SetModificationValue['$add'];
     }
-    if (o['@remove']) mod.$remove = (o['@remove'] as string[]).map((id) => ({id}));
+    if (o['@remove']) mod.$remove = (o['@remove'] as string[]).map((id) => ({id: bareNode({'@id': id}, '@id')}));
     return mod as PropUpdateValue;
   }
   if ('@path' in o) {
@@ -173,7 +173,7 @@ export function decodeNodeData(
     fields.push({prop, val: decodeValue(val as MutationValueJSON, nodeShape, prop)} as UpdateNodePropertyValue);
   }
   const desc: NodeDescriptionValue = {shape: nodeShape, fields};
-  if (typeof json.__id === 'string') desc.__id = json.__id;
+  if (json.__id !== undefined) desc.__id = bareNode({'@id': json.__id}, '@id');
   return desc;
 }
 

@@ -92,7 +92,8 @@
       "type": "object",
       "properties": {
         "@ctx": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -165,7 +166,8 @@
           "type": "object",
           "properties": {
             "@ctx": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "@path": {
               "$ref": "#/$defs/nodePath"
@@ -481,7 +483,8 @@
               "type": "object",
               "properties": {
                 "@ctx": {
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1
                 },
                 "@id": {
                   "$ref": "#/$defs/iri"

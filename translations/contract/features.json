@@ -3630,6 +3630,7 @@
         "catalogs.decode/context-path-malformed",
         "catalogs.decode/node-path",
         "catalogs.decode/node-path-malformed",
+        "catalogs.decode/empty-id",
         "catalogs.decode/target-path",
         "catalogs.decode/version",
         "catalogs.decode/other-major",

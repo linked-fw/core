@@ -245,7 +245,7 @@ class SubjectGraphScoper {
       return name;
     };
     for (const [key, term] of this.subjects) {
-      const set = scope.linked.get(variableOf(term) ?? '');
+      const set = scope.linked.get(aliasOf(term) ?? '');
       if (!set) continue;
       const one = set.length === 1 ? set[0] : undefined;
       if (
@@ -271,7 +271,7 @@ class SubjectGraphScoper {
     const setOf = (key: string): readonly string[] => {
       if (isUniformScope(scope)) return scope;
       const term = this.subjects.get(key);
-      return (term && scope.bySubject.get(variableOf(term) ?? '')) ?? scope.otherSubjects;
+      return (term && scope.bySubject.get(aliasOf(term) ?? '')) ?? scope.otherSubjects;
     };
     const sets = new Map<string, readonly string[]>();
     for (const key of this.subjects.keys()) sets.set(key, setOf(key));
@@ -498,8 +498,8 @@ function isTypeCheck(triple: SparqlTriple): boolean {
 
 const isKnown = (term: SparqlTerm | undefined): boolean => term?.kind === 'iri' && term.known !== undefined;
 
-/** The variable of a subject, or the one a known node is written in place of. */
-const variableOf = (term: SparqlTerm): string | undefined =>
+/** The alias a term stands for: its variable, or the one a known node is written in place of. */
+export const aliasOf = (term: SparqlTerm): string | undefined =>
   term.kind === 'variable' ? term.name : term.kind === 'iri' ? term.known : undefined;
 
 /**
@@ -511,7 +511,7 @@ function subjectKey({subject: term, predicate, object}: SparqlTriple): string {
     case 'variable':
       return `?${term.name}`;
     case 'iri':
-      return isKnown(term) ? `@${variableOf(term)} ${JSON.stringify([predicate, object])}` : `<${term.value}>`;
+      return isKnown(term) ? `@${aliasOf(term)} ${JSON.stringify([predicate, object])}` : `<${term.value}>`;
     case 'blank':
       return `_:${term.label}`;
     default:

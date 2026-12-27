@@ -55,6 +55,7 @@ import {
 } from '../utils/ShapeClass.js';
 import {superClassesOf} from '../ontology/classHierarchy.js';
 import {isExpressionNode} from '../expressions/ExpressionNode.js';
+import {isQueryBuilderObject} from '../queries/FieldSet.js';
 import {asContextRef} from '../queries/QueryContext.js';
 import {listMemberProblem} from '../queries/listValues.js';
 import {describeUnresolved, unresolvedValueShapeDetails} from '../utils/unresolvedShape.js';
@@ -1065,6 +1066,11 @@ function validateProperty(
   // Ruled out first: reading `.add` off a resolved context proxy would throw.
   // A property that takes no value (`@disallowProperty`) takes none that is resolved later either.
   if (isDeferredValue(value)) return value !== undefined && ps.maxCount === 0 ? maxCountCheck([value], propCtx) : [];
+
+  if (isQueryBuilderObject(value)) {
+    return [violation(propCtx, shacl.NodeKindConstraintComponent,
+      `Property '${labelOf(ps)}' was given a path, which is no value. A value that is read when the write runs is a computed one, such as \`path.str()\` or \`path.plus(1)\`.`)];
+  }
 
   // A list property holds one list, given as the array of its members.
   if (ps.list) {

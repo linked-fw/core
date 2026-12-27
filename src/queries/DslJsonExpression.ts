@@ -143,8 +143,8 @@ function pathValue(shape: NodeShapeData, segmentIds: readonly string[]): DslJson
 function enterKnownNode(shape: NodeShapeData, json: Record<string, unknown>): {step: string; shape: NodeShapeData; path: string} {
   const {'@path': path, ...node} = json;
   const [kind, ...others] = Object.keys(node);
-  if (typeof node[kind] !== 'string' || others.length > 0) {
-    throw new Error(`Invalid ${JSON.stringify(json)}: beside "@path" it has "@ctx" (a name) or "@id" (an IRI), and nothing else.`);
+  if (typeof node[kind] !== 'string' || node[kind] === '' || others.length > 0) {
+    throw new Error(`Invalid ${JSON.stringify(json)}: beside "@path" it has "@ctx" (a name) or "@id" (an IRI), as text that is not empty, and nothing else.`);
   }
   const [, cast, from] = (typeof path === 'string' && /^(?:as\([^)]+\)\.)*as\(([^)]+)\)\.([^]*)$/.exec(path)) || [undefined, undefined, path];
   const start = cast === undefined ? shape : shapeByCastLabel(cast, path as string);

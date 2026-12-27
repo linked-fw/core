@@ -246,6 +246,13 @@ describe.skip('query result type inference (compile only)', () => {
     expectType<Date | null | undefined>(own[0].age);
     expectType<number>(rows[0].n);
     expectType<typeof user>(getQueryContext<Person>('user'));
+    // Without a name it is `expr`, beside a property of the node with its label.
+    const unnamed = await Person.select((p) => [p.name, user.name]);
+    expectType<string | null | undefined>(unnamed[0].name);
+    expectType<string | null | undefined>(unnamed[0].expr);
+    const node = await Person.select((p) => ({who: user, friend: user.bestFriend}));
+    expectType<string>(node[0].who.id);
+    expectType<string>(node[0].friend.id);
     // @ts-expect-error a property of another shape
     user.guardDogLevel;
     Person.update({hobby: 'x'}).where((p) => p.name.equals(user.bestFriend.name));

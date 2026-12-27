@@ -394,7 +394,7 @@ function decodeValueToRawInner(
     // Raw DSL set-modifications use `@add`/`@remove` on the wire.
     const mod: {add?: unknown[]; remove?: {id: string}[]} = {};
     if (o['@add']) mod.add = (o['@add'] as MutationValueJSON[]).map((i) => decodeListedValue(i, '@add', currentShape, prop));
-    if (o['@remove']) mod.remove = (o['@remove'] as string[]).map((id) => ({id}));
+    if (o['@remove']) mod.remove = (o['@remove'] as string[]).map((id) => ({id: bareNode({'@id': id}, '@id')}));
     return mod;
   }
   // A path used as a value: `{@path}`, or one of a known node (`{@ctx, @path}`, `{@id, @path}`).
@@ -470,7 +470,7 @@ export function decodeNodeDataToRaw(
       ? requireNodeShapeClass(json[NODE_SHAPE_KEY] as string).shape
       : shape;
   const obj: Record<string, unknown> = {};
-  if (typeof json[NODE_ID_KEY] === 'string') obj.id = json[NODE_ID_KEY];
+  if (json[NODE_ID_KEY] !== undefined) obj.id = bareNode({'@id': json[NODE_ID_KEY]}, '@id');
   for (const [key, val] of Object.entries(json)) {
     if (key === NODE_ID_KEY || key === NODE_SHAPE_KEY || val === undefined) continue;
     // Skip prototype-polluting keys from untrusted DSL-JSON input.

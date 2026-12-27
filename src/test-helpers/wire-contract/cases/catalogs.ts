@@ -201,6 +201,19 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
       ]),
       {note: 'What is dropped in silence makes another query.'},
     ),
+    catalogs('empty-id', 'an id or a name that is empty or no text is refused, wherever one is read', both,
+      ['', 5].flatMap((id) => [
+        ...[{'@id': id, '@path': 'name'}, {'@ctx': id, '@path': 'name'}, {'@id': id}, {'@ctx': id}].map((name) => ({op: 'delete', mode: 'where', where: {name}})),
+        {op: 'delete', mode: 'ids', ids: [id]},
+        {op: 'update', mode: 'for', targetId: id, data: {name: 'x'}},
+        {op: 'update', mode: 'for', targetId: one, data: {name: {'@id': id, '@path': 'name'}}},
+        {op: 'create', data: {__id: id, name: 'x'}},
+        {op: 'select', fields: ['name'], subject: id},
+        {op: 'select', fields: ['name'], subjects: [id]},
+        {op: 'count', subject: id},
+      ]).map((wire) => decode(null, {shape: PERSON, ...wire}, {with: 'main'})),
+      {note: 'The store would match every node in place of one that is lost.'},
+    ),
     catalogs('target-path', 'a path is no target', both, ['@ctx', '@id'].flatMap((key) => {
       const target = {[key]: key === '@ctx' ? 'user' : one, '@path': 'assignee'};
       return [
