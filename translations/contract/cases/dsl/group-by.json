@@ -199,6 +199,13 @@
       "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"nickNames\":{\"customKey\":\"nick\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"nick\"],\"having\":{\"nickNames\":{\"!=\":\"Sem\"}}}"
     },
     {
+      "id": "group-by/having-context",
+      "title": "compared with a property of a query context, which is no key and no aggregate",
+      "kind": "select",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').having('hobby', (h) => h.equals(getQueryContext('user', Person).bestFriend.hobby))",
+      "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"],\"having\":{\"hobby\":{\"@ctx\":\"user\",\"@path\":\"bestFriend.hobby\"}}}"
+    },
+    {
       "id": "group-by/having-type",
       "title": "the type",
       "kind": "select",

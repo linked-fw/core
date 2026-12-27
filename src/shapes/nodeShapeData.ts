@@ -402,7 +402,10 @@ const MATCH_PROPERTY_PREFIX = childIri(ROOT_SHAPE_IRI, '$match/');
 const MATCH_LABEL = /^match\((.+)\)$/;
 const matchPropertyCache = new RegistryCache<string, PropertyShapeData>();
 
-/** The shape whose nodes a match step reaches, by the step's property id; undefined for any other property. */
+/**
+ * The shape whose nodes a match step reaches, by the step's property id; undefined for any other property.
+ * Public: the access check of a data server asks it of every property a query reads.
+ */
 export function matchedShapeOf(propertyId: string): string | undefined {
   return propertyId.startsWith(MATCH_PROPERTY_PREFIX) ? propertyId.slice(MATCH_PROPERTY_PREFIX.length) : undefined;
 }
@@ -444,7 +447,10 @@ export function knownNodeStep(shapeId: string, node: KnownNode): string {
   return `${shapeId}${KNOWN_NODE}|${'@ctx' in node ? `@ctx:${node['@ctx']}` : `@id:${node['@id']}`}`;
 }
 
-/** What a {@link knownNodeStep} says; undefined for any other property. `property` is its id without the node. */
+/**
+ * What a {@link knownNodeStep} says; undefined for any other property. `property` is its id without the node.
+ * Public: the access check of a data server asks it of every property a query reads, for the `shape` a context is read as.
+ */
 export function knownNodeStepOf(propertyId: string): {shape: string; property: string; node?: KnownNode} | undefined {
   const at = propertyId.indexOf(KNOWN_NODE);
   if (at < 0) return undefined;

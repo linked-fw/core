@@ -34,6 +34,7 @@ export interface CoverageRow {
 
 const RUNS = 'runs the query; the JSON is that of the query itself';
 const INTERNAL = 'internal to core';
+const ACCESS_CHECK = 'about a lowered query, which has no form on the wire; for the access check of a data server';
 const PLUMBING = 'reads the query back, no JSON of its own';
 const CATALOG = 'a second set of shapes for one query, which a library may design its own way';
 const ADAPTER = 'makes a class for a shape given as data';
@@ -291,10 +292,10 @@ const SURFACES: Surface[] = [
       getQueryPropertyShape: 'as `getPropertyShape`, and `$type`; every path of the `dsl` layer uses it',
       nodeShapeEquals: INTERNAL,
       propertyShapeToResult: INTERNAL,
-      matchedShapeOf: INTERNAL,
+      matchedShapeOf: ACCESS_CHECK,
       matchPropertyShape: INTERNAL,
       knownNodeStep: INTERNAL,
-      knownNodeStepOf: INTERNAL,
+      knownNodeStepOf: ACCESS_CHECK,
     },
   },
   {

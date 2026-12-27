@@ -189,6 +189,43 @@ describe('a field', () => {
     expect([...rows].sort((a: any, b: any) => a.level - b.level)).toEqual([{level: 2, n: 1, top: 4}, {level: 3, n: 2, top: 5}]);
   });
 
+  test('of a grouped select, in the condition on the groups', async () => {
+    const by = (condition: (field: any) => any, name = 'level', fields: (p: any) => object = () => ({})) =>
+      answer(P.select((p: any) => ({level: p.level, n: Expr.count(), ...fields(p)})).groupBy('level').having(name, condition));
+    const levels = async (...args: Parameters<typeof by>) => (await by(...args)).map((row: any) => row.level).sort();
+    const top = (p: any) => ({top: p.name.max()});
+    for (const fields of [undefined, top]) {
+      expect(await levels((l) => l.equals(me().level), 'level', fields)).toEqual([1]);
+      expect(await levels((l) => l.equals(me().best.best.level), 'level', fields)).toEqual([3]);
+      expect(await levels((n) => n.gt(me().level), 'n', fields)).toEqual([3]);
+      // Of several values, one is enough, and the group is answered once.
+      expect(await levels((l) => l.gte(me().friends.level), 'level', fields)).toEqual([2, 3]);
+      expect(await levels((l) => l.neq(me().friends.level), 'level', fields)).toEqual([1, 2, 3]);
+      // Beside a count of the same values, and a condition that needs none.
+      expect(await levels((n) => n.equals(me().nicks.size()), 'n', fields)).toEqual([3]);
+      expect(await levels((l) => l.equals(2).or(l.equals(me().level)), 'level', fields)).toEqual([1, 2]);
+    }
+    expect((await by((l) => l.gte(me().friends.level), 'level', top)).find((row: any) => row.level === 3)).toMatchObject({n: 2, top: 'dan'});
+    const best = P.select((p: any) => ({best: p.best, n: Expr.count()})).groupBy('best').having('best', (b: any) => b.equals(me().best));
+    expect(await answer(best)).toEqual([{best: ex('bob'), n: 1}]);
+    const sorted = P.select((p: any) => ({level: p.level, far: p.level.minus(me().best.level).max()})).groupBy('level')
+      .having('level', (l: any) => l.gte(me().friends.level)).orderBy('far', 'DESC').limit(1);
+    expect(await answer(sorted)).toEqual([{level: 3, far: 1}]);
+
+    set('ghost'); // no value: only what needs none
+    expect(await levels((l) => l.equals(2).or(l.equals(me().level)))).toEqual([2]);
+    expect(await levels((n) => n.gt(me().nicks.size()), 'n')).toEqual([1, 2, 3]);
+    const where = await answer(P.select((p: any) => p.level).where((p: any) => p.level.equals(me().level).not()));
+    expect(await levels((l) => l.equals(me().level).not())).toEqual([...new Set(where.map((row: any) => row.level))].sort());
+  });
+
+  test('of a grouped select is no key, and its field is an aggregate', () => {
+    const grouped = (field: any, ...keys: string[]) => P.select((p: any) => ({level: p.level, mine: field(), n: Expr.count()})).groupBy('level', ...keys);
+    expect(() => grouped(() => me().level, 'mine')).toThrow(/computed expression; group keys are paths/);
+    expect(() => grouped(() => me().level)).toThrow(/neither a group key nor an aggregate/);
+    expect(() => grouped(() => Expr.count().plus(me().level))).toThrow(/combines an aggregate/);
+  });
+
   test('of several values has no place in a row', () => {
     for (const field of [() => me().friends.name, () => me().nicks, () => me().friends.best.name]) {
       expect(() => P.select(field).toJSON()).toThrow(/can hold several values/);

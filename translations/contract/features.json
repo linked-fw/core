@@ -1848,6 +1848,7 @@
         "group-by/having-relation",
         "group-by/having-set",
         "group-by/having-literals",
+        "group-by/having-context",
         "group-by/having-type",
         "group-by/having-class-relation",
         "group-by/having-subject",

@@ -1305,7 +1305,8 @@ const latest = await Person.select((p) => ({friend: p.bestFriend, last: p.birthD
   (`p.bestFriend.hobby`), a relation (its value is `{id}`), the subject itself (`{person: p}`), or
   a multi-valued path, where each value is its own group. Members without the key form a group
   whose key is `null`.
-- **The grouped builder** has `having(field, condition)` (several calls must all hold),
+- **The grouped builder** has `having(field, condition)` (several calls must all hold; it may compare
+  with a property of a query context, where one of several values is enough),
   `orderBy(field | fields, direction)`, `limit`, `offset`, `from` and `exec`. It has no `where`
   (filter the members before grouping), no `.for`/`.one`, and its rows have no `id`.
 - `groupBy` needs the object form of select, and is refused after `.for(id)`, `.one()`, an

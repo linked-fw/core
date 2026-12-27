@@ -861,7 +861,9 @@ export function selectToAlgebra(
   if (catalog !== undefined && catalog !== getActiveShapeCatalog()) {
     return withShapeCatalog(catalog, () => selectToAlgebra(query, _options));
   }
-  const plan = query.groupBy?.length && aggregatesIn([query.projection, query.having, query.orderBy]).some((a) => a.name !== 'count')
+  const plan = query.groupBy?.length && (
+    aggregatesIn([query.projection, query.having, query.orderBy]).some((a) => a.name !== 'count') ||
+    query.patterns.some((p) => p.kind === 'traverse' && p.node !== undefined))
     ? groupValuesApart(query, _options)
     : planSelect(query, _options);
   return withKnownNodes(plan, query);
@@ -901,6 +903,21 @@ function aggregatesIn(value: unknown): IRAggregateExpression[] {
   return node.kind === 'aggregate_expr' ? [node] : Object.values(value).flatMap(aggregatesIn);
 }
 
+/**
+ * What the condition on the groups reads that is no key and no aggregate: the values of a known node (a
+ * query context), which are no part of a group.
+ */
+function besideGroups(query: IRSelectQuery): IRExpression[] {
+  const keys = new Set(query.groupBy!.map(readKey));
+  const reads = (value: unknown): IRExpression[] => {
+    if (!value || typeof value !== 'object') return [];
+    const e = value as IRExpression;
+    if (e.kind === 'aggregate_expr') return [];
+    return e.kind === 'property_expr' ? (keys.has(readKey(e)) ? [] : [e]) : Object.values(value).flatMap(reads);
+  };
+  return [...new Map(reads(query.having).map((e) => [readKey(e), e])).values()];
+}
+
 /** An expression as a key, the same for two that read the same: a path by its node and property only. */
 const readKey = (expr: IRExpression): string => JSON.stringify(expr, function (this: Record<string, unknown>, key, value) {
   if (this[key] instanceof Date) return {date: value};
@@ -908,11 +925,14 @@ const readKey = (expr: IRExpression): string => JSON.stringify(expr, function (t
 });
 
 /**
- * A grouped select with a `min`, `max`, `sum` or `avg`. In SPARQL one member without a value makes the
+ * A grouped select with a `min`, `max`, `sum` or `avg`, or with a path of a query context. In SPARQL one member without a value makes the
  * aggregate an error, and the values of one path repeat for each value of another. So the groups and
  * their counts are one sub-select, and the values an aggregate reads another, over distinct rows that
  * have one: `{ SELECT ?level (COUNT(…) AS ?n) … } OPTIONAL { { SELECT ?group_0 (MAX(?score) AS ?top) … } }`.
  * A group where no member has a value has no row in the second, so its aggregate stays unbound.
+ *
+ * So are the values of a query context that `having` compares a group with. With several of them the
+ * condition holds when it does for one, as in `where`: a group has a row for each, and is answered once.
  */
 function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions): SparqlSelectPlan {
   const names = new VariableRegistry(nameProjection(query.projection));
@@ -940,7 +960,8 @@ function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions):
   const aliasOf = new Map(named.map(({key, alias}) => [key, alias]));
 
   // The query's members with the paths of the keys, the where and `read`, not those of the other aggregates.
-  const ofAggregates = nodesOf(named.flatMap((a) => a.expression.args));
+  const beside = besideGroups(query).map(asNode);
+  const ofAggregates = nodesOf([...named.flatMap((a) => a.expression.args), ...beside]);
   const membersWith = (read: IRProjectionItem[], group: boolean, registry: VariableRegistry): SparqlSelectPlan => {
     const wanted = nodesOf([...keys, ...(query.where ? [query.where] : []), ...read.map((item) => item.expression)]);
     return planSelect({
@@ -1006,13 +1027,29 @@ function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions):
     });
   }
 
+  const besideName = new Map(beside.map((expression, i) => [readKey(expression), `beside_${i}`]));
+  if (beside.length > 0) {
+    const registry = names.scope();
+    const {algebra: inner} = membersWith(beside.map((expression, i) => ({alias: `read_${i}`, expression})), false, registry);
+    algebra = wrapOptional(algebra, {
+      type: 'subselect',
+      distinct: true,
+      projection: joinKeys,
+      expressions: beside.map((expression, i) => ({alias: `beside_${i}`, expression: convertExpression(expression, registry, [])})),
+      inner: withJoinKeys(inner, registry),
+    });
+  }
+
   // From here on a row is a group, with a variable for each key and each aggregate.
   const ofGroup = (value: unknown): unknown => {
     if (!value || typeof value !== 'object' || value instanceof Date) return value;
     if (Array.isArray(value)) return value.map(ofGroup);
     const e = value as IRExpression;
     if (e.kind === 'aggregate_expr') return {kind: 'alias_expr', alias: aliasOf.get(readKey(e))!};
-    if (e.kind === 'property_expr') return {kind: 'alias_expr', alias: resolveExpressionVariable(asNode(e), groups)!};
+    if (e.kind === 'property_expr') {
+      const read = asNode(e);
+      return {kind: 'alias_expr', alias: besideName.get(readKey(read)) ?? resolveExpressionVariable(read, groups)!};
+    }
     return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, ofGroup(v)]));
   };
   const outer = names.scope();
@@ -1031,6 +1068,7 @@ function groupValuesApart(query: IRSelectQuery, options?: SparqlCompileOptions):
     algebra: scoped.algebra,
     ...(scoped.dataset ? {dataset: scoped.dataset} : {}),
     projection,
+    distinct: beside.length > 0 ? true : undefined,
     orderBy: orderWithBoundFirst(
       query.orderBy?.map(({expression, direction}) => ({expression: converted(expression), direction})), query.root.alias, projection),
     limit: query.limit,

@@ -333,17 +333,21 @@ export abstract class LinkedStorage {
    * called in, so a router's own queries (e.g. a host's branch-fork lookups) never run inside
    * a project's catalog. The dataset re-enters from the query or its IR where it lowers.
    */
-  private static resolveDatasetForQuery(query: {shape?: unknown}): IDataset | undefined {
+  static getDatasetForQuery(query: {shape?: unknown}): IDataset | undefined {
     const catalog = catalogOf(query);
     if (catalog !== getActiveShapeCatalog()) {
-      return withShapeCatalog(catalog, () => this.resolveDatasetForQuery(query));
+      return withShapeCatalog(catalog, () => this.getDatasetForQuery(query));
     }
-    return this.resolveDatasetForQueryShape(
+    return this.getDatasetForShape(
       query.shape as string | Function | NodeShapeData | null | undefined,
     );
   }
 
-  private static resolveDatasetForQueryShape(
+  /**
+   * The dataset the queries of a shape go to: by class, IRI or metadata, in the active catalog.
+   * Without a shape, the default dataset. A data server asks this for its access check.
+   */
+  static getDatasetForShape(
     shape?: string | Function | NodeShapeData | null,
   ): IDataset | undefined {
     if (!shape) {
@@ -450,7 +454,7 @@ export abstract class LinkedStorage {
               `${datasets.length} datasets. Ask through a shape, or send it with exec(dataset).`,
       );
     }
-    const dataset = this.resolveDatasetForQuery(query);
+    const dataset = this.getDatasetForQuery(query);
     if (!dataset) {
       throw new Error('No query dataset configured. Call LinkedStorage.setDefaultDataset().');
     }
@@ -508,7 +512,7 @@ export abstract class LinkedStorage {
         ),
       );
     }
-    const dataset = this.resolveDatasetForQuery(query);
+    const dataset = this.getDatasetForQuery(query);
     if (!dataset?.readQuery) {
       return Promise.reject(
         new Error('No query dataset configured. Call LinkedStorage.setDefaultDataset().'),
@@ -550,7 +554,7 @@ export abstract class LinkedStorage {
     if (!query?.shape) {
       return this.askAnyDataset(query);
     }
-    const dataset = this.resolveDatasetForQuery(query);
+    const dataset = this.getDatasetForQuery(query);
     if (!dataset) {
       throw new Error(
         'No query dataset configured. Call LinkedStorage.setDefaultDataset().',
@@ -594,7 +598,7 @@ export abstract class LinkedStorage {
         ),
       );
     }
-    const dataset = this.resolveDatasetForQuery(query);
+    const dataset = this.getDatasetForQuery(query);
     if (!dataset?.updateQuery) {
       return Promise.reject(
         new Error('No update handler configured on the query dataset.'),
@@ -618,7 +622,7 @@ export abstract class LinkedStorage {
         ),
       );
     }
-    const dataset = this.resolveDatasetForQuery(query);
+    const dataset = this.getDatasetForQuery(query);
     if (!dataset?.createQuery) {
       return Promise.reject(
         new Error('No create handler configured on the query dataset.'),
@@ -645,7 +649,7 @@ export abstract class LinkedStorage {
         ),
       );
     }
-    const dataset = this.resolveDatasetForQuery(query);
+    const dataset = this.getDatasetForQuery(query);
     if (!dataset?.deleteQuery) {
       return Promise.reject(
         new Error('No delete handler configured on the query dataset.'),
@@ -694,7 +698,7 @@ export abstract class LinkedStorage {
    * `GraphQueryError('unsupported-query-kind')` (see `resolveGraphQuery`).
    */
   static graphQuery(query: GraphQuery): Promise<GraphResult> {
-    const dataset = this.resolveDatasetForRecordClass(query?.recordClass);
+    const dataset = this.getDatasetForRecordClass(query?.recordClass);
     if (!dataset) {
       return Promise.reject(
         new Error('No query dataset configured. Call LinkedStorage.setDefaultDataset().'),
@@ -721,7 +725,7 @@ export abstract class LinkedStorage {
   private static async readTriples(query: TriplesQuery): Promise<Triple[]> {
     const run = (dataset: IDataset) => this.outsideCatalog(() => resolveRead(dataset, query));
     if (query.recordClass) {
-      const dataset = this.resolveDatasetForRecordClass(query.recordClass);
+      const dataset = this.getDatasetForRecordClass(query.recordClass);
       if (!dataset) {
         throw new Error('No query dataset configured. Call LinkedStorage.setDefaultDataset().');
       }
@@ -769,7 +773,8 @@ export abstract class LinkedStorage {
     return terms.filter((term) => found.has(term));
   }
 
-  private static resolveDatasetForRecordClass(recordClass: string | undefined): IDataset | undefined {
+  /** The dataset that holds the graph records of a class (`NamedGraph` and its kin), by the IRI of that class. */
+  static getDatasetForRecordClass(recordClass: string | undefined): IDataset | undefined {
     const recordShape = recordClass
       ? getShapesForTargetClass(recordClass)[0]
       : undefined;

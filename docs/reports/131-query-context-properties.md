@@ -23,8 +23,11 @@ Part 1 of [plan 130](../plans/130-server-query-contexts.md). How to use it: READ
 5. **A target takes no path.** `subject`, `targetId` and `ids` name nodes.
 6. **`fillQueryContexts` asks `resolve` for each name.** An id fills it in, `KEEP_CONTEXT` leaves it, anything else is an `UnresolvedContextError`.
 7. **On a store with shape graphs** a context's type and values are read in the graphs routed for its shape, each value in a graph of its own.
+8. **In `having`** the values of a context are joined beside the groups, as aggregates are, so a group is never split by them. One of several values is enough, as in `where`. A context property is no group key, and a field that reads one is an aggregate.
 
 ## For a data server that checks access
+
+`matchedShapeOf(id)` and `knownNodeStepOf(id)?.shape` give the shape of a step, `LinkedStorage.getDatasetForShape`, `getDatasetForQuery` and `getDatasetForRecordClass` the store.
 
 The lowered query says what is read. Every `traverse` with a `node` has the `shape` that node is read as, and each step after it and each `property_expr` has the id of a property shape. A cast in the middle of a path shows only as the property that is read on it, which is declared by that shape or one above it. A check has to look at both: every `shape`, and the declaring shape and value shape of every property, also inside `exists_expr` and in the traversals of a write.
 
