@@ -25,6 +25,7 @@ The store reads the property while it runs the query. Nothing is read upfront.
 - `{"@id", "@path"}` is new in the JSON. A store that sends to a server fills in the id and keeps the path.
 - Filling in is one function in core, not in each store: `(json, resolve) => json`. Part 2 uses the same one on the server.
 - The access rules check the property like any other read of its shape. Otherwise a query could test the data of a person the caller may not read.
+- For that, the lowered query names the shape of every step, and the store reads the property only from a node that is an instance of the stated shape, as `.for(id)` does. The client picks both the id and the shape, so it could otherwise call a secret a `Person`.
 
 ## Part 2: contexts of the server
 
@@ -47,7 +48,7 @@ provideServerContext(currentUser, ({linkedAuth}) => linkedAuth?.userAccount);
 ### Rules
 
 1. **A name belongs to one side.** `setQueryContext` refuses a name that is defined as a server context.
-2. **The client sends `@ctx` as it is** for these names, and fills in all others. It never knows the value.
+2. **A process without a provider for the name sends `@ctx` as it is**, and fills in all other names. A browser never knows the value. A backend that has the provider fills it in itself, also when its store is another data server: that server would refuse the name or use its own user.
 3. **The server accepts only names with a provider.** Any other `@ctx` stays a 400.
 4. **Filled in once, before the access check.** The check and the store see the same id. A provider runs at most once per request and name, and may be async.
 5. **No value** (nobody is signed in): a select answers `null`, a write, a count and an ask are refused as unresolved. Never "everyone".
