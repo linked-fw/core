@@ -5,7 +5,7 @@
  */
 import {LinkedStorage} from '../utils/LinkedStorage.js';
 import type {IDataset} from '../interfaces/IDataset.js';
-import {belongsToRequest, isServerContext, subscribeQueryContext, UnresolvedContextError} from '../queries/QueryContext.js';
+import {belongsToRequest, isServerContext, standInFor, subscribeQueryContext, UnresolvedContextError} from '../queries/QueryContext.js';
 import {resolveContextId} from '../queries/ContextRef.js';
 import {subscribeQueryDispatch, type QueryDispatchEvent} from '../queries/queryDispatch.js';
 import {
@@ -694,7 +694,11 @@ export class LiveQueryStore {
   private _collectIds(inst: Instance, data: unknown): void {
     const ids = new Set<string>();
     if (inst.params.subject) ids.add(inst.params.subject);
-    for (const s of inst.params.subjects ?? []) ids.add(s);
+    if (inst.params.subjects) {
+      for (const s of inst.params.subjects) ids.add(s);
+      // A context among them is in the key by its name.
+      for (const name of inst.params.contextNames ?? []) ids.add(resolveContextId(name, false) ?? standInFor(name));
+    }
     collectIds(data, ids);
     for (const old of inst.ids) if (!ids.has(old)) removeFromIndex(this.instancesById, old, inst);
     for (const id of ids) if (!inst.ids.has(id)) addToIndex(this.instancesById, id, inst);
@@ -742,6 +746,7 @@ export class LiveQueryStore {
             this._unindexTemplate(t);
             this.depsOf(t);
           }
+          this._collectIds(inst, inst.state.data);
           if (inst.listeners.size > 0) this._refetchAll([inst]);
         }
         if (inst.params.contextName !== name) continue;

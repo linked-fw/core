@@ -175,11 +175,9 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
    */
   for(id: string | NodeReferenceValue | PendingQueryContext): UpdateBuilder<S, U, AddId<U>> {
     this._refuseLosingFilter('.for(id)');
-    if (isLinkedInstance(id, PendingQueryContext)) {
-      return this.clone({targetContextName: id.contextName, targetId: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
-    }
-    const resolvedId = typeof id === 'string' ? resolveNodeId(id) : targetRef(id).id;
-    return this.clone({targetId: resolvedId, targetContextName: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
+    const target = typeof id === 'string' ? {id: resolveNodeId(id)} : targetRef(id);
+    const kept = isLinkedInstance(target, PendingQueryContext) ? {targetContextName: target.contextName, targetId: undefined} : {targetId: target.id, targetContextName: undefined};
+    return this.clone({...kept, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
   }
 
   /**

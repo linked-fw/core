@@ -26,6 +26,7 @@
  * (a {@link TriplesTermsQuery} to `IDataset.readQuery`; a store may split a long list). A terms read
  * answers terms, not triples, so it has no `exec()`.
  */
+import {asContextRef} from './QueryContext.js';
 import type {IDataset} from '../interfaces/IDataset.js';
 import type {NodeReferenceValue} from './QueryFactory.js';
 import {dispatchRead} from './queryDispatch.js';
@@ -55,7 +56,7 @@ export class TriplesBuilder implements PromiseLike<Triple[]> {
    * every dataset it knows (as it asks a shapeless ask) and joins the answers.
    */
   static forNode(node: NodeReferenceValue): TriplesBuilder {
-    return new TriplesBuilder(triplesQueryPartsOf({subject: checkTriplesTerm('subject', node?.id)}));
+    return new TriplesBuilder(triplesQueryPartsOf({subject: checkTriplesTerm('subject', idOf(node))}));
   }
 
   /**
@@ -68,8 +69,8 @@ export class TriplesBuilder implements PromiseLike<Triple[]> {
     return new TriplesBuilder(
       triplesQueryPartsOf(
         isTermList(node)
-          ? {objects: checkTriplesTerms('object', node.map((n) => n?.id))}
-          : {object: checkTriplesTerm('object', node?.id)},
+          ? {objects: checkTriplesTerms('object', node.map(idOf))}
+          : {object: checkTriplesTerm('object', idOf(node))},
       ),
     );
   }
@@ -187,10 +188,16 @@ function isTermList(value: NodeReferenceValue | readonly NodeReferenceValue[]): 
   return Array.isArray(value);
 }
 
+/** The id of a node. A read of triples has no place for a query context, and would keep the value of this moment. */
+function idOf(node: NodeReferenceValue): string {
+  if (asContextRef(node)) throw new Error('A read of triples takes the id of a node, not a query context. Read it where the query is made: `{id: getQueryContext(…).id}`.');
+  return node?.id;
+}
+
 function predicateParts(predicate: NodeReferenceValue | readonly NodeReferenceValue[]): {predicate: string} | {predicates: string[]} {
   return isTermList(predicate)
-    ? {predicates: checkTriplesTerms('predicate', predicate.map((p) => p?.id))}
-    : {predicate: checkTriplesTerm('predicate', predicate?.id)};
+    ? {predicates: checkTriplesTerms('predicate', predicate.map(idOf))}
+    : {predicate: checkTriplesTerm('predicate', idOf(predicate))};
 }
 
 function termsReadExec(): Error {

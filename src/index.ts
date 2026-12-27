@@ -72,6 +72,7 @@ export {
   fillServerContexts,
   provideServerContext,
   refreshServerContexts,
+  ServerContextProviderError,
   UnknownServerContextError,
 } from './queries/serverContext.js';
 export {subscribeQueryDispatch, assertQuerySupported} from './queries/queryDispatch.js';
@@ -121,8 +122,10 @@ export {
 export type {ShapeGraphRouting} from './utils/graphRouting.js';
 export {
   CONTEXT_REF_KEY,
+  contextNamesIn,
   encodeContextRef,
   fillQueryContexts,
+  InvalidQueryJSONError,
   isContextRefJSON,
   KEEP_CONTEXT,
   resolveContextId,

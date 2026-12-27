@@ -380,12 +380,10 @@ describe('count over explicit subjects', () => {
     expect(lower(rehydrated).subjectIds).toEqual([entity('p1').id, entity('p2').id]);
   });
 
-  test('a context already set travels as its concrete subject', () => {
+  test('a context already set travels as the reference too, and is resolved at lowering', () => {
     setQueryContext('countCtx', entity('p1'), Person);
-    // `getQueryContext` hands back the real value when the context is set, so there
-    // is no reference left to carry.
     const builder = SelectBuilder.from(Person).for(getQueryContext('countCtx'));
-    expect(builder.toCount().toJSON().subject).toBe(entity('p1').id);
+    expect(builder.toCount().toJSON().subject).toEqual({'@ctx': 'countCtx'});
     expect(lower(builder.toCount()).subjectId).toBe(entity('p1').id);
   });
 

@@ -60,7 +60,7 @@ export const DEFAULT_GRAPH_TARGETS: Readonly<GraphTargets> = Object.freeze({
 });
 
 /** An absolute IRI: a scheme, a colon, then no character that would break out of `<…>`. */
-const ABSOLUTE_IRI = /^[A-Za-z][A-Za-z0-9+.-]*:[^\x00-\x20<>"{}|^`\\]+$/;
+export const ABSOLUTE_IRI = /^[A-Za-z][A-Za-z0-9+.-]*:[^\x00-\x20<>"{}|^`\\]+$/;
 
 /** Whether `target` names a shared graph (an IRI), not `'package'` or `'default'`. */
 export function isSharedGraphTarget(target: GraphTarget): boolean {

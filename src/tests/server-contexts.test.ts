@@ -2,7 +2,7 @@ import {AsyncLocalStorage} from 'node:async_hooks';
 import {afterEach, beforeEach, describe, expect, jest, test} from '@jest/globals';
 import {contextState, getQueryContext, scopeQueryContexts, setQueryContext, subscribeQueryContext, UnresolvedContextError} from '../queries/QueryContext';
 import {
-  defineServerContext, fillServerContexts, provideServerContext, refreshServerContexts, UnknownServerContextError,
+  defineServerContext, fillServerContexts, provideServerContext, refreshServerContexts, ServerContextProviderError, UnknownServerContextError,
 } from '../queries/serverContext';
 import {linkedPackage} from '../utils/Package';
 import {graphs} from '../ontologies/graphs';
@@ -12,8 +12,10 @@ import {OxigraphStore} from '../test-helpers/OxigraphStore';
 import {LinkedStorage} from '../utils/LinkedStorage';
 import {WIRE_VERSION} from '../queries/wireVersion';
 import {fromJSON} from '../queries/fromJSON';
-import {fillQueryContexts} from '../queries/ContextRef';
+import {contextNamesIn, fillQueryContexts, InvalidQueryJSONError} from '../queries/ContextRef';
 import {readKindOf} from '../queries/readQuery';
+import {AskBuilder} from '../queries/AskBuilder';
+import {TriplesBuilder} from '../queries/TriplesBuilder';
 import {Expr} from '../expressions/Expr';
 import {getLiveQueryStore, resetLiveQueryStore} from '../live/LiveQueryStore';
 import {splitQuery} from '../live/keys';
@@ -262,9 +264,52 @@ describe('the provider', () => {
     expect(provider).toHaveBeenCalledTimes(1);
   });
 
-  test('that answers no node is an error', async () => {
-    serving(() => ({name: 'ann'}));
-    await expect(as('ann', () => P.select().for(me).count(store))).rejects.toThrow(/without an id/);
+  test.each([[{name: 'ann'}, /without an id/], ['ann', /absolute IRI/], ['http://x/a> ?p ?o', /absolute IRI/], [{id: 'ann b'}, /absolute IRI/]])(
+    'that answers %j is an error, before anything is sent', async (answer, message) => {
+      serving(() => answer);
+      const run = jest.spyOn(store, 'readQuery');
+      await expect(as('ann', () => P.select().for(me).count(store))).rejects.toThrow(message);
+      expect(run).not.toHaveBeenCalled();
+    });
+
+  test('that answers a context without a value means nobody', async () => {
+    serving(() => getQueryContext('sc-own'));
+    await as('ann', async () => {
+      expect(await P.select().for(me).exec(store)).toBeNull();
+      await expect(P.update({note: 'x'}).for(me).exec(store)).rejects.toThrow(UnresolvedContextError);
+    });
+    await as('ann', async () => {
+      setQueryContext('sc-own', ex('cat'), Person);
+      expect(await P.select((p: any) => p.name).for(me).exec(store)).toMatchObject({name: 'cat'});
+    });
+  });
+
+  test('that uses its own context is not asked again for it', async () => {
+    const provider = jest.fn(() => { void P.select().for(me).exec(store); return ex('ann'); });
+    serving(provider);
+    expect(await as('ann', () => P.select((p: any) => p.name).for(me).exec(store))).toMatchObject({name: 'ann'});
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+
+  test('without scopeQueryContexts is an error that names it', async () => {
+    cleanup.push(provideServerContext(me, () => ex('ann')));
+    const query = () => P.select((p: any) => p.name).for(me);
+    await expect(query().exec(store)).rejects.toThrow(/scopeQueryContexts/);
+    await expect(P.update({note: 'x'}).for(me).exec(store)).rejects.toThrow(/scopeQueryContexts/);
+    await expect(fillServerContexts(query().toJSON())).rejects.toThrow(/scopeQueryContexts/);
+    expect(await P.select().for(ex('ann')).count(store)).toBe(1);
+  });
+
+  test('wins over a value that the request gave the name before it was defined', async () => {
+    scopeQueryContexts(() => requests.getStore());
+    await as('ann', async () => {
+      setQueryContext('sc-later', ex('cat'), Person);
+      const later = defineServerContext('sc-later', Person) as any;
+      const query = () => P.select((p: any) => p.name).for(later);
+      expect(await query().exec(store)).toBeNull();
+      cleanup.push(provideServerContext(later, ({user}: Request) => ex(user!)));
+      expect(await query().exec(store)).toMatchObject({name: 'ann'});
+    });
   });
 
   test('is asked again in a request whose login changed', async () => {
@@ -310,6 +355,20 @@ describe('a server that receives a query', () => {
     expect(await fillServerContexts(plain)).toBe(plain);
   });
 
+  test('has a type of error for each fault', async () => {
+    const query = {v: WIRE_VERSION, shape: Person.shape.id, subject: {'@ctx': 'sc-user', more: 1}};
+    serving();
+    const malformed = await as('ann', () => fillServerContexts(query)).catch((error) => error);
+    expect(malformed).toBeInstanceOf(InvalidQueryJSONError);
+    expect(() => fromJSON({...query, subject: 5} as any)).toThrow(InvalidQueryJSONError);
+    const cause = new Error('auth is down');
+    serving(() => { throw cause; });
+    const failed = await as('ann', () => fillServerContexts({...query, subject: {'@ctx': 'sc-user'}})).catch((error) => error);
+    expect(failed).toBeInstanceOf(ServerContextProviderError);
+    expect(failed).toMatchObject({contextName: 'sc-user', cause, message: expect.stringContaining('auth is down')});
+    expect([...contextNamesIn(query)]).toEqual(['sc-user']);
+  });
+
   test('gives every place of a query the form it has', async () => {
     serving();
     const json = (query: any) => as('ann', () => fillServerContexts(JSON.parse(JSON.stringify(query))));
@@ -351,6 +410,60 @@ describe('setQueryContext in a request', () => {
     await as('ann', async () => { setQueryContext('sc-own', null); expect(own()).toBeUndefined(); expect(await query.exec(store)).toBeNull(); });
     expect(own()).toBe(ex('cat').id);
     expect(heard).toEqual(['sc-own']);
+  });
+
+  test('counts for a query that an earlier request made', async () => {
+    serving();
+    const own = () => getQueryContext('sc-own', Person) as any;
+    const made = await as('ann', async () => {
+      setQueryContext('sc-own', ex('ann'), Person);
+      return {
+        one: P.select((p: any) => p.name).for(own()), several: P.select((p: any) => p.name).forAll([own()]), cast: P.select((p: any) => p.name).for(own().as(Person)),
+        count: P.select().for(own()).toCount(), ask: AskBuilder.forNode(own()),
+        update: P.update({note: 'x'}).for(own()), upsert: P.upsert({note: 'z'}).for(own()), remove: P.update({friends: {remove: [own()]}}).for(ex('cat')), delete: P.delete(own()),
+      };
+    });
+    const notes = () => P.select((p: any) => ({name: p.name, note: p.note})).exec(store);
+    await as('bob', async () => {
+      setQueryContext('sc-own', ex('bob'), Person);
+      expect(await made.one.exec(store)).toMatchObject({name: 'bob'});
+      expect(await made.cast.exec(store)).toMatchObject({name: 'bob'});
+      expect(names(await made.several.exec(store))).toEqual(['bob']);
+      await made.update.exec(store);
+      expect((await notes()).filter((p: any) => p.note).map((p: any) => p.name)).toEqual(['bob']);
+      await made.remove.exec(store);
+      expect(await P.select((p: any) => p.friends.size()).for(ex('cat')).exec(store)).toMatchObject({friends: 1});
+      await made.upsert.exec(store);
+      await made.delete.exec(store);
+      expect(names(await P.select((p: any) => p.name).exec(store))).toEqual(['ann', 'cat']);
+      expect([await made.count.exec(store), await made.ask.exec(store)]).toEqual([0, false]);
+    });
+    await as(undefined, async () => {
+      expect([await made.one.exec(store), await made.several.exec(store), await made.count.exec(store)]).toEqual([null, null, 0]);
+      for (const write of [made.update, made.upsert, made.remove, made.delete]) await expect(write.exec(store)).rejects.toThrow(UnresolvedContextError);
+    });
+  });
+
+  test('a read of triples takes no context, whose value it would keep', () => {
+    setQueryContext('sc-own', ex('ann'), Person);
+    const own = getQueryContext('sc-own') as any;
+    for (const read of [() => TriplesBuilder.forNode(own), () => TriplesBuilder.toNode(own), () => TriplesBuilder.toNode([own])]) expect(read).toThrow(/query context/);
+    expect(() => TriplesBuilder.forNode({id: own.id})).not.toThrow();
+  });
+
+  test('takes the value of another context, and leaves that one its name', () => {
+    setQueryContext('sc-own', ex('cat'), Person);
+    const node = {...ex('bob')};
+    const shaped = new (Person as any)(ex('ann').id);
+    for (const value of [getQueryContext('sc-own'), shaped, node]) {
+      setQueryContext('sc-second', value, Person);
+      expect(getQueryContext('sc-second').id).toBe((value as any).id);
+      expect(JSON.stringify(P.select().for(getQueryContext('sc-own')))).toContain('{"@ctx":"sc-own"}');
+      expect(JSON.stringify(P.select().for(getQueryContext('sc-second')))).toContain('{"@ctx":"sc-second"}');
+    }
+    expect(Object.keys(shaped)).toEqual(['id']);
+    expect(getQueryContext('sc-own').id).toBe(ex('cat').id);
+    setQueryContext('sc-second', null);
   });
 
   test('without requests is as it was', () => {
@@ -465,6 +578,19 @@ describe('live queries', () => {
     expect([...mutationEffects(P.update({note: 'x'}).for(ex('bob'))).ids!]).toEqual([ex('bob').id]);
     expect(splitQuery(P.select().forAll([me])).params.contextNames).toEqual(['sc-user']);
     expect(me.id).toBeUndefined();
+  });
+
+  test('of a context of the client in a list follow its value', async () => {
+    setQueryContext('sc-own', ex('ann'), Person);
+    const listed = P.select((p: any) => [p.name, p.note]).forAll([getQueryContext('sc-own')]).live(() => undefined);
+    await settle();
+    expect(names(listed.state.data)).toEqual(['ann']);
+    setQueryContext('sc-own', ex('dan'), Person);
+    await settle();
+    expect(listed.state.data).toEqual([]);
+    await P.create({name: 'dan', note: 'hi'}).withId(ex('dan').id);
+    await settle();
+    expect(listed.state.data).toMatchObject([{name: 'dan', note: 'hi'}]);
   });
 
   test('are refused in a server, where the answer would be that of one request', async () => {

@@ -49,7 +49,7 @@ Every envelope carries a wire-format version under `v`:
 
 `fromJSON` checks it with `assertWireVersion`: a mismatched **major** is rejected; a missing
 `v` is tolerated (treated as the current major). Bump the major only for breaking wire changes.
-The current version is 1.13: `{@ctx}` among `subjects` and `@remove`, for a [server context](#context-references-ctx).
+The current version is 1.13: `{@ctx}` among `subjects` and `@remove`, and the reference for a [context](#context-references-ctx) that has a value.
 1.12 added paths of any length on a query context, quantifiers on one, and `{@id, @path}`. 1.11 added paths of the scopes around one (`^.name`), the `match(Shape)` segment,
 `sharedAs` (feature `sharedNodes`), literals with their datatype (`@value`/`@type`), and the
 functions of query extensions. 1.10 gave the terms read its own kind (a terms read is `kind: "triples_terms"`, and every read goes to
@@ -457,7 +457,7 @@ process does not provide. A server that receives a query calls `await fillServer
 
 `{@ctx}` and `{@id}`, with or without `@path`, may stand as a condition value, an expression operand and
 a mutation field value. The places that name the nodes of a query take a node only, without `@path`:
-the select `subject`, the update `targetId` and a delete `id`, where a known node is its bare IRI. Any
+the select `subject` and `subjects`, the update `targetId`, a delete's `ids` and `@remove`, where a known node is its bare IRI. Any
 other member beside `@id` or `@ctx` is refused, and so is a path that is empty, starts with `^` or
 ends at a cast.
 
@@ -471,8 +471,8 @@ Resolution at lowering:
 - **Selects** never throw — an unresolved context makes `exec()` resolve to `null` (a reactive
   layer re-runs once the context lands via `subscribeQueryContext`).
 
-`subjects` and `@remove` hold plain ids: a context there is written as the id it has, and an unset
-one is an `UnresolvedContextError` when the query is serialized. A server context stays `{@ctx}` there too.
+A context is a reference in every place, `subjects` and `@remove` included, whether it has a value or not:
+the value counts that it has when the query runs, not when it was built.
 
 ## Mutations
 

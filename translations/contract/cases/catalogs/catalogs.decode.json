@@ -3162,7 +3162,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@id\":\"https://data.example.org/1\",\"x\":1}}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3171,7 +3171,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"select\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@id\":\"https://data.example.org/1\",\"x\":1}}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3180,7 +3180,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":\"https://data.example.org/1\",\"data\":{\"name\":{\"@ctx\":\"user\",\"x\":1}}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3189,7 +3189,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"select\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@ctx\":\"user\",\"x\":1}}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3393,7 +3393,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@id\":\"\"}}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3402,7 +3402,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@ctx\":\"\"}}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3411,7 +3411,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":[\"\"]}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3420,7 +3420,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"update\",\"mode\":\"for\",\"targetId\":\"\",\"data\":{\"name\":\"x\"}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3438,7 +3438,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"create\",\"data\":{\"__id\":\"\",\"name\":\"x\"}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3447,7 +3447,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"fields\":[\"name\"],\"subject\":\"\"}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3456,7 +3456,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"fields\":[\"name\"],\"subjects\":[\"\"]}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3465,7 +3465,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"count\",\"subject\":\"\"}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3492,7 +3492,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@id\":5}}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3501,7 +3501,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"where\",\"where\":{\"name\":{\"@ctx\":5}}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3510,7 +3510,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"delete\",\"mode\":\"ids\",\"ids\":[5]}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3519,7 +3519,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"update\",\"mode\":\"for\",\"targetId\":5,\"data\":{\"name\":\"x\"}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3537,7 +3537,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"create\",\"data\":{\"__id\":5,\"name\":\"x\"}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3546,7 +3546,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"fields\":[\"name\"],\"subject\":5}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3555,7 +3555,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"fields\":[\"name\"],\"subjects\":[5]}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3564,7 +3564,7 @@
           "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"count\",\"subject\":5}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         }
       ],
@@ -3936,7 +3936,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"select\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":{\"@ctx\":\"user\",\"@path\":\"assignee\"}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3945,7 +3945,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"select\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[{\"@ctx\":\"user\",\"@path\":\"assignee\"}]}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3954,7 +3954,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":{\"@ctx\":\"user\",\"@path\":\"assignee\"},\"data\":{\"name\":\"x\"}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3963,7 +3963,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[{\"@ctx\":\"user\",\"@path\":\"assignee\"}]}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3972,7 +3972,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"select\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":{\"@id\":\"https://data.example.org/1\",\"@path\":\"assignee\"}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3981,7 +3981,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"select\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[{\"@id\":\"https://data.example.org/1\",\"@path\":\"assignee\"}]}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3990,7 +3990,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"targetId\":{\"@id\":\"https://data.example.org/1\",\"@path\":\"assignee\"},\"data\":{\"name\":\"x\"}}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         },
         {
@@ -3999,7 +3999,7 @@
           "wire": "{\"v\":\"1.13\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[{\"@id\":\"https://data.example.org/1\",\"@path\":\"assignee\"}]}",
           "with": "main",
           "error": {
-            "name": "Error"
+            "name": "InvalidQueryJSONError"
           }
         }
       ]

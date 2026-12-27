@@ -1787,7 +1787,14 @@
           "do": "send",
           "query": "context/remove-unset",
           "in": "tx",
-          "sent": [],
+          "sent": [
+            {
+              "store": "a",
+              "method": "updateQuery",
+              "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@remove\":[{\"@ctx\":\"user\"}]}},\"targetId\":\"linked://tmp/entities/p1\",\"txId\":\"tx-a\"}",
+              "unset": "user"
+            }
+          ],
           "error": {
             "name": "UnresolvedContextError"
           },

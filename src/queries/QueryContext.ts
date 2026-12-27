@@ -12,7 +12,9 @@ export type ServerContextProvider<R = any> = (request: R) => ServerContextValue 
 export type RequestContexts = {
   request: object;
   values: Map<string, {id?: string} | undefined>;
-  /** The answers of providers that are on their way. */
+  /** What the providers answered. Apart from `values`, so that nothing that was set stands in for it. */
+  answers: Map<string, string | undefined>;
+  /** The answers that are on their way. */
   loading: Map<string, Promise<void>>;
 };
 
@@ -58,15 +60,15 @@ export function requestOf(): RequestContexts | undefined {
   const request = contextState.currentRequest?.();
   if (!request) return undefined;
   let own = contextState.requests.get(request);
-  if (!own) contextState.requests.set(request, (own = {request, values: new Map(), loading: new Map()}));
+  if (!own) contextState.requests.set(request, (own = {request, values: new Map(), answers: new Map(), loading: new Map()}));
   return own;
 }
 
 /** @internal The id a context has now: in this request, or else in the process. */
 export function contextIdOf(name: string): string | undefined {
-  const own = requestOf()?.values;
-  const id = (own?.has(name) ? own.get(name) : queryContext.get(name))?.id;
-  return id || (contextState.standIns && isServerContext(name) ? standInFor(name) : undefined);
+  const own = requestOf();
+  if (isServerContext(name)) return own?.answers.get(name) || (contextState.standIns ? standInFor(name) : undefined);
+  return (own?.values.has(name) ? own.values.get(name) : queryContext.get(name))?.id;
 }
 
 /** @internal Whether the server fills in `name`. */
@@ -132,7 +134,7 @@ export class UnresolvedContextError extends Error {
   constructor(public readonly contextName: string) {
     super(
       `Query context "${contextName}" is not set and could not be resolved at lowering time.` +
-        (leavesContext(contextName) ? ' It is a server context, and this process has no provider for it (`provideServerContext`).' : ''),
+        (isServerContext(contextName) ? ' It is a server context: the server that runs the query knows no value for it in this request, as when nobody is signed in, or has no provider for it (`provideServerContext`).' : ''),
     );
     this.name = 'UnresolvedContextError';
   }
@@ -264,25 +266,21 @@ export function setQueryContext(name: string, value: any, shapeType?) {
     return;
   }
 
-  // Already a QShape — stamp the underlying shape and store as-is. (Checked before
-  // the plain-`{id}` branch below: a QueryShape's `.id` getter is also a string, so
-  // testing for `{id}` first would wrongly require a shapeType and no-op.)
+  // A node of its own for each name: the value given may be another context, or the caller's object.
+  const keepNode = (shape: typeof Shape, id: string | undefined): void => {
+    const node = createShapeTarget(shape, id);
+    node.__queryContextId = id;
+    node.__queryContextName = name;
+    keepContext(name, QueryShape.create(node) as any);
+  };
+
+  // These two know their shape. (Checked before the plain `{id}` below, which a QueryShape has too.)
   if (isLinkedInstance(value, QueryShape)) {
-    const orig = (value as any).originalValue;
-    if (orig) {
-      orig.__queryContextName = name;
-      if (typeof orig.id === 'string') orig.__queryContextId = orig.id;
-    }
-    keepContext(name, value as any);
+    keepNode((value as any).originalValue.constructor, value.id);
     return;
   }
-
-  // A Shape-shaped value (e.g. a `createShapeTarget` proxy target) — stamp it and
-  // wrap as a QShape. Needs no shapeType (it already carries its shape class).
   if (isLinkedInstance(value, Shape)) {
-    value.__queryContextName = name;
-    if (typeof value.id === 'string') value.__queryContextId = value.id;
-    keepContext(name, QueryShape.create(value) as any);
+    keepNode(value.constructor as typeof Shape, value.id);
     return;
   }
 
@@ -295,10 +293,7 @@ export function setQueryContext(name: string, value: any, shapeType?) {
         `setQueryContext('${name}'): a {id} value requires a shapeType so the shape can be materialized. Pass the Shape class as the third argument.`,
       );
     }
-    const shape = createShapeTarget(shapeType as any, value.id);
-    shape.__queryContextId = value.id;
-    shape.__queryContextName = name;
-    keepContext(name, QueryShape.create(shape) as any);
+    keepNode(shapeType, value.id);
     return;
   }
 

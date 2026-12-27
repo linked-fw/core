@@ -576,15 +576,9 @@ Not checked, though declared: `equals`, `disjoint`, `lessThan`, `lessThanOrEqual
 
 **Transactions.** `inTransaction(query, id)` adds `"txId":id` as the last key of the envelope. It holds for every later step and for what is made of the query: a count and an ask (`toCount`, `count`, `exists`) carry it too (`transactions/step-after`, `/count-after`, `/exists-after`). The same id again changes nothing; another id, or an empty one, is refused. (`transactions`)
 
-**Contexts.** `getQueryContext('user')` stands for a node known by name where the query runs, whether or not it has a value now: in a condition it is always `{"@ctx":"user"}`. So it is as a value in mutation data and among the ids of a delete. It is written in another way in three places:
+**Contexts.** `getQueryContext('user')` stands for a node known by name where the query runs. It is written as the reference, `{"@ctx":"user"}`, in every place and whether or not it has a value: in conditions, as a value in mutation data, as `subject` and `targetId`, among `subjects` and the `ids` of a delete, in `{add}` and `{remove}` (`context`). Its value is looked up when the query **runs**, never when it is made, so a query that is kept uses the value of the moment, in a server that of the request (`context/subject-then-changed`, `/subjects-then-changed`, `/update-target-then-changed`, `/remove-then-changed`).
 
-| Place | Written | Decided |
-| --- | --- | --- |
-| `.for` of a select, update or upsert (and the count or ask of such a select) | its id when it has a value, else the reference | **at the call**: a value that is set or changed later does not count (`context/subject-then-changed`, `context/subject-then-set`) |
-| `.forAll` | its id (`context/subjects-then-changed`) | at the call when it has a value then, else when the query is serialized; refused without one (`context/subjects-unset`) |
-| `{remove}` | its id | when the query is **serialized** (`context/remove-then-changed`, `/remove-then-set`); refused without a value (`/remove-unset`) |
-
-Everywhere else it is the reference, whatever happens to its value: conditions, data, `{add}`, the ids of a delete.
+An id that the developer reads off a context (`getQueryContext('user').id`) is plain text, and stays the one it was. Reads of triples take ids only; refuse a context there, since its value would be kept.
 
 **A path read off it** is `{"@ctx":"user","@path":"bestFriend.name"}`, of any length, through single and set relations (`context/path-nested`, `/path-through-set`), with casts on the way (`/path-cast`). It needs a shape, since the properties are known from there: the one given in the call, `getQueryContext('user', Person)`, which also works before there is a value (`/path-shape`), or that of the value, given with `setQueryContext`. The one in the call wins (`/path-shape-override`). Without either, reading a property is refused (`/path-unset`).
 
@@ -599,12 +593,12 @@ Everywhere else it is the reference, whatever happens to its value: conditions, 
 
 **A context behaves as the node it stands for.** Two contexts with one node read the same path as one path, just as `p.nickNames` used twice does: `user.nickNames.equals('Jin').and(author.nickNames.equals('J'))` asks for one value that is both (`context/path-same-node`). The JSON keeps the two names, and a filled in query, which has only the node, means the same.
 
-**Without a value**, the JSON of a select can be written with the context as its subject or in its condition: it holds the reference. With the context in `.forAll` there is no form for it, so writing the JSON is refused. **Running** such a select gives `null` in all three cases, "not ready", and sends nothing; so it does in core for a list. A library whose type for a list is a list may give an empty one there, for one node no value. It then cannot tell "not ready" from "no match": say so in the documentation, and how to ask whether the context has a value. A count, an ask and a write are as in section 28.
+**Without a value**, the JSON is written as ever, with the reference (`context/subjects-unset`, `/remove-unset`). **Running** a select with the context as its subject, in `.forAll` or in its condition gives `null`, "not ready", and sends nothing; so it does in core for a list. A library whose type for a list is a list may give an empty one there, for one node no value. It then cannot tell "not ready" from "no match": say so in the documentation, and how to ask whether the context has a value. A count, an ask and a write are as in section 28.
 
 **Server contexts.** The value of some contexts only the server knows: who is signed in. `defineServerContext('account', Person)` defines such a name with its shape, in code that the client and the server share, and gives what `getQueryContext('account')` gives from then on. (`context.server`)
 
-- It is written as the reference in **every** place, so also in the three of the table above: `{"@ctx":"account"}` as `subject` and `targetId`, among `subjects` and among the nodes of `@remove`. Its paths are read on the shape of the definition.
-- A name belongs to one side. Giving it a value in the client is refused, and so is defining it again with another shape, or defining a name that has a value already. The same definition again changes nothing.
+- It is written as the reference, like any context. Its paths are read on the shape of the definition.
+- A name belongs to one side. Giving it a value in the client is refused, and so is defining it again with another shape, or defining a name that has a value already. In a server a value that a request gave the name before counts for nothing. The same definition again changes nothing.
 - It is sent without a value: a client never waits for one, and never answers "not ready" itself.
 - What a client keeps of the answers (a cache, a live query) is of who was signed in. It has to forget that when the login changes. Only the app can say so; offer a call for it (`refreshServerContexts()` in core).
 - It is no access rule: a client can send any id in its place.
@@ -747,7 +741,7 @@ Upgrade the servers that read before, or together with, the code that writes.
 
 | Version | Added |
 | --- | --- |
-| 1.13 | `{"@ctx"}` in `subjects` and `@remove`, for a context whose value the server knows (15) |
+| 1.13 | `{"@ctx"}` in `subjects` and `@remove`; a context that has a value is written as the reference in every place (15) |
 | 1.12 | paths of any length and quantifiers on a query context, and `{"@id","@path"}` (15) |
 | 1.11 | paths of the nodes around (3), `match` (3), `sharedAs` (8), literals with a datatype (4), functions of extensions (35) |
 | 1.10 | the terms read has a kind of its own, `triples_terms` |
@@ -1093,7 +1087,7 @@ What the store `RemoteDataset` of `@_linked/server` sends, and makes of each ans
 - **The graph names** `graphs.allOntologies` and `.allShapes` are sent as they are. (The store of `@_linked/server` may expand them itself.)
 - **Query contexts are filled in when a query is sent** (`store.contexts`): the server refuses `{"@ctx"}` with 400, since a context of its own is not that of the caller. Only a **server context** (section 15) is sent as it is, and the server fills it in for the request. `subject`, `targetId` and the members of `subjects` and `ids` become the IRI as text, every other place `{"@id":"<iri>"}`. The value is that of the moment of sending, in the scope of the caller (the running request or task), also for a query made earlier.
   - Without a value nothing is sent. A read then gives what core gives for a context that is not ready: `null` for a select, grouped or not (an empty list is allowed for a list, section 15); for a count and an ask of that node itself, `0` and `false`, which the query answers in the caller before any store sees it (`store.contexts/unset-count`); the unresolved-context error for a count and an ask with it in the condition. A write fails with that error. It leaves a transaction open.
-  - In `{remove}` and `.forAll` core refuses a context without a value when it serializes (section 15). Should your envelope still hold a `null` among `@remove` or `subjects`, treat it as such a context: sent on, the removal would do nothing and look done.
+  - Should your envelope hold a `null` among `@remove` or `subjects`, treat it as a context without a value: sent on, the removal would do nothing and look done.
   - A path of a context becomes a path of the node: `{"@ctx":"user","@path":"name"}` is sent as `{"@id":"<iri>","@path":"name"}`, the path as it was. The server reads it with its query. **The build the cases are recorded from does not do so yet**: `store.contexts/path*` refuse it before sending, value or not. Keep that refusal until your store talks to a server of 1.12, for an older one drops the path in silence (section 34).
   - Only this store does so. `toJSON` and other stores keep the reference.
   - **What the server does with a server context**, once for a request and before it checks access: the value takes the place of the reference, in every place, as above. A name the server has no value rule for (no `provideServerContext`) is a 400, before anything runs. When nobody is signed in, a select, also of a list or grouped, answers `null`; a count, an ask and a write fail with the unresolved-context error. Read that `null` as "nobody", as you would for a context of your own. The recorded build does not know server contexts yet, so no case shows this.

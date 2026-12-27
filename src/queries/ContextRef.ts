@@ -18,9 +18,9 @@
  * appear: the select subject, the update target, where-clause arguments, and
  * mutation field values. One marker, one resolver, everywhere.
  */
-import {contextIdOf, isServerContext, leavesContext, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
+import {asContextRef, contextIdOf, leavesContext, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
-import {isLinkedInstance} from '../utils/linkedError.js';
+import {brandLinkedError, isLinkedInstance} from '../utils/linkedError.js';
 
 /**
  * The reserved key that tags a **context reference** in DSL-JSON (`{@ctx: name}`).
@@ -78,21 +78,18 @@ export function resolveContextId(
 }
 
 /**
- * The id of a node reference, where the wire has a place for an id only (`subjects`, `@remove`).
- * A context that is still unset throws {@link UnresolvedContextError}: a read answers `null` for it
- * ("not ready"), a write fails. It never becomes a `null` among the ids.
+ * The id of a node reference, when the query is lowered. A context without a value throws
+ * {@link UnresolvedContextError}: a read answers `null` for it ("not ready"), a write fails. It never
+ * becomes a `null` among the ids.
  */
 export function resolvedId(ref: NodeReferenceValue): string {
   if (!ref.id && isLinkedInstance(ref, PendingQueryContext)) throw new UnresolvedContextError(ref.contextName);
   return ref.id;
 }
 
-/**
- * A node reference where the wire has a place for ids (`subjects`, `@remove`): its id, as
- * {@link resolvedId}. A server context has none in the process that writes it, and stays a reference.
- */
+/** A node reference where the wire has a place for ids (`subjects`, `@remove`): its id, or the context. */
 export function encodeNodeId(ref: NodeReferenceValue): string | ContextRefJSON {
-  return isLinkedInstance(ref, PendingQueryContext) && isServerContext(ref.contextName) ? encodeContextRef(ref.contextName) : resolvedId(ref);
+  return isLinkedInstance(ref, PendingQueryContext) ? encodeContextRef(ref.contextName) : ref.id;
 }
 
 /** The names of the query contexts in a query's DSL-JSON, itself or a path of them. */
@@ -106,11 +103,20 @@ export function contextNamesIn(json: unknown, names: Set<string> = new Set()): S
   return names;
 }
 
+/** A node or a target in a query's DSL-JSON that is none. The rest of the JSON is checked by `fromJSON`. */
+export class InvalidQueryJSONError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidQueryJSONError';
+  }
+}
+brandLinkedError(InvalidQueryJSONError, '@_linked/core', 'InvalidQueryJSONError');
+
 /** The node an object names on its own, `{"@id": …}` or `{"@ctx": …}`. Any other member would say more than the node. */
 export function bareNode(json: Record<string, unknown>, key: '@id' | '@ctx'): string {
   const value = json[key];
   if (typeof value !== 'string' || value === '' || Object.keys(json).length > 1) {
-    throw new Error(`Invalid ${JSON.stringify(json)}: a node is {"${key}": text that is not empty}, with "@path" for what is read from it, and nothing else.`);
+    throw new InvalidQueryJSONError(`Invalid ${JSON.stringify(json)}: a node is {"${key}": text that is not empty}, with "@path" for what is read from it, and nothing else.`);
   }
   return value;
 }
@@ -121,7 +127,7 @@ export function targetFromJSON<T>(target: T): Exclude<T, ContextRefJSON> | Pendi
     if ('@ctx' in target) return new PendingQueryContext(bareNode(target as Record<string, unknown>, '@ctx'));
   }
   // A target that is lost would read or write other nodes.
-  if (typeof target !== 'string' || target === '') throw new Error(`Invalid target ${JSON.stringify(target)}: it is the IRI as text that is not empty, or {"@ctx": name}.`);
+  if (typeof target !== 'string' || target === '') throw new InvalidQueryJSONError(`Invalid target ${JSON.stringify(target)}: it is the IRI as text that is not empty, or {"@ctx": name}.`);
   return target as Exclude<T, ContextRefJSON>;
 }
 
@@ -168,11 +174,13 @@ export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (na
 }
 
 /**
- * `ref`, unless it is a path (`getQueryContext('user').bestFriend`): that has no id, and a query
- * whose target is lost reads or writes other nodes. A context itself has its id and passes.
+ * A target of a query as a builder keeps it. A context stays one, also when it has a value: it is resolved
+ * when the query runs. A path of one (`getQueryContext('user').bestFriend`) is refused: it has no id, and a
+ * query whose target is lost reads or writes other nodes.
  */
-export function targetRef<T extends NodeReferenceValue>(ref: T): T {
-  if (isLinkedInstance(ref, PendingQueryContext)) return ref;
+export function targetRef(ref: NodeReferenceValue): NodeReferenceValue {
+  const context = asContextRef(ref);
+  if (context) return context;
   const {id, property} = ref as {id?: unknown; property?: {label: string}};
   // A plain node can have a field named `property` too, beside its id.
   if (typeof id !== 'string' && property?.label !== undefined) {

@@ -678,7 +678,7 @@ export const whereFeatures = [
 
   feature('context', 'Values that are known only when the query runs', [
     wire('subject', 'as the subject', () => Person.select((p) => p.name).for(getQueryContext('user'))),
-    wire('subject-set', 'a context that is already set is resolved for the subject', () => {
+    wire('subject-set', 'a context that has a value is a reference too', () => {
       setQueryContext('user', entity('p3'), Person);
       return Person.select((p) => p.name).for(getQueryContext('user'));
     }),
@@ -687,18 +687,18 @@ export const whereFeatures = [
       setQueryContext('user', entity('p3'), Person);
       return Person.select((p) => p.name).for(null).for(getQueryContext('user'));
     }),
-    wire('subject-then-changed', 'the subject is resolved at the call: a later value does not count', () => {
+    wire('subject-then-changed', 'and whatever value it gets later', () => {
       setQueryContext('user', entity('p3'), Person);
       const query = Person.select((p) => p.name).for(getQueryContext('user'));
       setQueryContext('user', entity('p4'), Person);
       return query;
     }),
-    wire('subject-then-set', 'a reference at the call stays one, also when the context gets a value later', () => {
+    wire('subject-then-set', 'also when it had none at the call', () => {
       const query = Person.select((p) => p.name).for(getQueryContext('user'));
       setQueryContext('user', entity('p4'), Person);
       return query;
     }),
-    wire('subjects-then-changed', '`.forAll` resolves at the call too', () => {
+    wire('subjects-then-changed', '`.forAll` keeps the reference too', () => {
       setQueryContext('user', entity('p3'), Person);
       const query = Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')]);
       setQueryContext('user', entity('p4'), Person);
@@ -721,13 +721,13 @@ export const whereFeatures = [
       setQueryContext('user', entity('p4'), Person);
       return query;
     }),
-    wire('remove-then-changed', 'a removed value is resolved when the query is serialized: the later value counts', () => {
+    wire('remove-then-changed', 'a removed value likewise', () => {
       setQueryContext('user', entity('p3'), Person);
       const query = Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
       setQueryContext('user', entity('p4'), Person);
       return query;
     }),
-    wire('remove-then-set', 'so it may get its value after the call', () => {
+    wire('remove-then-set', 'also when it had none at the call', () => {
       const query = Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'));
       setQueryContext('user', entity('p4'), Person);
       return query;
@@ -903,8 +903,8 @@ export const whereFeatures = [
       const user = getQueryContext<Person>('user');
       return Person.update(() => ({name: user.bestFriend.name.ucase()})).for(entity('p1'));
     }),
-    refused('subjects-unset', 'without a value in `.forAll`', () => Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')])),
-    refused('remove-unset', 'without a value in `{remove}`', () =>
+    wire('subjects-unset', 'without a value in `.forAll`', () => Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')])),
+    wire('remove-unset', 'without a value in `{remove}`', () =>
       Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1')),
     ),
   ]),

@@ -1667,6 +1667,10 @@ The path is resolved by the query itself; nothing is loaded up front. The node m
 that shape, as with `.for(id)`: if it is not, its values are missing. Without the second argument
 the shape is the one given to `setQueryContext`, so the context has to be set first.
 
+A context is looked up when the query runs, also in `.for(user)` and `.forAll([user])`: a query you keep uses
+the value of that moment. `user.id` is plain text, the id of now: `.for(user.id)` keeps it. `setQueryContext`
+copies the id, so it can take another context.
+
 When a query goes to a data server, the client fills in its contexts first. A store you write that sends
 queries does that with `fillQueryContexts(query.toJSON())`.
 
@@ -1677,27 +1681,38 @@ context in code that client and server share, and say in the server what it is:
 // shared
 export const currentUser = defineServerContext('currentUser', Person);
 
-// server
-provideServerContext(currentUser, (request) => request.session?.userId); // a node, an IRI or nothing; may be async
+// server: `request` is what your server gave scopeQueryContexts (see below), here with a session of its own
+provideServerContext(currentUser, (request) => request.session && `https://my.app/user/${request.session.userId}`);
 
 // anywhere: the client sends the name, the server fills it in
 const mine = await Person.select((p) => p.name).where((p) => p.knows.some((k) => k.equals(currentUser)));
 ```
 
-- The provider runs at most once per request, when a query first uses the context. Queries that the
-  server runs itself in that request use it too. Work outside a request has no value.
+- The provider answers a node, an absolute IRI, or nothing for nobody; it may be async. It runs at most once
+  per request, when a query first uses the context. Queries that the server runs itself in that request use
+  it too. Work outside a request has no value.
+- It may run queries, but one that uses the same context waits for itself, forever.
 - When nobody is signed in, a select gives `null`. A count, an `exists` and a write are an
   `UnresolvedContextError`, never about everyone.
 - `setQueryContext` refuses the name. `getQueryContext('currentUser')` gives the same context.
 - After signing in or out, call `refreshServerContexts()` in the client: live queries that use a server
-  context drop what they show and run again.
+  context drop what they show and run again. In a request on the server the same call asks the provider
+  again: also within a transaction, whose later queries are then about the new user.
 - **It is not an access rule.** It saves the client from having to know the id. A client can still send
   a query with another id in its place, so what a user may read or write belongs in the access rules of the server.
 
-A server that handles several requests at the same time tells core which one is running, once, at boot:
-`scopeQueryContexts(() => requestStorage.getStore())`, with an `AsyncLocalStorage` of its own. From then on
-`setQueryContext` in a request holds for that request only; what was set at boot stays visible to all.
-A data server fills in a query it received with `await fillServerContexts(json)`, before it checks access.
+**If you write the server itself**, two more calls. An app on an existing server does not need them.
+
+- `scopeQueryContexts(() => requestStorage.getStore())`, once, at boot, with an `AsyncLocalStorage` of your
+  own. It says which request is running: an object, the same one during the request, that the providers get. Without it a
+  query that uses a provided context is an error. From then on `setQueryContext` in a request holds for that
+  request only; what was set at boot stays visible to all.
+- `await fillServerContexts(json)`, for a query you received, inside the request and before you check access.
+  It rejects with `UnknownServerContextError` (a name nobody provides) or `InvalidQueryJSONError`: the sender's
+  fault; `UnresolvedContextError`: nobody, so answer a select with `null`; `ServerContextProviderError`: yours.
+
+Every copy of core in the server process must have these functions: an older copy would share the values
+of one request with all.
 
 #### Preload
 Preloading appends another query to the current query so the combined data is loaded in one round-trip. This is helpful when rendering a nested tree of components and loading all data at once.

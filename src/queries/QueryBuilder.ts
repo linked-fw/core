@@ -361,18 +361,14 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
 
   /** Target a single entity by ID. Implies singleResult; unwraps array Result type. */
   for(id: string | NodeReferenceValue | PendingQueryContext | null | undefined): SelectBuilder<S, R, Result extends (infer E)[] ? E : Result> {
-    if (isLinkedInstance(id, PendingQueryContext)) {
-      // Store the pending context as subject — its .id getter resolves lazily
-      // from the global context map when the query is lowered/serialized.
-      return this.clone({subject: id as any, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: id.contextName}) as any;
-    }
     if (id == null) {
       // Return a builder that resolves to null when executed (no subject = no query).
       // This commonly happens when getQueryContext() returns null before the user is authenticated.
       return this.clone({subject: undefined, subjects: undefined, singleResult: true, _nullSubject: true, _pendingContextName: undefined}) as any;
     }
     const subject: NodeReferenceValue = typeof id === 'string' ? {id: resolveUriOrThrow(id)} : targetRef(id);
-    return this.clone({subject, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: undefined}) as any;
+    const context = isLinkedInstance(subject, PendingQueryContext) ? subject.contextName : undefined;
+    return this.clone({subject, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: context}) as any;
   }
 
   /** Whether the query is `.for(null)`, or `.forAll([])`, which answers a list (`answerForNobody`). */

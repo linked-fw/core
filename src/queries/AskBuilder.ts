@@ -21,7 +21,7 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {NodeReferenceValue} from './QueryFactory.js';
 import type {IDataset} from '../interfaces/IDataset.js';
 import {isUnsetContext, PendingQueryContext} from './QueryContext.js';
-import {encodeContextRef, encodeNodeId, targetRefFromJSON} from './ContextRef.js';
+import {encodeContextRef, encodeNodeId, targetRef, targetRefFromJSON} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import {extensionFeaturesOfRead, extensionRequires, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
@@ -87,11 +87,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
     if (id === null || id === undefined) {
       return new AskBuilder({nullSubject: true});
     }
-    if (isLinkedInstance(id, PendingQueryContext)) {
-      return new AskBuilder({subject: id});
-    }
-    const ref =
-      typeof id === 'string' ? {id: resolveUriOrThrow(id)} : id;
+    const ref = typeof id === 'string' ? {id: resolveUriOrThrow(id)} : targetRef(id);
     return new AskBuilder({subject: ref});
   }
 

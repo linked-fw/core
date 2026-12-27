@@ -155,7 +155,7 @@ server's confirmation.
 An instance bound to `getQueryContext('user')` stays `pending` until that
 context is set. When it is set, changed or cleared, the store re-keys the
 instance to the new subject, fetches, and notifies the same listeners; nothing
-upstream has to rerender. A context referenced elsewhere (in `where`, a sort key or a field) does not re-key —
+upstream has to rerender. A context referenced elsewhere (in `where`, `.forAll([…])`, a sort key or a field) does not re-key —
 the instance simply fetches again when that context changes; until it is set,
 the template's dependencies are provisional (its shape only) and are computed
 once the context lands. A path read off a context (`user.bestFriend.name`) depends on every
