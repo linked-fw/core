@@ -150,12 +150,23 @@ export const KEEP_CONTEXT = Symbol('keep this query context');
 /** The members of an envelope that hold a node's IRI as text, as `@remove` does; everywhere else a node is `{"@id": iri}`. */
 const IRI_PLACES: ReadonlySet<string> = new Set(['subject', 'subjects', 'targetId', 'ids']);
 
-/** @internal `json` with the contexts filled in that have a value here, their functions asked, each once. One that is nobody throws. The others stay. */
-export async function fillKnownQueryContexts<J>(json: J, received = false): Promise<J> {
+/** `json` with the contexts filled in that have a value here, their functions asked, each once. One that is nobody throws. The others stay. */
+async function fillKnown<J>(json: J, received: boolean): Promise<J> {
   const names = [...contextNamesIn(json)];
   if (names.length === 0) return json;
   const ids = new Map(await Promise.all(names.map(async (name) => [name, await askContextId(name, received)] as const)));
   return fillQueryContexts(json, (name) => (ids.get(name) === undefined ? KEEP_CONTEXT : ids.get(name)));
+}
+
+/**
+ * A query of this process, as JSON, for a store that sends queries on: what is known here is filled in, functions
+ * asked. A name that is nobody here throws {@link UnresolvedContextError}: do not send the query. A name that was
+ * never set stays `{"@ctx": name}`.
+ *
+ * `exec()` has done this already. It is for a store that is called directly, `store.readQuery(query)`.
+ */
+export async function fillKnownQueryContexts<J>(json: J): Promise<J> {
+  return fillKnown(json, false);
 }
 
 /**
@@ -167,7 +178,7 @@ export async function fillKnownQueryContexts<J>(json: J, received = false): Prom
  * whether the name is unset, set to a plain node or answered with nothing: the query ends here.
  */
 export async function fillReceivedQueryContexts<J>(json: J): Promise<J> {
-  const known = await fillKnownQueryContexts(json, true);
+  const known = await fillKnown(json, true);
   for (const name of contextNamesIn(known)) throw new UnresolvedContextError(name);
   return known;
 }

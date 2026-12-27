@@ -1,7 +1,7 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {afterEach, beforeEach, describe, expect, jest, test} from '@jest/globals';
 import {getQueryContext, scopeQueryContexts, setQueryContext, subscribeQueryContext, UnresolvedContextError} from '../queries/QueryContext';
-import {fillQueryContexts, fillReceivedQueryContexts, InvalidQueryJSONError} from '../queries/ContextRef';
+import {fillKnownQueryContexts, fillQueryContexts, fillReceivedQueryContexts, InvalidQueryJSONError} from '../queries/ContextRef';
 import {linkedPackage} from '../utils/Package';
 import {graphs} from '../ontologies/graphs';
 import {Shape} from '../shapes/Shape';
@@ -319,6 +319,18 @@ describe('what a name can be', () => {
       for (const json of remote.sent) expect(JSON.stringify(json)).toContain('{"@ctx":"who"}');
       expect(remote.sent.length).toBe(3);
     });
+  });
+
+  test('a store that is called directly fills in what is known here', async () => {
+    const json = P.select((p: any) => p.name).where((p: any) => p.equals(me).or(p.equals(getQueryContext('boot')))).toJSON();
+    setQueryContext('who', async () => ex('ann'), Person);
+    expect(JSON.stringify(await fillKnownQueryContexts(json))).toBe(JSON.stringify(json).replace('{"@ctx":"who"}', JSON.stringify({'@id': ex('ann').id})));
+    setQueryContext('boot', ex('cat'), Person);
+    expect(JSON.stringify(await fillKnownQueryContexts(json))).not.toContain('@ctx');
+    for (const nobody of [null, () => undefined]) {
+      setQueryContext('who', nobody, Person);
+      await expect(fillKnownQueryContexts(json)).rejects.toThrow(UnresolvedContextError);
+    }
   });
 
   test('while there is no store at all, a read of it has the answer of nobody', async () => {

@@ -115,6 +115,7 @@ export type {ShapeGraphRouting} from './utils/graphRouting.js';
 export {
   CONTEXT_REF_KEY,
   encodeContextRef,
+  fillKnownQueryContexts,
   fillQueryContexts,
   fillReceivedQueryContexts,
   InvalidQueryJSONError,

@@ -1717,7 +1717,7 @@ frontend above, say `setQueryContext('user', undefined)` after signing in or out
 **It is not an access rule.** A client can send any id in place of the name, and can use any name that the
 receiver answers for. What a user may read or write belongs in the access rules of the receiver.
 
-**If you write the host yourself**, two more calls. An app on an existing one does not need them.
+**If you write the host, or a store that sends queries on**, three more calls. An app on existing ones does not need them.
 
 - `scopeQueryContexts(() => requests.getStore())`, once, at boot, for a process that works for several users at the
   same time. It says which piece of work is running: an object, the same one until that work is done. From then on
@@ -1725,6 +1725,9 @@ receiver answers for. What a user may read or write belongs in the access rules 
 - `await fillReceivedQueryContexts(json)`, for a query that somebody else sent, before you check access. A name
   that has no function, and was not set in the running work, is an `UnresolvedContextError`: answer a select with `null`.
   `InvalidQueryJSONError` is the sender's fault as well. An error of your own function comes through as it is.
+- `await fillKnownQueryContexts(query.toJSON())`, in the store, for what it sends. `exec()` has done this already, but not when
+  the store is called directly (`store.readQuery(query)`): then a name that is nobody here would be sent, and answered
+  for whoever the receiver knows. It throws `UnresolvedContextError` for such a name.
 
 Every copy of core in such a process must have these functions: an older copy would share the values of one user with all.
 

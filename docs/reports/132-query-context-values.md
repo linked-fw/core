@@ -34,13 +34,13 @@ For a query it receives, inside that work: `await fillReceivedQueryContexts(json
 | `InvalidQueryJSONError` | 400. `fromJSON` throws it too, for a target or node that is none |
 | any other | 500: the function failed, or answered no node or no absolute IRI |
 
-A store that passes queries on sends `query.toJSON()` as it is.
+A store that passes queries on sends `await fillKnownQueryContexts(query.toJSON())`.
 
 ## Open
 
 - `undefined` where an app means nobody (`setQueryContext('user', session?.user, Person)`) sends the query on. The README says so.
 - A backend that never set the name at all sends its own queries on too, and the next one sees only the token of the backend.
 - A sender can use every name that has a function or a value in the running work, also one meant for the app's own use. It learns that node's id. Keep such values out of query contexts.
-- `store.readQuery(query)` called directly, without `exec`, asks no functions: an `UnresolvedContextError`, never a wrong answer.
+- `store.readQuery(query)` called directly, without `exec`, asks no functions. A store that runs the query refuses the name. One that sends queries on has to call `fillKnownQueryContexts` itself: otherwise it sends a name that is nobody here, and the receiver answers for whoever it knows.
 - The live Fuseki tests were not run (no Docker). The answers were checked on Oxigraph.
 - The server side.
