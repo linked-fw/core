@@ -1,6 +1,6 @@
 {
   "wireVersion": "1.12",
-  "contractVersion": "1.12.0",
-  "digest": "8394ed6f5dc0863a55630ab7932300d9c77b507348fa05b655409bfdfbc486a6",
-  "coreVersion": "5.4.0"
+  "contractVersion": "1.12.1",
+  "digest": "9ade4a1af1251510e202a762b543dbc1034a1bac633b9c4e2122db634d5a914e",
+  "coreVersion": "5.5.0"
 }

@@ -541,7 +541,8 @@
         "select.target/limit-after-one",
         "select.target/all-after-first",
         "select.target/unknown-prefix",
-        "select.target/no-iri"
+        "select.target/no-iri",
+        "select.target/for-list"
       ]
     },
     {
@@ -584,7 +585,8 @@
         "select.sort/replaced",
         "select.sort/aggregate",
         "select.sort/string",
-        "select.sort/nothing"
+        "select.sort/nothing",
+        "select.sort/unknown-direction"
       ]
     },
     {
@@ -1573,6 +1575,7 @@
         "update/top-level-id",
         "update/prefixed-references",
         "update/unknown-prefix",
+        "update/for-list",
         "update/into"
       ]
     },
@@ -1646,6 +1649,7 @@
         "upsert/expression",
         "upsert/no-target",
         "upsert/for-all",
+        "upsert/for-list",
         "upsert/where",
         "upsert/top-level-id"
       ]
@@ -1889,6 +1893,7 @@
         "group-by.refusals/after-preload",
         "group-by.refusals/aggregate-where",
         "group-by.refusals/order-unknown",
+        "group-by.refusals/order-unknown-direction",
         "group-by.refusals/having-unknown",
         "group-by.refusals/having-not-a-condition"
       ]
@@ -3625,6 +3630,7 @@
         "catalogs.decode/contradictions",
         "catalogs.decode/write-subjects",
         "catalogs.decode/null-members",
+        "catalogs.decode/unknown-members",
         "catalogs.decode/unknown-op",
         "catalogs.decode/context-path",
         "catalogs.decode/property-value",

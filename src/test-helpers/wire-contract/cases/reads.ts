@@ -221,6 +221,9 @@ export const readFeatures = [
     refused('order-unknown', 'sorting by an unknown field', () =>
       Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').orderBy('nope' as never),
     ),
+    refused('order-unknown-direction', 'a direction that is neither `ASC` nor `DESC`', () =>
+      Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').orderBy('n', 'DOWN' as never),
+    ),
     refused('having-unknown', '`having` on an unknown field', () =>
       Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').having('nope' as never, (n: any) => n.gt(1)),
     ),

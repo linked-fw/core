@@ -13,11 +13,9 @@ Reports 126 and 128 have the fixes of most findings, and of those from their pul
 
 By what goes wrong without a word, writes before reads.
 
-1. **A write with a misspelled filter writes to everyone** (123): the reader drops the member it does not know.
-2. **A list given to `select().for([a, b])` reads everyone** (124).
-3. **Wrong pages on Jena when a condition compares with a property of a context** (105): rows are missing or too many, without a word.
-4. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
-5. **A field set nested under a relation** (33): lost filters, counts and fields.
+1. **Wrong pages on Jena when a condition compares with a property of a context** (105): rows are missing or too many, without a word.
+2. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
+3. **A field set nested under a relation** (33): lost filters, counts and fields.
 
 ## Envelopes core writes and cannot read back
 
@@ -183,13 +181,12 @@ What revision 1.11.0 of the contract showed, on the follow-ups of report 128.
 
 Each was tried on core 5.4.0. The contract tells libraries not to copy them (SPEC 19, 34).
 
-123. **`fromJSON` drops what it does not know, also on a write.** `{"op":"delete","shape":…,"mode":"all","filter":{"name":"Moa"}}` decodes to a delete of every instance; so does `where` misspelled beside `mode: "all"` on an update. In a select, a count and an ask the filter is lost and the answer too large; unknown options of a field go the same way (`{"friends":{"wher":…}}`), and so does the old key `minus`. The reader refuses an unknown mode and a contradicting one, and could as well refuse every member it has no rule for: a newer writer names what may not be dropped in `requires`, which stays.
-124. **`Person.select(…).for([a, b])` reads everyone.** It writes `"one":true` without a subject: a list has no `id`. The types refuse it; a call from untyped code or with a cast gets the first of all persons. `update` and `upsert` with a list write mode `for` without a `targetId`, which reader and store refuse.
+123. **`fromJSON` drops what it does not know on a read.** With `where` misspelled in a select, a count or an ask the filter is lost and the answer too large; unknown options of a field go the same way (`{"friends":{"wher":…}}`), and so does the old key `minus`. On a write such a member is refused.
 125. **Unknown operators and tags in a condition are kept and compared as the text `[object Object]`**: `{"name":{"~":"x"}}`, `{"name":{"@foo":"x"}}`, `{"name":{"in":{"@list":[…]}}}`. Under a `not` that is every node, also in a delete. A path-keyed object as the `value` of a computed field gives that text as its answer. See 117.
 126. **NaN and the infinities are written as `null`** in conditions, `oneOf`, arguments, list members, and data of a property without a datatype. In data the `null` clears the property.
-127. **Ids are not looked at.** `{id: 5}`, `{id: ''}`, `delete({id: undefined})` (`"ids":[null]`) and a context without a value as an id (`{"@id":{"contextName":"user"}}`) are written, and refused where the JSON is read; with a value the last fails with "Converting circular structure to JSON".
+127. **Ids are not looked at.** `select(…).for({id: undefined})` writes `"one":true` without a subject, which reads the first of everyone. `{id: 5}`, `{id: ''}`, `delete({id: undefined})` (`"ids":[null]`) and a context without a value as an id (`{"@id":{"contextName":"user"}}`) are written, and refused where the JSON is read; with a value the last fails with "Converting circular structure to JSON".
 128. **A literal of the property's own XSD datatype is refused**: `new TypedLiteral('99', xsd:decimal)` for a decimal gives "Property 'rating' expects xsd:decimal (a number), but was given a xsd:decimal literal". For a property without a datatype any text passes, `"abc"^^xsd:integer` too.
-129. **`Expr.ifThen` takes anything as its condition**, a text or a relation too, where `Expr.not` checks. `p.name.concat()` without arguments and `orderBy(…, 'DOWN')` are written as well.
+129. **`Expr.ifThen` takes anything as its condition**, a text or a relation too, where `Expr.not` checks. `p.name.concat()` without arguments is written as well. (`orderBy(…, 'DOWN')` was; it is refused now.)
 130. **A date in the option `in` never matches**: dates are compared by identity, so every value is refused.
 131. **`Person.update((p) => ({hobby: p.name}))` is refused**, though the JSON `{"hobby":{"@path":"name"}}` is read and runs. The message names what works, `p.name.str()`; the builder could take the path itself.
 132. **`minus` with `min` or `max` adds no `requires`** (`select.minus/aggregate`), like 7 and 39.

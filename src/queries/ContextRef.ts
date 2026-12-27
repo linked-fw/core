@@ -149,7 +149,8 @@ export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (na
 
 /**
  * `ref`, unless it is a path (`getQueryContext('user').bestFriend`): that has no id, and a query
- * whose target is lost reads or writes other nodes. A context itself has its id and passes.
+ * whose target is lost reads or writes other nodes. A context itself has its id and passes. A list
+ * has no id either, and is refused.
  */
 export function targetRef<T extends NodeReferenceValue>(ref: T): T {
   if (isLinkedInstance(ref, PendingQueryContext)) return ref;
@@ -157,6 +158,9 @@ export function targetRef<T extends NodeReferenceValue>(ref: T): T {
   // A plain node can have a field named `property` too, beside its id.
   if (typeof id !== 'string' && property?.label !== undefined) {
     throw new Error(`"${property.label}" of a query context is no target: a query's target is an id or a query context itself.`);
+  }
+  if (ref && typeof ref === 'object' && Symbol.iterator in ref) {
+    throw new Error('A target is one node, not a list. Read several with .forAll([…]); update each on its own.');
   }
   return ref;
 }

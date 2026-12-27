@@ -381,6 +381,8 @@ The builder is immutable: every call gives a new query, and the call order does 
 
 **Ids in strings.** `.for`, `.forAll` and `exists` resolve a string: with `://` in it, or with one of the schemes `http https urn mailto did file data` before its first colon (any case), it is an IRI and stays. Otherwise the part before the first colon is a prefix, replaced by its namespace; an unknown prefix, or no colon at all, is refused. An `{id}` is never touched. (`select.target`)
 
+**`.for` takes one node.** A list has no id, so the query would read everyone; it is refused, on an update and an upsert too. (`select.target/for-list`, `update/for-list`, `upsert/for-list`)
+
 `.from()` does not appear for a shape's own default graphs: those are applied where the query runs.
 
 ## 8. Fields
@@ -443,7 +445,7 @@ Any **other item** is `{path: options}`, where options is
 
 ## 9. Sorting
 
-`sortBy` is one entry per key; one direction for all keys, `ASC` unless given.
+`sortBy` is one entry per key; one direction for all keys, `ASC` unless given. Anything but `ASC` and `DESC` is refused, where a query is built and where one is read. (`select.sort/unknown-direction`, `group-by.refusals/order-unknown-direction`)
 
 | Key | Entry |
 | --- | --- |
@@ -504,7 +506,7 @@ An upsert has mode `"for"` only. **A target and a filter do not combine** on an 
 
 **A write to every instance takes no list**: `forAll(ids)` of an update, `deleteAll(ids)` and `all(ids)` of a delete are refused, whatever is given, an empty list and `undefined` too. On a read a list says who is asked for; ignored here, it would change everyone. A signature without a parameter is the best refusal. (`update.bulk/all-*list`, `delete/all-*list`)
 
-**A reader refuses a write that contradicts its mode**: a mode that is missing or unknown, that lacks its member (`targetId`, `ids`, `where`), or that stands beside one it does not use. Read by the mode alone, `{"op":"delete","mode":"all","where":…}` would delete every instance. A `null` for one of them counts as given, not as absent, since it can be a filter that got lost. An `op` that does not exist is refused, and a reader of one operation refuses an envelope of another: an update read as a delete would delete what it matches. `subjects` is for a read: on an update, upsert or delete it is refused in every mode, also `[]` and `null`. All this matters to a library that decodes. (`catalogs.decode/contradictions`, `/null-members`, `/write-subjects`, `/unknown-op`)
+**A reader refuses a write that contradicts its mode**: a mode that is missing or unknown, that lacks its member (`targetId`, `ids`, `where`), or that stands beside one it does not use. Read by the mode alone, `{"op":"delete","mode":"all","where":…}` would delete every instance. A `null` for one of them counts as given, not as absent, since it can be a filter that got lost. An `op` that does not exist is refused, and a reader of one operation refuses an envelope of another: an update read as a delete would delete what it matches. A member of the envelope that is not in the table above is refused, on a create too: `{"op":"delete","mode":"all","filter":…}` would delete every instance. `subjects` is for a read: on an update, upsert or delete it is refused in every mode, also `[]` and `null`. All this matters to a library that decodes. (`catalogs.decode/contradictions`, `/null-members`, `/write-subjects`, `/unknown-members`, `/unknown-op`)
 
 `ids` is always a list, repeats kept; an id or a `targetId` is a string or `{"@ctx":name}`. (`delete` with ids may carry `"keepIncoming":true` as last key; only core's own shape sync writes it.)
 
@@ -675,13 +677,11 @@ Core takes these without a word, and what comes of them is wrong. No case shows 
 
 | In core | In a library |
 | --- | --- |
-| A reader ignores a member of an envelope it does not know, also on a write: a delete of everything with a misspelled filter deletes everything | refuse an unknown member (section 34) |
-| `select.for([a, b])` writes `"one":true` without a subject, which reads everyone; the same on an update or upsert writes no target | `for` takes one node; a list is refused |
+| A reader ignores a member of a read's envelope it does not know: with a misspelled filter the answer is too large | refuse an unknown member (section 34) |
 | NaN and the infinities are written as `null`. In data that clears the property, in a condition it is compared as a text | refuse |
 | An id is written as it is given (and refused when it is read, section 15): a number, a missing one as `null`, an empty text, a context without a value as `{"@id":{"contextName":…}}` | an id is a text that is not empty, or a context |
 | `p.name.concat()` without an argument, `["CONCAT",x]` | refuse; `Expr.concat` does |
 | `Expr.ifThen` takes a text, a number or a relation as its condition | take what section 6, rule 5 allows as a part |
-| `orderBy` writes any text as its direction | `ASC` and `DESC` |
 | In data, a literal with the very XSD datatype its property states is refused, with a message that names one datatype twice | take it as the native value, or refuse and say to use that |
 | A date in the option `in` never matches, so every date is refused | compare by the instant |
 
@@ -700,8 +700,8 @@ Cases marked `reencoded` or `undecodable` show where core cannot read back exact
 | Not known | Core's reader |
 | --- | --- |
 | an `op`, a shape, a label, a `match`, a name in `requires`, a tag (`@…`) in the data of a write, a function of an extension | refuses |
-| a mode, or a target or filter the mode does not use, on a write | refuses (section 13) |
-| a member of the envelope or of a field's options | **drops it**. `{"op":"delete","mode":"all","filter":{…}}` deletes every instance |
+| on a write: a mode, a target or filter the mode does not use, any other member of the envelope | refuses (section 13) |
+| a member of a read's envelope or of a field's options | **drops it**: with `"filter":{…}` every instance is an answer |
 | a function without a dot, `["NOPE",x]` | keeps it; the store refuses to run it |
 | an operator (`{"name":{"~":"x"}}`) or a tag in a condition | **keeps it, and the store compares with a text that is not the value**: no row, or under a `not` every row |
 

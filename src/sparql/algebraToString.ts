@@ -21,7 +21,12 @@ import {
   assertSafeCallName,
   sanitizeVarName,
   assertSafeIri,
+  assertSafeOperator,
+  assertSafePath,
+  formatLanguage,
+  formatPrefix,
 } from './sparqlUtils.js';
+import {checkDirection, checkPageCount} from '../queries/pageCount.js';
 import {assertExtensionCall, extensionAggregate, extensionFunction, type ExtensionFunction} from '../extensions/queryExtensions.js';
 
 // ---------------------------------------------------------------------------
@@ -53,7 +58,7 @@ export function serializeTerm(
       return `_:${sanitizeVarName(term.label)}`;
     case 'literal': {
       if (term.language) {
-        return `"${escapeSparqlString(term.value)}"@${term.language}`;
+        return `"${escapeSparqlString(term.value)}"${formatLanguage(term.language)}`;
       }
       if (term.datatype) {
         if (collector) collectUri(collector, term.datatype);
@@ -64,6 +69,7 @@ export function serializeTerm(
       if (collector && term.uris) {
         for (const uri of term.uris) collectUri(collector, uri);
       }
+      assertSafePath(term.value);
       return term.value;
   }
 }
@@ -171,12 +177,16 @@ export function serializeExpression(
     }
 
     case 'binary_expr': {
+      assertSafeOperator(expr.op);
       const left = wrapBinaryOperand(expr.left, expr.op, 'left', collector);
       const right = wrapBinaryOperand(expr.right, expr.op, 'right', collector);
       return `${left} ${expr.op} ${right}`;
     }
 
     case 'logical_expr': {
+      if (expr.op !== 'and' && expr.op !== 'or') {
+        throw new Error(`Unsupported logical operator: ${JSON.stringify(expr.op)}.`);
+      }
       const op = expr.op === 'and' ? '&&' : '||';
       const parts = expr.exprs.map((e) => {
         const s = serializeExpression(e, collector);
@@ -350,15 +360,15 @@ export function serializeAlgebraNode(
       if (node.orderBy && node.orderBy.length > 0) {
         const orderParts = node.orderBy.map((cond) => {
           const expr = serializeExpression(cond.expression, collector);
-          return `${cond.direction}(${expr})`;
+          return `${checkDirection(cond.direction)}(${expr})`;
         });
         trailing.push(`ORDER BY ${orderParts.join(' ')}`);
       }
       if (node.limit !== undefined) {
-        trailing.push(`LIMIT ${node.limit}`);
+        trailing.push(`LIMIT ${checkPageCount('limit', node.limit)}`);
       }
       if (node.offset !== undefined) {
-        trailing.push(`OFFSET ${node.offset}`);
+        trailing.push(`OFFSET ${checkPageCount('offset', node.offset)}`);
       }
       const subSelectStr = trailing.length > 0
         ? `${lines.join('\n')} ${trailing.join(' ')}`
@@ -384,7 +394,7 @@ function buildPrefixBlock(usedUris: Set<string>): string {
   const prefixes = collectPrefixes([...usedUris]);
   const lines = Object.entries(prefixes)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([prefix, uri]) => `PREFIX ${prefix}: <${uri}>`);
+    .map(([prefix, uri]) => formatPrefix(prefix, uri));
   return lines.join('\n');
 }
 
@@ -453,17 +463,17 @@ export function selectPlanToSparql(
   if (plan.orderBy && plan.orderBy.length > 0) {
     const orderParts = plan.orderBy.map((cond) => {
       const expr = serializeExpression(cond.expression, collector);
-      return `${cond.direction}(${expr})`;
+      return `${checkDirection(cond.direction)}(${expr})`;
     });
     clauses.push(`ORDER BY ${orderParts.join(' ')}`);
   }
 
   if (plan.limit !== undefined) {
-    clauses.push(`LIMIT ${plan.limit}`);
+    clauses.push(`LIMIT ${checkPageCount('limit', plan.limit)}`);
   }
 
   if (plan.offset !== undefined) {
-    clauses.push(`OFFSET ${plan.offset}`);
+    clauses.push(`OFFSET ${checkPageCount('offset', plan.offset)}`);
   }
 
   // 5. Build PREFIX block (after collecting all URIs)
