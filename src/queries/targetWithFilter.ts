@@ -16,3 +16,16 @@ export function targetWithFilterError(op: 'update' | 'delete', method: string, e
       '`.where((p) => p.equals({id}).and(…))`.',
   );
 }
+
+/**
+ * Refuses an argument to a write that reaches every instance, whatever it is: a list of nodes that
+ * was ignored would write to all of them, where on a read the same list names who is asked for.
+ */
+export function assertNoArgument(method: string, given: readonly unknown[], instead: string): void {
+  if (given.length) {
+    throw new Error(`${method}() takes no argument: it reaches every instance. ${instead}`);
+  }
+}
+export const UPDATE_SOME =
+  'To update some, use .for(id) for each, or .where((p) => p.equals({id: a}).or(p.equals({id: b}))).';
+export const DELETE_SOME = 'To delete some, use .delete(ids).';

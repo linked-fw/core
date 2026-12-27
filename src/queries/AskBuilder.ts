@@ -24,7 +24,7 @@ import {PendingQueryContext} from './QueryContext.js';
 import {encodeContextRef, isContextRefJSON, resolvedId} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
+import {extensionFeaturesOfRead, extensionRequires, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
 import {getQueryDispatch, resolveRead} from './queryDispatch.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {
@@ -62,7 +62,8 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
   private readonly _catalog: ShapeCatalog | undefined;
 
   private constructor(spec: AskSpec) {
-    this._spec = spec;
+    // An empty `.forAll([])` is nobody, never everyone.
+    this._spec = spec.subjects?.length === 0 ? {...spec, nullSubject: true} : spec;
     this._catalog = 'catalog' in spec ? spec.catalog : captureCatalog(spec.shapeClass);
   }
 
@@ -151,7 +152,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
     }
     const {shapeClass, subject, subjects, where, minusEntries, nullSubject} =
       this._spec;
-    const json: AskQueryJSON = {v: WIRE_VERSION, op: 'ask'};
+    const json: AskQueryJSON = {v: WIRE_VERSION, op: 'ask', ...extensionRequires(this.requiredFeatures())};
 
     if (shapeClass) {
       json.shape = shapeClass.shape?.id || '';
@@ -163,7 +164,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
     } else if (subject && typeof subject === 'object' && 'id' in subject) {
       json.subject = (subject as NodeReferenceValue).id;
     }
-    if (subjects && subjects.length > 0) {
+    if (subjects) {
       json.subjects = subjects.map(resolvedId);
     }
     // A shapeless ask carries neither — both name properties, which only a shape
@@ -188,6 +189,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
   static fromJSON(json: AskQueryJSON): AskBuilder {
     assertWireVersion(json.v);
     refuseTxIdIn(json, 'AskBuilder');
+    parseRequires(json.requires);
     const shapeClass = json.shape
       ? (resolveShape(json.shape as any) as ShapeConstructor<any>)
       : undefined;
@@ -199,7 +201,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
         ? new PendingQueryContext(json.subject['@ctx'])
         : {id: json.subject as string};
     }
-    if (json.subjects && json.subjects.length > 0) {
+    if (json.subjects) {
       spec.subjects = json.subjects.map((id) => ({id}));
     }
     if (json.where || json.minusEntries?.length) {
@@ -227,7 +229,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
     return new AskBuilder(spec);
   }
 
-  /** Whether the query is `.for(null)` (`answerForNobody`). */
+  /** Whether the query is `.for(null)` or `.forAll([])` (`answerForNobody`). */
   _readsNobody(): boolean {
     return !!this._spec.nullSubject;
   }

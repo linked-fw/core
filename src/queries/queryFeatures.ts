@@ -3,6 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
+import {asContextRef} from './QueryContext.js';
 import type {IRExpression} from './IntermediateRepresentation.js';
 import {extensionOfCall, isQueryExtension, queryExtensionNames, type ExtensionName} from '../extensions/queryExtensions.js';
 
@@ -94,6 +95,8 @@ export function featuresOfExpressions(
   const visit = (expr: unknown): void => {
     if (!expr || typeof expr !== 'object' || seen.has(expr)) return;
     seen.add(expr);
+    // The data of a write may hold a query context: no expression, and its proxy refuses to be read as one.
+    if (asContextRef(expr)) return;
     if (Array.isArray(expr)) {
       expr.forEach(visit);
       return;
@@ -122,6 +125,15 @@ export function featuresOfExpressions(
 export function extensionFeaturesOf(...parts: unknown[]): QueryFeature[] {
   if (queryExtensionNames().length === 0) return [];
   return featuresOfExpressions(parts as IRExpression[]).filter((f) => !KNOWN.has(f));
+}
+
+/**
+ * The `requires` of a count, an ask or a write: the extensions it calls, or no member at all. What
+ * else it needs a reader sees from its `op`.
+ */
+export function extensionRequires(features: readonly QueryFeature[]): {requires?: QueryFeature[]} {
+  const requires = features.filter((f) => !KNOWN.has(f));
+  return requires.length > 0 ? {requires} : {};
 }
 
 /** The parts of a read's raw input that hold expressions (`toRawInput()` of a select, count or ask). */

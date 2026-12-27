@@ -356,7 +356,7 @@ export function lower(
       // Without its subject the pattern would match any instance (see `lowerCount`).
       if (input.nullSubject) {
         throw new Error(
-          'Cannot lower a select query with no subject (`.for(null)`). It resolves to `null` without ' +
+          'Cannot lower a select query with no subject (`.for(null)` or `.forAll([])`). It resolves to `null` or `[]` without ' +
           'querying — execute it through `exec()`, or answer it with `answerForNobody` in a store.',
         );
       }

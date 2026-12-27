@@ -141,7 +141,7 @@ WHERE {
   // computed update by id
   `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 DELETE {
-  <${D}a/1> <https://example.org/graph-routing-nested/title> ?old_title .
+  <${D}a/1> <https://example.org/graph-routing-nested/title> ?drop_title .
 }
 INSERT {
   <${D}a/1> <https://example.org/graph-routing-nested/title> ?computed_title .
@@ -153,10 +153,11 @@ WHERE {
       ?__trav_0__ <https://example.org/graph-routing-nested/name> ?__trav_0___name .
     }
   }
-  OPTIONAL {
-    <${D}a/1> <https://example.org/graph-routing-nested/title> ?old_title .
-  }
   BIND(UCASE(?__trav_0___name) AS ?computed_title)
+  OPTIONAL {
+    <${D}a/1> <https://example.org/graph-routing-nested/title> ?drop_title .
+    FILTER(!(BOUND(?drop_title)) || !(sameTerm(?drop_title, ?computed_title)))
+  }
   FILTER(EXISTS {
     <${D}a/1> rdf:type ?t .
   })
@@ -250,7 +251,7 @@ WHERE {
   // computed update where
   `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 DELETE {
-  ?a0 <https://example.org/graph-routing-nested/title> ?old_title .
+  ?a0 <https://example.org/graph-routing-nested/title> ?drop_title .
 }
 INSERT {
   ?a0 <https://example.org/graph-routing-nested/title> ?computed_title .
@@ -266,10 +267,11 @@ WHERE {
       ?__trav_0__ <https://example.org/graph-routing-nested/name> ?__trav_0___name .
     }
   }
-  OPTIONAL {
-    ?a0 <https://example.org/graph-routing-nested/title> ?old_title .
-  }
   BIND(UCASE(?__trav_0___name) AS ?computed_title)
+  OPTIONAL {
+    ?a0 <https://example.org/graph-routing-nested/title> ?drop_title .
+    FILTER(!(BOUND(?drop_title)) || !(sameTerm(?drop_title, ?computed_title)))
+  }
 }`,
 ];
 
@@ -344,7 +346,7 @@ WHERE {
   `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 WITH <${D}graph/articles>
 DELETE {
-  <${D}a/1> <https://example.org/graph-routing-nested/title> ?old_title .
+  <${D}a/1> <https://example.org/graph-routing-nested/title> ?drop_title .
 }
 INSERT {
   <${D}a/1> <https://example.org/graph-routing-nested/title> ?computed_title .
@@ -358,10 +360,11 @@ WHERE {
       }
     }
   }
-  OPTIONAL {
-    <${D}a/1> <https://example.org/graph-routing-nested/title> ?old_title .
-  }
   BIND(UCASE(?__trav_0___name) AS ?computed_title)
+  OPTIONAL {
+    <${D}a/1> <https://example.org/graph-routing-nested/title> ?drop_title .
+    FILTER(!(BOUND(?drop_title)) || !(sameTerm(?drop_title, ?computed_title)))
+  }
   FILTER(EXISTS {
     <${D}a/1> rdf:type ?t .
   })
@@ -469,7 +472,7 @@ WHERE {
   `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 WITH <${D}graph/articles>
 DELETE {
-  ?a0 <https://example.org/graph-routing-nested/title> ?old_title .
+  ?a0 <https://example.org/graph-routing-nested/title> ?drop_title .
 }
 INSERT {
   ?a0 <https://example.org/graph-routing-nested/title> ?computed_title .
@@ -489,10 +492,11 @@ WHERE {
       }
     }
   }
-  OPTIONAL {
-    ?a0 <https://example.org/graph-routing-nested/title> ?old_title .
-  }
   BIND(UCASE(?__trav_0___name) AS ?computed_title)
+  OPTIONAL {
+    ?a0 <https://example.org/graph-routing-nested/title> ?drop_title .
+    FILTER(!(BOUND(?drop_title)) || !(sameTerm(?drop_title, ?computed_title)))
+  }
 }`,
 ];
 

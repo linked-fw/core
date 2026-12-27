@@ -178,11 +178,11 @@ WHERE {
     expect(s.updates[0]).not.toContain('rdf:type');
   });
 
-  test('a computed update requires the type in an EXISTS, after its BIND (one solution per node, whatever its types)', async () => {
+  test('a computed update requires the type in an EXISTS, after its BIND and its old value (one solution per node, whatever its types)', async () => {
     const s = capture('unrouted');
     await Person.update((p: any) => ({hobby: p.bestFriend.name.ucase()})).for({id: X}).exec(s);
     const where = s.updates[0].slice(s.updates[0].indexOf('WHERE {'));
-    expect(where).toMatch(/BIND\(UCASE\([^)]*\) AS \?computed_hobby\)\n  FILTER\(EXISTS \{\n    <[^>]+> rdf:type \?t \.\n  \}\)\n\}$/);
+    expect(where).toMatch(/BIND\(UCASE\([^)]*\) AS \?computed_hobby\)\n  OPTIONAL \{[^}]*\n  \}\n  FILTER\(EXISTS \{\n    <[^>]+> rdf:type \?t \.\n  \}\)\n\}$/);
     expect(s.updates[0].match(/\?t\b/g)).toHaveLength(1);
   });
 });

@@ -1150,14 +1150,14 @@ describeFuseki('coverage — update(expr).where() with a traversal', () => {
     }
   });
 
-  test('a subject whose traversal edge is absent gets no value, and others are untouched', async () => {
-    // p1 ("Semmy") has no bestFriend, so the computed value is unbound.
+  test('a subject whose traversal edge is absent keeps its value, and others are untouched', async () => {
+    // p1 ("Semmy") has no bestFriend, so there is no result and the old value stays.
     await store.updateQuery(
       Person.update((p: any) => ({hobby: p.bestFriend.name.ucase()})).where(
         (p: any) => p.name.equals('Semmy'),
       ) as any,
     );
-    expect(await hobbiesOf(`${ENT}p1`)).toEqual([]);
+    expect(await hobbiesOf(`${ENT}p1`)).toEqual(['Reading']);
     // p2 was never targeted — the where clause scopes the write.
     expect(await hobbiesOf(`${ENT}p2`)).toEqual(['Jogging']);
   });

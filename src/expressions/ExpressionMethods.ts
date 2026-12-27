@@ -1,4 +1,4 @@
-import {type ExpressionInput, ExpressionNode, type AggregateExpression} from './ExpressionNode.js';
+import {type ConditionInput, type ExpressionInput, ExpressionNode, type AggregateExpression} from './ExpressionNode.js';
 import {Shape} from '../shapes/Shape.js';
 import {ShapeSet} from '../collections/ShapeSet.js';
 import type {TypedLiteral} from '../extensions/TypedLiteral.js';
@@ -86,8 +86,8 @@ export interface DateExpressionMethods extends BaseExpressionMethods {
 }
 
 export interface BooleanExpressionMethods extends BaseExpressionMethods {
-  and(expr: ExpressionInput): ExpressionNode;
-  or(expr: ExpressionInput): ExpressionNode;
+  and(expr: ConditionInput): ExpressionNode;
+  or(expr: ConditionInput): ExpressionNode;
   not(): ExpressionNode;
 }
 

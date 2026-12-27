@@ -115,6 +115,10 @@ export interface IDataset {
   /**
    * Apply the transaction's writes, all of them or none, and end it. Rejects when the
    * transaction is unknown or expired, or cannot be applied (the store then rolls it back).
+   *
+   * When no clear answer came back, so that it may have been applied all the same, reject with an
+   * error that `isOutcomeUnknown` recognises: `outcomeUnknown: true` on it, or a `status` as
+   * described there.
    */
   commit?(txId: string): Promise<void>;
   /** Drop the transaction's writes and end it. An unknown or expired txId is a no-op. */

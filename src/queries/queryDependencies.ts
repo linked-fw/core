@@ -20,6 +20,7 @@
  * (`^member`, `knows/name`) contributes every predicate it touches.
  */
 import {lower} from './lower.js';
+import {answerForNobody, type ReadQuery} from './readQuery.js';
 import {RegistryCache} from '../utils/registryCache.js';
 import type {
   LowerableAsk,
@@ -421,9 +422,11 @@ export function queryDependencies(
   if (catalog !== getActiveShapeCatalog()) {
     return withShapeCatalog(catalog, () => queryDependencies(query));
   }
-  const ir = lowerQuery(query);
   const collector = new DependencyCollector();
   const deps = collector.deps;
+  // Of nobody, no change is seen.
+  if (answerForNobody(query as ReadQuery)) return {...deps, unbound: false};
+  const ir = lowerQuery(query);
 
   if (!ir.root) {
     // Shapeless ask: no rdf:type constraint, no properties — nothing is read but

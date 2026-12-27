@@ -34,6 +34,7 @@ export type {
 export {LinkedStorage} from './utils/LinkedStorage.js';
 // Store transactions: `LinkedStorage.begin()` / `LinkedStorage.transaction(fn)`.
 export {Transaction, TransactionEndedError} from './utils/Transaction.js';
+export {isOutcomeUnknown} from './utils/outcomeUnknown.js';
 export type {TransactionState} from './utils/Transaction.js';
 export {inTransaction, txIdOf} from './queries/transactionQuery.js';
 // Where the ontology and shape syncs write, one global setting the host sets at boot.
