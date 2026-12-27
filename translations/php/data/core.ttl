@@ -1,0 +1,248 @@
+@prefix core: <https://linked.cm/ont/core/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix schema: <http://schema.org/> .
+@prefix sd: <http://www.w3.org/ns/sparql-service-description#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix vann: <http://purl.org/vocab/vann/> .
+
+core:
+    a owl:Ontology ;
+    dcterms:description "The framework vocabulary of @_linked/core: package and shape metadata, containment, display hints and sync records."@en ;
+    dcterms:title "Linked core"@en ;
+    owl:versionInfo "2.37.0" ;
+    vann:preferredNamespacePrefix "core" ;
+    vann:preferredNamespaceUri "https://linked.cm/ont/core/" .
+
+core:AssetPackage
+    a owl:Class ;
+    rdfs:comment "A package that holds assets (files such as images, documents and data an app uses), with no ontology of its own."@en ;
+    rdfs:label "asset package"@en ;
+    rdfs:subClassOf core:Package .
+
+core:Component
+    a owl:Class ;
+    rdfs:comment "A linked component a package exports from its components index: a piece of UI code with a linked query, indexed by its export name, start shape and query."@en ;
+    rdfs:label "component"@en .
+
+core:ComponentsGraph
+    a owl:Class ;
+    rdfs:comment "A named graph holding one package's component index (the components.ttl its build writes) at one version or branch."@en ;
+    rdfs:label "components graph"@en ;
+    rdfs:subClassOf sd:NamedGraph .
+
+core:DraftGraph
+    a owl:Class ;
+    rdfs:comment "A named graph of drafts a dataset owns, under its data root; it never feeds the class hierarchy."@en ;
+    rdfs:label "draft graph"@en ;
+    rdfs:subClassOf sd:NamedGraph .
+
+core:OntologyGraph
+    a owl:Class ;
+    rdfs:comment "A named graph holding one package's whole ontology data, at {package IRI}/graph/ontology; it feeds the class hierarchy."@en ;
+    rdfs:label "ontology graph"@en ;
+    rdfs:subClassOf sd:NamedGraph .
+
+core:OntologyPackage
+    a owl:Class ;
+    rdfs:comment "A package that holds an ontology (its Turtle data and term module), and may carry shapes for its own terms."@en ;
+    rdfs:label "ontology package"@en ;
+    rdfs:subClassOf core:Package .
+
+core:OntologyStatus
+    a owl:Class ;
+    rdfs:comment "The stage an ontology is at in its life: a draft, ready for review, or published."@en ;
+    rdfs:label "ontology status"@en .
+
+core:OntologySync
+    a owl:Class ;
+    rdfs:comment "The record the 'default' graph mode of ontology sync keeps in the default graph: the combined hash of the ontology it last wrote there."@en ;
+    rdfs:label "ontology sync"@en .
+
+core:Package
+    a owl:Class ;
+    rdfs:comment "A Linked package as core's package registry records it (getPackageMetadata), typed so on the package's metadata node. A Linked package is an npm package."@en ;
+    rdfs:label "package"@en ;
+    rdfs:subClassOf <https://linked.cm/ont/npm/Package> .
+
+core:Draft
+    a owl:NamedIndividual, core:OntologyStatus ;
+    rdfs:comment "The status of an ontology that is being written and is not yet ready for review."@en ;
+    rdfs:label "draft"@en .
+
+core:PathNode
+    a owl:Class ;
+    rdfs:comment "An operator node of a SHACL property path that is not a plain predicate or sequence, such as an inverse, alternative or repeated path."@en ;
+    rdfs:label "path node"@en .
+
+core:Published
+    a owl:NamedIndividual, core:OntologyStatus ;
+    rdfs:comment "The status of an ontology that has been published for others to use."@en ;
+    rdfs:label "published"@en .
+
+core:ReadyForReview
+    a owl:NamedIndividual, core:OntologyStatus ;
+    rdfs:comment "The status of an ontology its authors consider complete and ready to be reviewed."@en ;
+    rdfs:label "ready for review"@en .
+
+core:SetComponent
+    a owl:Class ;
+    rdfs:comment "A linked component that renders a set of nodes (made by linkedSetComponent) rather than one."@en ;
+    rdfs:label "set component"@en ;
+    rdfs:subClassOf core:Component .
+
+core:ShapeClass
+    a owl:Class ;
+    rdfs:comment "The class of shape classes, from core's earlier package metadata model."@en ;
+    rdfs:label "shape class"@en .
+
+core:ShapesGraph
+    a owl:Class ;
+    rdfs:comment "A named graph holding one package's shapes, at {package IRI}/graph/shapes."@en ;
+    rdfs:label "shapes graph"@en ;
+    rdfs:subClassOf sd:NamedGraph .
+
+core:commit
+    a owl:DatatypeProperty ;
+    rdfs:comment "The commit (40 hex) a named graph's content was built from, recorded in the graph registry; a components graph of a package branch carries it."@en ;
+    rdfs:label "commit"@en ;
+    rdfs:range xsd:string .
+
+core:contains
+    a owl:DatatypeProperty ;
+    rdfs:comment "Marks a property shape whose subject owns its values (composition), so the owned walk follows it and deleting the subject deletes them."@en ;
+    rdfs:label "contains"@en .
+
+core:contentHash
+    a owl:DatatypeProperty ;
+    rdfs:comment "The SHA-256 (hex) of a named graph's content as last written, recorded in the graph registry."@en ;
+    rdfs:label "content hash"@en ;
+    rdfs:range xsd:string .
+
+core:definesComponent
+    a owl:ObjectProperty ;
+    rdfs:comment "Links a package to a linked component it exports from its components index."@en ;
+    rdfs:domain core:Package ;
+    rdfs:label "defines component"@en ;
+    rdfs:range core:Component .
+
+core:definesShape
+    a owl:ObjectProperty ;
+    rdfs:comment "Links a package to a shape it defines, from core's earlier package metadata model."@en ;
+    rdfs:label "defines shape"@en .
+
+core:dependent
+    a owl:DatatypeProperty ;
+    rdfs:comment "A deprecated node-shape flag that has no effect and is only kept so older shapes still load."@en ;
+    rdfs:label "dependent"@en .
+
+core:displayHidden
+    a owl:DatatypeProperty ;
+    rdfs:comment "Removes a property from generic rendering without changing its cardinality or meaning."@en ;
+    rdfs:label "display hidden"@en .
+
+core:displayRank
+    a owl:DatatypeProperty ;
+    rdfs:comment "The rank of a property among its shape's properties for display, lower meaning more important, from which every truncated view derives."@en ;
+    rdfs:label "display rank"@en .
+
+core:editInline
+    a owl:DatatypeProperty ;
+    rdfs:comment "Marks a property whose value is edited inline rather than on its own page."@en ;
+    rdfs:label "edit inline"@en .
+
+core:exportName
+    a owl:DatatypeProperty ;
+    rdfs:comment "The name a package's components index exports a component under (the smallest, when it exports it under several)."@en ;
+    rdfs:domain core:Component ;
+    rdfs:label "export name"@en ;
+    rdfs:range xsd:string .
+
+core:feedsHierarchy
+    a owl:DatatypeProperty ;
+    rdfs:comment "Whether a named graph's rdfs:subClassOf triples feed the store's class hierarchy, recorded in the graph registry."@en ;
+    rdfs:label "feeds hierarchy"@en ;
+    rdfs:range xsd:boolean .
+
+core:generated
+    a owl:DatatypeProperty ;
+    rdfs:comment "Marks a node shape that core generated at sync time from another shape's code, so catalog readers skip it."@en ;
+    rdfs:label "generated"@en .
+
+core:generatedShape
+    a owl:ObjectProperty ;
+    rdfs:comment "Links a node shape to a shape core generated from it at sync time (the single-owner constraint of a contains property), which it owns."@en ;
+    rdfs:label "generated shape"@en .
+
+core:isExtending
+    a owl:ObjectProperty ;
+    rdfs:comment "Links a node shape to the node shape its shape class extends, a pointer core keeps beside the flat copy of inherited property shapes."@en ;
+    rdfs:label "extends"@en .
+
+core:module
+    a owl:ObjectProperty ;
+    rdfs:comment "Links a package to a module it contains, from core's earlier package metadata model."@en ;
+    rdfs:label "module"@en .
+
+core:ontologyHash
+    a owl:DatatypeProperty ;
+    rdfs:comment "The combined content hash of the ontology the 'default' graph mode of ontology sync last wrote into the default graph."@en ;
+    rdfs:label "ontology hash"@en .
+
+core:package
+    a owl:DatatypeProperty ;
+    rdfs:comment "The npm name of the package a named graph belongs to, recorded in the graph registry."@en ;
+    rdfs:label "package"@en ;
+    rdfs:range xsd:string .
+
+core:packageHash
+    a owl:DatatypeProperty ;
+    rdfs:comment "One package's part of a shared ontology or shape graph, recorded in the graph registry: the package's npm name, a space, and the SHA-256 (hex) of its data."@en ;
+    rdfs:label "package hash"@en ;
+    rdfs:range xsd:string .
+
+core:query
+    a owl:DatatypeProperty ;
+    rdfs:comment "A component's linked query in the query wire format (QueryBuilder.toJSON), as canonical JSON."@en ;
+    rdfs:domain core:Component ;
+    rdfs:label "query"@en ;
+    rdfs:range rdf:JSON .
+
+core:queryShape
+    a owl:ObjectProperty ;
+    rdfs:comment "The node shape a component's linked query selects from."@en ;
+    rdfs:domain core:Component ;
+    rdfs:label "query shape"@en ;
+    rdfs:range sh:NodeShape .
+
+core:shapeHash
+    a owl:DatatypeProperty ;
+    rdfs:comment "The content hash of everything shape sync wrote for a node shape, so a later sync can skip an unchanged shape."@en ;
+    rdfs:label "shape hash"@en .
+
+core:sharedTargetClass
+    a owl:DatatypeProperty ;
+    rdfs:comment "Marks a node shape that shares its target class on purpose, so the shape check does not report it as borrowing another shape's class."@en ;
+    rdfs:label "shared target class"@en .
+
+core:startShape
+    a owl:ObjectProperty ;
+    rdfs:comment "The node shape of the node a component starts from (its source), which a builder matches when it offers the component."@en ;
+    rdfs:domain core:Component ;
+    rdfs:label "start shape"@en ;
+    rdfs:range sh:NodeShape .
+
+core:usesShapeClass
+    a owl:ObjectProperty ;
+    rdfs:comment "Links a node to the shape class it uses, from core's earlier package metadata model."@en ;
+    rdfs:label "uses shape class"@en .
+
+core:version
+    a owl:DatatypeProperty ;
+    rdfs:comment "The version of the package whose data a named graph holds, recorded in the graph registry."@en ;
+    rdfs:label "version"@en ;
+    rdfs:range xsd:string .

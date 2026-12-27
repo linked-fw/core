@@ -1,0 +1,24 @@
+includes:
+    - extension.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+
+parameters:
+    phpVersion:
+        min: 80200
+        max: 80599
+    level: max
+    paths:
+        - src
+        - tests
+        - examples
+    excludePaths:
+        # Read by InferenceTest.
+        - tests/Types/data
+    ignoreErrors:
+        # Many tests only make a query, to see that it can or cannot be made.
+        - path: tests/*
+          identifier: linked.unsentQuery
+          reportUnmatched: false
+        # These queries are wrong on purpose: they test what happens when the program runs all the same.
+        - path: tests/Corpus/refused/*
+          identifiers: [argument.type, argument.templateType, method.notFound, method.nonObject, property.notFound]

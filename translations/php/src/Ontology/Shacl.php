@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Linked\Ontology;
+
+/** SHACL: the terms that shapes are stored with. */
+enum Shacl: string implements Term
+{
+    use Terms;
+
+    public const NS = 'http://www.w3.org/ns/shacl#';
+
+    case class_ = self::NS . 'class';
+    case datatype = self::NS . 'datatype';
+    case declare = self::NS . 'declare';
+    case in = self::NS . 'in';
+    case maxCount = self::NS . 'maxCount';
+    case minCount = self::NS . 'minCount';
+    case name = self::NS . 'name';
+    case description = self::NS . 'description';
+    case node = self::NS . 'node';
+    case NodeShape = self::NS . 'NodeShape';
+    case optional = self::NS . 'optional';
+    case Parameter = self::NS . 'Parameter';
+    case PrefixDeclaration = self::NS . 'PrefixDeclaration';
+    case path = self::NS . 'path';
+    case prefix = self::NS . 'prefix';
+    case property = self::NS . 'property';
+    case PropertyShape = self::NS . 'PropertyShape';
+    case Shape = self::NS . 'Shape';
+    case targetClass = self::NS . 'targetClass';
+    case targetNode = self::NS . 'targetNode';
+    case targetObjectsOf = self::NS . 'targetObjectsOf';
+    case qualifiedValueShape = self::NS . 'qualifiedValueShape';
+    case qualifiedMaxCount = self::NS . 'qualifiedMaxCount';
+    case qualifiedMinCount = self::NS . 'qualifiedMinCount';
+    case targetSubjectsOf = self::NS . 'targetSubjectsOf';
+    case or = self::NS . 'or';
+    case and = self::NS . 'and';
+    case not = self::NS . 'not';
+    case xone = self::NS . 'xone';
+    case flags = self::NS . 'flags';
+    case deactivated = self::NS . 'deactivated';
+    case severity = self::NS . 'severity';
+    case PropertyGroup = self::NS . 'PropertyGroup';
+    case BlankNode = self::NS . 'BlankNode';
+    case IRI = self::NS . 'IRI';
+    case Literal = self::NS . 'Literal';
+    case BlankNodeOrIRI = self::NS . 'BlankNodeOrIRI';
+    case BlankNodeOrLiteral = self::NS . 'BlankNodeOrLiteral';
+    case IRIOrLiteral = self::NS . 'IRIOrLiteral';
+    case nodeKind = self::NS . 'nodeKind';
+    case inList = self::NS . 'inList';
+    case equals = self::NS . 'equals';
+    case disjoint = self::NS . 'disjoint';
+    case hasValue = self::NS . 'hasValue';
+    case defaultValue = self::NS . 'defaultValue';
+    case order = self::NS . 'order';
+    case group = self::NS . 'group';
+    case closed = self::NS . 'closed';
+    case ignoredProperties = self::NS . 'ignoredProperties';
+    case languageIn = self::NS . 'languageIn';
+    case lessThan = self::NS . 'lessThan';
+    case lessThanOrEquals = self::NS . 'lessThanOrEquals';
+    case maxExclusive = self::NS . 'maxExclusive';
+    case maxInclusive = self::NS . 'maxInclusive';
+    case maxLength = self::NS . 'maxLength';
+    case minExclusive = self::NS . 'minExclusive';
+    case minInclusive = self::NS . 'minInclusive';
+    case minLength = self::NS . 'minLength';
+    case pattern = self::NS . 'pattern';
+    case uniqueLang = self::NS . 'uniqueLang';
+    case ValidationReport = self::NS . 'ValidationReport';
+    case conforms = self::NS . 'conforms';
+    case ValidationResult = self::NS . 'ValidationResult';
+    case focusNode = self::NS . 'focusNode';
+    case sourceShape = self::NS . 'sourceShape';
+    case resultSeverity = self::NS . 'resultSeverity';
+    case resultPath = self::NS . 'resultPath';
+    case value = self::NS . 'value';
+    case message = self::NS . 'message';
+    case resultMessage = self::NS . 'resultMessage';
+    case detail = self::NS . 'detail';
+    case Violation = self::NS . 'Violation';
+    case sourceConstraintComponent = self::NS . 'sourceConstraintComponent';
+    case ClassConstraintComponent = self::NS . 'ClassConstraintComponent';
+    case NodeConstraintComponent = self::NS . 'NodeConstraintComponent';
+    case DatatypeConstraintComponent = self::NS . 'DatatypeConstraintComponent';
+    case MinLengthConstraintComponent = self::NS . 'MinLengthConstraintComponent';
+    case MaxLengthConstraintComponent = self::NS . 'MaxLengthConstraintComponent';
+    case MinCountConstraintComponent = self::NS . 'MinCountConstraintComponent';
+    case MaxCountConstraintComponent = self::NS . 'MaxCountConstraintComponent';
+    case MinInclusiveConstraintComponent = self::NS . 'MinInclusiveConstraintComponent';
+    case MaxInclusiveConstraintComponent = self::NS . 'MaxInclusiveConstraintComponent';
+    case MinExclusiveConstraintComponent = self::NS . 'MinExclusiveConstraintComponent';
+    case MaxExclusiveConstraintComponent = self::NS . 'MaxExclusiveConstraintComponent';
+    case PatternConstraintComponent = self::NS . 'PatternConstraintComponent';
+    case InConstraintComponent = self::NS . 'InConstraintComponent';
+    case NodeKindConstraintComponent = self::NS . 'NodeKindConstraintComponent';
+    case ClosedConstraintComponent = self::NS . 'ClosedConstraintComponent';
+    case Warning = self::NS . 'Warning';
+    case Info = self::NS . 'Info';
+    case AbstractResult = self::NS . 'AbstractResult';
+    case result = self::NS . 'result';
+    case alternativePath = self::NS . 'alternativePath';
+    case inversePath = self::NS . 'inversePath';
+    case zeroOrMorePath = self::NS . 'zeroOrMorePath';
+    case oneOrMorePath = self::NS . 'oneOrMorePath';
+    case zeroOrOnePath = self::NS . 'zeroOrOnePath';
+}
