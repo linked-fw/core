@@ -1,0 +1,69 @@
+{
+  "feature": "select.all",
+  "title": "Selecting every property",
+  "cases": [
+    {
+      "id": "select.all/shape",
+      "title": "`selectAll()` writes own, then inherited, then root properties, one per label",
+      "kind": "select",
+      "ts": "Person.selectAll()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}"
+    },
+    {
+      "id": "select.all/subclass",
+      "title": "overridden properties appear once, in the subclass position",
+      "kind": "select",
+      "ts": "Employee.selectAll()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Employee\",\"fields\":[\"name\",\"bestFriend\",\"department\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}"
+    },
+    {
+      "id": "select.all/three-levels",
+      "title": "over three levels of inheritance",
+      "kind": "select",
+      "ts": "PressReleaseShape.selectAll()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/PressRelease\",\"fields\":[\"title\",\"contacts\",\"legacyId\",\"status\",\"rating\",\"wordCount\",\"tags\",\"published\",\"publishedOn\",\"updatedAt\",\"embargo\",\"author\",\"sections\",\"related\",\"topics\",\"mainTopic\",\"license\",\"publisher\",\"sources\",\"location\",\"extra\",\"keywords\",\"contributors\",\"references\",\"code\",\"createdAt\",\"remarks\",\"label\",\"type\"]}"
+    },
+    {
+      "id": "select.all/builder",
+      "title": "on the builder",
+      "kind": "select",
+      "ts": "SelectBuilder.from(Metric).selectAll()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\",\"label\",\"type\"]}"
+    },
+    {
+      "id": "select.all/relation",
+      "title": "on a single-valued relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.bestFriend.selectAll())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"bestFriend\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
+    },
+    {
+      "id": "select.all/relation-set",
+      "title": "on a multi-valued relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.selectAll())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}]}"
+    },
+    {
+      "id": "select.all/cast",
+      "title": "on a cast",
+      "kind": "select",
+      "ts": "Person.select((p) => p.pets.as(Dog).selectAll())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"shape\":\"https://linked.cm/shape/core/Dog\",\"fields\":[\"guardDogLevel\",\"bestFriend\",\"label\",\"type\"]}}]}"
+    },
+    {
+      "id": "select.all/filtered",
+      "title": "on a filtered relation",
+      "kind": "select",
+      "ts": "Person.select((p) => p.friends.where((f) => f.name.equals('Moa')).selectAll())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"where\":{\"name\":\"Moa\"},\"whereIndex\":0,\"fields\":[\"name\",\"hobby\",\"nickNames\",\"birthDate\",\"isRealPerson\",\"bestFriend\",\"friends\",\"pets\",\"firstPet\",\"pluralTestProp\",\"label\",\"type\"]}}]}"
+    },
+    {
+      "id": "select.all/no-properties",
+      "title": "on a shape with only one property",
+      "kind": "select",
+      "ts": "Part.selectAll()",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://acme.example.org/shape/acme-inventory/Part\",\"fields\":[\"sku\",\"label\",\"type\"]}"
+    }
+  ]
+}

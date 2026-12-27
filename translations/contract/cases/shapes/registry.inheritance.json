@@ -1,0 +1,84 @@
+{
+  "feature": "registry.inheritance",
+  "title": "Super-shapes and sub-shapes",
+  "cases": [
+    {
+      "id": "registry.inheritance/super",
+      "title": "super-shapes, nearest first, the root last",
+      "ts": "getSuperShapes(PressReleaseShape)",
+      "result": [
+        "https://linked.cm/shape/field-notes/Article",
+        "https://linked.cm/shape/field-notes/Entry",
+        "https://linked.cm/shape/core/Shape"
+      ]
+    },
+    {
+      "id": "registry.inheritance/super-one",
+      "title": "a shape whose parent is the root",
+      "ts": "getSuperShapes(Topic)",
+      "result": [
+        "https://linked.cm/shape/core/Shape"
+      ]
+    },
+    {
+      "id": "registry.inheritance/super-root",
+      "title": "the root itself",
+      "ts": "getSuperShapes(Shape)",
+      "result": []
+    },
+    {
+      "id": "registry.inheritance/sub",
+      "title": "sub-shapes of every level, the nearest level first",
+      "ts": "getSubShapes(Entry)",
+      "result": [
+        "https://linked.cm/shape/field-notes/Article",
+        "https://linked.cm/shape/field-notes/PressRelease"
+      ]
+    },
+    {
+      "id": "registry.inheritance/sub-direct",
+      "title": "one level",
+      "ts": "[getSubShapes(Person), getSubShapes(Pet)]",
+      "result": [
+        [
+          "https://linked.cm/shape/core/Employee"
+        ],
+        [
+          "https://linked.cm/shape/core/Dog"
+        ]
+      ]
+    },
+    {
+      "id": "registry.inheritance/sub-none",
+      "title": "a shape without sub-shapes",
+      "ts": "getSubShapes(Dog)",
+      "result": []
+    },
+    {
+      "id": "registry.inheritance/sub-root",
+      "title": "the root: core records no parent for shapes directly below it",
+      "ts": "getSubShapes(Shape)",
+      "result": []
+    },
+    {
+      "id": "registry.inheritance/is-sub",
+      "title": "a sub-shape at any distance",
+      "ts": "[\n  isSubShapeOf(PressReleaseShape, Entry),\n  isSubShapeOf(PressReleaseShape, Article),\n  isSubShapeOf(Topic, Shape),\n]",
+      "result": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": "registry.inheritance/is-not-sub",
+      "title": "itself, the other way round, unrelated",
+      "ts": "[\n  isSubShapeOf(Entry, Entry),\n  isSubShapeOf(Entry, Article),\n  isSubShapeOf(Topic, SubTopic),\n]",
+      "result": [
+        false,
+        false,
+        false
+      ]
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "feature": "results.scalars",
+  "title": "Count and ask",
+  "cases": [
+    {
+      "id": "results.scalars/count",
+      "title": "a count is a number",
+      "query": "count/shape",
+      "answer": "4",
+      "value": 4,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/count-none",
+      "title": "nothing to count",
+      "query": "count/graphs",
+      "answer": "0",
+      "value": 0,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/ask",
+      "title": "an ask is a boolean",
+      "query": "ask/by-id",
+      "answer": "true",
+      "value": true,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/ask-no",
+      "title": "a node that is not there",
+      "query": "ask/by-string",
+      "answer": "false",
+      "value": false,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/nobody",
+      "title": "one node, and nobody is asked for: `null`",
+      "query": "select.target/null",
+      "answer": "null",
+      "value": null,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/nobody-list",
+      "title": "several nodes, and the list is empty: `[]`",
+      "query": "select.target/several-none",
+      "answer": "[]",
+      "value": [],
+      "reference": true
+    },
+    {
+      "id": "results.scalars/nobody-list-one",
+      "title": "the first of an empty list: `null`",
+      "query": "select.target/none-first",
+      "answer": "null",
+      "value": null,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/count-nobody-list",
+      "title": "a count of an empty list",
+      "query": "count/nobody-list",
+      "answer": "0",
+      "value": 0,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/ask-nobody-list",
+      "title": "whether any of an empty list exists: no",
+      "query": "ask/nobody-list",
+      "answer": "false",
+      "value": false,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/count-nobody",
+      "title": "a count of nobody",
+      "query": "count/nobody",
+      "answer": "0",
+      "value": 0,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/count-nobody-where",
+      "title": "also with a condition",
+      "query": "count/nobody-where",
+      "answer": "0",
+      "value": 0,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/ask-nobody",
+      "title": "whether nobody exists: no",
+      "query": "ask/nobody",
+      "answer": "false",
+      "value": false,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/ask-nobody-shapeless",
+      "title": "also without a shape",
+      "query": "ask/nobody-shapeless",
+      "answer": "false",
+      "value": false,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/ask-shapeless",
+      "title": "without a shape",
+      "query": "ask/shapeless",
+      "answer": "true",
+      "value": true,
+      "reference": true
+    },
+    {
+      "id": "results.scalars/computed",
+      "title": "a computed number, here a double",
+      "query": "expr.arithmetic/other-property",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"x\":6.75e-7},{\"id\":\"linked://tmp/entities/m2\",\"x\":1e+22}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/m1",
+          "x": {
+            "@type": "xsd:double",
+            "@value": "6.75e-7"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/m2",
+          "x": {
+            "@type": "xsd:double",
+            "@value": "1e+22"
+          }
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.scalars/computed-year",
+      "title": "a computed value without its input is `null`",
+      "query": "expr.date/year",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"x\":1990},{\"id\":\"linked://tmp/entities/p2\",\"x\":null},{\"id\":\"linked://tmp/entities/p3\",\"x\":1985},{\"id\":\"linked://tmp/entities/p4\",\"x\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "x": {
+            "@type": "xsd:integer",
+            "@value": "1990"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "x": null
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "x": {
+            "@type": "xsd:integer",
+            "@value": "1985"
+          }
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "x": null
+        }
+      ],
+      "reference": true
+    },
+    {
+      "id": "results.scalars/computed-boolean",
+      "title": "computed booleans",
+      "query": "expr.type/is-iri",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"x\":false,\"y\":true,\"z\":true},{\"id\":\"linked://tmp/entities/p2\",\"x\":false,\"y\":true,\"z\":true},{\"id\":\"linked://tmp/entities/p3\",\"x\":false,\"y\":true,\"z\":null},{\"id\":\"linked://tmp/entities/p4\",\"x\":false,\"y\":true,\"z\":null}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "x": false,
+          "y": true,
+          "z": true
+        },
+        {
+          "id": "linked://tmp/entities/p2",
+          "x": false,
+          "y": true,
+          "z": true
+        },
+        {
+          "id": "linked://tmp/entities/p3",
+          "x": false,
+          "y": true,
+          "z": null
+        },
+        {
+          "id": "linked://tmp/entities/p4",
+          "x": false,
+          "y": true,
+          "z": null
+        }
+      ],
+      "reference": true
+    }
+  ]
+}

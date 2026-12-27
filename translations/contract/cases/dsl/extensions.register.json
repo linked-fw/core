@@ -1,0 +1,69 @@
+{
+  "feature": "extensions.register",
+  "title": "What an extension may be called",
+  "cases": [
+    {
+      "id": "extensions.register/name",
+      "title": "a name that does not start with a lower-case letter",
+      "ts": "registerQueryExtension({name: 'Span2'})",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/name-dash",
+      "title": "or has another character",
+      "ts": "registerQueryExtension({name: 'time-span'})",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/name-of-core",
+      "title": "the name of a feature of core",
+      "ts": "registerQueryExtension({name: 'min'})",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/member",
+      "title": "a function whose name has a dot",
+      "ts": "registerQueryExtension({name: 'other', functions: {'a.b': {iri: 'https://example.org/field/x'}}})",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/member-twice",
+      "title": "a function and an aggregate of one name",
+      "ts": "registerQueryExtension({name: 'other', functions: {x: {iri: 'https://example.org/field/x'}}, aggregates: {x: {iri: 'https://example.org/field/y'}}})",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/relative-iri",
+      "title": "an IRI that is not absolute",
+      "ts": "registerQueryExtension({name: 'other', functions: {x: {iri: 'x'}}})",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
+      "id": "extensions.register/datatype-taken",
+      "title": "a datatype another extension has",
+      "ts": "registerQueryExtension({name: 'other', datatypes: [{datatype: 'https://example.org/field/span', parse: (text) => new Span(text), expression: undefined}]})",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    }
+  ]
+}

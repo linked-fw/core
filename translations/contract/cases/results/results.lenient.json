@@ -1,0 +1,82 @@
+{
+  "feature": "results.lenient",
+  "title": "Answers in another form that are read as well",
+  "cases": [
+    {
+      "id": "results.lenient/date-as-text",
+      "title": "a date as its text, as `JSON.stringify` writes it",
+      "query": "select.fields/literals",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"hobby\":null,\"name\":\"Semmy\",\"birthDate\":\"1990-05-17T08:30:00.250Z\",\"isRealPerson\":true}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "hobby": null,
+          "name": "Semmy",
+          "birthDate": {
+            "@type": "xsd:dateTime",
+            "@value": "1990-05-17T08:30:00.250Z"
+          },
+          "isRealPerson": true
+        }
+      ],
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.lenient/day-as-text",
+      "title": "a day as its text",
+      "query": "select.fields/every-datatype",
+      "answer": "[{\"id\":\"linked://tmp/entities/m1\",\"score\":4.5,\"rating\":null,\"views\":null,\"count\":null,\"joinedOn\":\"2024-02-29\",\"scores\":[]}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/m1",
+          "score": {
+            "@type": "xsd:decimal",
+            "@value": "4.5"
+          },
+          "rating": null,
+          "views": null,
+          "count": null,
+          "joinedOn": {
+            "@type": "xsd:date",
+            "@value": "2024-02-29"
+          },
+          "scores": []
+        }
+      ],
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.lenient/extra-key",
+      "title": "a key nobody asked for is ignored",
+      "query": "select.fields/literal",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\",\"added\":1}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        }
+      ],
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    },
+    {
+      "id": "results.lenient/missing-key",
+      "title": "a key that is missing is no value",
+      "query": "select.fields/literals",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "hobby": null,
+          "name": "Semmy",
+          "birthDate": null,
+          "isRealPerson": null
+        }
+      ],
+      "authored": true,
+      "note": "A rule of the libraries. Core hands the answer on as it is."
+    }
+  ]
+}

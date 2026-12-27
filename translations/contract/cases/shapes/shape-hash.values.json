@@ -1,0 +1,83 @@
+{
+  "feature": "shape-hash.values",
+  "title": "The canonical text of create data, by kind of value",
+  "cases": [
+    {
+      "id": "shape-hash.values/empty",
+      "title": "nothing",
+      "ts": "({iri: T, data: {}})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{},\"iri\":\"https://example.org/T\"}",
+      "hash": "2ebd4649f0078b36472f3eccae0047561cddc230d98b204dd822c0237ce42281"
+    },
+    {
+      "id": "shape-hash.values/strings",
+      "title": "strings as in the JSON",
+      "ts": "({iri: T, data: {name: 'a \"b\"\\n\\\\ é ☕ 🎉 \\u2028 \\u0001'}})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"name\":\"a \\\"b\\\"\\n\\\\ é ☕ 🎉   \\u0001\"},\"iri\":\"https://example.org/T\"}",
+      "hash": "7b7ea5232729578d1869145c8747efbbad9dd72ae3f608a135cff4754ae8ead7"
+    },
+    {
+      "id": "shape-hash.values/numbers",
+      "title": "numbers",
+      "ts": "({iri: T, data: {a: 0, b: -0, c: 1.5, d: 1e21, e: 1e-7, f: -3, g: 100}})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"a\":n:0,\"b\":n:0,\"c\":n:1.5,\"d\":n:1e+21,\"e\":n:1e-7,\"f\":n:-3,\"g\":n:100},\"iri\":\"https://example.org/T\"}",
+      "hash": "2d4385ff26078ea824dfa558fbd5022ea29405e26a2332968c522a9c5c33c14d"
+    },
+    {
+      "id": "shape-hash.values/booleans",
+      "title": "booleans",
+      "ts": "({iri: T, data: {closed: true, deactivated: false}})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"closed\":b:true,\"deactivated\":b:false},\"iri\":\"https://example.org/T\"}",
+      "hash": "23948acff9394b897dc261b01d961269f47b699e44743f66de6308ee4e8cf624"
+    },
+    {
+      "id": "shape-hash.values/dates",
+      "title": "dates",
+      "ts": "({iri: T, data: {defaultValue: new Date('2024-02-29T10:00:00.000Z')}})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"defaultValue\":d:2024-02-29T10:00:00.000Z},\"iri\":\"https://example.org/T\"}",
+      "hash": "0abc1ec5019f2ade6c0f2af24059c7002ca51b9faa9a3132a02401aaf34e32d2"
+    },
+    {
+      "id": "shape-hash.values/nothing",
+      "title": "`null` stays, \"undefined\" is no key",
+      "ts": "({iri: T, data: {a: null, b: undefined, c: [undefined, null]}})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"a\":null,\"c\":[null,null]},\"iri\":\"https://example.org/T\"}",
+      "hash": "17827d4565f3a6e7bd55db1fcb99a4426b752c80239c47c90c8daba3473fde22"
+    },
+    {
+      "id": "shape-hash.values/keys",
+      "title": "keys sorted by UTF-16 code unit",
+      "ts": "({iri: T, data: {b: 1, a: 1, B: 1, _: 1, ab: 1, '\\uffee': 1, '🎉': 1}})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"B\":n:1,\"_\":n:1,\"a\":n:1,\"ab\":n:1,\"b\":n:1,\"🎉\":n:1,\"￮\":n:1},\"iri\":\"https://example.org/T\"}",
+      "hash": "62615d93f8add98977c3dbc6f36866e9f3ee64ff078a625001250377520fd52a"
+    },
+    {
+      "id": "shape-hash.values/sets",
+      "title": "a list of values is a set: its items sorted by their canonical text, repeats kept",
+      "ts": "({\n  iri: T,\n  data: {message: ['b', 'a', 'b'], targetSubjectsOf: [{id: 'x:2'}, {id: 'x:1'}], mixed: [10, 9, '9', true]},\n})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"message\":[\"a\",\"b\",\"b\"],\"mixed\":[\"9\",b:true,n:10,n:9],\"targetSubjectsOf\":[{\"id\":\"x:1\"},{\"id\":\"x:2\"}]},\"iri\":\"https://example.org/T\"}",
+      "hash": "f79d9bf872f0fdd48b08b48ce88071dbe397eac24ecfcc7f938c41bba9fe6eab"
+    },
+    {
+      "id": "shape-hash.values/ordered",
+      "title": "a list property (`in`, `ignoredProperties`) keeps its order",
+      "ts": "({\n  iri: T,\n  data: {ignoredProperties: [{id: 'x:2'}, {id: 'x:1'}], properties: [{__id: 'x:p', in: ['b', 'a', 'b', 1]}]},\n})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"ignoredProperties\":({\"id\":\"x:2\"},{\"id\":\"x:1\"}),\"properties\":[{\"__id\":\"x:p\",\"in\":(\"b\",\"a\",\"b\",n:1)}]},\"iri\":\"https://example.org/T\"}",
+      "hash": "228a4ef46df6a3e8cb1a5e282ff496f75fecec5cb841f5377910a7dcd6c03e90"
+    },
+    {
+      "id": "shape-hash.values/shapes",
+      "title": "a shape by its IRI",
+      "ts": "({iri: T, data: {path: {shape: PathNode, inversePath: {id: 'x:p'}}}})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"path\":{\"inversePath\":{\"id\":\"x:p\"},\"shape\":c:\"https://linked.cm/shape/core/PathNode\"}},\"iri\":\"https://example.org/T\"}",
+      "hash": "216e10ded97435317436b7270b36ed6869cdc27b2b22b56d0bc61a880e721a74"
+    },
+    {
+      "id": "shape-hash.values/cells",
+      "title": "list cells",
+      "ts": "({iri: T, data: {andShapes: rdfList([{id: 'x:2'}, {id: 'x:1'}], {base: 'x:s.and'})}})",
+      "canonical": "linked-shape-sync/6\n{\"data\":{\"andShapes\":{\"__id\":\"x:s.and.0\",\"first\":{\"id\":\"x:2\"},\"rest\":{\"__id\":\"x:s.and.1\",\"first\":{\"id\":\"x:1\"},\"rest\":{\"id\":\"http://www.w3.org/1999/02/22-rdf-syntax-ns#nil\"},\"shape\":c:\"https://linked.cm/shape/core/List\"},\"shape\":c:\"https://linked.cm/shape/core/List\"}},\"iri\":\"https://example.org/T\"}",
+      "hash": "846edba0b81fa9ea7ffd2d940200ad15638486ac81892fd5b5e8217aaa4eb149"
+    }
+  ]
+}

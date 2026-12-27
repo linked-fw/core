@@ -1,0 +1,33 @@
+{
+  "feature": "shape.paths",
+  "title": "Property paths",
+  "cases": [
+    {
+      "id": "shape.paths/empty-step",
+      "title": "a step that is neither an IRI nor a prefixed name",
+      "ts": "class BadPath extends Shape {\n  @literalProperty({path: 'field:a/not an iri'})\n  get bad(): any {\n    return null;\n  }\n}\nlinkedShape(BadPath);",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.paths/no-iri",
+      "title": "a term that is no absolute IRI",
+      "ts": "class RelativePath extends Shape {\n  @literalProperty({path: {id: 'not an iri'}})\n  get bad(): any {\n    return null;\n  }\n}\nlinkedShape(RelativePath);",
+      "error": {
+        "name": "InvalidPropertyPathError",
+        "when": "build"
+      }
+    },
+    {
+      "id": "shape.paths/unclosed",
+      "title": "an unclosed group",
+      "ts": "class UnclosedPath extends Shape {\n  @literalProperty({path: '(field:a/field:b'})\n  get bad(): any {\n    return null;\n  }\n}\nlinkedShape(UnclosedPath);",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    }
+  ]
+}

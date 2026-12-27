@@ -8,6 +8,10 @@ import {getQueryContext} from '../queries/QueryContext';
 import {NodeReferenceValue, type UpdatePartial} from '../queries/QueryFactory';
 import {DeleteBuilder} from '../queries/DeleteBuilder';
 
+// The wire contract (`translations/contract`) is made from the shapes and the queries of this file:
+// after a change run `npm run contract:update` (AGENTS.md, "The wire contract"). A comment in a shape
+// does not get there.
+
 // Predicates (`sh:path`) and classes (`targetClass`) are ordinary IRIs in their
 // own right — they are NOT derived from the shape IRI, and the engine has no
 // business inventing them. These used to be `linked://tmp/…`, which

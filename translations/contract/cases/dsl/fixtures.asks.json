@@ -1,0 +1,34 @@
+{
+  "feature": "fixtures.asks",
+  "title": "The asks of core's own test suites",
+  "cases": [
+    {
+      "id": "fixtures.asks/exists-by-id",
+      "title": "exists by id",
+      "kind": "ask",
+      "ts": "Person.exists(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "fixtures.asks/exists-where",
+      "title": "exists where",
+      "kind": "ask",
+      "ts": "Person.select().where((p) => p.name.equals('Semmy')).exists()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"where\":{\"name\":\"Semmy\"}}"
+    },
+    {
+      "id": "fixtures.asks/exists-normalised",
+      "title": "exists normalised",
+      "kind": "ask",
+      "ts": "Person.select((p) => [p.name, p.friends.name])\n  .orderBy((p) => p.name)\n  .for(entity('p1'))\n  .exists()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "fixtures.asks/exists-paginated",
+      "title": "exists paginated",
+      "kind": "ask",
+      "ts": "Person.select((p) => p.friends.name)\n  .for(entity('p1'))\n  .offset(10)\n  .limit(50)\n  .exists()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}"
+    }
+  ]
+}

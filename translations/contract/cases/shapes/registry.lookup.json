@@ -1,0 +1,104 @@
+{
+  "feature": "registry.lookup",
+  "title": "Registered shapes: all of them, and one by its IRI",
+  "cases": [
+    {
+      "id": "registry.lookup/all",
+      "title": "every registered shape, in order of registration",
+      "ts": "getAllNodeShapes()",
+      "result": [
+        "https://linked.cm/shape/core/Shape",
+        "https://linked.cm/shape/core/NodeShape",
+        "https://linked.cm/shape/core/PropertyShape",
+        "https://linked.cm/shape/core/List",
+        "https://linked.cm/shape/core/PathNode",
+        "https://linked.cm/shape/core/PathList",
+        "https://linked.cm/shape/core/PropertyGroup",
+        "https://linked.cm/shape/core/OntologySync",
+        "https://linked.cm/shape/core/NamedGraph",
+        "https://linked.cm/shape/core/OntologyGraph",
+        "https://linked.cm/shape/core/ShapesGraph",
+        "https://linked.cm/shape/core/ComponentsGraph",
+        "https://linked.cm/shape/core/DraftGraph",
+        "https://linked.cm/shape/core/Person",
+        "https://linked.cm/shape/core/Employee",
+        "https://linked.cm/shape/core/Pet",
+        "https://linked.cm/shape/core/Dog",
+        "https://linked.cm/shape/core/Metric",
+        "https://linked.cm/shape/field-notes/Topic",
+        "https://linked.cm/shape/field-notes/Section",
+        "https://linked.cm/shape/field-notes/Entry",
+        "https://linked.cm/shape/field-notes/Article",
+        "https://linked.cm/shape/field-notes/PressRelease",
+        "https://linked.cm/shape/field-notes/Route",
+        "https://acme.example.org/shape/acme-inventory/Part",
+        "https://linked.cm/shape/field-notes/SubTopic",
+        "https://linked.cm/shape/field-notes/IndexCard",
+        "https://linked.cm/shape/field-notes/Trail",
+        "https://linked.cm/shape/field-notes/Specimen",
+        "https://acme.example.org/shape/acme-inventory/Crate"
+      ]
+    },
+    {
+      "id": "registry.lookup/all-classes",
+      "title": "every registered shape class, in the same order",
+      "ts": "getAllShapeClasses()",
+      "result": [
+        "https://linked.cm/shape/core/Shape",
+        "https://linked.cm/shape/core/NodeShape",
+        "https://linked.cm/shape/core/PropertyShape",
+        "https://linked.cm/shape/core/List",
+        "https://linked.cm/shape/core/PathNode",
+        "https://linked.cm/shape/core/PathList",
+        "https://linked.cm/shape/core/PropertyGroup",
+        "https://linked.cm/shape/core/OntologySync",
+        "https://linked.cm/shape/core/NamedGraph",
+        "https://linked.cm/shape/core/OntologyGraph",
+        "https://linked.cm/shape/core/ShapesGraph",
+        "https://linked.cm/shape/core/ComponentsGraph",
+        "https://linked.cm/shape/core/DraftGraph",
+        "https://linked.cm/shape/core/Person",
+        "https://linked.cm/shape/core/Employee",
+        "https://linked.cm/shape/core/Pet",
+        "https://linked.cm/shape/core/Dog",
+        "https://linked.cm/shape/core/Metric",
+        "https://linked.cm/shape/field-notes/Topic",
+        "https://linked.cm/shape/field-notes/Section",
+        "https://linked.cm/shape/field-notes/Entry",
+        "https://linked.cm/shape/field-notes/Article",
+        "https://linked.cm/shape/field-notes/PressRelease",
+        "https://linked.cm/shape/field-notes/Route",
+        "https://acme.example.org/shape/acme-inventory/Part",
+        "https://linked.cm/shape/field-notes/SubTopic",
+        "https://linked.cm/shape/field-notes/IndexCard",
+        "https://linked.cm/shape/field-notes/Trail",
+        "https://linked.cm/shape/field-notes/Specimen",
+        "https://acme.example.org/shape/acme-inventory/Crate"
+      ]
+    },
+    {
+      "id": "registry.lookup/by-iri",
+      "title": "a shape by its IRI",
+      "ts": "getNodeShape(getNodeShapeUri(FIELD_PACKAGE, 'Topic'))",
+      "result": "https://linked.cm/shape/field-notes/Topic"
+    },
+    {
+      "id": "registry.lookup/class-by-iri",
+      "title": "a shape class by its IRI",
+      "ts": "getShapeClass('https://linked.cm/shape/field-notes/PressRelease')",
+      "result": "https://linked.cm/shape/field-notes/PressRelease"
+    },
+    {
+      "id": "registry.lookup/by-reference",
+      "title": "a shape by a reference",
+      "ts": "getNodeShape({id: 'https://acme.example.org/shape/acme-inventory/Part'})",
+      "result": "https://acme.example.org/shape/acme-inventory/Part"
+    },
+    {
+      "id": "registry.lookup/unknown",
+      "title": "an IRI no shape has",
+      "ts": "getNodeShape('https://linked.cm/shape/field-notes/Nothing')",
+      "result": null
+    }
+  ]
+}

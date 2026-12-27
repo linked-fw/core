@@ -1,0 +1,5 @@
+`shapes/quadstores/RemoteDataset.js` is the store of `@_linked/server` as that package is built, copied without a change: the wire contract records what it sends, and core cannot depend on the package, which depends on core. It is built from the commit `../store.ts` names, of the open pull request linked-fw/server#246: no release of `@_linked/server` has this file. To take a newer one, replace the file with the one of the package, state there where it is from (a version, or a commit and `released: false`) and its hash, and run `npm run contract:update`.
+
+`server-utils/JSONParser.js` and `server-utils/ServerCallError.js`, which read the answers, are copies from `@_linked/server-utils` 2.1.1 (`lib/esm/utils/`), also checked by their hash. `server-utils/Server.js` and `package.js` are not copies: they stand in for what a store with a url does not use.
+
+Both packages are published under the MIT licence, by the same holder as core (Semantu): the `LICENSE` of this repository covers the copies.

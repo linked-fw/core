@@ -1,0 +1,244 @@
+{
+  "feature": "config.file",
+  "title": "The file that names the stores",
+  "cases": [
+    {
+      "id": "config.file/one",
+      "title": "one store",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "https://data.example.org",
+              "token": "x"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "https://data.example.org",
+              "token": "x"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.file/several",
+      "title": "several stores, in their order",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {}
+          },
+          "archive": {
+            "store": "my-app/stores/ArchiveStore",
+            "config": {
+              "path": "./archive"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {}
+          },
+          "archive": {
+            "store": "my-app/stores/ArchiveStore",
+            "config": {
+              "path": "./archive"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.file/no-stores",
+      "title": "no store at all",
+      "env": {},
+      "file": {
+        "datasets": {}
+      },
+      "result": {
+        "datasets": {}
+      }
+    },
+    {
+      "id": "config.file/without-config",
+      "title": "a store without `config` gets an empty one",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset"
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "config.file/other-keys",
+      "title": "other sections and other keys of a store stay",
+      "env": {},
+      "file": {
+        "version": 2,
+        "files": {
+          "path": "./uploads"
+        },
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {},
+            "label": "Main"
+          }
+        }
+      },
+      "result": {
+        "version": 2,
+        "files": {
+          "path": "./uploads"
+        },
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {},
+            "label": "Main"
+          }
+        }
+      }
+    },
+    {
+      "id": "config.file/any-config",
+      "title": "`config` is the business of the store: any JSON stays",
+      "env": {},
+      "file": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "retries": 3,
+              "ratio": 0.5,
+              "strict": false,
+              "none": null,
+              "list": [
+                1,
+                "a",
+                {
+                  "b": []
+                }
+              ]
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "retries": 3,
+              "ratio": 0.5,
+              "strict": false,
+              "none": null,
+              "list": [
+                1,
+                "a",
+                {
+                  "b": []
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.file/comments",
+      "title": "a key that starts with `_` is a comment, at every depth",
+      "env": {},
+      "file": {
+        "_note": "top",
+        "datasets": {
+          "_old": "no store, yet accepted",
+          "main": {
+            "_why": "x",
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "_c": 1,
+              "url": "u",
+              "nested": {
+                "_d": 2,
+                "e": 3
+              },
+              "list": [
+                {
+                  "_f": 4,
+                  "g": 5
+                }
+              ]
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "url": "u",
+              "nested": {
+                "e": 3
+              },
+              "list": [
+                {
+                  "g": 5
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config.file/comment-variable",
+      "title": "a variable in a comment is not read",
+      "env": {},
+      "file": {
+        "_note": "${MISSING}",
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {
+              "_token": "${MISSING}"
+            }
+          }
+        }
+      },
+      "result": {
+        "datasets": {
+          "main": {
+            "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+            "config": {}
+          }
+        }
+      }
+    }
+  ]
+}

@@ -222,7 +222,8 @@ npm run setup
 
 ## Documentation
 
-- **[DSL-JSON — the Linked query wire format](./documentation/dsl-json.md)** — the canonical, standardized query structure.
+- **[DSL-JSON — the Linked query wire format](./documentation/dsl-json.md)** — an introduction to the format.
+- [The wire contract](https://github.com/linked-fw/core/tree/main/translations/contract) — the exact format, with cases and a schema: for a reader or writer in another language, and to update with every change of the format (`AGENTS.md`).
 - [Intermediate Representation (IR)](./documentation/intermediate-representation.md) — the internal algebra the SPARQL dataset lowers to.
 - [SPARQL Algebra Layer](./documentation/sparql-algebra.md)
 - [Live queries](./documentation/live-queries.md) — `query.live()`, change sources, and what triggers a refetch.
@@ -2199,9 +2200,9 @@ Every envelope carries a wire version (`v`) and the target shape. A select:
 
 ```json
 {
-  "v": "1.0",
+  "v": "1.11",
   "shape": "https://schema.org/Person",
-  "fields": [{ "path": "name" }, { "path": "hobby" }],
+  "fields": ["name", "hobby"],
   "limit": 10
 }
 ```
@@ -2210,38 +2211,30 @@ A create:
 
 ```json
 {
-  "v": "1.0",
+  "v": "1.11",
   "op": "create",
   "shape": "https://schema.org/Person",
-  "data": {
-    "shape": "https://schema.org/Person",
-    "fields": [
-      { "prop": "name",  "value": { "kind": "lit", "value": "Alice" } },
-      { "prop": "hobby", "value": { "kind": "lit", "value": "Chess" } }
-    ]
-  }
+  "data": { "name": "Alice", "hobby": "Chess" }
 }
 ```
 
 An update targeting one node, and a delete by id:
 
 ```json
-{ "v": "1.0", "op": "update", "shape": "https://schema.org/Person", "mode": "for",
-  "targetId": "https://my.app/alice",
-  "data": { "shape": "https://schema.org/Person",
-            "fields": [{ "prop": "hobby", "value": { "kind": "lit", "value": "Go" } }] } }
+{ "v": "1.11", "op": "update", "shape": "https://schema.org/Person", "mode": "for",
+  "data": { "hobby": "Go" }, "targetId": "https://my.app/alice" }
 ```
 ```json
-{ "v": "1.0", "op": "delete", "shape": "https://schema.org/Person", "mode": "ids",
+{ "v": "1.11", "op": "delete", "shape": "https://schema.org/Person", "mode": "ids",
   "ids": ["https://my.app/alice"] }
 ```
 
 A query can also reference the current **context** (e.g. the signed-in user) without resolving it
-yet — it travels as a `{$ctx}` marker and is resolved wherever the query is finally run:
+yet — it travels as an `{"@ctx"}` marker and is resolved wherever the query is finally run:
 
 ```json
-{ "v": "1.0", "shape": "https://schema.org/Person",
-  "fields": [{ "path": "name" }], "subject": { "$ctx": "user" }, "singleResult": true }
+{ "v": "1.11", "shape": "https://schema.org/Person",
+  "fields": ["name"], "subject": { "@ctx": "user" }, "one": true }
 ```
 
 `FieldSet` serializes the same way (`FieldSet.for(Person, ['name','knows']).toJSON()` /

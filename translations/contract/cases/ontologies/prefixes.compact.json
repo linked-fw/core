@@ -1,0 +1,169 @@
+{
+  "feature": "prefixes.compact",
+  "title": "From an IRI to a prefixed name",
+  "cases": [
+    {
+      "id": "prefixes.compact/compacts",
+      "title": "an IRI in a namespace",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/Person",
+          "result": "ex:Person"
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/",
+          "result": "ex:"
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/a-b.c:d",
+          "result": "ex:a-b.c:d"
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.compact/no-namespace",
+      "title": "an IRI in no namespace has none",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toPrefixed",
+          "value": "https://other.example.org/x",
+          "result": null
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.compact/illegal-local",
+      "title": "nor has one with a rest that Turtle would cut or refuse",
+      "prefixes": {
+        "ex": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/a/b",
+          "result": null
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/a#b",
+          "result": null
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/.a",
+          "result": null
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/a.",
+          "result": null
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/-a",
+          "result": null
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/é",
+          "result": null
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/a%20b",
+          "result": null
+        }
+      ],
+      "loaded": {
+        "ex": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.compact/shared-namespace",
+      "title": "of two prefixes for one namespace the last is used",
+      "prefixes": {
+        "a": "https://example.org/",
+        "b": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/x",
+          "result": "b:x"
+        },
+        {
+          "call": "toFull",
+          "value": "a:x",
+          "result": "https://example.org/x"
+        },
+        {
+          "call": "toFull",
+          "value": "b:x",
+          "result": "https://example.org/x"
+        }
+      ],
+      "loaded": {
+        "a": "https://example.org/",
+        "b": "https://example.org/"
+      }
+    },
+    {
+      "id": "prefixes.compact/overlap",
+      "title": "the first namespace that fits is used, also when a longer one follows",
+      "prefixes": {
+        "a": "https://example.org/",
+        "b": "https://example.org/sub/"
+      },
+      "calls": [
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/sub/x",
+          "result": null
+        }
+      ],
+      "loaded": {
+        "a": "https://example.org/",
+        "b": "https://example.org/sub/"
+      }
+    },
+    {
+      "id": "prefixes.compact/overlap-longer-first",
+      "title": "the longer one first",
+      "prefixes": {
+        "b": "https://example.org/sub/",
+        "a": "https://example.org/"
+      },
+      "calls": [
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/sub/x",
+          "result": "b:x"
+        },
+        {
+          "call": "toPrefixed",
+          "value": "https://example.org/x",
+          "result": "a:x"
+        }
+      ],
+      "loaded": {
+        "b": "https://example.org/sub/",
+        "a": "https://example.org/"
+      }
+    }
+  ]
+}

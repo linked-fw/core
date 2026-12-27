@@ -1,0 +1,66 @@
+{
+  "feature": "turtle.blank-nodes",
+  "title": "Nodes without a name",
+  "cases": [
+    {
+      "id": "turtle.blank-nodes/restriction",
+      "title": "a class described in place; no superclass for the hierarchy",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird rdfs:subClassOf ex:Animal , [ a owl:Restriction ; owl:onProperty ex:wing ; owl:minCardinality 2 ] .\n"
+      ],
+      "hash": "9c6e0267863ccff4fa85c5eb2acaef62654c9738f7444684340627e4c8495caa",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://example.org/ont/Animal> .\n_:b0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Restriction> .\n_:b0 <http://www.w3.org/2002/07/owl#onProperty> <https://example.org/ont/wing> .\n_:b0 <http://www.w3.org/2002/07/owl#minCardinality> \"2\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n<https://example.org/ont/Bird> <http://www.w3.org/2000/01/rdf-schema#subClassOf> _:b0 .\n",
+      "subClassOf": [
+        {
+          "s": "https://example.org/ont/Bird",
+          "o": "https://example.org/ont/Animal"
+        }
+      ],
+      "note": "The labels of nodes without a name are free. Here they are numbered in the order of the text: do the same before you compare."
+    },
+    {
+      "id": "turtle.blank-nodes/collection",
+      "title": "a list",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird owl:unionOf ( ex:Finch ex:Owl ) .\n"
+      ],
+      "hash": "9ec1931df3a362800fcbc36351a452a8aa16586180aab0aa97dfe456857c760a",
+      "nTriples": "_:b0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> <https://example.org/ont/Finch> .\n_:b0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest> _:b1 .\n_:b1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> <https://example.org/ont/Owl> .\n_:b1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest> <http://www.w3.org/1999/02/22-rdf-syntax-ns#nil> .\n<https://example.org/ont/Bird> <http://www.w3.org/2002/07/owl#unionOf> _:b0 .\n",
+      "subClassOf": [],
+      "note": "The labels of nodes without a name are free. Here they are numbered in the order of the text: do the same before you compare."
+    },
+    {
+      "id": "turtle.blank-nodes/empty-collection",
+      "title": "an empty list",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:Bird owl:unionOf () .\n"
+      ],
+      "hash": "863438c1d86bc5bc8c6f34b765b941d53b55a758eb6cc79a824cb0efec6aa5d8",
+      "nTriples": "<https://example.org/ont/Bird> <http://www.w3.org/2002/07/owl#unionOf> <http://www.w3.org/1999/02/22-rdf-syntax-ns#nil> .\n",
+      "subClassOf": []
+    },
+    {
+      "id": "turtle.blank-nodes/label",
+      "title": "a node with a label",
+      "files": [
+        "@prefix ex: <https://example.org/ont/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n_:x rdfs:label \"x\" . ex:Bird ex:about _:x .\n"
+      ],
+      "hash": "3fa77bc9ba6115a8d33066d901edb45de58081d2ca353e7842f2738caaf588e5",
+      "nTriples": "_:b0 <http://www.w3.org/2000/01/rdf-schema#label> \"x\" .\n<https://example.org/ont/Bird> <https://example.org/ont/about> _:b0 .\n",
+      "subClassOf": [],
+      "note": "The labels of nodes without a name are free. Here they are numbered in the order of the text: do the same before you compare."
+    },
+    {
+      "id": "turtle.blank-nodes/label-two-files",
+      "title": "one label in two files is two nodes",
+      "files": [
+        "_:x <urn:p> \"1\" .\n",
+        "_:x <urn:p> \"2\" .\n"
+      ],
+      "hash": "288045728a0f384154d2990ccacb8e3973a8a6907b5fc0c05118181e11b9969f",
+      "nTriples": "_:b0 <urn:p> \"1\" .\n_:b1 <urn:p> \"2\" .\n",
+      "subClassOf": [],
+      "note": "The labels of nodes without a name are free. Here they are numbered in the order of the text: do the same before you compare."
+    }
+  ]
+}

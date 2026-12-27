@@ -1,0 +1,193 @@
+{
+  "feature": "routing.count",
+  "title": "Answers to a count",
+  "cases": [
+    {
+      "id": "routing.count/numbers",
+      "title": "a whole number from 0",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": 0
+            }
+          ],
+          "value": 0
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": 12
+            }
+          ],
+          "value": 12
+        }
+      ]
+    },
+    {
+      "id": "routing.count/refused",
+      "title": "anything else is refused",
+      "stores": {
+        "a": {
+          "supports": [
+            "groupBy",
+            "min",
+            "max",
+            "shapelessDelete",
+            "triplesPattern",
+            "ask",
+            "triples",
+            "triplesTerms",
+            "transactions"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "default",
+          "store": "a",
+          "sent": []
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": null
+            }
+          ],
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": "3"
+            }
+          ],
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": -1
+            }
+          ],
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": 1.5
+            }
+          ],
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": true
+            }
+          ],
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": []
+            }
+          ],
+          "error": {
+            "name": "Error"
+          }
+        },
+        {
+          "do": "send",
+          "query": "count/shape",
+          "sent": [
+            {
+              "store": "a",
+              "method": "readQuery",
+              "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "answer": [
+                {
+                  "count": 3
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error"
+          }
+        }
+      ]
+    }
+  ]
+}

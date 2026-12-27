@@ -1,0 +1,64 @@
+{
+  "feature": "values.dates",
+  "title": "How dates are written",
+  "cases": [
+    {
+      "id": "values.dates/midnight",
+      "title": "always UTC, always with milliseconds",
+      "kind": "create",
+      "ts": "Person.create({birthDate: new Date('2020-01-01')})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"birthDate\":{\"@date\":\"2020-01-01T00:00:00.000Z\"}}}"
+    },
+    {
+      "id": "values.dates/milliseconds",
+      "title": "with milliseconds",
+      "kind": "create",
+      "ts": "Person.create({birthDate: new Date('2020-02-29T23:59:59.007Z')})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"birthDate\":{\"@date\":\"2020-02-29T23:59:59.007Z\"}}}"
+    },
+    {
+      "id": "values.dates/offset",
+      "title": "an offset is converted",
+      "kind": "create",
+      "ts": "Person.create({birthDate: new Date('2020-01-01T00:30:00+02:00')})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"birthDate\":{\"@date\":\"2019-12-31T22:30:00.000Z\"}}}"
+    },
+    {
+      "id": "values.dates/before-epoch",
+      "title": "before 1970",
+      "kind": "create",
+      "ts": "Person.create({birthDate: new Date('1899-12-31T12:00:00Z')})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"birthDate\":{\"@date\":\"1899-12-31T12:00:00.000Z\"}}}"
+    },
+    {
+      "id": "values.dates/early-year",
+      "title": "years have four digits",
+      "kind": "create",
+      "ts": "Person.create({birthDate: new Date('0099-03-01T00:00:00Z')})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"birthDate\":{\"@date\":\"0099-03-01T00:00:00.000Z\"}}}"
+    },
+    {
+      "id": "values.dates/date-only-datatype",
+      "title": "an xsd:date property writes the same form",
+      "kind": "create",
+      "ts": "Metric.create({joinedOn: new Date('2024-12-31')})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"joinedOn\":{\"@date\":\"2024-12-31T00:00:00.000Z\"}}}"
+    },
+    {
+      "id": "values.dates/date-only-with-time",
+      "title": "also when it holds a time of day: nothing is cut off",
+      "kind": "create",
+      "ts": "Metric.create({joinedOn: new Date('2024-12-31T14:30:00Z')})",
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"data\":{\"joinedOn\":{\"@date\":\"2024-12-31T14:30:00.000Z\"}}}",
+      "note": "A property of JavaScript, whose `Date` is an instant. The store keeps the day in UTC, so a local midnight (`new Date(2024, 11, 31)`) east of Greenwich is stored as the day before.",
+      "untyped": true
+    },
+    {
+      "id": "values.dates/time",
+      "title": "an xsd:time value is a string",
+      "kind": "update",
+      "ts": "Article.update({embargo: '14:30:00.250Z'}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"embargo\":\"14:30:00.250Z\"},\"targetId\":\"linked://tmp/entities/a1\"}"
+    }
+  ]
+}
