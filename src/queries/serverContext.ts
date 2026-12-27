@@ -46,7 +46,8 @@ export function defineServerContext<T extends Shape>(name: string, shape: ShapeC
   if (!defined && contextState.contexts.has(name)) {
     throw new Error(`"${name}" is set with setQueryContext already, so it cannot be a server context: a name belongs to one side.`);
   }
-  contextState.server.set(name, {...defined, shape});
+  if (defined) defined.shape = shape; // the class of the last copy
+  else contextState.server.set(name, {shape});
   return getQueryContext(name, shape);
 }
 

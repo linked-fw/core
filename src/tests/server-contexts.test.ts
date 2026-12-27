@@ -115,10 +115,12 @@ describe('defining one', () => {
   });
 
   test('twice is one, with another shape an error', () => {
-    cleanup.push(provideServerContext(me, () => ex('ann')));
+    const takeBack = provideServerContext(me, () => ex('ann'));
     const again = defineServerContext('sc-user', Person) as any;
     expect(JSON.stringify(P.select().for(again))).toBe(JSON.stringify(P.select().for(me)));
     expect(contextState.server.get('sc-user')!.provide).toBeDefined();
+    takeBack();
+    expect(contextState.server.get('sc-user')!.provide).toBeUndefined();
     expect(() => defineServerContext('sc-user', Team)).toThrow(/defined with the shape/);
   });
 
