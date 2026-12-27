@@ -5,7 +5,7 @@ What every translation of core agrees on: the same query gives the same JSON, th
 | File | What it is |
 | --- | --- |
 | [`SPEC.md`](SPEC.md) | The rules, one by one, with the cases that show each |
-| [`UPGRADE-1.11.md`](UPGRADE-1.11.md) | Only for a library written against the draft 1.10.8: the way to this version |
+| [`UPGRADE-1.11.md`](UPGRADE-1.11.md) | Only for a library written against the draft 1.10.8: the way to 1.11.1 |
 | `cases/dsl/<feature>.json` | Queries and the exact JSON core writes for them. The tests |
 | `cases/shapes/<feature>.json` | The registry, shapes as Turtle, their hash, and what a sync sends |
 | `cases/ontologies`, `results`, `store`, `routing`, `config`, `turtle`, `sync`, `catalogs` | The other layers, see below |
@@ -42,7 +42,7 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 ## Version and digest
 
 ```json
-{"wireVersion": "1.11", "contractVersion": "1.11.1", "digest": "…", "coreVersion": "5.4.0"}
+{"wireVersion": "1.12", "contractVersion": "1.12.0", "digest": "…", "coreVersion": "5.4.0"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released contract changes while the wire stays the same. One version never has two digests: core's tests hold every released pair ("Changing it", below). `digest` names the exact files:
@@ -69,7 +69,19 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 The layer `store` is not made from core but from `RemoteDataset` of `@_linked/server`, and from **a build without a release**: an open pull request, named with its commit in `store.json` (`"released": false`). Released versions up to 4.0.2 behave otherwise (SPEC section 28), and the pull request can still change. Build the store of your library on it only when you can follow.
 
-The first released version is 1.11.1: a contract counts as released once it is on core's `main`. For a library that was written against a draft (1.10.8), [`UPGRADE-1.11.md`](UPGRADE-1.11.md) is the way to this one.
+The first released version is 1.11.1: a contract counts as released once it is on core's `main`. For a library that was written against a draft (1.10.8), [`UPGRADE-1.11.md`](UPGRADE-1.11.md) is the way to that one.
+
+### From 1.11.1 to 1.12.0
+
+Paths of a query context (SPEC 15). In the JSON of what could be written before, only `v` differs.
+
+1. `v` is `"1.12"`.
+2. The call that names a context takes a shape as well. With it, properties can be read before there is a value; without a shape from either side, refuse and name that argument (`context/path-shape`, `/path-shape-override`, `/path-unset`).
+3. Write a path of any length, through sets and casts. `context/path-nested` was refused and is written now, and so is `/quantifier`; new are `/path-through-set`, `/path-cast` and `/update-computed-nested`.
+4. Write `some`, `none` and `every` on a relation of a context as `["some",{"@ctx","@path"},condition]` (`context/quantifier*`).
+5. Only if your library reads JSON: `{"@id","@path"}`, and the refusals (`catalogs.decode/node-path`, `/node-path-malformed`, `/target-path`).
+6. Only if it runs queries itself: a context node that is no instance of the shape its path starts at has no values.
+7. Only if it sends to a data server: SPEC 28 says what a path becomes, and when. The `store` cases still refuse it.
 
 ## Using it from a language
 
@@ -98,7 +110,7 @@ Any query a user can write falls under one rule: **the bytes core writes, or a r
   "title": "a string",
   "kind": "select",
   "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Semmy'))",
-  "wire": "{\"v\":\"1.11\", …}"
+  "wire": "{\"v\":\"1.12\", …}"
 }
 ```
 

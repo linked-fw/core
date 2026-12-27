@@ -38,7 +38,7 @@ import type {NodeReferenceValue} from './QueryFactory.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {FieldSet, type FieldSetFieldJSON, type FieldSetEntry} from './FieldSet.js';
 import {PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON, resolvedId, targetRef, type ContextRefJSON} from './ContextRef.js';
+import {encodeContextRef, resolvedId, targetFromJSON, targetRef, type ContextRefJSON} from './ContextRef.js';
 import {checkPageCount} from './pageCount.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {
@@ -971,13 +971,10 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     if (json.subject) {
       // A `{@ctx}` subject rehydrates as a pending context (preserving the name
       // so it re-serializes as a context reference and resolves live).
-      const subject = isContextRefJSON(json.subject)
-        ? new PendingQueryContext(json.subject['@ctx'])
-        : json.subject;
-      builder = builder.for(subject) as SelectBuilder<S>;
+      builder = builder.for(targetFromJSON(json.subject)) as SelectBuilder<S>;
     }
     if (json.subjects) {
-      builder = builder.forAll(json.subjects) as SelectBuilder<S>;
+      builder = builder.forAll(json.subjects.map(targetFromJSON) as string[]) as SelectBuilder<S>;
     }
     if (json.nullSubject && !json.subject && !json.subjects) {
       // As `.for(null)` built it: one result, no subject, no limit.

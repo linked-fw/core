@@ -227,8 +227,10 @@ describe('a query context', () => {
     setQueryContext('ctx126', node('ann') as any, Person);
     const user = getQueryContext('ctx126') as any;
     expect(await ids(P.select().where((p: any) => p.hobby.equals(user.hobby)))).toEqual(['ann', 'jinx']);
-    expect(() => P.select().where(() => user.friends.some(moa)).toJSON()).toThrow(/ctx126/);
-    expect(() => DeleteBuilder.from(P).where(() => user.friends.some(moa)).toJSON()).toThrow(/ctx126/);
+    // A relation of the context is its own as well, not one of the queried node.
+    const friends = [{'@ctx': 'ctx126', '@path': 'friends'}];
+    expect(P.select().where(() => user.friends.some(moa)).toJSON().where).toEqual(['some', ...friends, {name: 'Moa'}]);
+    expect((DeleteBuilder.from(P).where(() => user.friends.some(moa)).toJSON() as any).where).toEqual(['some', ...friends, {name: 'Moa'}]);
     const cast = JSON.stringify(DeleteBuilder.from(P).where((p: any) => p.name.equals(user.as(Employee).department)).toJSON());
     expect(cast).toContain('"@ctx":"ctx126"');
     await DeleteBuilder.from(P).where((p: any) => p.name.equals(user.name)).exec(store);

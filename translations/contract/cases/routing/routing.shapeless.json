@@ -33,7 +33,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": true
             }
           ],
@@ -114,13 +114,13 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": false
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": true
             }
           ],
@@ -181,13 +181,13 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": false
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": false
             }
           ],
@@ -247,7 +247,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": true
             }
           ],
@@ -307,7 +307,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "fails": "out of order"
             }
           ],
@@ -323,13 +323,13 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": false
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "fails": "out of order"
             }
           ],
@@ -382,7 +382,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": false
             }
           ],
@@ -397,7 +397,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": true
             }
           ],
@@ -458,7 +458,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": true
             }
           ],
@@ -505,7 +505,7 @@
             {
               "store": "a",
               "method": "deleteQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\",\"linked://tmp/entities/p2\"]}",
               "answer": {
                 "deleted": [
                   {
@@ -641,7 +641,7 @@
             {
               "store": "b",
               "method": "deleteQuery",
-              "wire": "{\"v\":\"1.11\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}",
+              "wire": "{\"v\":\"1.12\",\"op\":\"delete\",\"mode\":\"shapeless\",\"ids\":[\"linked://tmp/entities/p1\"]}",
               "answer": {
                 "deleted": [
                   {

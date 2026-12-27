@@ -44,7 +44,7 @@ import {
 import type {IRCreateQuery} from './CreateQuery.js';
 import type {IRUpdateQuery} from './UpdateQuery.js';
 import type {IRDeleteQuery} from './DeleteQuery.js';
-import {isContextRefJSON, resolveContextId} from './ContextRef.js';
+import {bareNode, resolveContextId, resolvedId, targetRefFromJSON} from './ContextRef.js';
 import {assertWireVersion} from './wireVersion.js';
 import {isGraphIri} from './graphQuery.js';
 import {
@@ -117,14 +117,14 @@ function decodeValueInner(
   if ('@unset' in o) return undefined;
   if ('@date' in o) return new Date(o['@date'] as string) as unknown as PropUpdateValue;
   if (isTypedLiteralJSON(o)) return decodeTypedLiteral(o);
-  // `{@ctx, @path}` is a property of the context, read as a path below.
+  // `{@ctx, @path}` and `{@id, @path}` are what is read from that node, a path below.
   if ('@ctx' in o && !('@path' in o)) {
     // Lowering path: a mutation must hit a concrete node, so resolve the
     // context now and throw if it isn't set.
-    const id = resolveContextId(o['@ctx'] as string, true)!;
+    const id = resolveContextId(bareNode(o, '@ctx'), true)!;
     return {id} as PropUpdateValue;
   }
-  if ('@id' in o) return {id: o['@id']} as PropUpdateValue;
+  if ('@id' in o && !('@path' in o)) return {id: bareNode(o, '@id')} as PropUpdateValue;
   if ('@list' in o) {
     return (o['@list'] as MutationValueJSON[]).map(
       (item) => decodeValue(item, currentShape, prop) as SinglePropertyUpdateValue,
@@ -228,9 +228,7 @@ export function lowerMutationJSON(
       const shape = requireShape(json.shape);
       assertInboundDataValid(json.data, shape, 'partial');
       const updates = decodeNodeData(json.data, shape);
-      const id = isContextRefJSON(json.targetId)
-        ? resolveContextId(json.targetId['@ctx'], true)
-        : json.targetId;
+      const id = resolvedId(targetRefFromJSON(json.targetId));
       if (!id) {
         throw new Error('upsert requires a targetId');
       }
@@ -243,9 +241,7 @@ export function lowerMutationJSON(
       if (json.mode === 'for') {
         // A `{@ctx}` target resolves against the current context map; a mutation
         // must hit a concrete subject, so an unresolved context throws.
-        const id = isContextRefJSON(json.targetId)
-          ? resolveContextId(json.targetId['@ctx'], true)
-          : json.targetId;
+        const id = resolvedId(targetRefFromJSON(json.targetId!));
         if (!id) {
           throw new Error('update mode "for" requires a targetId');
         }
@@ -268,7 +264,7 @@ export function lowerMutationJSON(
         }
         const ir = buildCanonicalDeleteShapelessMutationIR({
           ids: json.ids.map((id) => {
-            const iri = isContextRefJSON(id) ? resolveContextId(id['@ctx'], true)! : id;
+            const iri = resolvedId(targetRefFromJSON(id));
             if (!isGraphIri(iri)) {
               throw new Error(`delete DSL-JSON: a shapeless delete takes absolute IRIs; got ${JSON.stringify(iri)}.`);
             }
@@ -285,9 +281,7 @@ export function lowerMutationJSON(
           shape,
           // A `{@ctx}` id resolves against the live map; a delete must hit a
           // concrete node, so an unresolved context throws.
-          ids: json.ids.map((id) =>
-            isContextRefJSON(id) ? {id: resolveContextId(id['@ctx'], true)!} : {id},
-          ),
+          ids: json.ids.map((id) => ({id: resolvedId(targetRefFromJSON(id))})),
         });
         if (keepIncoming) ir.keepIncoming = true;
         return ir;

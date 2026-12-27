@@ -14,11 +14,11 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 753 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 763 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
-| `update` | `where.outer/update`, `context/update-target-then-changed`, `context/update-target-then-set` and 61 more |
+| `update` | `where.outer/update`, `context/update-target-then-changed`, `context/update-target-then-set` and 62 more |
 | `upsert` | `context/upsert-target-then-changed`, `context/upsert-target`, `upsert/one` and 3 more |
 | `create` | `context/create-value`, `create/literals`, `create/order` and 22 more |
 | `delete` | `context/delete-set`, `context/delete`, `delete/one` and 7 more |
@@ -276,6 +276,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `fromJSON` | none: decodes; every case is decoded and encoded again |
 | `collectPropertySegments` | none: internal to core |
 | `segmentsFromStart` | none: internal to core |
+| `pathIdsOf` | none: internal to core |
 | `inlineFilterOf` | none: internal to core |
 | `extractComponentFieldSet` | none: internal to core |
 | `createFromEntries` | none: internal to core |
@@ -683,6 +684,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeTypePropertyShape` | none: the property behind `$type`, see SPEC section 2 |
 | `matchedShapeOf` | none: internal to core |
 | `matchPropertyShape` | none: internal to core |
+| `knownNodeStep` | none: internal to core |
+| `knownNodeStepOf` | none: internal to core |
 | `getQueryPropertyShape` | none: as `getPropertyShape`, and `$type`; every path of the `dsl` layer uses it |
 | `nodeShapeEquals` | none: internal to core |
 | `addPropertyShape` | none: part of a declaration |

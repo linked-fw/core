@@ -87,11 +87,71 @@ export function resolvedId(ref: NodeReferenceValue): string {
   return ref.id;
 }
 
+/** The node an object names on its own, `{"@id": …}` or `{"@ctx": …}`. Any other member would say more than the node. */
+export function bareNode(json: Record<string, unknown>, key: '@id' | '@ctx'): string {
+  const value = json[key];
+  if (typeof value !== 'string' || Object.keys(json).length > 1) {
+    throw new Error(`Invalid ${JSON.stringify(json)}: a node is {"${key}": text}, with "@path" for what is read from it, and nothing else.`);
+  }
+  return value;
+}
+
+/** The target of an envelope (`subject`, `targetId`, one of `subjects` or `ids`): its IRI as text, or a context. */
+export function targetFromJSON<T>(target: T): Exclude<T, ContextRefJSON> | PendingQueryContext {
+  if (target && typeof target === 'object') {
+    if ('@ctx' in target) return new PendingQueryContext(bareNode(target as Record<string, unknown>, '@ctx'));
+    if ('@id' in target) throw new Error(`Invalid target ${JSON.stringify(target)}: it is the IRI as text, or {"@ctx": name}.`);
+  }
+  return target as Exclude<T, ContextRefJSON>;
+}
+
+/** As {@link targetFromJSON}, for a builder that keeps a target as a node reference. */
+export function targetRefFromJSON(json: string | ContextRefJSON): NodeReferenceValue {
+  const target = targetFromJSON(json);
+  return isLinkedInstance(target, PendingQueryContext) ? target : {id: target};
+}
+
+/** What {@link fillQueryContexts} asks for a context: its node, or {@link KEEP_CONTEXT}. No value is an error. */
+export type ResolveQueryContext = (name: string) => string | typeof KEEP_CONTEXT | null | undefined;
+
+/** Answered for a context that whoever reads the JSON fills in: it stays `{"@ctx": name}`. */
+export const KEEP_CONTEXT = Symbol('keep this query context');
+
+/** The places of an envelope that hold a node's IRI as text; everywhere else a node is `{"@id": iri}`. */
+const IRI_PLACES: ReadonlySet<string> = new Set(['subject', 'subjects', 'targetId', 'ids']);
+
+/**
+ * A query's DSL-JSON with its query contexts filled in, for a store that sends it to a server,
+ * whose contexts are not those of the caller. `{"@ctx": "user"}` becomes `{"@id": iri}` (the IRI
+ * as text where a target stands), and a path of a context keeps its path: `{"@id": iri, "@path": "name"}`.
+ *
+ * `resolve` gives the id of a context, by default its value in this process now. A context without
+ * one throws {@link UnresolvedContextError}, so that nothing is sent.
+ */
+export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (name) => resolveContextId(name, false)): J {
+  const fill = (value: unknown, isTarget: boolean): unknown => {
+    if (Array.isArray(value)) return value.map((item) => fill(item, isTarget));
+    if (!value || typeof value !== 'object') return value;
+    if (Object.hasOwn(value, CONTEXT_REF_KEY)) {
+      const {[CONTEXT_REF_KEY]: name, ...rest} = value as Record<string, unknown>;
+      if (isTarget || !('@path' in rest)) bareNode(value as Record<string, unknown>, CONTEXT_REF_KEY);
+      const id = resolve(name as string);
+      if (id === KEEP_CONTEXT) return value;
+      if (!id) throw new UnresolvedContextError(name as string);
+      return isTarget ? id : {'@id': id, ...rest};
+    }
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item, false)]));
+  };
+  if (!json || typeof json !== 'object') return json;
+  return Object.fromEntries(Object.entries(json).map(([key, item]) => [key, fill(item, IRI_PLACES.has(key))])) as J;
+}
+
 /**
  * `ref`, unless it is a path (`getQueryContext('user').bestFriend`): that has no id, and a query
  * whose target is lost reads or writes other nodes. A context itself has its id and passes.
  */
 export function targetRef<T extends NodeReferenceValue>(ref: T): T {
+  if (isLinkedInstance(ref, PendingQueryContext)) return ref;
   const {id, property} = ref as {id?: unknown; property?: {label: string}};
   // A plain node can have a field named `property` too, beside its id.
   if (typeof id !== 'string' && property?.label !== undefined) {

@@ -24,7 +24,7 @@ import type {
 } from '../queries/IntermediateRepresentation.js';
 import {RegistryCache} from '../utils/registryCache.js';
 import {ontologyHierarchyVersion, subClassesOf, superClassesOf} from '../ontology/classHierarchy.js';
-import {findPropertyShapeById, getPropertyShapes, matchedShapeOf, propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, getPropertyShapes, knownNodeStepOf, matchedShapeOf, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import type {NodeShapeData, PropertyShapeData} from '../shapes/nodeShapeData.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {pathExprToSparql, collectPathUris} from '../paths/pathExprToSparql.js';
@@ -255,10 +255,11 @@ function buildPredicateTerm(spec: {pathExpr?: PathExpr; property: string}): Spar
 
 /**
  * The triple that binds `object` as a value of a step from `subject`. The step to every node of a
- * shape (`Shop.match(…)`) follows no link: its triple says what the node is, not how it is reached.
+ * shape (`Shop.match(…)`), or to a node known by itself (a query context), follows no link: its
+ * triple says what the node is, not how it is reached.
  */
 function stepTriple(subject: SparqlTerm, step: {pathExpr?: PathExpr; property: string}, object: SparqlTerm): SparqlTriple {
-  const matched = matchedShapeOf(step.property);
+  const matched = matchedShapeOf(step.property) ?? knownNodeStepOf(step.property)?.shape;
   return matched === undefined
     ? tripleOf(subject, buildPredicateTerm(step), object)
     : tripleOf(object, iriTerm(RDF_TYPE), iriTerm(resolveShapeScanIri(matched)));
@@ -267,7 +268,7 @@ function stepTriple(subject: SparqlTerm, step: {pathExpr?: PathExpr; property: s
 const IR_EXPRESSION_KINDS = new Set([
   'literal_expr', 'property_expr', 'binary_expr', 'logical_expr',
   'not_expr', 'function_expr', 'aggregate_expr', 'reference_expr',
-  'alias_expr', 'context_property_expr', 'exists_expr', 'in_expr', 'entity_aggregate_expr',
+  'alias_expr', 'exists_expr', 'in_expr', 'entity_aggregate_expr',
 ]);
 
 export function isIRExpression(value: unknown): value is IRExpression {
@@ -418,14 +419,8 @@ function bindingKey(alias: string, property: string): string {
   return `${alias}::${property}`;
 }
 
-const CONTEXT_ALIAS = '__ctx__';
-
-function contextAliasKey(contextIri: string): string {
-  return `${CONTEXT_ALIAS}${contextIri}`;
-}
-
 /**
- * Defense-in-depth: a `reference_expr`/`context_property_expr` must arrive here with its
+ * Defense-in-depth: a `reference_expr` must arrive here with its
  * IRI already resolved (lowering's `resolveContextRefs` fills it from `contextName`). If it
  * didn't — an unresolved `{@ctx}` reaching the algebra through some path that bypassed
  * resolution — fail with a clear `UnresolvedContextError` instead of an opaque
@@ -585,7 +580,6 @@ function collectExpressionAliases(
       break;
     case 'literal_expr':
     case 'reference_expr':
-    case 'context_property_expr':
       break;
   }
 }
@@ -833,12 +827,6 @@ function routedPathsTheStoredWay(
   return inverses.length > 0 ? storedWayRound(algebra, inverses) : algebra;
 }
 
-/** Whether `value` (part of an IR query) reads a property of a query context, at any depth. */
-function readsContext(value: unknown): boolean {
-  return !!value && typeof value === 'object' &&
-    ((value as Partial<IRExpression>).kind === 'context_property_expr' || Object.values(value).some(readsContext));
-}
-
 /** Every `property_expr` in `value` (part of an IR query), at any depth. */
 function propertyExpressionsIn(value: unknown): {sourceAlias: string; property: string; pathExpr?: PathExpr}[] {
   const out: {sourceAlias: string; property: string; pathExpr?: PathExpr}[] = [];
@@ -873,9 +861,37 @@ export function selectToAlgebra(
   if (catalog !== undefined && catalog !== getActiveShapeCatalog()) {
     return withShapeCatalog(catalog, () => selectToAlgebra(query, _options));
   }
-  return query.groupBy?.length && aggregatesIn([query.projection, query.having, query.orderBy]).some((a) => a.name !== 'count')
+  const plan = query.groupBy?.length && aggregatesIn([query.projection, query.having, query.orderBy]).some((a) => a.name !== 'count')
     ? groupValuesApart(query, _options)
     : planSelect(query, _options);
+  return withKnownNodes(plan, query);
+}
+
+/**
+ * `plan` (or its algebra) with the nodes its query knows by itself (a query context) written in place of
+ * the variables their steps bind. The type each has to have is the triple of its step, beside what is
+ * read from it. Done before the graphs are scoped, which reads a known node in a way of its own.
+ */
+function withKnownNodes<P extends SparqlSelectPlan | SparqlDeleteInsertPlan | SparqlAlgebraNode>(plan: P, query: object): P {
+  const nodes = new Map<string, string>();
+  const find = (value: unknown): void => {
+    if (!value || typeof value !== 'object') return;
+    const {to, node, property} = value as Partial<IRTraversePattern>;
+    if (to && node && property && knownNodeStepOf(property)) nodes.set(to, node);
+    Object.values(value).forEach(find);
+  };
+  find(query);
+  if (nodes.size === 0) return plan;
+  const write = (value: unknown): unknown => {
+    // A sub-select that names one of its variables needs it no more.
+    if (Array.isArray(value)) return value.filter((item) => typeof item !== 'string' || !nodes.has(item)).map(write);
+    if (!value || typeof value !== 'object' || value instanceof Date) return value;
+    const {kind, name} = value as {kind?: unknown; name?: string};
+    const node = kind === 'variable' || kind === 'variable_expr' ? nodes.get(name!) : undefined;
+    if (node !== undefined) return kind === 'variable' ? {kind: 'iri', value: node, known: name} : {kind: 'iri_expr', value: node};
+    return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, write(part)]));
+  };
+  return write(plan) as P;
 }
 
 /** Every aggregate over the rows in `value` (part of an IR query), at any depth, in order. */
@@ -1518,7 +1534,8 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
       const inner = registry.scope();
       let minusAlgebra = convertExistsPattern(pattern.pattern, inner);
       if (pattern.filter) {
-        // The condition's own traversals; when it can hold without any, the instance is matched by its type.
+        // The condition's own traversals; when it can hold without any from the instance (one from a
+        // query context leaves it unbound), the instance is matched by its type.
         const traversals = traversePatternsOf(pattern.pattern);
         const kind = patternsBesideTraversals(pattern.pattern)[0]?.kind ?? (traversals.some((t) => t.filter) ? 'filter' : undefined);
         const beside = kind ? `'${kind}'` : unreadLink(traversals, pattern.filter);
@@ -1528,9 +1545,10 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
             'and more nodes taken away. Put it in the filter, for example as an `exists_expr`.',
           );
         }
+        const required = requiredTraversals(requiredBindings(pattern.filter), new Map(traversals.map((t) => [t.to, t])));
         minusAlgebra = filterOn(
           traversals.length === 0 ? minusAlgebra
-            : requiredTraversals(requiredBindings(pattern.filter), new Map(traversals.map((t) => [t.to, t]))).size > 0
+            : traversals.some((t) => t.from === rootAlias && t.node === undefined && required.has(t.to))
               ? {type: 'bgp', triples: []}
               : convertExistsPattern(query.root, inner),
           pattern.filter,
@@ -1619,7 +1637,11 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
   }
   //     Beside an aggregate each variable is a key of its group, so only the entities the
   //     fields belong to are included: another (`{n: p.name, m: p.friends.name.max()}`) splits it.
+  //     Nor are the nodes read from a known one (a query context): the result holds none of them.
+  const fromKnownNode = new Set<string>();
+  for (const {to, from, node} of traversePatternsInOrder) if (node !== undefined || fromKnownNode.has(from)) fromKnownNode.add(to);
   for (const alias of grouped ? [] : collectTraversalAliases(query.patterns)) {
+    if (!projectedNames.has(alias) && fromKnownNode.has(alias)) continue;
     if (!projectedNames.has(alias) && (!hasAggregates || fieldAliases.has(alias))) {
       projection.push({kind: 'variable', name: alias});
       projectedNames.add(alias);
@@ -1752,8 +1774,9 @@ function planSelect(query: IRSelectQuery, _options?: SparqlCompileOptions, withi
  * each subject group reads the graphs its shape is routed to (see `routedReadScope`).
  */
 function scopeSelect(
-  algebra: SparqlAlgebraNode, query: IRSelectQuery, registry: VariableRegistry, options?: SparqlCompileOptions,
+  unscoped: SparqlAlgebraNode, query: IRSelectQuery, registry: VariableRegistry, options?: SparqlCompileOptions,
 ): ReturnType<typeof scopeAlgebraToGraphs> {
+  const algebra = withKnownNodes(unscoped, query);
   const storedIn = storedGraphOf(query.root.shape);
   const routed = !query.graphs && options?.routing
     ? routedReadScope(query.root.alias, query.root.shape, registry, options.routing)
@@ -1772,7 +1795,8 @@ function scopeSelect(
 /** The traversals that bind values in the rows: not those inside an exists or a minus. */
 function collectRowTraversals(patterns: IRGraphPattern[], out: IRTraversePattern[] = []): IRTraversePattern[] {
   for (const p of patterns) {
-    if (p.kind === 'traverse') out.push(p);
+    // The step to a known node binds it, one for every row.
+    if (p.kind === 'traverse') out.push(...(p.node === undefined ? [p] : []));
     else if (p.kind === 'join') collectRowTraversals(p.patterns, out);
     else if (p.kind === 'optional') collectRowTraversals([p.pattern], out);
     else if (p.kind === 'union') collectRowTraversals(p.branches, out);
@@ -2212,7 +2236,7 @@ function filterBlockOf(
     if (!own.has(alias) && !reached.has(alias)) outer.add(alias);
   }
   const scope = registry.scoped((alias) =>
-    outer.has(alias) || (reached.has(alias) && !own.has(alias)) || alias.startsWith(CONTEXT_ALIAS));
+    outer.has(alias) || (reached.has(alias) && !own.has(alias)));
   const optional: SparqlTriple[] = [];
   const triples = [buildTraverseTriple(pattern)];
 
@@ -2283,10 +2307,6 @@ function filterBlockOf(
     return wrapped;
   };
   const optionalSteps = new Set(steps.filter((step) => !requiredSteps.has(step.to)).map((step) => step.to));
-  // A context's property (`getQueryContext('user').city`) has the context's IRI as its subject.
-  for (const triple of optional) {
-    if (triple.subject.kind !== 'variable') inner = wrapOptional(inner, propertyBlock(triple, scope));
-  }
   inner = withOptionals(inner, (alias) => !optionalSteps.has(alias));
   return {inner, filter: convertCondition(filter, scope, optional)};
 }
@@ -2467,26 +2487,6 @@ function processExpressionForProperties(
       // the outer scope. Do NOT register them here — convertExpression's
       // exists_expr handler will collect and emit them locally.
       break;
-    case 'context_property_expr': {
-      // Context entity property — emit a triple with fixed IRI as subject.
-      // Use raw IRI as registry key to avoid collision between IRIs that
-      // sanitize to the same string (e.g. ctx-1 vs ctx_1).
-      const contextIri = resolvedContextIri(expr.contextIri, expr.contextName);
-      const ctxKey = contextAliasKey(contextIri);
-      if (!registry.has(ctxKey, expr.property)) {
-        const varName = registry.getOrCreate(ctxKey, expr.property);
-        const triple = tripleOf(
-          {kind: 'iri', value: contextIri, context: true},
-          resolvePropertyPredicateTerm(expr.property),
-          varTerm(varName),
-        );
-        const triples = requiredPropertyKeys.has(bindingKey(ctxKey, expr.property))
-          ? requiredPropertyTriples
-          : optionalPropertyTriples;
-        triples.push(triple);
-      }
-      break;
-    }
     case 'literal_expr':
     case 'reference_expr':
     case 'alias_expr':
@@ -2517,8 +2517,6 @@ function requiredBindings(expr: IRExpression, truth = true): Set<string> {
       return new Set([bindingKey(expr.sourceAlias, expr.property)]);
     case 'alias_expr':
       return new Set([bindingKey(expr.alias, '')]);
-    case 'context_property_expr':
-      return new Set([bindingKey(contextAliasKey(resolvedContextIri(expr.contextIri, expr.contextName)), expr.property)]);
     case 'in_expr':
       // The tested value must be bound; an element of the list need not be, as another may match.
       return requiredValues(expr.value);
@@ -2662,7 +2660,7 @@ function filterOn(
  */
 function siblingDatatype(expr: IRExpression | undefined): string | undefined {
   if (!expr) return undefined;
-  if (expr.kind === 'property_expr' || expr.kind === 'context_property_expr') {
+  if (expr.kind === 'property_expr') {
     return resolvePropertyDatatype(expr.property);
   }
   return undefined;
@@ -2728,12 +2726,6 @@ function convertExpression(
 
     case 'alias_expr':
       return {kind: 'variable_expr', name: expr.alias};
-
-    case 'context_property_expr': {
-      const ctxKey = `__ctx__${resolvedContextIri(expr.contextIri, expr.contextName)}`;
-      const ctxVarName = registry.getOrCreate(ctxKey, expr.property);
-      return {kind: 'variable_expr', name: ctxVarName};
-    }
 
     case 'property_expr': {
       const varName = registry.getOrCreate(expr.sourceAlias, expr.property);
@@ -2838,7 +2830,8 @@ function convertExpression(
         node = typed(untyped ? rest.filter((p) => p.kind !== 'shape_scan') : rest);
       }
       if (aggregates.length > 0) {
-        node = memberAggregateBlock(aggregates, node, [...path.map((t) => t.from), member], inner);
+        // The step to a known node starts at none.
+        node = memberAggregateBlock(aggregates, node, [...path.filter((t) => t.node === undefined).map((t) => t.from), member], inner);
         for (const {alias} of aggregates) inner.setBlock(alias, node);
       }
       // Beside that sub-select nothing is joined: the filter alone asks for what it needs.
@@ -3744,27 +3737,24 @@ function readsWithSubject(subject: MutationSubjectGraph, set: readonly string[])
  * Under graph routing, a plan whose WHERE follows a link to a node that may live in another graph
  * than the subject (a where-clause traversal, a computed field's traversal) reads that node in
  * its own shape's graph set, in a block nested in the plan's graph (`scopeMutationWhere`); the
- * templates stay in the subject's graph. The node of a query context is read in every graph of the routing.
- * Otherwise (and always without routing) the plan is returned unchanged.
+ * templates stay in the subject's graph. Otherwise (and always without routing) the plan is returned unchanged.
  */
 function readLinkedNodesInTheirGraphs(
-  plan: SparqlDeleteInsertPlan,
+  unscoped: SparqlDeleteInsertPlan,
   query: Parameters<typeof mutationTraversals>[0],
   subjectAliases: readonly string[],
   options: SparqlCompileOptions | undefined,
 ): SparqlDeleteInsertPlan {
+  const plan = withKnownNodes(unscoped, query);
   if (!options?.routing) return plan;
   const traversals = [...mutationTraversals(query), ...complexLinksReadAsValues(plan.whereAlgebra, query.where)];
   const linked = linkedGraphSets(traversals, subjectAliases, options.routing);
   const subjectGraph = planSubjectGraph(plan);
-  // A query context's node may be of any shape, so it is read wherever the routing writes, as in a select.
-  const everywhere = options.routing.allGraphs();
-  const contexts = !readsWithSubject(subjectGraph, everywhere) && readsContext(query) ? everywhere : undefined;
   const elsewhere = (variable: string): boolean => {
     const set = linked.get(variable);
     return set !== undefined && !readsWithSubject(subjectGraph, set);
   };
-  if (!contexts && ![...linked.keys()].some(elsewhere)) return plan;
+  if (![...linked.keys()].some(elsewhere)) return plan;
   const inverses = inverseTraversals(traversals, (t) => elsewhere(t.to));
   let whereAlgebra = plan.whereAlgebra;
   if (inverses.length > 0) {
@@ -3779,7 +3769,7 @@ function readLinkedNodesInTheirGraphs(
     : [];
   return {
     ...plan,
-    whereAlgebra: scopeMutationWhere(whereAlgebra, {subjectGraph, linked, contexts, reserved}, options),
+    whereAlgebra: scopeMutationWhere(whereAlgebra, {subjectGraph, linked, reserved}, options),
   };
 }
 
@@ -4346,24 +4336,23 @@ function buildUpdateWhere(
   // traversal edge and its dependent leaf property triples share one OPTIONAL
   // group so the leaf variable is scoped to the traversal target. These come
   // BEFORE expression BINDs since the BINDs reference the traversal variables.
-  for (const trav of traversalPatterns ?? []) {
-    const fromTerm =
-      trav.from === COMPUTED_SUBJECT_ALIAS ? subjectTerm : varTerm(trav.from);
-    const traversalTriple = stepTriple(fromTerm, {property: trav.property}, varTerm(trav.to));
-    // The traversal edge binds the target var; each dependent leaf property is
-    // a nested OPTIONAL *within* that scope, so a missing optional property
-    // (e.g. a bestFriend with no hobby) doesn't drop the whole group, while an
-    // absent edge still leaves every leaf var unbound (no cross-entity match).
-    let travNode: SparqlAlgebraNode = {type: 'bgp', triples: [traversalTriple]};
-    for (const leaf of travAnchoredByTo.get(trav.to) ?? []) {
-      travNode = {
-        type: 'left_join',
-        left: travNode,
-        right: {type: 'bgp', triples: [leaf]},
-      };
+  // A step from another traversal's node goes inside that one's OPTIONAL: beside it, a missing node
+  // would leave the step's start unbound, and it would match every such link in the graph.
+  const withTraversals = (node: SparqlAlgebraNode, from: string): SparqlAlgebraNode => {
+    for (const trav of traversalPatterns ?? []) {
+      if (trav.from !== from) continue;
+      const fromTerm = from === COMPUTED_SUBJECT_ALIAS ? subjectTerm : varTerm(from);
+      // The traversal edge binds the target var; each dependent leaf property is
+      // a nested OPTIONAL *within* that scope, so a missing optional property
+      // (e.g. a bestFriend with no hobby) doesn't drop the whole group, while an
+      // absent edge still leaves every leaf var unbound (no cross-entity match).
+      const edge: SparqlAlgebraNode = {type: 'bgp', triples: [stepTriple(fromTerm, {property: trav.property}, varTerm(trav.to))]};
+      const leaves = wrapOldValueOptionals(edge, travAnchoredByTo.get(trav.to) ?? []);
+      node = wrapOptional(node, withTraversals(leaves, trav.to));
     }
-    whereAlgebra = {type: 'left_join', left: whereAlgebra, right: travNode};
-  }
+    return node;
+  };
+  whereAlgebra = withTraversals(whereAlgebra, COMPUTED_SUBJECT_ALIAS);
 
   // Add BIND expressions for computed fields
   for (const ext of result.extends) {

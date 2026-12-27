@@ -31,12 +31,27 @@ import type {
 import {comparesConditions, isCondition, lowerSelectionPathExpression, projectionKeyFromPath} from './IRProjection.js';
 import {IRAliasScope} from './IRAliasScope.js';
 import {OUTER} from './queryScopes.js';
-import {findPropertyShapeById, matchedShapeOf, propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {findPropertyShapeById, knownNodeStepOf, matchedShapeOf, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import {attachCatalog} from '../utils/ShapeClass.js';
 import type {PathExpr} from '../paths/PropertyPathExpr.js';
 import {canonicalPathKey} from '../paths/pathExprToSparql.js';
 import {isLinkedInstance} from '../utils/linkedError.js';
 import {extensionFeaturesOf, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
+
+/**
+ * What a step's pattern says beside its aliases. The step to a node known by itself gets that node:
+ * a query context is resolved here, and an unset one throws `UnresolvedContextError`.
+ */
+const stepOf = (propertyShapeId: string): Pick<IRTraversePattern, 'property' | 'node' | 'shape'> => {
+  const known = knownNodeStepOf(propertyShapeId);
+  if (!known?.node) return {property: propertyShapeId};
+  const node = '@ctx' in known.node ? resolveContextId(known.node['@ctx'], true)! : known.node['@id'];
+  return {property: known.property, node, shape: known.shape};
+};
+
+/** A step from a node as a key: the same for two that reach the same. */
+const stepKey = (from: string, {property, node}: ReturnType<typeof stepOf>): string =>
+  `${from}:${property}${node === undefined ? '' : ` ${node}`}`;
 
 /**
  * Creates a memoized traversal resolver that deduplicates (fromAlias, propertyShapeId)
@@ -45,17 +60,18 @@ import {extensionFeaturesOf, featuresOfExpressions, mergeFeatures, type QueryFea
  */
 export function createTraversalResolver<P>(
   generateAlias: () => string,
-  createPattern: (from: string, to: string, property: string) => P,
+  createPattern: (from: string, to: string, step: ReturnType<typeof stepOf>) => P,
 ): {resolve: (fromAlias: string, propertyShapeId: string) => string; patterns: P[]} {
   const patterns: P[] = [];
   const seen = new Map<string, string>();
 
   const resolve = (fromAlias: string, propertyShapeId: string): string => {
-    const key = `${fromAlias}:${propertyShapeId}`;
+    const step = stepOf(propertyShapeId);
+    const key = stepKey(fromAlias, step);
     if (seen.has(key)) return seen.get(key)!;
     const toAlias = generateAlias();
     seen.set(key, toAlias);
-    patterns.push(createPattern(fromAlias, toAlias, propertyShapeId));
+    patterns.push(createPattern(fromAlias, toAlias, step));
     return toAlias;
   };
 
@@ -105,7 +121,7 @@ class LoweringContext {
 
   /** The traversal of an unfiltered step, shared by every path that takes it. */
   getOrCreateTraversal(fromAlias: string, propertyShapeId: string, pathExpr?: PathExpr, maxCount?: number): string {
-    const key = `${fromAlias}:${propertyShapeId}`;
+    const key = stepKey(fromAlias, stepOf(propertyShapeId));
     const existing = this.traverseMap.get(key);
     if (existing) return existing;
     const toAlias = this.createTraversal(fromAlias, propertyShapeId, pathExpr, maxCount);
@@ -165,7 +181,7 @@ class LoweringContext {
       kind: 'traverse',
       from: fromAlias,
       to: toAlias,
-      property: propertyShapeId,
+      ...stepOf(propertyShapeId),
     };
     if (pathExpr) {
       pattern.pathExpr = pathExpr;
@@ -264,8 +280,8 @@ type ConditionOptions = PathLoweringOptions & {root: IRShapeScanPattern | IRTrav
  * value.
  *
  * A context reference (`.equals(getQueryContext('user'))`) is carried through build +
- * the wire as a *name* (`reference_expr.contextName` / `context_property_expr.contextName`),
- * never a baked id. Here — at lowering — it is resolved against the live context map into
+ * the wire as a *name* (`reference_expr.contextName`), never a baked id. (A property of a context
+ * is a path, whose first step resolves it: `stepOf`.) Here — at lowering — it is resolved against the live context map into
  * the concrete IRI; an unresolved one throws `UnresolvedContextError` (SELECT callers
  * short-circuit to null before lowering, so a query is never lowered with an unresolved
  * context in practice). This must be applied to every expression that can reach the SPARQL
@@ -276,11 +292,6 @@ export const resolveContextRefs = (expr: IRExpression): IRExpression => {
     case 'reference_expr':
       if (expr.contextName) {
         return {kind: 'reference_expr', value: resolveContextId(expr.contextName, true)!};
-      }
-      return expr;
-    case 'context_property_expr':
-      if (expr.contextName) {
-        return {kind: 'context_property_expr', contextIri: resolveContextId(expr.contextName, true)!, property: expr.property};
       }
       return expr;
     case 'binary_expr':
@@ -373,8 +384,6 @@ const startOf = (aggregate: IRAggregateExpression, refs: PropertyRefMap, options
 /** Whether a path in `expr` can have several values for one node. An aggregate makes one of them. */
 const readsManyValues = (expr: IRExpression, refs: PropertyRefMap): boolean => {
   if (expr.kind === 'aggregate_expr') return false;
-  // A property of a query context (`user.nickNames`) can have several too.
-  if (expr.kind === 'context_property_expr') return findPropertyShapeById(expr.property)?.maxCount !== 1;
   if (expr.kind === 'property_expr' || expr.kind === 'alias_expr') {
     const path = refs.get(expr.kind === 'property_expr' ? expr.sourceAlias : expr.alias);
     return !!path?.some((segment) => segment !== OUTER && findPropertyShapeById(segment)?.maxCount !== 1);
@@ -429,7 +438,7 @@ const valueAlias = (ctx: AliasGenerator): string => `${ctx.generateAlias()}_valu
 
 const ownTraversals = (ctx: AliasGenerator) => createTraversalResolver(
   () => ctx.generateAlias(),
-  (from, to, property): IRTraversePattern => ({kind: 'traverse', from, to, property}),
+  (from, to, step): IRTraversePattern => ({kind: 'traverse', from, to, ...step}),
 );
 
 const lowerWhere = (
@@ -819,7 +828,8 @@ export const lowerSelectQuery = (
               ...(property.list ? {list: true} : {}),
             }
           : resolved,
-        ...(scope !== ctx.rootAlias ? {scope} : {}),
+        // What is read of another node (a query context) is a value of the row as well.
+        ...(scope !== ctx.rootAlias || (resolved.kind === 'property_expr' && resolved.sourceAlias !== scope) ? {scope} : {}),
       }];
     }
 
@@ -859,7 +869,7 @@ export const lowerSelectQuery = (
       : seed.expression;
     if (seed.kind === 'path' && seed.sharedAs !== undefined) share(seed.sharedAs, expression);
     const scope = seed.kind === 'expression' ? seed.scope : countScopeOf(seed, expression);
-    projection.push({alias, expression, ...(scope !== undefined && scope !== ctx.rootAlias ? {scope} : {})});
+    projection.push({alias, expression, ...(scope !== undefined && (seed.kind === 'expression' || scope !== ctx.rootAlias) ? {scope} : {})});
     resultMapEntries.push({
       key,
       alias,

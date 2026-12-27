@@ -18,7 +18,7 @@ import {assertMutationOp, assertMutationTarget, type DeleteMutationJSON, type In
 import {serializeWherePath, deserializeWherePath} from './QueryBuilderSerialization.js';
 import type {DeleteLowerSpec} from './mutationLowerSpec.js';
 import {PendingQueryContext, asContextRef} from './QueryContext.js';
-import {encodeContextRef, isContextRefJSON, targetRef} from './ContextRef.js';
+import {encodeContextRef, targetRef, targetRefFromJSON} from './ContextRef.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
 import {assertNoArgument, DELETE_SOME, targetWithFilterError} from './targetWithFilter.js';
@@ -154,18 +154,16 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
         throw new Error('DeleteBuilder.fromJSON(): a shapeless delete needs a non-empty "ids" array.');
       }
       const ids: DeleteId[] = json.ids.map((id) => {
-        if (isContextRefJSON(id)) return new PendingQueryContext(id['@ctx']);
-        if (typeof id !== 'string') throw new Error('DeleteBuilder.fromJSON(): a shapeless delete\'s ids are IRI strings.');
-        return {id};
+        const ref = targetRefFromJSON(id);
+        if (typeof id !== 'string' && !isLinkedInstance(ref, PendingQueryContext)) throw new Error('DeleteBuilder.fromJSON(): a shapeless delete\'s ids are IRI strings.');
+        return ref;
       });
       return new DeleteBuilder({ids, mode: 'shapeless', keepIncoming: readKeepIncoming(json, options)});
     }
     const resolved = resolveShape(json.shape);
     if (json.mode === 'ids') {
       // A `{@ctx}` id rehydrates as a live context ref (resolved at lower).
-      const ids: DeleteId[] = json.ids.map((id) =>
-        isContextRefJSON(id) ? new PendingQueryContext(id['@ctx']) : {id},
-      );
+      const ids: DeleteId[] = json.ids.map(targetRefFromJSON);
       return new DeleteBuilder({shape: resolved, ids, mode: 'ids', keepIncoming: readKeepIncoming(json, options)});
     }
     if (readKeepIncoming(json)) {

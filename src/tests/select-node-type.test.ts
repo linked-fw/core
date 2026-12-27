@@ -179,8 +179,8 @@ describe('$type() in DSL-JSON', () => {
     expect(json.sortBy).toEqual([{$type: 'ASC'}]);
   });
 
-  test('the wire version is 1.11 (1.6 added $type)', () => {
-    expect(WIRE_VERSION).toBe('1.11');
+  test('the wire version is 1.12 (1.6 added $type)', () => {
+    expect(WIRE_VERSION).toBe('1.12');
   });
 
   test('round trips to the same SPARQL', () => {

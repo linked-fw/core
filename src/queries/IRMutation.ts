@@ -109,7 +109,7 @@ export function createTraversalCollector(): TraversalCollector {
   let counter = 0;
   return createTraversalResolver(
     () => `__trav_${counter++}__`,
-    (from, to, property): IRTraversalPattern => ({from, property, to}),
+    (from, to, step): IRTraversalPattern => ({from, to, ...step}),
   );
 }
 

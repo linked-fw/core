@@ -28,7 +28,7 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "fails": {
                 "message": "out of order"
               }
@@ -66,7 +66,7 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -111,7 +111,7 @@
           "exchanges": [
             {
               "method": "readQuery",
-              "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {

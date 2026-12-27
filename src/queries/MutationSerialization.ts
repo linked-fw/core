@@ -33,7 +33,7 @@ import {
 import {getPropertyShape} from '../shapes/nodeShapeData.js';
 import {ExpressionNode, isExpressionNode} from '../expressions/ExpressionNode.js';
 import type {WherePathJSON} from './QueryBuilderSerialization.js';
-import {resolvedId, type ContextRefJSON} from './ContextRef.js';
+import {bareNode, resolvedId, type ContextRefJSON} from './ContextRef.js';
 import {PendingQueryContext} from './QueryContext.js';
 import {resolveShapeConstructor, getQueryShapeClass} from '../utils/ShapeClass.js';
 import type {ShapeConstructor} from '../shapes/Shape.js';
@@ -305,7 +305,8 @@ export function encodeValue(
   if (Array.isArray(value)) {
     return {'@list': value.map((v) => encodeSingleValue(v, prop, nodeShape))};
   }
-  if (isSetModificationValue(value)) {
+  // A query context without a value has none of these keys.
+  if (!isLinkedInstance(value, PendingQueryContext) && isSetModificationValue(value)) {
     const mod = value as SetModificationValue;
     const json: {'@add'?: MutationValueJSON[]; '@remove'?: string[]} = {};
     if (mod.$add) json['@add'] = mod.$add.map((v) => encodeValue(v as PropUpdateValue, prop, nodeShape));
@@ -384,8 +385,8 @@ function decodeValueToRawInner(
   if (isTypedLiteralJSON(o)) return decodeTypedLiteral(o);
   // Rehydration path: preserve the live reference so it re-serializes as a
   // `{@ctx}` marker and resolves at the rebuilt builder's own lowering.
-  if ('@ctx' in o && !('@path' in o)) return new PendingQueryContext(o['@ctx'] as string);
-  if ('@id' in o) return {id: o['@id']};
+  if ('@ctx' in o && !('@path' in o)) return new PendingQueryContext(bareNode(o, '@ctx'));
+  if ('@id' in o && !('@path' in o)) return {id: bareNode(o, '@id')};
   if ('@list' in o) {
     return (o['@list'] as MutationValueJSON[]).map((i) => decodeListedValue(i, '@list', currentShape, prop));
   }
@@ -396,7 +397,7 @@ function decodeValueToRawInner(
     if (o['@remove']) mod.remove = (o['@remove'] as string[]).map((id) => ({id}));
     return mod;
   }
-  // A path used as a value: `{@path}`, or `{@ctx, @path}` for a property of a query context.
+  // A path used as a value: `{@path}`, or one of a known node (`{@ctx, @path}`, `{@id, @path}`).
   if ('@path' in o) {
     const {ir, refs} = decodeValueExpr(json as DslJsonValue, requireShapeForExpr(currentShape));
     return new ExpressionNode(ir, refs);

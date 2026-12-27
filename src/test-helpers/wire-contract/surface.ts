@@ -148,6 +148,7 @@ const SURFACES: Surface[] = [
       ...BUILDER,
       entries: PLUMBING,
       paths: PLUMBING,
+      pathIdsOf: INTERNAL,
       labels: PLUMBING,
       shapeType: INTERNAL,
       sharedAs: INTERNAL,
@@ -292,6 +293,8 @@ const SURFACES: Surface[] = [
       propertyShapeToResult: INTERNAL,
       matchedShapeOf: INTERNAL,
       matchPropertyShape: INTERNAL,
+      knownNodeStep: INTERNAL,
+      knownNodeStepOf: INTERNAL,
     },
   },
   {

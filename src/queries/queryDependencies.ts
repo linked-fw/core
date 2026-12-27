@@ -267,6 +267,13 @@ class DependencyCollector {
     return preds;
   }
 
+  private startsAtKnownNode(alias: string): boolean {
+    for (let step = this.traverseByTo.get(alias)?.pattern; step; step = this.traverseByTo.get(step.from)?.pattern) {
+      if (step.node !== undefined) return true;
+    }
+    return false;
+  }
+
   /** The shapes a property read pins the query to: its declaring shape and its value shape. */
   private recordShapesOf(propertyShapeId: string): void {
     const declaring = declaringShapeOf(propertyShapeId);
@@ -285,9 +292,6 @@ class DependencyCollector {
     switch (expr.kind) {
       case 'property_expr':
         addAll(this.deps.filter, this.propertyExprPredicates(expr, scope));
-        return;
-      case 'context_property_expr':
-        addAll(this.deps.filter, predicatesOf(expr.property));
         return;
       case 'alias_expr':
         addAll(this.deps.filter, this.chain(expr.alias, scope));
@@ -309,6 +313,8 @@ class DependencyCollector {
   collectProjection(expr: IRExpression): void {
     switch (expr.kind) {
       case 'property_expr':
+        // The result does not say which node a query context is.
+        if (this.startsAtKnownNode(expr.sourceAlias)) return this.collectHidden(expr);
         addAll(this.deps.narrow, this.propertyExprPredicates(expr));
         // A list (`list: true`) is read through its cells, whose ids the result does not show.
         if (expr.list) addAll(this.deps.hidden, LIST_CELL_PREDICATES);
@@ -332,9 +338,6 @@ class DependencyCollector {
         return;
       case 'alias_expr':
         addAll(this.deps.hidden, this.chain(expr.alias));
-        return;
-      case 'context_property_expr':
-        addAll(this.deps.filter, predicatesOf(expr.property));
         return;
       case 'exists_expr':
         this.collectFilter(expr);

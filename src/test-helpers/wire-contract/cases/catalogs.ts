@@ -184,6 +184,32 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
       [null, 1, ['team']].map((path) => decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: one, data: {name: {'@ctx': 'user', '@path': path}}}, {with: 'main'})),
       {note: 'Read without it, the value would be the node of the context.'},
     ),
+    catalogs('node-path', 'a path from a node by its IRI: how a store sends a path of a query context to a server', both, [
+      decode(null, {op: 'update', shape: TASK, mode: 'for', data: {title: {'@id': one, '@path': 'as(Person).name'}}, targetId: one}, {with: 'main'}),
+      decode(null, {op: 'select', shape: PERSON, fields: ['name'], where: {name: {'@id': one, '@path': 'team'}}}, {with: 'main'}),
+      decode(null, {op: 'select', shape: TASK, fields: ['title'], where: {title: {'@id': one, '@path': 'assignee.name'}}}, {with: 'main'}),
+      decode(null, {op: 'select', shape: TASK, fields: [{value: {'@id': one, '@path': 'assignee.name'}, customKey: 'n'}]}, {with: 'main'}),
+      decode(null, {op: 'select', shape: TASK, fields: ['title'], where: ['some', {'@id': one, '@path': 'assignee'}, {name: 'x'}]}, {with: 'main'}),
+    ]),
+    catalogs('node-path-malformed', 'any other member beside `@id` or `@ctx`, and a `@path` that is no path, is refused', both,
+      [
+        ...[null, 1, '', 'as(Person)', '^.name'].map((path) => ({'@id': one, '@path': path})),
+        {'@id': one, '@path': 'name', x: 1}, {'@id': one, x: 1}, {'@ctx': 'user', x: 1}, {'@id': one, '@ctx': 'user', '@path': 'name'},
+      ].flatMap((value) => [
+        decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: one, data: {name: value}}, {with: 'main'}),
+        decode(null, {op: 'select', shape: PERSON, fields: ['name'], where: {name: value}}, {with: 'main'}),
+      ]),
+      {note: 'What is dropped in silence makes another query.'},
+    ),
+    catalogs('target-path', 'a path is no target', both, ['@ctx', '@id'].flatMap((key) => {
+      const target = {[key]: key === '@ctx' ? 'user' : one, '@path': 'assignee'};
+      return [
+        decode(null, {op: 'select', shape: PERSON, fields: ['name'], subject: target}, {with: 'main'}),
+        decode(null, {op: 'select', shape: PERSON, fields: ['name'], subjects: [target]}, {with: 'main'}),
+        decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: target, data: {name: 'x'}}, {with: 'main'}),
+        decode(null, {op: 'delete', shape: PERSON, mode: 'ids', ids: [target]}, {with: 'main'}),
+      ];
+    })),
     catalogs('version', 'an envelope of an older minor version, of a newer one, or without a version is read', both,
       [{...TITLE, v: '1.10'}, {...TITLE, v: '1.0'}, {...TITLE, v: '1.99'}, {v: undefined, op: 'count', shape: TASK}].map((wire) => decode(null, wire, {with: 'main'})),
       {note: 'What is written again has the version of the writer.'},

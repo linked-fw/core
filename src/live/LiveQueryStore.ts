@@ -711,7 +711,7 @@ export class LiveQueryStore {
   /**
    * A query context changed. An instance whose *subject* is that context is
    * re-keyed to the new id (the builder resolves the context lazily, so it is
-   * reused); an instance that references it in `where` just fetches again.
+   * reused); an instance that reads it elsewhere (a condition, a field) just fetches again.
    */
   private _onContextChange(name: string): void {
     const resolved = resolveContextId(name, false);

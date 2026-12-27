@@ -127,7 +127,7 @@ describe('a property of a query context as the value of a write', () => {
     expect(await written(fromJSON(envelope))).toBe('Ann');
     expect(lowerMutationJSON(envelope)).toEqual(lower(fromJSON(envelope) as any));
     expect(() => lowerMutationJSON({...envelope, data: {name: {'@ctx': 'unset450', '@path': 'name'}}})).toThrow(UnresolvedContextError);
-    for (const path of [null, undefined, 1, ['name'], 'bestFriend.name']) {
+    for (const path of [null, undefined, 1, ['name'], '', 'as(Person)', '^.name']) {
       const malformed = {...envelope, data: {name: {'@ctx': 'writer450', '@path': path}}} as any;
       expect(() => lowerMutationJSON(malformed)).toThrow(/Invalid "@path"/);
       expect(() => fromJSON(malformed)).toThrow(/Invalid "@path"/);

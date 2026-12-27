@@ -1,5 +1,5 @@
 import type {NodeShapeData, PropertyShapeData} from '../shapes/SHACL.js';
-import {getUniquePropertyShapes, getQueryPropertyShape, propertyLabelOf} from '../shapes/nodeShapeData.js';
+import {getUniquePropertyShapes, getQueryPropertyShape, knownNodeStep, propertyLabelOf} from '../shapes/nodeShapeData.js';
 import type {Shape, ShapeConstructor} from '../shapes/Shape.js';
 import {PropertyPath, walkPropertyPath} from './PropertyPath.js';
 import {
@@ -14,7 +14,7 @@ import {refuseInlineFilter, toExpressionNode, type QueryBuilderObject, type Wher
 import {closeExpression, inScopeOf, outerDistanceOf, rootOfPath, SCOPE_ROOT} from './queryScopes.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {TO_EXPRESSION} from '../expressions/toExpression.js';
-import {isExpressionNode, ExpressionNode} from '../expressions/ExpressionNode.js';
+import {isExpressionNode, ExpressionNode, toExpression} from '../expressions/ExpressionNode.js';
 import {encodeValueExpr, decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
 import {checkPageCount} from './pageCount.js';
 import {
@@ -26,6 +26,7 @@ import {
 import {inInnerScope, pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
 import {topLevelDetails, unresolvedShapeError, unresolvedValueShapeError} from '../utils/unresolvedShape.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
+import {PendingQueryContext} from './QueryContext.js';
 
 // Duck-type helpers for runtime detection.
 // These check structural shape since the classes live in SelectQuery.ts (runtime circular dep).
@@ -43,12 +44,16 @@ const isQueryBuilderObject = (obj: any): obj is QueryBuilderObjectLike =>
   'subject' in obj &&
   typeof obj.getPropertyPath === 'function';
 
-/** The name of the query context a traced path starts at (`getQueryContext('user').name`), if it does. */
-export const contextNameOf = (obj: QueryBuilderObjectLike): string | undefined => {
+/** What a traced path starts at. */
+const startOf = (obj: QueryBuilderObjectLike): {originalValue?: {__queryContextName?: string; nodeShape: NodeShapeData}} => {
   let start = obj;
   while (start.subject) start = start.subject;
-  return (start as {originalValue?: {__queryContextName?: string}}).originalValue?.__queryContextName;
+  return start as object;
 };
+
+/** The name of the query context a traced path starts at (`getQueryContext('user').name`), if it does. */
+export const contextNameOf = (obj: QueryBuilderObjectLike): string | undefined =>
+  startOf(obj).originalValue?.__queryContextName;
 
 const isSetSize = (obj: any): boolean =>
   obj !== null &&
@@ -972,7 +977,7 @@ export class FieldSet<R = any, Source = any> {
     if (Array.isArray(result)) {
       return result.map((item) => FieldSet.convertTraceResult(nodeShape, item));
     }
-    if (isQueryBuilderObject(result)) {
+    if (isQueryBuilderObject(result) || isLinkedInstance(result, PendingQueryContext)) {
       return [FieldSet.convertTraceResult(nodeShape, result)];
     }
     // Single FieldSet sub-select (e.g. p.friends.select(f => [f.name]))
@@ -1031,6 +1036,8 @@ export class FieldSet<R = any, Source = any> {
    * into a FieldSetEntry.
    */
   private static convertTraceResult(rootShape: NodeShapeData, obj: any): FieldSetEntry {
+    // A query context without a value: a computed field, as one with a value is.
+    if (isLinkedInstance(obj, PendingQueryContext)) return {path: new PropertyPath(rootShape, []), expressionNode: toExpression(obj)};
     if (obj !== null && typeof obj === 'object' && !isExpressionNode(obj)) {
       const outer = FieldSet.outerValue(rootShape, obj);
       if (outer) return outer;
@@ -1061,6 +1068,8 @@ export class FieldSet<R = any, Source = any> {
   private static convertUnnamed(rootShape: NodeShapeData, obj: any): FieldSetEntry {
     // SetSize → aggregation: 'count'
     if (isSetSize(obj)) {
+      // Of a query context: a computed field, as its values are.
+      if (contextNameOf(obj) !== undefined) return {path: new PropertyPath(rootShape, []), expressionNode: toExpressionNode(obj)};
       const segments = FieldSet.collectPropertySegments(obj.subject);
       return {
         path: new PropertyPath(rootShape, segments),
@@ -1085,9 +1094,10 @@ export class FieldSet<R = any, Source = any> {
     if (isQueryBuilderObject(obj)) {
       // A query context's own property is a value beside the node's fields: a computed field.
       if (contextNameOf(obj) !== undefined) {
-        if (obj.property && obj.property.maxCount !== 1) {
+        const several = FieldSet.segmentsFromStart(obj).find((segment) => segment.maxCount !== 1);
+        if (several) {
           throw new Error(
-            `"${obj.property.label}" of a query context can hold several values, and a computed field holds one. ` +
+            `"${several.label}" of a query context can hold several values, and a computed field holds one. ` +
               'Read it with a select of its own.',
           );
         }
@@ -1166,6 +1176,13 @@ export class FieldSet<R = any, Source = any> {
       current = current.subject;
     }
     return segments;
+  }
+
+  /** {@link segmentsFromStart} as ids. A path of a query context starts with the step to its node, read as its shape. */
+  static pathIdsOf(obj: QueryBuilderObjectLike): string[] {
+    const ids = FieldSet.segmentsFromStart(obj).map((s) => s.id);
+    const context = contextNameOf(obj);
+    return context === undefined ? ids : [knownNodeStep(startOf(obj).originalValue!.nodeShape.id, {'@ctx': context}), ...ids];
   }
 
   /**

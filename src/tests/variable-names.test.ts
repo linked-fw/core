@@ -46,6 +46,13 @@ class Sub extends Member {
   @literalProperty({path: ex('tag'), maxCount: 1}) get tags(): any { return ''; }
 }
 
+/** What a context is read as: a node of another class, so that the reads of members do not find it. */
+@linkedShape
+class Reader extends Shape {
+  static targetClass = ex('Other');
+  @literalProperty({path: ex('name'), maxCount: 1}) get name(): string { return ''; }
+}
+
 const M = Member as any;
 let store: OxigraphStore;
 beforeEach(() => {
@@ -55,9 +62,10 @@ beforeEach(() => {
   });
   for (const id of ['y', 'c-1', 'c_1']) {
     store.add(ex(id).id, ex('Other').id, {[ex('name').id]: `${id} name`, [ex('aliasName').id]: `${id} alias`});
+    store.add(ex(id).id, ex('Alias').id, {});
   }
-  setQueryContext('vn1', ex('c-1'), Member);
-  setQueryContext('vn2', ex('c_1'), Member);
+  setQueryContext('vn1', ex('c-1'), Reader);
+  setQueryContext('vn2', ex('c_1'), Reader);
 });
 afterAll(() => { setQueryContext('vn1', null); setQueryContext('vn2', null); });
 const held = (label: string) => store.store.match(namedNode(ex('x').id), namedNode(ex(label).id)).map((q) => q.object.value);

@@ -1,5 +1,5 @@
-import {type QShape, QueryShape} from './SelectQuery.js';
-import {Shape, createShapeTarget} from '../shapes/Shape.js';
+import {INTEROP_PASSTHROUGH_KEYS, type QShape, QueryShape} from './SelectQuery.js';
+import {Shape, type ShapeConstructor, createShapeTarget} from '../shapes/Shape.js';
 import {brandLinkedClass, brandLinkedError, isLinkedInstance} from '../utils/linkedError.js';
 import {sharedState} from '../utils/sharedState.js';
 
@@ -104,14 +104,39 @@ export function asContextRef(value: unknown): PendingQueryContext | undefined {
   return undefined;
 }
 
-export function getQueryContext<T extends Shape>(name: string): QShape<T> {
-  if (queryContext.has(name)) {
-    return queryContext.get(name);
+/**
+ * The query context `name`: the node it stands for when the query runs. With `shape` its properties
+ * can be read before it has a value (`getQueryContext('user', Person).bestFriend.name`), and it is
+ * read as a node of that shape, whatever shape it was set with. Without `shape` they can be read
+ * only once it is set.
+ */
+export function getQueryContext<T extends Shape>(name: string, shape?: ShapeConstructor<T>): QShape<T> {
+  const value = queryContext.get(name);
+  if (value) return shape && value.originalValue.nodeShape?.id !== shape.shape.id ? value.as(shape as unknown as typeof Shape) as unknown as QShape<T> : value;
+  // A live reference that gets its id when the context is set: a query of a module is built
+  // before that (e.g. before a useEffect has fired).
+  return pendingContext(name, shape) as unknown as QShape<T>;
+}
+
+/** A context without a value, whose properties are those of `shape`. Without one, reading a property says what is missing. */
+function pendingContext(name: string, shape?: ShapeConstructor): PendingQueryContext {
+  let node: QueryShape | undefined;
+  if (shape) {
+    const target = createShapeTarget(shape);
+    target.__queryContextName = name;
+    node = QueryShape.create(target);
   }
-  // Return a live reference that resolves lazily when the context is set.
-  // This avoids the timing issue where module-level queries capture null
-  // because the context hasn't been set yet (e.g. useEffect hasn't fired).
-  return new PendingQueryContext(name) as any;
+  return new Proxy(new PendingQueryContext(name), {
+    get(target, key) {
+      // `@@…` and `_…` are asked by libraries that look at any value.
+      if (typeof key !== 'string' || key in target || INTEROP_PASSTHROUGH_KEYS.has(key) || /^[@_]/.test(key)) return Reflect.get(target, key, target);
+      if (node) return node[key];
+      throw new Error(
+        `\`getQueryContext('${name}').${key}\`: the query context "${name}" has no value yet, so its shape is not known. ` +
+          `Give the shape as the second argument: \`getQueryContext('${name}', Person).${key}\`.`,
+      );
+    },
+  });
 }
 
 export function setQueryContext(name: string, value: any, shapeType?) {
@@ -141,7 +166,7 @@ export function setQueryContext(name: string, value: any, shapeType?) {
   if (isLinkedInstance(value, Shape)) {
     value.__queryContextName = name;
     if (typeof value.id === 'string') value.__queryContextId = value.id;
-    queryContext.set(name, new QueryShape(value) as any);
+    queryContext.set(name, QueryShape.create(value) as any);
     notifyContextChange(name);
     return;
   }

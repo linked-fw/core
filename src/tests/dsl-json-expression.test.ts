@@ -3,6 +3,7 @@
  * The comprehensive semantic check is dsl-json-roundtrip.test.ts; these pin the
  * exact wire shapes and the codec's structural round-trip in isolation.
  */
+import {knownNodeStep} from '../shapes/nodeShapeData';
 import {describe, expect, test} from '@jest/globals';
 import {Person} from '../test-helpers/query-fixtures';
 import {
@@ -61,13 +62,14 @@ describe('DslJsonExpression — value tier', () => {
     expect(encodeValueExpr({kind: 'reference_expr', contextName: 'user'}, new Map(), shape)).toEqual({
       '@ctx': 'user',
     });
-    expect(
-      encodeValueExpr(
-        {kind: 'context_property_expr', contextName: 'user', property: nameSegs[0]},
-        new Map(),
-        shape,
-      ),
-    ).toEqual({'@ctx': 'user', '@path': 'name'});
+    // A path that starts with the step to a known node: a context, or a node by its IRI.
+    for (const node of [{'@ctx': 'user'}, {'@id': 'x:1|2'}]) {
+      const p = prop([knownNodeStep(shape.id, node), ...nameSegs]);
+      const json = {...node, '@path': 'name'};
+      expect(encodeValueExpr(p.ir, p._refs, shape)).toEqual(json);
+      const back = decodeValueExpr(json, shape);
+      expect([...back.refs.values()]).toEqual([...p._refs.values()]);
+    }
   });
 
   test('arithmetic → S-expr', () => {

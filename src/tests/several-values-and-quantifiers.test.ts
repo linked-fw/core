@@ -10,6 +10,7 @@ import {OxigraphStore, type Value} from '../test-helpers/OxigraphStore';
 import {InMemoryDataset} from '../memory/InMemoryDataset';
 import {getQueryContext, setQueryContext} from '../queries/QueryContext';
 import {fromJSON} from '../queries/fromJSON';
+import {Expr} from '../expressions/Expr';
 import {lower} from '../queries/lower';
 import {deleteWhereToSparql, selectToSparql, updateWhereToSparql} from '../sparql/irToAlgebra';
 import {setShapeGraphs} from '../utils/graphRouting';
@@ -442,7 +443,8 @@ describe('a condition with a property of a query context, on a store with shape 
       const employee = (Employee as any).targetClass.id;
       const eve = namedNode(node('eve').id);
       const type = namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type');
-      routed.store.add(quad(eve, type, namedNode(employee), namedNode(STAFF)));
+      // Both types, as this store infers none: the context is read as a Person.
+      for (const t of [employee, PERSON]) routed.store.add(quad(eve, type, namedNode(t), namedNode(STAFF)));
       routed.store.add(quad(eve, namedNode(`${PROP}hobby`), literal('Old'), namedNode(STAFF)));
       routed.store.add(quad(eve, namedNode(`${PROP}name`), literal('Eve'), namedNode(PEOPLE)));
       setQueryContext('reader126', node('eve'), Person);
@@ -553,14 +555,36 @@ describe('a condition with a property of a query context, on a store with shape 
       });
     });
 
-    test('one graph variable for each property, and one alone keeps its name', async () => {
+    test('a longer path is read in the graph of each node, and a type or a link in two graphs is one', async () => {
+      const link = (from: string, to: string, graph: string) =>
+        routed.store.add(quad(namedNode(node(from).id), namedNode(`${PROP}bestFriend`), namedNode(node(to).id), namedNode(graph)));
+      const type = namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type');
+      // Bob, in people, is the best friend of Moa, in staff and in people; Moa has her type in both.
+      for (const graph of [PEOPLE, STAFF]) link('moa', 'bob', graph);
+      routed.store.add(quad(namedNode(node('moa').id), type, namedNode(PERSON), namedNode(PEOPLE)));
+      link('bob', 'moa', PEOPLE);
+      const best = () => reader().bestFriend;
+      const ids = async (query: any) => (await routed.readQuery(query) as any[]).map((row) => short(row.id)).sort();
+      expect(await ids(P.select().where((p: any) => p.name.equals(best().name)))).toEqual(['bob']);
+      expect(await ids(P.select().where((p: any) => p.name.equals(best().bestFriend.name)))).toEqual(['ann', 'moa']);
+      expect(await P.select().where((p: any) => p.name.equals(best().name).not()).count(routed)).toBe(2);
+      expect(await P.select((p: any) => ({name: p.name, best: best().name})).for(node('ann')).exec(routed)).toMatchObject({name: 'Moa', best: 'Bob'});
+      const grouped = P.select((p: any) => ({name: p.name, n: Expr.count(), long: p.hobby.strlen().plus(best().name.strlen()).max()})).groupBy('name');
+      expect((await routed.readQuery(grouped) as any[]).find((row) => row.name === 'Moa')).toMatchObject({n: 2, long: 8});
+      await P.update(() => ({hobby: best().name.ucase()})).for(node('ann')).exec(routed);
+      expect(hobby('ann')).toEqual(['BOB']);
+      await P.delete().where((p: any) => p.name.equals(best().name)).exec(routed);
+      expect(['ann', 'bob', 'moa'].map(nameless)).toEqual([false, true, false]);
+    });
+
+    test('one graph variable for the type and one for each property', async () => {
       const graphVariables = async (condition: (p: any) => any) => {
         routed.queries.length = 0;
         await routed.readQuery(P.select().where(condition));
         return [...new Set(routed.queries[0].match(/\?g_s\d/g))];
       };
-      expect(await graphVariables((p) => p.name.equals(reader().name).or(p.hobby.equals(reader().name)))).toEqual(['?g_s0']);
-      expect(await graphVariables(likeMoa)).toEqual(['?g_s0', '?g_s1']);
+      expect(await graphVariables((p) => p.name.equals(reader().name).or(p.hobby.equals(reader().name)))).toEqual(['?g_s0', '?g_s1']);
+      expect(await graphVariables(likeMoa)).toEqual(['?g_s0', '?g_s1', '?g_s2']);
     });
   });
 });

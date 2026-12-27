@@ -1,6 +1,6 @@
 # The rules of the contract
 
-What core does, rule by rule, so that a library in another language does the same. Wire version **1.11**. Every rule names the cases that show it (`<feature>/<case>`, in `cases/<layer>/<feature>.json`; a `/<case>` alone is of the feature named before it). Where this text and a case disagree, the case is right and this text has a mistake.
+What core does, rule by rule, so that a library in another language does the same. Wire version **1.12**. Every rule names the cases that show it (`<feature>/<case>`, in `cases/<layer>/<feature>.json`; a `/<case>` alone is of the feature named before it). Where this text and a case disagree, the case is right and this text has a mistake.
 
 | Part | Sections |
 | --- | --- |
@@ -197,7 +197,8 @@ Without a condition there is no `where`, and the set is every node. What a filte
 | a literal of any other datatype | `{"@value":"<its text>","@type":"<datatype IRI>"}` |
 | node `{id}` | `{"@id":"…"}` |
 | a context (section 15) | `{"@ctx":"name"}` |
-| a property read off a context | `{"@ctx":"name","@path":"label"}`: one property, with a cast when it needs one (section 15) |
+| a path read off a context | `{"@ctx":"name","@path":"a.b"}`, the first property with a cast when it needs one (section 15) |
+| a path read off a node by its IRI | `{"@id":"…","@path":"a.b"}`: only a store or a reader makes it (section 15) |
 | a property | `{"@path":"a.b"}` |
 | the subject or member itself | `{"@path":""}` |
 | arithmetic, comparison | `[op, left, right]` with `+ - * / = != < <= > >=` |
@@ -343,7 +344,7 @@ Core refuses the other order, `condition.and(quantifier)`, only because its buil
 
 | Key | When |
 | --- | --- |
-| `v` | always, `"1.11"` (section 34) |
+| `v` | always, `"1.12"` (section 34) |
 | `shape` | always, the shape IRI |
 | `op` | `"select"`, together with `requires` |
 | `requires` | the features a reader must know, see below |
@@ -414,7 +415,7 @@ Any **other item** is `{path: options}`, where options is
 - `.selectAll()` is a sub-select, or a select, of `labels` (`shapes.json`).
 - A cast before a sub-select shows as `shape`, never in the key: `{"pets":{"shape":"…/Dog","fields":[…]}}`.
 - `.size()` keeps a filter on its path: `friends.where(…).size()` is `{"friends":{"aggregation":"count","where":…,"whereIndex":0}}`, and counts what the filter keeps (`select.inline-filter/count*`). A label given to a count with `.as()` is not written.
-- A property of a context that is selected is a computed item: `{"value":{"@ctx":"user","@path":"name"},"customKey":…}` (`context/path-field`).
+- A path of a context that is selected is a computed item: `{"value":{"@ctx":"user","@path":"name"},"customKey":…}` (`context/path-field`).
 - **A property of a node around a sub-select** is a computed item, `{"value":{"@path":"^.name"}}`, with `customKey` when it is named. It must have one value: a relation, a set, a count or the node itself is refused there; select it beside the sub-select. (`select.subselect/outer-*`)
 - **One relation twice**, each with a name of its own, is two entries and two answers (`select.subselect/twice*`).
 - `relation.preloadFor(component)` is a sub-select of the component's fields, with the filter of the relation when it has one (`select.preload/filtered`). `query.preload(relation, component)` adds the same entry after all selected fields, in call order.
@@ -585,7 +586,16 @@ Not checked, though declared: `equals`, `disjoint`, `lessThan`, `lessThanOrEqual
 
 Everywhere else it is the reference, whatever happens to its value: conditions, data, `{add}`, the ids of a delete.
 
-**A property read off it** is `{"@ctx":"user","@path":"name"}`. It needs a value, or a shape stated with it, since the shape is known from there. The path is written by the rule of section 3, starting at the shape the expression is read on (that of the query, or of the member in a quantifier or filter): a property that shape does not have under this label, or has with another id, gets a cast, `"as(Person).name"` (`context/path-other-shape`, `/path-override`). As a value in mutation data it is the property, not the node: a reader that looks at `@ctx` alone writes the wrong thing (`catalogs.decode/context-path`); a `@path` that is no text is refused (`/context-path-malformed`). The number of its values is `["count",{"@ctx":"user","@path":"friends"}]`, with the same cast (`context/path-size*`). Only one property: a longer path and a condition on a relation of the context are refused (`context/path-nested`, `/quantifier`). It is no sort key by itself, being the same for every row; a computed key may use it (`/sort`, `/sort-computed`).
+**A path read off it** is `{"@ctx":"user","@path":"bestFriend.name"}`, of any length, through single and set relations (`context/path-nested`, `/path-through-set`), with casts on the way (`/path-cast`). It needs a shape, since the properties are known from there: the one given in the call, `getQueryContext('user', Person)`, which also works before there is a value (`/path-shape`), or that of the value, given with `setQueryContext`. The one in the call wins (`/path-shape-override`). Without either, reading a property is refused (`/path-unset`).
+
+- The path is written by the rule of section 3, starting at the shape the expression is read on (that of the query, or of the member in a quantifier or filter): a first property that shape does not have under this label, or has with another id, gets a cast, `"as(Person).name"` (`/path-other-shape`, `/path-override`). The later steps are read on the shape of the step before, as in any path.
+- It stands wherever a path of the node itself may: compared with, as an argument, inside a computed value (`/update-computed-nested`), selected under a name (`/path-field`), and counted, `["count",{"@ctx":"user","@path":"friends"}]` (`/path-size*`). It is no sort key by itself, being the same for every row; a computed key may use it (`/sort`, `/sort-computed`).
+- As a value in mutation data it is what the path ends at, not the node: a reader that looks at `@ctx` alone writes the wrong thing (`catalogs.decode/context-path`). A target (`subject`, `subjects`, `targetId`, `ids`) takes no `@path` (`catalogs.decode/target-path`).
+- **A condition on a relation of the context** has a form of its own, since it has no property of the subject as its key: `["some",{"@ctx":"user","@path":"friends"},{"name":"Moa"}]`, and the same with `"none"` and `"every"`. The condition is on the member, by the rules of section 6; for `every` it is the one the caller wrote (`context/quantifier*`). It stands where a condition stands and is never a value.
+
+**`{"@id":"<iri>","@path":"bestFriend.name"}`** is the same path from a node by its IRI, and is allowed in the same places (`catalogs.decode/node-path`). No DSL call writes it: it is what a path of a context becomes when the context is filled in (section 28). Any other member beside `@id` or `@ctx` is refused, and so is a `@path` that is no text, is empty, starts with `^` or ends at a cast (`/node-path-malformed`, `/context-path-malformed`).
+
+**What such a path reads.** The node must be an instance of the shape the path starts at (the class of the shape or a subclass of it), as a node of `.for(id)` must. If it is not, the value is missing: a comparison is false and its negation true, a count is `0`, a quantifier has no members. That holds in a select, and in the conditions and values of a write. The nodes further on follow the rule of every path: a link is followed by the property, and the type of the node at its end is not asked for; a cast on the way only says on which shape the next property is read. This is the store's work; nothing on the wire shows it.
 
 **Without a value**, the JSON of a select can be written with the context as its subject or in its condition: it holds the reference. With the context in `.forAll` there is no form for it, so writing the JSON is refused. **Running** such a select gives `null` in all three cases, "not ready", and sends nothing; so it does in core for a list. A library whose type for a list is a list may give an empty one there, for one node no value. It then cannot tell "not ready" from "no match": say so in the documentation, and how to ask whether the context has a value. A count, an ask and a write are as in section 28.
 
@@ -679,7 +689,7 @@ Cases marked `reencoded` or `undecodable` show where core cannot read back exact
 
 `v` is `<major>.<minor>`. A minor version adds forms; a major one may change what a form means.
 
-- **A writer** gives every envelope the version it is built for, `"1.11"`, whatever the query uses. A query that needs only what 1.10 had differs from what a 1.10 writer gave in `v` alone.
+- **A writer** gives every envelope the version it is built for, `"1.12"`, whatever the query uses. A query that needs only what 1.11 had differs from what a 1.11 writer gave in `v` alone.
 - **A reader** takes every envelope with its own major version, older and newer, and one without `v`. It refuses another major. It does not refuse a newer minor version for its number. What it writes again has its own version. (`catalogs.decode/version`, `/other-major`)
 - **`requires` protects where an old reader would drop something in silence**: a name in it that a reader does not know is refused (`catalogs.decode/requires`).
 
@@ -695,7 +705,17 @@ Cases marked `reencoded` or `undecodable` show where core cannot read back exact
 
 The last three are for `requires`, for a writer that keeps to this contract, and for a check against `schema/dsl-json.schema.json`, which refuses all three. A reader of your own should refuse the bold ones, on a write above all.
 
-So a reader of 1.11 takes everything a writer of 1.10 gives, and it means the same. The other way round, a reader of 1.10 given an envelope of 1.11:
+So a reader takes everything a writer of an older minor version gives, and it means the same. The other way round, a reader of 1.11 given an envelope of 1.12:
+
+| Form | A reader of 1.11 |
+| --- | --- |
+| `{"@ctx","@path"}` of more than one property | refuses |
+| `["some",{"@ctx","@path"},…]`, with `"none"` and `"every"` | refuses, or its store does |
+| `{"@id","@path"}` | **reads the node and drops the path**: another value, also in the data of a write |
+
+The last one has no name in `requires`: only a store that fills in contexts sends it, and only to a server of 1.12.
+
+A reader of 1.10 given an envelope of 1.11:
 
 | Form | A reader of 1.10 |
 | --- | --- |
@@ -710,6 +730,7 @@ Upgrade the servers that read before, or together with, the code that writes.
 
 | Version | Added |
 | --- | --- |
+| 1.12 | paths of any length and quantifiers on a query context, and `{"@id","@path"}` (15) |
 | 1.11 | paths of the nodes around (3), `match` (3), `sharedAs` (8), literals with a datatype (4), functions of extensions (35) |
 | 1.10 | the terms read has a kind of its own, `triples_terms` |
 
@@ -1055,7 +1076,7 @@ What the store `RemoteDataset` of `@_linked/server` sends, and makes of each ans
 - **Query contexts are filled in when a query is sent** (`store.contexts`): the server refuses `{"@ctx"}` with 400, since a context of its own is not that of the caller. `subject`, `targetId` and the members of `subjects` and `ids` become the IRI as text, every other place `{"@id":"<iri>"}`. The value is that of the moment of sending, in the scope of the caller (the running request or task), also for a query made earlier.
   - Without a value nothing is sent. A read then gives what core gives for a context that is not ready: `null` for a select, grouped or not (an empty list is allowed for a list, section 15); for a count and an ask of that node itself, `0` and `false`, which the query answers in the caller before any store sees it (`store.contexts/unset-count`); the unresolved-context error for a count and an ask with it in the condition. A write fails with that error. It leaves a transaction open.
   - In `{remove}` and `.forAll` core refuses a context without a value when it serializes (section 15). Should your envelope still hold a `null` among `@remove` or `subjects`, treat it as such a context: sent on, the removal would do nothing and look done.
-  - A property of a context (`"@path"` beside `"@ctx"`) cannot be filled in: refuse before sending, value or not, and say to read the value first and use that.
+  - A path of a context becomes a path of the node: `{"@ctx":"user","@path":"name"}` is sent as `{"@id":"<iri>","@path":"name"}`, the path as it was. The server reads it with its query. **The build the cases are recorded from does not do so yet**: `store.contexts/path*` refuse it before sending, value or not. Keep that refusal until your store talks to a server of 1.12, for an older one drops the path in silence (section 34).
   - Only this store does so. `toJSON` and other stores keep the reference.
 - **`init`** sends `ping` and gives its object. A success is remembered, a failure is not, and two calls at once make one request. An answer of 200 that is no object counts as an empty one.
 

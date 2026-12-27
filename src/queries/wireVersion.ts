@@ -23,8 +23,11 @@
  * scope); the `match(Shape)` path segment, every node of a shape; `sharedAs` on a field (feature
  * `sharedNodes`); literals with their datatype (`{"@value", "@type"}`) and the functions and
  * aggregates of query extensions (features named after the extension).
+ * 1.12: a path of any length from a query context, `{"@ctx", "@path"}`, or from a node by its IRI,
+ * `{"@id", "@path"}`; a quantifier over such a relation (`["some", {"@ctx", "@path"}, condition]`).
+ * Such a node is read as an instance of the shape the path starts at.
  */
-export const WIRE_VERSION = '1.11';
+export const WIRE_VERSION = '1.12';
 
 /**
  * Validate an incoming envelope's `v`. A missing `v` is tolerated (pre-versioned /

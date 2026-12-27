@@ -113,10 +113,12 @@ export type {ShapeGraphRouting} from './utils/graphRouting.js';
 export {
   CONTEXT_REF_KEY,
   encodeContextRef,
+  fillQueryContexts,
   isContextRefJSON,
+  KEEP_CONTEXT,
   resolveContextId,
 } from './queries/ContextRef.js';
-export type {ContextRefJSON} from './queries/ContextRef.js';
+export type {ContextRefJSON, ResolveQueryContext} from './queries/ContextRef.js';
 export {PropertyPath, walkPropertyPath} from './queries/PropertyPath.js';
 
 // Phase 3a — FieldSet

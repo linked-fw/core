@@ -1,6 +1,6 @@
 import {describe, test} from '@jest/globals';
 import {Dog, Person, Pet, queryFactories} from '../test-helpers/query-fixtures';
-import {setQueryContext} from '../queries/QueryContext';
+import {getQueryContext, setQueryContext} from '../queries/QueryContext';
 
 const expectType = <T>(_value: T) => _value;
 
@@ -234,6 +234,21 @@ describe.skip('query result type inference (compile only)', () => {
     type Result = Awaited<typeof promise>;
     const first = (null as unknown as Result)[0];
     expectType<string | null | undefined>(first.name);
+  });
+
+  test('a query context has the properties of the shape it is given', async () => {
+    const user = getQueryContext('user', Person);
+    const rows = await Person.select((p) => ({name: p.name, theirs: user.bestFriend.name, n: user.friends.size()}))
+      .where((p) => user.friends.some((f) => f.name.equals(p.name)).and(p.name.equals(user.bestFriend.bestFriend.name)));
+    expectType<string | null | undefined>(rows[0].theirs);
+    const own = await Person.select(() => ({name: user.name, age: user.birthDate}));
+    expectType<string | null | undefined>(own[0].name);
+    expectType<Date | null | undefined>(own[0].age);
+    expectType<number>(rows[0].n);
+    expectType<typeof user>(getQueryContext<Person>('user'));
+    // @ts-expect-error a property of another shape
+    user.guardDogLevel;
+    Person.update({hobby: 'x'}).where((p) => p.name.equals(user.bestFriend.name));
   });
 
   test('count a shapeset', () => {
