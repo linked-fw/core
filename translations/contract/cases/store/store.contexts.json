@@ -774,6 +774,81 @@
       ]
     },
     {
+      "id": "store.contexts/nobody",
+      "title": "set to `null`, nobody: it ends in the caller, whatever the store does with a name that is not set",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/subject",
+          "contexts": {
+            "user": null
+          },
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/nobody-count",
+      "title": "a count of nobody: 0",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "count/context",
+          "contexts": {
+            "user": null
+          },
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/nobody-delete",
+      "title": "and a write fails",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/delete",
+          "contexts": {
+            "user": null
+          },
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "UnresolvedContextError"
+          },
+          "outcomeUnknown": false
+        }
+      ]
+    },
+    {
       "id": "store.contexts/path",
       "title": "a property of a context: a path of the node",
       "config": {

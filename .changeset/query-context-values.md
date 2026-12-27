@@ -9,9 +9,11 @@ setQueryContext('user', () => currentUser(), Person); // new: a function, asked 
 ```
 
 - The function may be async, and answers a node, an absolute IRI, or nothing.
-- A context without a value no longer stops a query before it is sent. It travels on by name, `{"@ctx": "user"}`. The store that runs the query refuses it before it asks its database anything: a select gives `null`, as before. A store of your own that answers without `lower()` now gets such queries.
-- `setQueryContext('user', null)` makes live queries on that name run again, also when it was never set here. They show nothing of the answer before.
+- `null`, set or answered by the function, is nobody: a query that uses it ends here, as before.
+- A context that was never set, or set to `undefined`, no longer stops a query before it is sent. It travels on by name, `{"@ctx": "user"}`. The store that runs the query refuses it before it asks its database anything: a select gives `null`, as before. A store of your own that answers without `lower()` now gets such queries.
+- `setQueryContext('user', undefined)` makes live queries on that name run again, also when it was never set here. They show nothing of the answer before.
 - For a host: `scopeQueryContexts(current)` gives each piece of work of a process that serves several users its own contexts, and `fillReceivedQueryContexts(json)` fills in a query that somebody else sent. Both use functions, and what was set for the running work, never a plain node that was set for the process.
+- `setQueryContext('viewer', getQueryContext('user'))` gives `viewer` the same function, when `user` has one. `getQueryContext('user').id` throws for it.
 - Wire version 1.13: `{"@ctx"}` among `subjects` and in `@remove`. Upgrade the receivers first.
 
 A query context is not an access rule: a client can send another id, or any name the receiver answers for.

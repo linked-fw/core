@@ -42,13 +42,13 @@ const NOT_THE_SERVER = [
 const THE_SERVER = [json({error: 'busy'}, 503), json({error: 'internal server error'}, 500)];
 
 /** One query, made once and sent for each set of values; without an answer nothing may be sent. */
-const withContexts = (id: string, title: string, values: Record<string, string>[], name: string, answer?: Answer) =>
+const withContexts = (id: string, title: string, values: Record<string, string | null>[], name: string, answer?: Answer) =>
   store(
     id,
     title,
     values.map((contexts) => ({
       ...query(name, ...(answer ? [answer] : [])),
-      contexts: Object.fromEntries(Object.entries(contexts).map(([key, node]) => [key, `linked://tmp/entities/${node}`])),
+      contexts: Object.fromEntries(Object.entries(contexts).map(([key, node]) => [key, node && `linked://tmp/entities/${node}`])),
     })),
   );
 
@@ -132,6 +132,9 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     withContexts('unset-update-target', 'a write without a value fails', [{}], 'context/update-target'),
     withContexts('unset-update-value', 'also for a value', [{}], 'context/update-value'),
     withContexts('unset-delete', 'and for a delete', [{}], 'context/delete'),
+    withContexts('nobody', 'set to `null`, nobody: it ends in the caller, whatever the store does with a name that is not set', [{user: null}], 'context/subject'),
+    withContexts('nobody-count', 'a count of nobody: 0', [{user: null}], 'count/context'),
+    withContexts('nobody-delete', 'and a write fails', [{user: null}], 'context/delete'),
     withContexts('path', 'a property of a context: a path of the node', [{user: 'p3'}], 'context/path', ROWS),
     withContexts('path-unset', 'without a value: refused by the recorded build', [{}], 'context/path'),
   ]),

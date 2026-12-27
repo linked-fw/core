@@ -35,18 +35,19 @@ Core works without a backend, so there is one kind of context and no word for a 
 getQueryContext('user', Person)                       // in any query
 setQueryContext('user', {id}, Person)                 // a value
 setQueryContext('user', () => currentUser(), Person)  // a function, asked when a query runs
-setQueryContext('user', null)                         // cleared; live queries run again
+setQueryContext('user', null)                         // nobody: a query that uses it ends here
+setQueryContext('user', undefined)                    // not known here: it travels on, as when it was never set
 ```
 
 ### Rules
 
-1. **Filled in where it is known**, frontend or backend. What is not known travels on as `{"@ctx"}`.
+1. **Filled in where it is known**, frontend or backend. What was never set there travels on as `{"@ctx"}`. `null`, set or answered by a function, is nobody, and ends there: a backend that knows that nobody is signed in must not let the next one answer for the backend's own account.
 2. **The last stop refuses.** The store that runs the query throws `UnresolvedContextError` before it asks its database anything. `exec()` makes `null` of that for a select. A store that passes queries on declares nothing: it just does not refuse.
 3. **One value per name within a query**, that of the moment it runs. The query itself keeps the reference.
-4. **A process for several users** says which piece of work runs (`scopeQueryContexts`). What is set there is seen there only, and a plain node of the process is not seen there: a signed-out request would act as that user. Functions are.
-5. **A received query** is filled in before the access check, by functions and by what was set for the running work, never by a plain node of the process. It ends at any other name, with one error for all reasons. Passing it on with names left in has to be asked for.
+4. **A process for several users** says which piece of work runs (`scopeQueryContexts`). What is set there is seen there only, and a plain node of the process counts as nobody there: a signed-out request would act as that user. Functions are.
+5. **A received query** is filled in before the access check, by functions and by what was set for the running work, never by a plain node of the process. It ends at any other name, with one error for all reasons.
 6. **Not an access rule.** A client can send another id, or any name the receiver answers for.
-7. **Live queries** run again when a name is set or cleared, also when it had no value here, and show nothing of the answer before.
+7. **Live queries** run again when a name is set, to anything, also when it had no value here, and show nothing of the answer before.
 
 ### Not in this plan
 

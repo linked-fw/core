@@ -597,11 +597,12 @@ An id that the developer reads off a context (`getQueryContext('user').id`) is p
 
 **Where the value comes from.** Any process on the way of a query that knows it, a client or a server. (`context/function`, `/function-path`)
 
-- The app gives a node, or a function that is asked each time a query runs, once per query and name. It answers a node, an absolute IRI, or nothing. The JSON is the same for both: the reference.
-- What is not known is sent on as the reference. The store that runs the query refuses one that is left, before it asks its database anything.
-- A process that receives a query fills it in before it checks access. It uses functions, and what was set for the request that runs, never a node set for the process as a whole: that is another user's. Every other name fails with the unresolved-context error, the same one whatever the reason.
+- The app gives a node, or a function that is asked each time a query runs, once per query and name. It answers a node, an absolute IRI, or nothing, which is nobody. The JSON is the same for both: the reference.
+- **Nobody** (`null`, given or answered by the function) ends in the process that says so: nothing is sent, and the outcome is that of a context without a value (`store.contexts/nobody*`). It is not the same as a name that was never set.
+- What was never set there is sent on as the reference. The store that runs the query refuses one that is left, before it asks its database anything.
+- A process that receives a query fills it in before it checks access. It uses functions, and what was set for the request that runs, never a node set for the process as a whole: that is another user's, and counts as nobody. Every other name fails with the unresolved-context error, the same one whatever the reason.
 - In a process that serves several users at once, its own queries in a request follow that rule too.
-- What a client keeps of the answers (a cache, a live query) for a name it does not know, it has to forget when the app says that the value changed (`setQueryContext(name, null)` in core).
+- What a client keeps of the answers (a cache, a live query) for a name it does not know, it has to forget when the app says that the value changed (`setQueryContext(name, undefined)` in core).
 - It is no access rule: a client can send any id in its place.
 
 **A store that sends to a data server fills contexts in** (section 28). The encoder does not: the JSON of a query keeps the reference.
@@ -1091,7 +1092,7 @@ What the store `RemoteDataset` of `@_linked/server` sends, and makes of each ans
   - Should your envelope hold a `null` among `@remove` or `subjects`, treat it as a context without a value: sent on, the removal would do nothing and look done.
   - A path of a context becomes a path of the node: `{"@ctx":"user","@path":"name"}` is sent as `{"@id":"<iri>","@path":"name"}`, the path as it was (`store.contexts/path`). The server reads it with its query. Refuse it while your store talks to a server older than 1.12, which drops the path in silence (section 34).
   - `toJSON` keeps the reference. In core every store gets the query filled in, by `exec()`.
-  - **A server that fills contexts in** (section 15) takes names it has a value for, for the request. For any other a select, also of a list or grouped, answers `null`; a count, an ask and a write fail with the unresolved-context error. A store for such a server sends a context without a value as it is, and reads those answers as its own. The recorded build does neither yet, so no case shows this, and `store.contexts/unset*` and `/path-unset` show a store that stops before sending.
+  - **A server that fills contexts in** (section 15) takes names it has a value for, for the request. For any other a select, also of a list or grouped, answers `null`; a count, an ask and a write fail with the unresolved-context error. A store for such a server sends a context that was never set as it is, and reads those answers as its own. The recorded build does neither yet, so no case shows this, and `store.contexts/unset*` and `/path-unset` show a store that stops before sending.
 - **`init`** sends `ping` and gives its object. A success is remembered, a failure is not, and two calls at once make one request. An answer of 200 that is no object counts as an empty one.
 
 **The answer**, in this order:

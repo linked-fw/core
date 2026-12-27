@@ -43,8 +43,8 @@ export interface StoreStep {
   /** For `query`: the id of a `dsl` case. */
   query?: string;
   args?: string[];
-  /** The query contexts that have a value when the query is sent, by name; the others have none. The query was made before. */
-  contexts?: Record<string, string>;
+  /** The query contexts that have a value when the query is sent, by name, `null` for nobody; the others are not set. The query was made before. */
+  contexts?: Record<string, string | null>;
   /** `init` called this often before the first answer. */
   together?: number;
   /** The request comes on the connection of the step before. */
@@ -191,16 +191,16 @@ async function loadStore(): Promise<new (config: unknown) => any> {
 }
 
 /** Run a query as an app does, through `exec`, which decides what a read gives while a context has no value. */
-async function sendWithContexts(store: any, wire: string, contexts: Record<string, string>): Promise<unknown> {
+async function sendWithContexts(store: any, wire: string, contexts: Record<string, string | null>): Promise<unknown> {
   const query = decode(wire);
-  for (const [name, id] of Object.entries(contexts)) setQueryContext(name, {id}, Person);
+  for (const [name, id] of Object.entries(contexts)) setQueryContext(name, id && {id}, Person);
   try {
     return await query.exec(store);
   } catch (error) {
     // Core puts the error of a read, with its stack, in the message of another.
     throw (error as Error).message.startsWith('Error while executing query') ? ((error as Error).cause ?? error) : error;
   } finally {
-    for (const name of Object.keys(contexts)) setQueryContext(name, null);
+    for (const name of Object.keys(contexts)) setQueryContext(name, undefined);
   }
 }
 

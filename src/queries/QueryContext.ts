@@ -5,7 +5,7 @@ import {sharedState} from '../utils/sharedState.js';
 import {ABSOLUTE_IRI} from '../utils/graphTargets.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 
-/** What a function of a query context answers: its node, an absolute IRI, or nothing when it knows none. */
+/** What a function of a query context answers: its node, an absolute IRI, or nothing: then it is nobody. */
 export type QueryContextAnswer = string | NodeReferenceValue | null | undefined;
 /** Asked for the value of a query context each time a query that uses it runs. */
 export type QueryContextFunction = () => QueryContextAnswer | Promise<QueryContextAnswer>;
@@ -13,17 +13,18 @@ export type QueryContextFunction = () => QueryContextAnswer | Promise<QueryConte
 type AskedValue = {
   ask: QueryContextFunction;
   shape?: ShapeConstructor<any>;
-  /** How to fail each caller whose answer is on its way. */
-  waiting: Set<(error: Error) => void>;
+  /** How many answers are on their way. */
+  waiting: number;
 };
-type ContextValue = QShape<any, any, any> | AskedValue;
+/** `null`: known to be nobody. A name that is not known here has no value at all. */
+type ContextValue = QShape<any, any, any> | AskedValue | null;
 
 type ContextState = {
   contexts: Map<string, ContextValue>;
   listeners: Set<QueryContextListener>;
   /** The piece of work that runs now, in a process that works for several users ({@link scopeQueryContexts}). */
   currentScope?: () => object | undefined;
-  /** What was set in each piece of work. `undefined`: cleared there, also a function of the process. */
+  /** What was set in each piece of work. `undefined`: not known there, whatever the process has. */
   scopes: WeakMap<object, Map<string, ContextValue | undefined>>;
   /** Stands in for every context without a value ({@link withUnknownNodes}). */
   standIn?: string;
@@ -47,7 +48,7 @@ const queryContext = contextState.contexts;
  * takes (from the async storage of the host; core has none), or nothing.
  *
  * What {@link setQueryContext} sets during such work is seen by that work only. What was set outside it is seen
- * there only when it is a function, asked again for each query. A plain node is not: it would be somebody else's.
+ * there only when it is a function, asked again for each query. A plain node counts as nobody: it is somebody else's.
  */
 export function scopeQueryContexts(current: () => object | undefined): void {
   contextState.currentScope = current;
@@ -62,15 +63,12 @@ function scopeOf(): Map<string, ContextValue | undefined> | undefined {
   return own;
 }
 
-/** @internal Whether a piece of work for one of several users runs now. */
-export const inScope = (): boolean => !!scopeOf();
-
-/** The value of a context: of the work that runs, else of the process, of which work and `received` queries see functions only. */
+/** The value of a context: of the work that runs, else of the process, whose plain node is nobody to such work and to `received` queries. */
 function valueOf(name: string, received = false): ContextValue | undefined {
   const own = scopeOf();
   if (own?.has(name)) return own.get(name);
   const value = queryContext.get(name);
-  return (own || received) && !isAsked(value) ? undefined : value;
+  return (own || received) && value && !isAsked(value) ? null : value;
 }
 
 const isAsked = (value: ContextValue | undefined): value is AskedValue => !!value && !isLinkedInstance(value, QueryShape);
@@ -84,9 +82,9 @@ export function contextIdOf(name: string): string | undefined {
   return (isAsked(value) ? undefined : value?.id) || contextState.standIn;
 }
 
-/** @internal Whether `node` is a context without a value here, nor a function to ask for it. */
+/** @internal Whether `node` is a context without a node here, nor a function to ask for it. */
 export const isUnsetContext = (node: unknown): boolean =>
-  isLinkedInstance(node, PendingQueryContext) && !node.id && !isAsked(valueOf(node.contextName));
+  isLinkedInstance(node, PendingQueryContext) && !contextIdOf(node.contextName) && !isAsked(valueOf(node.contextName));
 
 /** @internal Whether `error` says that nobody knew the context `node`: a query about that node is about none. */
 export const isUnresolvedNode = (error: unknown, node: unknown): boolean =>
@@ -95,22 +93,31 @@ export const isUnresolvedNode = (error: unknown, node: unknown): boolean =>
 /** @internal Whether this process works for several users at the same time. */
 export const isScoped = (): boolean => !!contextState.currentScope;
 
-/** With more answers of one function on their way, it is waiting for itself. */
-const MOST_WAITING = 10_000;
+/** So many answers under way are worth a warning. */
+const MANY_WAITING = 10_000;
 
-/** @internal The id `name` has for a query that runs now, its function asked. `received`: a query of somebody else. */
-export async function askContextId(name: string, received = false): Promise<string | undefined> {
+/**
+ * @internal The id `name` has for a query that runs now, its function asked. `received`: a query of somebody
+ * else. `null`: it is nobody. `undefined`: it is not known here. `via`: the contexts whose functions answered this one.
+ */
+export async function askContextId(name: string, received = false, via: readonly string[] = []): Promise<string | null | undefined> {
   const value = valueOf(name, received);
-  if (!isAsked(value)) return value?.id;
-  const {ask, waiting} = value;
-  let fail!: (error: Error) => void;
-  const answer = await new Promise<QueryContextAnswer>((resolve, reject) => {
-    waiting.add((fail = reject));
-    if (waiting.size <= MOST_WAITING) Promise.resolve().then(ask).then(resolve, reject);
-    else for (const each of [...waiting]) each(new Error(`The function of the query context "${name}" was asked ${MOST_WAITING} times without an answer. It cannot wait for a query that uses this context itself.`));
-  }).finally(() => waiting.delete(fail));
+  if (!isAsked(value)) return value && (value.id || null);
+  if (via.includes(name)) throw new Error(`The functions of the query contexts "${[...via, name].join('", "')}" answer each other.`);
+  if (++value.waiting === MANY_WAITING) {
+    console.warn(`[linked] ${MANY_WAITING} queries wait for the function of the query context "${name}". It is slow, or it waits for a query that uses this context itself, which never ends.`);
+  }
+  let answer: QueryContextAnswer;
+  try {
+    answer = await value.ask();
+  } catch (error) {
+    throw error && typeof error === 'object' ? error : new Error(`The function of the query context "${name}" threw ${JSON.stringify(error)}.`);
+  } finally {
+    value.waiting--;
+  }
+  if (isLinkedInstance(answer, PendingQueryContext)) return (await askContextId(answer.contextName, received, [...via, name])) ?? null;
   const id = typeof answer === 'string' ? answer : answer?.id;
-  if (!answer || id === '' || (id === undefined && asContextRef(answer))) return undefined;
+  if (!answer || id === '') return null;
   if (typeof id !== 'string' || !ABSOLUTE_IRI.test(id)) {
     throw new Error(`The function of the query context "${name}" answered ${id === undefined ? 'an object without an id' : JSON.stringify(id)}: it answers a node, an absolute IRI, or nothing.`);
   }
@@ -139,7 +146,11 @@ export function withUnknownNodes<T>(read: () => T): T {
 export class PendingQueryContext {
   constructor(public readonly contextName: string) {}
 
+  /** The id it has now. One that is given by a function has none to read: a query gets it. */
   get id(): string | undefined {
+    if (isAsked(valueOf(this.contextName))) {
+      throw new Error(`The query context "${this.contextName}" is given by a function, which is asked when a query runs: it has no id to read. Use the context itself, as in \`.for(getQueryContext('${this.contextName}'))\`.`);
+    }
     return contextIdOf(this.contextName);
   }
 }
@@ -259,27 +270,39 @@ function keepContext(name: string, value?: ContextValue): void {
     own.set(name, value);
     return;
   }
-  if (value) queryContext.set(name, value);
-  else queryContext.delete(name);
+  if (value === undefined) queryContext.delete(name);
+  else queryContext.set(name, value);
   notifyContextChange(name);
 }
 
 /**
  * Set the query context `name`: to a node, or to a function that is asked for it each time a query that uses
- * the context runs ({@link QueryContextFunction}). An empty value clears it. A query with a context that has
- * no value here is sent on as it is, for whoever it reaches to fill in.
+ * the context runs ({@link QueryContextFunction}).
+ *
+ * `null` says that it is nobody: a query that uses it ends here. `undefined` says that it is not known here, as
+ * if it was never set: such a query is sent on, for whoever it reaches to fill in.
  *
  * Listeners are told each time ({@link subscribeQueryContext}), so live queries that use the context run
- * again. Call it with `null` when a value that is known elsewhere changed, such as who is signed in.
+ * again. Call it with `undefined` when a value that is known elsewhere changed, such as who is signed in.
  */
 export function setQueryContext(name: string, value: any, shapeType?) {
+  if (isLinkedInstance(value, PendingQueryContext)) {
+    const from = valueOf(value.contextName);
+    if (from === undefined) {
+      throw new Error(`setQueryContext('${name}'): the query context "${value.contextName}" is not set, so there is nothing to give "${name}". Set that one first.`);
+    }
+    // The same function, or nobody.
+    value = isAsked(from) ? from.ask : from;
+    shapeType ??= isAsked(from) ? from.shape : undefined;
+  }
+
   if (!value) {
-    keepContext(name);
+    keepContext(name, value === undefined ? undefined : null);
     return;
   }
 
   if (typeof value === 'function') {
-    keepContext(name, {ask: value, shape: shapeType, waiting: new Set()});
+    keepContext(name, {ask: value, shape: shapeType, waiting: 0});
     return;
   }
 

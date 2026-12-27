@@ -435,8 +435,9 @@ property that is not of that shape is written with a cast to its own. The quanti
 (`some`, `none`, `every`) is a condition, never a value.
 
 **Who fills it in.** Any process on the way that knows the value, a frontend or a backend: `exec()` fills in
-what `setQueryContext` gave there, a node or the answer of a function. What it does not know is sent on as
-`{@ctx}`. The store that runs the query refuses a reference that is still there, at lowering time.
+what `setQueryContext` gave there, a node or the answer of a function. When that is `null`, nobody, the query ends
+there. A name that was never set there is sent on as `{@ctx}`. The store that runs the query refuses a reference
+that is still there, at lowering time.
 
 A process that receives a query calls `await fillReceivedQueryContexts(json)` before it checks access. It uses only
 functions, and what was set for the running piece of work: a plain node set for the process is for its own queries. Any other

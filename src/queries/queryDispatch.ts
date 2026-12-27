@@ -19,6 +19,7 @@ import {catalogOf, withShapeCatalog} from '../utils/ShapeClass.js';
 import {isOutcomeUnknown, markOutcome} from '../utils/outcomeUnknown.js';
 import {ALL_QUERY_FEATURES, type QueryFeature} from './queryFeatures.js';
 import {inTransaction, txIdOf} from './transactionQuery.js';
+import {lower} from './lower.js';
 import {withKnownContexts} from './knownContexts.js';
 import {UnresolvedContextError} from './QueryContext.js';
 import {isLinkedError} from '../utils/linkedError.js';
@@ -243,13 +244,13 @@ export async function resolveRead<Q extends ReadQuery>(
 export async function runSelect(query: SelectQuery, target?: IDataset): Promise<unknown> {
   const nobody = answerForNobody(query);
   if (nobody) return nobody.answer;
-  const dispatch = target ?? getQueryDispatch();
+  const dispatch = target ?? getReadDispatch();
   // A select with min/max is refused by a dataset that does not declare them, before it is sent.
   assertQuerySupported(dispatch, query);
   try {
     return await resolveRead(dispatch, query);
   } catch (err) {
-    if (isLinkedError(err, UnresolvedContextError)) throw err;
+    if (isLinkedError(err, UnresolvedContextError) || dispatch === NO_STORE) throw err;
     const wrapped = Error(`Error while executing query: ${(err as Error).stack}.\n\nQuery related to this error: ${JSON.stringify(query.toJSON())}`);
     // `new Error(msg, {cause})` is not typed for es6, which this package targets.
     Object.defineProperty(wrapped, 'cause', {value: err, writable: true, configurable: true, enumerable: false});
@@ -550,6 +551,18 @@ export async function dispatchRead<Q extends ReadQuery>(query: Q, target?: IData
 export function setQueryDispatch(d: QueryDispatch): void {
   dispatchGlobal.__linkedQueryDispatch.current = instrumentDispatch(d);
 }
+
+/** While no store is configured, the last stop: a query context that nobody knows is that, before the store is missed. */
+const NO_STORE: ReadTarget = {
+  get supports() { return ALL_QUERY_FEATURES; }, // read late: the modules import each other
+  readQuery: async (query) => {
+    lower(query as SelectQuery);
+    return getQueryDispatch().readQuery(query);
+  },
+};
+
+/** The global dispatch for a read by its builder. */
+export const getReadDispatch = (): ReadTarget => dispatchGlobal.__linkedQueryDispatch.current ?? NO_STORE;
 
 export function getQueryDispatch(): QueryDispatch {
   const dispatch = dispatchGlobal.__linkedQueryDispatch.current as QueryDispatch | null;

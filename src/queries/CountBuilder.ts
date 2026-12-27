@@ -29,7 +29,7 @@ import {encodeContextRef, encodeNodeId, targetRefFromJSON} from './ContextRef.js
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import {extensionFeaturesOfRead, extensionRequires, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
-import {getQueryDispatch, resolveRead} from './queryDispatch.js';
+import {getReadDispatch, resolveRead} from './queryDispatch.js';
 import {
   serializeWherePath,
   serializeRawMinusEntry,
@@ -240,7 +240,7 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
     if (this._readsNobody()) return 0;
     // `async` ensures a missing global dispatch rejects rather than throwing
     // synchronously past the caller's `.catch()`.
-    const dispatch = target ?? getQueryDispatch();
+    const dispatch = target ?? getReadDispatch();
     // `resolveRead` checks the answer is a real non-negative integer before it
     // reaches the caller.
     return resolveRead(dispatch, this).catch((err) => {

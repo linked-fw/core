@@ -18,7 +18,7 @@
  * appear: the select subject, the update target, where-clause arguments, and
  * mutation field values. One marker, one resolver, everywhere.
  */
-import {asContextRef, askContextId, contextIdOf, inScope, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
+import {asContextRef, askContextId, contextIdOf, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {brandLinkedError, isLinkedInstance} from '../utils/linkedError.js';
 
@@ -83,8 +83,7 @@ export function resolveContextId(
  * becomes a `null` among the ids.
  */
 export function resolvedId(ref: NodeReferenceValue): string {
-  if (!ref.id && isLinkedInstance(ref, PendingQueryContext)) throw new UnresolvedContextError(ref.contextName);
-  return ref.id;
+  return isLinkedInstance(ref, PendingQueryContext) ? resolveContextId(ref.contextName, true)! : ref.id;
 }
 
 /** A node reference where the wire has a place for ids (`subjects`, `@remove`): its id, or the context. */
@@ -96,11 +95,16 @@ export function encodeNodeId(ref: NodeReferenceValue): string | ContextRefJSON {
 export function contextNamesIn(json: unknown, names: Set<string> = new Set()): Set<string> {
   if (Array.isArray(json)) for (const item of json) contextNamesIn(item, names);
   else if (json && typeof json === 'object') {
-    const name = (json as Record<string, unknown>)[CONTEXT_REF_KEY];
-    if (typeof name === 'string') names.add(name);
+    if (Object.hasOwn(json, CONTEXT_REF_KEY)) names.add(contextNameOf(json as Record<string, unknown>));
     else for (const item of Object.values(json)) contextNamesIn(item, names);
   }
   return names;
+}
+
+/** The name in `{"@ctx": name}` or, but for a target, `{"@ctx": name, "@path": path}`. Anything else is refused. */
+function contextNameOf(json: Record<string, unknown>, isTarget = false): string {
+  const {'@path': path, ...node} = json;
+  return bareNode(isTarget || path === undefined ? json : node, CONTEXT_REF_KEY);
 }
 
 /** A node or a target in a query's DSL-JSON that is none. The rest of the JSON is checked by `fromJSON`. */
@@ -146,12 +150,12 @@ export const KEEP_CONTEXT = Symbol('keep this query context');
 /** The members of an envelope that hold a node's IRI as text, as `@remove` does; everywhere else a node is `{"@id": iri}`. */
 const IRI_PLACES: ReadonlySet<string> = new Set(['subject', 'subjects', 'targetId', 'ids']);
 
-/** @internal `json` with the contexts filled in that have a value here, their functions asked, each once. The others stay. */
+/** @internal `json` with the contexts filled in that have a value here, their functions asked, each once. One that is nobody throws. The others stay. */
 export async function fillKnownQueryContexts<J>(json: J, received = false): Promise<J> {
   const names = [...contextNamesIn(json)];
   if (names.length === 0) return json;
   const ids = new Map(await Promise.all(names.map(async (name) => [name, await askContextId(name, received)] as const)));
-  return fillQueryContexts(json, (name) => ids.get(name) || KEEP_CONTEXT);
+  return fillQueryContexts(json, (name) => (ids.get(name) === undefined ? KEEP_CONTEXT : ids.get(name)));
 }
 
 /**
@@ -161,14 +165,10 @@ export async function fillKnownQueryContexts<J>(json: J, received = false): Prom
  * Only a function answers, or what was set in the work that runs now ({@link scopeQueryContexts}). A node set for
  * the process is for its own queries. For any other name this throws {@link UnresolvedContextError}, the same one
  * whether the name is unset, set to a plain node or answered with nothing: the query ends here.
- *
- * `passOn` leaves those names in, for a process that sends the query to another one that may know them.
  */
-export async function fillReceivedQueryContexts<J>(json: J, options?: {passOn?: boolean}): Promise<J> {
-  // Outside a scope the names left in would be filled in after all, from the process, when the query is sent.
-  if (options?.passOn && !inScope()) throw new Error('fillReceivedQueryContexts: `passOn` needs scopeQueryContexts(), and a piece of work that runs.');
+export async function fillReceivedQueryContexts<J>(json: J): Promise<J> {
   const known = await fillKnownQueryContexts(json, true);
-  if (!options?.passOn) for (const name of contextNamesIn(known)) throw new UnresolvedContextError(name);
+  for (const name of contextNamesIn(known)) throw new UnresolvedContextError(name);
   return known;
 }
 
@@ -185,8 +185,7 @@ export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (na
     if (!value || typeof value !== 'object') return value;
     if (Object.hasOwn(value, CONTEXT_REF_KEY)) {
       const {[CONTEXT_REF_KEY]: name, ...rest} = value as Record<string, unknown>;
-      if (isTarget || !('@path' in rest)) bareNode(value as Record<string, unknown>, CONTEXT_REF_KEY);
-      const id = resolve(name as string);
+      const id = resolve(contextNameOf(value as Record<string, unknown>, isTarget));
       if (id === KEEP_CONTEXT) return value;
       if (!id) throw new UnresolvedContextError(name as string);
       return isTarget ? id : {'@id': id, ...rest};

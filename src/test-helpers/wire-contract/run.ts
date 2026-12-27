@@ -125,6 +125,6 @@ export async function runCase(id: string, definition: CaseDefinition, ts: string
     if (definition.untyped) result.untyped = true;
     return result;
   } finally {
-    for (const name of CONTEXT_NAMES) setQueryContext(name, null);
+    for (const name of CONTEXT_NAMES) setQueryContext(name, undefined);
   }
 }

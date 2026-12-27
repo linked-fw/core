@@ -62,7 +62,7 @@ const hosting = (ask: any = whoAsks) => {
 };
 afterEach(() => {
   scopeQueryContexts(() => undefined);
-  for (const name of ['who', 'sc-own', 'sc-second', 'boot']) outside(() => setQueryContext(name, null));
+  for (const name of ['who', 'sc-own', 'sc-second', 'boot']) setQueryContext(name, undefined);
   scopeQueryContexts(undefined as any);
   jest.restoreAllMocks();
 });
@@ -107,14 +107,16 @@ const all = () => P.select((p: any) => [p.name, p.note, p.friends.size()]).exec(
 
 describe.each([
   ['run where the value is known', (user: string | undefined, build: () => any) => as(user, () => build().exec(store))],
-  ['sent on to where it is known', (user: string | undefined, build: () => any) =>
-    outside(() => build().exec(new Remote((json) => {
+  ['sent on to where it is known', (user: string | undefined, build: () => any) => outside(() => {
+    setQueryContext('who', undefined); // here nobody ever set it
+    return build().exec(new Remote((json) => {
       expect(JSON.stringify(json)).toContain('{"@ctx":"who"');
-      return as(user, () => answer(json));
-    })))],
+      return as(user, () => { setQueryContext('who', whoAsks, Person); return answer(json); });
+    }));
+  })],
   ['sent on by who knows it', (user: string | undefined, build: () => any) =>
     as(user, () => build().exec(new Remote((json) => outside(() => {
-      if (user) expect(JSON.stringify(json)).not.toContain('@ctx');
+      expect(JSON.stringify(json)).not.toContain('@ctx');
       return answer(json);
     }))))],
 ] as [string, (user: string | undefined, build: () => any) => Promise<any>][])('a query %s', (_name, run) => {
@@ -199,7 +201,7 @@ describe('a function', () => {
     setQueryContext('who', (): string | undefined => undefined, Person);
     const user = getQueryContext<Person>('who');
     Person.select((p) => p.name).where((p) => p.name.equals(user.best.name));
-    expect(user.id).toBeUndefined();
+    expect(() => user.id).toThrow(/given by a function.*no id to read/);
     // @ts-expect-error not a property of Person
     expect(() => user.salary).toThrow(/salary/);
   });
@@ -225,20 +227,42 @@ describe('a function', () => {
     await expect(P.update({note: 'x'}).for(me).exec(store)).rejects.toThrow(UnresolvedContextError);
   });
 
-  test('may answer another context, and query with one', async () => {
+  test('may answer another context, given by a function too, and query with one', async () => {
     setQueryContext('who', () => getQueryContext('sc-own') as any, Person);
     expect(await P.select().for(me).exec(store)).toBeNull();
-    setQueryContext('sc-own', ex('cat'), Person);
-    expect(await P.select((p: any) => p.name).for(me).exec(store)).toMatchObject({name: 'cat'});
+    for (const value of [ex('cat'), async () => ex('cat')]) {
+      setQueryContext('sc-own', value, Person);
+      expect(await P.select((p: any) => p.name).for(me).exec(store)).toMatchObject({name: 'cat'});
+    }
     setQueryContext('sc-second', async () => (await P.select((p: any) => p.friends).for(me).exec(store)).friends[0], Person);
     expect(await P.select((p: any) => p.name).for(getQueryContext('sc-second')).exec(store)).toMatchObject({name: 'ann'});
+    setQueryContext('sc-own', () => getQueryContext('who') as any, Person);
+    await expect(P.select().for(me).count(store)).rejects.toThrow(/"who", "sc-own", "who" answer each other/);
   });
 
-  test('that waits for a query with its own context is an error, not an endless wait', async () => {
-    setQueryContext('who', async () => (await P.select((p: any) => p.best).for(me).exec(store))?.best, Person);
-    await expect(P.select().for(me).exec(store)).rejects.toThrow(/uses this context itself/);
-    setQueryContext('who', () => ex('ann'), Person);
-    expect(await P.select((p: any) => p.name).for(me).exec(store)).toMatchObject({name: 'ann'});
+  test('is given to another name with its context', async () => {
+    setQueryContext('who', async () => ex('ann'), Person);
+    setQueryContext('sc-own', me);
+    setQueryContext('who', null);
+    expect(await P.select((p: any) => ({name: p.name, best: (getQueryContext('sc-own') as any).best.name})).for(getQueryContext('sc-own')).exec(store)).toMatchObject({name: 'ann', best: 'bob'});
+    setQueryContext('sc-own', me);
+    await expect(P.delete(getQueryContext('sc-own')).exec(new Remote(async () => null))).rejects.toThrow(UnresolvedContextError);
+    expect(() => setQueryContext('sc-own', getQueryContext('boot'))).toThrow(/"boot" is not set, so there is nothing to give "sc-own"/);
+  });
+
+  test.each([[null], [undefined], ['no']])('that throws %j, which is no error, fails with one', async (thrown) => {
+    setQueryContext('who', () => { throw thrown; }, Person);
+    for (const run of [() => P.select().for(me).exec(store), () => P.update({note: 'x'}).for(me).exec(store)]) await expect(run()).rejects.toThrow(/function of the query context "who" threw/);
+  });
+
+  test('that is slow fails nobody, however many wait: it is said once', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    setQueryContext('who', async () => { await pause(300); return ex('ann'); }, Person);
+    const remote = new Remote(async () => 1);
+    const answers = await Promise.all(Array.from({length: 10_050}, () => P.select().for(me).count(remote)));
+    expect(answers.every((count) => count === 1)).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/slow, or it waits for a query that uses this context itself/);
   }, 60_000);
 
   test('is asked for a write that names its graph, and for one in a transaction', async () => {
@@ -254,6 +278,63 @@ describe('a function', () => {
     }));
     expect(ask).toHaveBeenCalledTimes(3);
     expect(await P.select((p: any) => p.note).for(ex('ann')).exec(store)).toMatchObject({note: 'tx'});
+  });
+});
+
+describe('what a name can be', () => {
+  const queries: [string, () => any, unknown][] = [
+    ['a select', () => P.select((p: any) => p.name).for(me), null],
+    ['a list', () => P.select((p: any) => p.name).where((p: any) => p.best.equals(me)), null],
+    ['a count', () => P.select().for(me).toCount(), 0],
+    ['an exists', () => AskBuilder.forNode(me), false],
+    ['an update', () => P.update({note: 'x'}).for(me), 'refused'],
+    ['a value', () => P.update({best: me}).for(ex('cat')), 'refused'],
+    ['a delete', () => P.delete(me), 'refused'],
+  ];
+  const run = (query: any, to?: any) => query.exec(to).catch((error: any) => { expect(error).toBeInstanceOf(UnresolvedContextError); return 'refused'; });
+
+  test.each([
+    ['null', () => setQueryContext('who', null)],
+    ['a function that answers null', () => setQueryContext('who', async () => null, Person)],
+    ['a function that answers undefined', () => setQueryContext('who', () => undefined, Person)],
+    ['a plain node of the process, in work for one of several users', () => { hosting(ex('cat')); requests.enterWith({}); }],
+  ] as [string, () => void][])('nobody: %s. Nothing is sent on', async (_name, set) => {
+    await outside(async () => {
+      set();
+      const remote = new Remote(async () => 'an answer about the account of the sender');
+      for (const [, build, expected] of queries) expect(await run(build(), remote)).toEqual(expected);
+      expect(remote.sent).toEqual([]);
+    });
+  });
+
+  test.each([
+    ['never set', () => undefined],
+    ['undefined', () => { setQueryContext('who', ex('ann'), Person); setQueryContext('who', undefined); }],
+    ['undefined in a piece of work, whatever the process has', () => { hosting(); requests.enterWith({user: 'ann'}); setQueryContext('who', undefined); }],
+  ] as [string, () => void][])('not known here: %s. It travels on', async (_name, set) => {
+    await outside(async () => {
+      set();
+      const remote = new Remote(async () => null);
+      for (const build of [queries[0][1], queries[4][1], queries[6][1]]) await build().exec(remote);
+      for (const json of remote.sent) expect(JSON.stringify(json)).toContain('{"@ctx":"who"}');
+      expect(remote.sent.length).toBe(3);
+    });
+  });
+
+  test('while there is no store at all, a read of it has the answer of nobody', async () => {
+    const holder = (globalThis as any).__linkedQueryDispatch;
+    const {current} = holder;
+    holder.current = null;
+    try {
+      for (const value of [undefined, null]) {
+        setQueryContext('who', value);
+        for (const [, build, expected] of queries.slice(0, 4)) expect(await run(build())).toEqual(expected);
+      }
+      setQueryContext('who', () => ex('ann'), Person);
+      for (const [, build] of queries.slice(0, 4)) await expect(build().exec()).rejects.toThrow(/^No query dispatch configured/);
+    } finally {
+      holder.current = current;
+    }
   });
 });
 
@@ -292,19 +373,6 @@ describe('a query that was received', () => {
     expect(await P.select((p: any) => p.name).for(getQueryContext('boot')).exec(store)).toMatchObject({name: 'cat'});
   });
 
-  test('ends here, unless it says that it is passed on', async () => {
-    setQueryContext('boot', ex('cat'), Person);
-    await expect(fillReceivedQueryContexts(nameOf('boot'), {passOn: true})).rejects.toThrow(/scopeQueryContexts/);
-    hosting();
-    await as('ann', async () => {
-      const both = JSON.parse(JSON.stringify(P.select().where((p: any) => p.equals(me).or(p.equals(getQueryContext('boot'))))));
-      await expect(fillReceivedQueryContexts(both)).rejects.toThrow(refused('boot').slice(24));
-      const next = new Remote(async () => []);
-      await (fromJSON(await fillReceivedQueryContexts(both, {passOn: true})) as any).exec(next);
-      expect(JSON.stringify(next.sent[0].where)).toBe(JSON.stringify(both.where).replace('{"@ctx":"who"}', JSON.stringify({'@id': ex('ann').id})));
-    });
-  });
-
   test('gets the form of each place, and a malformed reference is an error of its own', async () => {
     hosting();
     const json = (query: any) => as('ann', () => fillReceivedQueryContexts(JSON.parse(JSON.stringify(query))));
@@ -317,7 +385,14 @@ describe('a query that was received', () => {
     expect(await json(P.select().where((p: any) => p.name.equals(me.best.name)))).toMatchObject({where: {name: {'@id': ann, '@path': 'best.name'}}});
     const plain = {v: WIRE_VERSION, shape: Person.shape.id};
     expect(await fillReceivedQueryContexts(plain)).toBe(plain);
-    await expect(json({...plain, subject: {'@ctx': 'who', more: 1}})).rejects.toThrow(InvalidQueryJSONError);
+    const malformed = [5, null, ['me'], {}, ''].map((name) => ({'@ctx': name}));
+    for (const node of [...malformed, {'@ctx': 'who', more: 1}, {'@ctx': 'who', '@id': ex('cat').id, '@path': 'name'}] as any[]) {
+      for (const query of [{...plain, subject: node}, {...plain, subjects: [node]}, {...plain, where: {name: node}}]) {
+        await expect(json(query)).rejects.toThrow(InvalidQueryJSONError);
+        expect(() => fromJSON(query)).toThrow();
+      }
+    }
+    await expect(json({...plain, subject: {'@ctx': 'who', '@path': 'best'}})).rejects.toThrow(InvalidQueryJSONError);
     expect(() => fromJSON({...plain, subject: 5} as any)).toThrow(InvalidQueryJSONError);
   });
 
@@ -432,23 +507,23 @@ describe('live queries', () => {
     resetLiveQueryStore();
   });
 
-  test('drop what they have when the name is cleared, which was never set here, and run again', async () => {
+  test('drop what they have when they are told, about a name that was never set here, and run again', async () => {
     const seen: any[] = [];
     const live = P.select((p: any) => p.name).for(me).live((s: any) => seen.push([s.status, s.data?.name]));
     await settle();
     expect(seen).toEqual([['success', 'ann']]);
     seen.length = 0;
     user = 'bob';
-    setQueryContext('who', null);
+    setQueryContext('who', undefined);
     expect(live.state.data).toBeUndefined();
     await settle();
     expect(seen).toEqual([['pending', undefined], ['success', 'bob']]);
     user = undefined;
-    setQueryContext('who', null);
+    setQueryContext('who', undefined);
     await settle();
     expect([live.state.status, live.state.data]).toEqual(['pending', undefined]);
     user = 'cat';
-    setQueryContext('who', null);
+    setQueryContext('who', undefined);
     await settle();
     expect(live.state).toMatchObject({status: 'success', data: {name: 'cat'}});
   });
@@ -461,7 +536,7 @@ describe('live queries', () => {
     first.close();
     const late = list().limit(5).live(() => undefined); // asked as ann, answered after the login
     user = 'bob';
-    setQueryContext('who', null);
+    setQueryContext('who', undefined);
     expect(list().live(() => undefined).state.data).toBeUndefined();
     await settle();
     expect(names(late.state.data)).toEqual(['cat']);
@@ -477,12 +552,27 @@ describe('live queries', () => {
     expect([live.state.status, live.state.data]).toEqual(['pending', undefined]);
   });
 
+  test('of nobody ask nothing, and ask again once the name is not known here', async () => {
+    const live = P.select((p: any) => p.name).for(me).live(() => undefined);
+    const list = P.select((p: any) => p.name).where((p: any) => me.friends.some((f: any) => f.equals(p))).live(() => undefined);
+    await settle();
+    const sent = remote.sent.length;
+    setQueryContext('who', null);
+    await settle();
+    expect([live.state.status, live.state.data, list.state.data]).toEqual(['pending', undefined, null]);
+    expect(remote.sent.length).toBe(sent);
+    user = 'bob';
+    setQueryContext('who', undefined);
+    await settle();
+    expect([live.state.data.name, names(list.state.data)]).toEqual(['bob', ['cat']]);
+  });
+
   test('that use none are left alone', async () => {
     const live = P.select((p: any) => p.name).live(() => undefined);
     await settle();
     const {data} = live.state;
     const sent = remote.sent.length;
-    setQueryContext('who', null);
+    setQueryContext('who', undefined);
     await settle();
     expect(live.state.data).toBe(data);
     expect(remote.sent.length).toBe(sent);

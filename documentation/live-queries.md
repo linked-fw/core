@@ -160,7 +160,7 @@ still on its way is ignored.
 
 A context without a value here is asked for anyway: whoever the query is sent to may know it. An instance bound to
 one stays `pending` until there is an answer. When nobody knows it, it stays that way. What a value that is known elsewhere becomes, this process cannot see: say it with
-`setQueryContext('user', null)`, also when the name was never set here. The same goes for a function that
+`setQueryContext('user', undefined)`, also when the name was never set here. After `null`, which is nobody, nothing is asked. The same goes for a function that
 starts to answer another node: set it again.
 
 What a query reads does not depend on the value. A path read off a context (`user.bestFriend.name`) depends on every

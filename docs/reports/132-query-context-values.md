@@ -11,9 +11,9 @@ The core side of part 2 of [plan 130](../plans/130-query-contexts.md). How to us
 
 1. **Filled in at the dispatch.** Every query passes `resolveRead`, or the write methods of the instrumented dispatch, on its way to a store. There `withKnownContexts` makes a copy of it, through its JSON, with the contexts filled in that have a value here. The query itself keeps its references. So lowering has no async code, a store gets ids or names that are open, and stores that exist already work.
 2. **The last stop is `lower()`.** A store that runs the query lowers it before any request, and that throws for an open name. A store that passes the query on does not lower. Nothing has to be declared.
-3. **A function is asked once per query and name.** Nothing is kept: an answer kept for longer would need a rule for who may see it. A function that waits for a query with its own context makes ever more questions; at 10,000 under way they all fail with one error.
-4. **Values of one piece of work** are in a `WeakMap` on the object the host gives. A plain node of the process is not seen there. That one rule holds for lowering too, so a receiver that forgets to fill a query in does not run it as somebody else.
-5. **`fillReceivedQueryContexts` leaves nothing open**, so there is nothing to mark for later. `passOn` does leave names open, and needs a running scope, without which they would be filled in from the process after all.
+3. **A function is asked once per query and name.** Nothing is kept: an answer kept for longer would need a rule for who may see it. A function that waits for a query with its own context never ends. That cannot be told from many slow callers without async storage, so nothing fails: 10,000 under way give one warning. A function that answers a context with a function asks that one too; a circle of those is an error.
+4. **Values of one piece of work** are in a `WeakMap` on the object the host gives. A plain node of the process counts as nobody there. That one rule holds for lowering too, so a receiver that forgets to fill a query in does not run it as somebody else.
+5. **`null` ends, `undefined` travels.** Nobody and not known are two things: a query of a signed-out visitor that a backend sent on by name would be answered for the backend's own account. A plain node of the process is nobody in a piece of work, for the same reason.
 6. **Always by reference.** Every context in every place keeps the reference until the query runs. A builder kept over requests used to write to the node of the first. This is wire 1.13: `subjects` and `@remove` held ids only.
 7. **`fillQueryContexts` is as released in 5.5.0**: not async, asks no functions. `KEEP_CONTEXT` belongs to it.
 
@@ -38,6 +38,8 @@ A store that passes queries on sends `query.toJSON()` as it is.
 
 ## Open
 
+- `undefined` where an app means nobody (`setQueryContext('user', session?.user, Person)`) sends the query on. The README says so.
+- A backend that never set the name at all sends its own queries on too, and the next one sees only the token of the backend.
 - A sender can use every name that has a function or a value in the running work, also one meant for the app's own use. It learns that node's id. Keep such values out of query contexts.
 - `store.readQuery(query)` called directly, without `exec`, asks no functions: an `UnresolvedContextError`, never a wrong answer.
 - The live Fuseki tests were not run (no Docker). The answers were checked on Oxigraph.

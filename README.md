@@ -1678,34 +1678,53 @@ that uses the context runs. It may be async, and answers a node, an absolute IRI
 setQueryContext('user', () => session.current?.userIri, Person);
 ```
 
-Such a function may run queries of its own, but not one that uses the same context: that is an error.
+- It has no id to read: `getQueryContext('user').id` throws. Use the context itself in the query.
+- It may run queries, but one that uses the same context waits for itself and never ends.
+- In a transaction it is asked for each query as well. When the login changes half way, the later queries are
+  about the new user. Read the id first and use that, if all have to be about one.
 
-**A context without a value here travels on by name.** A store that sends queries elsewhere sends the name along,
-and whoever receives the query fills it in. So a frontend can use `getQueryContext('user', Person)` without knowing
-who that is. The store that runs the query refuses a name that nobody filled in, before it asks its database
-anything: a select gives `null`, a count of that node `0`, an `exists` on it `false`, and everything else is an
-`UnresolvedContextError`. It is never about everyone.
+**A name can be three things:**
+
+| | What a query with it does |
+|---|---|
+| a node, or a function that gives one | uses it |
+| `null`, set or answered by the function: nobody | ends here. A select gives `null`, a count of that node `0`, an `exists` on it `false`; everything else is an `UnresolvedContextError` |
+| never set, or set to `undefined`: not known here | is sent on with the name, for whoever receives it to fill in. The store that runs it treats a name that is still open as nobody, before it asks its database anything |
+
+So a frontend can use a name that only its backend knows:
+
+```typescript
+// frontend: sets nothing
+const mine = await Person.select((p) => p.name).where((p) => p.knows.some((k) => k.equals(getQueryContext('user', Person))));
+
+// backend, at boot: how it finds the user of the request that is running
+import {AsyncLocalStorage} from 'node:async_hooks';
+const requests = new AsyncLocalStorage<{session?: {userIri: string}}>(); // your server runs each request in it: requests.run(request, handle)
+setQueryContext('user', () => requests.getStore()?.session?.userIri, Person);
+```
 
 **A backend answers for a name with a function, or with what was set for this request.** A plain node that was
-set at boot is for queries outside any request.
+set at boot is for queries outside any request; in one it counts as nobody. What is set while a request runs holds
+for that request alone, a function too. So call `setQueryContext` for a function at boot, not in a module that a request may load first.
 
-`setQueryContext(name, value)` makes live queries that use the name run again, and drops what they show.
-When a value that is known elsewhere changed, say so with `setQueryContext('user', null)`, for example after
-signing in or out.
+Take care with `undefined`: `setQueryContext('user', session?.user, Person)` says "not known here" when nobody is
+signed in, and the query is sent on. Write `session?.user ?? null` if this process does know.
+
+`setQueryContext` makes live queries that use the name run again, and drops what they show. In the
+frontend above, say `setQueryContext('user', undefined)` after signing in or out. In a process that works for several users
+(`scopeQueryContexts`, below) a live query on a context is an error.
 
 **It is not an access rule.** A client can send any id in place of the name, and can use any name that the
 receiver answers for. What a user may read or write belongs in the access rules of the receiver.
 
 **If you write the host yourself**, two more calls. An app on an existing one does not need them.
 
-- `scopeQueryContexts(() => storage.getStore())`, once, at boot, for a process that works for several users at the
-  same time, with an `AsyncLocalStorage` of your own. It says which piece of work is running: an object, the same
-  one until that work is done. From then on `setQueryContext` during it holds for it alone. Without this call a value that is
-  set for one user is seen by all.
+- `scopeQueryContexts(() => requests.getStore())`, once, at boot, for a process that works for several users at the
+  same time. It says which piece of work is running: an object, the same one until that work is done. From then on
+  `setQueryContext` during it holds for it alone. Without this call a value that is set for one user is seen by all.
 - `await fillReceivedQueryContexts(json)`, for a query that somebody else sent, before you check access. A name
   that has no function, and was not set in the running work, is an `UnresolvedContextError`: answer a select with `null`.
-  `InvalidQueryJSONError` is the sender's fault as well. An error of your own function comes through as it is. With
-  `{passOn: true}` unknown names stay in, for a process that sends the query on to another.
+  `InvalidQueryJSONError` is the sender's fault as well. An error of your own function comes through as it is.
 
 Every copy of core in such a process must have these functions: an older copy would share the values of one user with all.
 

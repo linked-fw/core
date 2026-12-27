@@ -2994,6 +2994,9 @@
         "store.contexts/unset-update-target",
         "store.contexts/unset-update-value",
         "store.contexts/unset-delete",
+        "store.contexts/nobody",
+        "store.contexts/nobody-count",
+        "store.contexts/nobody-delete",
         "store.contexts/path",
         "store.contexts/path-unset"
       ]

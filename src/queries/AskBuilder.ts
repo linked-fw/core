@@ -25,7 +25,7 @@ import {encodeContextRef, encodeNodeId, targetRef, targetRefFromJSON} from './Co
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import {extensionFeaturesOfRead, extensionRequires, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
-import {getQueryDispatch, resolveRead} from './queryDispatch.js';
+import {getReadDispatch, resolveRead} from './queryDispatch.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {
   serializeWherePath,
@@ -242,7 +242,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
     if (this._readsNobody()) return false;
     // `async` ensures a missing global dispatch rejects rather than throwing
     // synchronously past the caller's `.catch()`.
-    const dispatch = target ?? getQueryDispatch();
+    const dispatch = target ?? getReadDispatch();
     return resolveRead(dispatch, this).catch((err) => {
       if (isUnresolvedNode(err, subject)) return false;
       throw err;
