@@ -1,6 +1,6 @@
 # The rules of the contract
 
-What core does, rule by rule, so that a library in another language does the same. Wire version **1.12**. Every rule names the cases that show it (`<feature>/<case>`, in `cases/<layer>/<feature>.json`; a `/<case>` alone is of the feature named before it). Where this text and a case disagree, the case is right and this text has a mistake.
+What core does, rule by rule, so that a library in another language does the same. Wire version **1.13**. Every rule names the cases that show it (`<feature>/<case>`, in `cases/<layer>/<feature>.json`; a `/<case>` alone is of the feature named before it). Where this text and a case disagree, the case is right and this text has a mistake.
 
 | Part | Sections |
 | --- | --- |
@@ -344,7 +344,7 @@ Core refuses the other order, `condition.and(quantifier)`, only because its buil
 
 | Key | When |
 | --- | --- |
-| `v` | always, `"1.12"` (section 34) |
+| `v` | always, `"1.13"` (section 34) |
 | `shape` | always, the shape IRI |
 | `op` | `"select"`, together with `requires` |
 | `requires` | the features a reader must know, see below |
@@ -599,6 +599,14 @@ Everywhere else it is the reference, whatever happens to its value: conditions, 
 
 **Without a value**, the JSON of a select can be written with the context as its subject or in its condition: it holds the reference. With the context in `.forAll` there is no form for it, so writing the JSON is refused. **Running** such a select gives `null` in all three cases, "not ready", and sends nothing; so it does in core for a list. A library whose type for a list is a list may give an empty one there, for one node no value. It then cannot tell "not ready" from "no match": say so in the documentation, and how to ask whether the context has a value. A count, an ask and a write are as in section 28.
 
+**Server contexts.** The value of some contexts only the server knows: who is signed in. `defineServerContext('account', Person)` defines such a name with its shape, in code that the client and the server share, and gives what `getQueryContext('account')` gives from then on. (`context.server`)
+
+- It is written as the reference in **every** place, so also in the three of the table above: `{"@ctx":"account"}` as `subject` and `targetId`, among `subjects` and among the nodes of `@remove`. Its paths are read on the shape of the definition.
+- A name belongs to one side. Giving it a value in the client is refused, and so is defining it again with another shape, or defining a name that has a value already. The same definition again changes nothing.
+- It is sent without a value: a client never waits for one, and never answers "not ready" itself.
+- What a client keeps of the answers (a cache, a live query) is of who was signed in. It has to forget that when the login changes. Only the app can say so; offer a call for it (`refreshServerContexts()` in core).
+- It is no access rule: a client can send any id in its place.
+
 **A store that sends to a data server fills contexts in** (section 28). The encoder does not: the JSON of a query keeps the reference.
 
 ## 16. Triples
@@ -689,7 +697,7 @@ Cases marked `reencoded` or `undecodable` show where core cannot read back exact
 
 `v` is `<major>.<minor>`. A minor version adds forms; a major one may change what a form means.
 
-- **A writer** gives every envelope the version it is built for, `"1.12"`, whatever the query uses. A query that needs only what 1.11 had differs from what a 1.11 writer gave in `v` alone.
+- **A writer** gives every envelope the version it is built for, `"1.13"`, whatever the query uses. A query that needs only what 1.12 had differs from what a 1.12 writer gave in `v` alone.
 - **A reader** takes every envelope with its own major version, older and newer, and one without `v`. It refuses another major. It does not refuse a newer minor version for its number. What it writes again has its own version. (`catalogs.decode/version`, `/other-major`)
 - **`requires` protects where an old reader would drop something in silence**: a name in it that a reader does not know is refused (`catalogs.decode/requires`).
 
@@ -705,7 +713,14 @@ Cases marked `reencoded` or `undecodable` show where core cannot read back exact
 
 The last three are for `requires`, for a writer that keeps to this contract, and for a check against `schema/dsl-json.schema.json`, which refuses all three. A reader of your own should refuse the bold ones, on a write above all.
 
-So a reader takes everything a writer of an older minor version gives, and it means the same. The other way round, a reader of 1.11 given an envelope of 1.12:
+So a reader takes everything a writer of an older minor version gives, and it means the same. The other way round, a reader of 1.12 given an envelope of 1.13:
+
+| Form | A reader of 1.12 |
+| --- | --- |
+| `{"@ctx"}` among `subjects` | takes it for a context of its own; a data server refuses every context |
+| `{"@ctx"}` among the nodes of `@remove` | a data server refuses it; a store that is called directly does not find the node |
+
+A reader of 1.11 given an envelope of 1.12:
 
 | Form | A reader of 1.11 |
 | --- | --- |
@@ -730,6 +745,7 @@ Upgrade the servers that read before, or together with, the code that writes.
 
 | Version | Added |
 | --- | --- |
+| 1.13 | `{"@ctx"}` in `subjects` and `@remove`, for a context whose value the server knows (15) |
 | 1.12 | paths of any length and quantifiers on a query context, and `{"@id","@path"}` (15) |
 | 1.11 | paths of the nodes around (3), `match` (3), `sharedAs` (8), literals with a datatype (4), functions of extensions (35) |
 | 1.10 | the terms read has a kind of its own, `triples_terms` |
@@ -1073,11 +1089,12 @@ What the store `RemoteDataset` of `@_linked/server` sends, and makes of each ans
   - So grouped selects, `min` and `max` are sent (`store.features`). The server checks them against the store it routes the query to, and refuses what that one lacks with 501 and the code `unsupported-query-feature` (`store.features/unsupported`).
   - Triples, terms, a delete without a shape, a select with `sharedAs` and a query of an extension are refused without a request, also when the store behind the server could answer them. For the last two that may change.
 - **The graph names** `graphs.allOntologies` and `.allShapes` are sent as they are. (The store of `@_linked/server` may expand them itself.)
-- **Query contexts are filled in when a query is sent** (`store.contexts`): the server refuses `{"@ctx"}` with 400, since a context of its own is not that of the caller. `subject`, `targetId` and the members of `subjects` and `ids` become the IRI as text, every other place `{"@id":"<iri>"}`. The value is that of the moment of sending, in the scope of the caller (the running request or task), also for a query made earlier.
+- **Query contexts are filled in when a query is sent** (`store.contexts`): the server refuses `{"@ctx"}` with 400, since a context of its own is not that of the caller. Only a **server context** (section 15) is sent as it is, and the server fills it in for the request. `subject`, `targetId` and the members of `subjects` and `ids` become the IRI as text, every other place `{"@id":"<iri>"}`. The value is that of the moment of sending, in the scope of the caller (the running request or task), also for a query made earlier.
   - Without a value nothing is sent. A read then gives what core gives for a context that is not ready: `null` for a select, grouped or not (an empty list is allowed for a list, section 15); for a count and an ask of that node itself, `0` and `false`, which the query answers in the caller before any store sees it (`store.contexts/unset-count`); the unresolved-context error for a count and an ask with it in the condition. A write fails with that error. It leaves a transaction open.
   - In `{remove}` and `.forAll` core refuses a context without a value when it serializes (section 15). Should your envelope still hold a `null` among `@remove` or `subjects`, treat it as such a context: sent on, the removal would do nothing and look done.
   - A path of a context becomes a path of the node: `{"@ctx":"user","@path":"name"}` is sent as `{"@id":"<iri>","@path":"name"}`, the path as it was. The server reads it with its query. **The build the cases are recorded from does not do so yet**: `store.contexts/path*` refuse it before sending, value or not. Keep that refusal until your store talks to a server of 1.12, for an older one drops the path in silence (section 34).
   - Only this store does so. `toJSON` and other stores keep the reference.
+  - **What the server does with a server context**, once for a request and before it checks access: the value takes the place of the reference, in every place, as above. A name the server has no value rule for (no `provideServerContext`) is a 400, before anything runs. When nobody is signed in, a select, also of a list or grouped, answers `null`; a count, an ask and a write fail with the unresolved-context error. Read that `null` as "nobody", as you would for a context of your own. The recorded build does not know server contexts yet, so no case shows this.
 - **`init`** sends `ping` and gives its object. A success is remembered, a failure is not, and two calls at once make one request. An answer of 200 that is no object counts as an empty one.
 
 **The answer**, in this order:
@@ -1104,7 +1121,7 @@ These are three kinds of error: `RemoteDatasetError` and, below it, `…Unreacha
 
 | Status | For |
 | --- | --- |
-| 400 | an envelope that does not decode or belongs to another method; triples and terms; a context reference (`@ctx`); a delete with `keepIncoming`; a graph query with a `txId`; `graph-name-read-only`, `graph-not-routed` |
+| 400 | an envelope that does not decode or belongs to another method; triples and terms; a context reference (`@ctx`) that is no server context of this server; a delete with `keepIncoming`; a graph query with a `txId`; `graph-name-read-only`, `graph-not-routed` |
 | 401 | no or a wrong token |
 | 403 | a query the access rules do not allow; a create or update that chooses the id of a new node, also a nested one (`store.answers/chosen-id`); `transaction-not-yours` |
 | 409 | `transaction-unknown` (also an expired one), `graph-exists`, `graph-not-registered` |

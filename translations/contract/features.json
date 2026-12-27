@@ -1183,6 +1183,24 @@
       ]
     },
     {
+      "id": "context.server",
+      "layer": "dsl",
+      "title": "A context whose value only the server knows: a reference in every place",
+      "cases": [
+        "context.server/subject",
+        "context.server/subjects",
+        "context.server/count",
+        "context.server/where",
+        "context.server/path",
+        "context.server/update",
+        "context.server/add-remove",
+        "context.server/delete",
+        "context.server/by-name",
+        "context.server/set",
+        "context.server/other-shape"
+      ]
+    },
+    {
       "id": "expr.arithmetic",
       "layer": "dsl",
       "title": "Arithmetic",

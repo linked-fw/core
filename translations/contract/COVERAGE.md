@@ -14,14 +14,14 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 764 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 770 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
-| `update` | `where.outer/update`, `context/update-target-then-changed`, `context/update-target-then-set` and 62 more |
+| `update` | `where.outer/update`, `context/update-target-then-changed`, `context/update-target-then-set` and 64 more |
 | `upsert` | `context/upsert-target-then-changed`, `context/upsert-target`, `upsert/one` and 3 more |
 | `create` | `context/create-value`, `create/literals`, `create/order` and 22 more |
-| `delete` | `context/delete-set`, `context/delete`, `delete/one` and 7 more |
+| `delete` | `context/delete-set`, `context/delete`, `context.server/delete` and 8 more |
 | `deleteAll` | `delete/all` |
 | `match` | `select.match/subselect`, `select.match/unnamed`, `select.match/property` and 18 more |
 | `deleteWhere` | `where.outer/delete`, `where.match/delete`, `delete/where` and 1 more |

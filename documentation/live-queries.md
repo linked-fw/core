@@ -161,6 +161,14 @@ the template's dependencies are provisional (its shape only) and are computed
 once the context lands. A path read off a context (`user.bestFriend.name`) depends on every
 shape and property it goes through, not on the node: a write to any of them fetches again.
 
+A **server context** (`defineServerContext`) is never pending: the client does not know its value and
+asks the server. It cannot see a login change either, so tell it: `refreshServerContexts()`. Every
+instance that uses one drops its data, also one that nobody watches now, and an answer that is still
+on its way is ignored. Listeners see `pending` and `loading` before the new answer, never the data of
+the user before. `null` means that nobody is signed in, or that the node is not there.
+A write by the id of that node reaches these instances as well. In a server, a live query on a
+context that belongs to a request is an error.
+
 ## Related
 
 - `subscribeQueryDispatch(listener)` — the observation point every source builds on.

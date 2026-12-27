@@ -72,7 +72,7 @@ The store has no name for its default graph: a query that reads it together with
 
 ### With both
 
-The server refuses what the real data server refuses: reads of triples and terms, a context reference (`@ctx`), and a delete with `keepIncoming` (400).
+The server refuses what the real data server refuses: reads of triples and terms, a context reference (`@ctx`; it has no server contexts), and a delete with `keepIncoming` (400).
 
 ## Where it differs from the real server
 

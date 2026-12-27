@@ -71,6 +71,16 @@ The layer `store` is not made from core but from `RemoteDataset` of `@_linked/se
 
 The first released version is 1.11.1: a contract counts as released once it is on core's `main`. For a library that was written against a draft (1.10.8), [`UPGRADE-1.11.md`](UPGRADE-1.11.md) is the way to that one.
 
+### From 1.12.0 to 1.13.0
+
+Contexts whose value the server knows (SPEC 15, "Server contexts"). In the JSON of what could be written before, only `v` differs.
+
+1. `v` is `"1.13"`.
+2. A call that defines a server context, by name and shape, and refuses a value for it and another shape (`context.server/set`, `/other-shape`).
+3. Write it as the reference everywhere, also in `subjects` and `@remove` (`context.server/subjects`, `/count`, `/add-remove`).
+4. Only if your library reads JSON: take `{"@ctx"}` in those two places.
+5. Only if it sends to a data server: do not fill in a server context, and send a query that has one without a value (SPEC 28). Give the app a call for a changed login if you keep answers.
+
 ### From 1.11.1 to 1.12.0
 
 Paths of a query context (SPEC 15). In the JSON of what could be written before, only `v` differs.
@@ -184,7 +194,7 @@ Registering for this layer:
 | `ds` | the store of a sync case |
 | `as any`, `as never`, `!` | TypeScript only: ignore |
 
-The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every case starts without contexts.
+The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every case starts without contexts; the server context `account`, of the shape Person, is defined.
 
 ## Changing it
 

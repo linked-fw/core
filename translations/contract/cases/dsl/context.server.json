@@ -1,0 +1,87 @@
+{
+  "feature": "context.server",
+  "title": "A context whose value only the server knows: a reference in every place",
+  "cases": [
+    {
+      "id": "context.server/subject",
+      "title": "as the subject",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(account)",
+      "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":{\"@ctx\":\"account\"},\"one\":true}"
+    },
+    {
+      "id": "context.server/subjects",
+      "title": "in `.forAll`",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).forAll([account, entity('p1')])",
+      "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subjects\":[{\"@ctx\":\"account\"},\"linked://tmp/entities/p1\"]}"
+    },
+    {
+      "id": "context.server/count",
+      "title": "in a count",
+      "kind": "count",
+      "ts": "Person.select().forAll([account]).toCount()",
+      "wire": "{\"v\":\"1.13\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subjects\":[{\"@ctx\":\"account\"}]}"
+    },
+    {
+      "id": "context.server/where",
+      "title": "in a condition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(account)))",
+      "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@ctx\":\"account\"}}}}"
+    },
+    {
+      "id": "context.server/path",
+      "title": "a path of it: the shape is the one of the definition",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.name.equals(account.bestFriend.name))",
+      "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@ctx\":\"account\",\"@path\":\"bestFriend.name\"}}}"
+    },
+    {
+      "id": "context.server/update",
+      "title": "as the target and as a value",
+      "kind": "update",
+      "ts": "Person.update({bestFriend: account as any}).for(account)",
+      "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@ctx\":\"account\"}},\"targetId\":{\"@ctx\":\"account\"}}"
+    },
+    {
+      "id": "context.server/add-remove",
+      "title": "in `{add}` and `{remove}`",
+      "kind": "update",
+      "ts": "Person.update({friends: {add: [account as any], remove: [account as any, entity('p2')]}}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@ctx\":\"account\"}],\"@remove\":[{\"@ctx\":\"account\"},\"linked://tmp/entities/p2\"]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+    },
+    {
+      "id": "context.server/delete",
+      "title": "as the node to delete",
+      "kind": "delete",
+      "ts": "Person.delete(account as any)",
+      "wire": "{\"v\":\"1.13\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[{\"@ctx\":\"account\"}]}"
+    },
+    {
+      "id": "context.server/by-name",
+      "title": "`getQueryContext` gives the same one",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).for(getQueryContext('account'))",
+      "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":{\"@ctx\":\"account\"},\"one\":true}"
+    },
+    {
+      "id": "context.server/set",
+      "title": "the client cannot give it a value",
+      "ts": "setQueryContext('account', entity('p3'), Person);\nreturn Person.select((p) => p.name).for(account);",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
+      "id": "context.server/other-shape",
+      "title": "defined again with another shape",
+      "ts": "Employee.select((p) => p.name).for(defineServerContext('account', Employee))",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    }
+  ]
+}

@@ -39,7 +39,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
               "answer": []
             }
           ],
@@ -103,7 +103,7 @@
             {
               "store": "c",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
               "answer": []
             }
           ],
@@ -147,7 +147,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"count\",{\"@path\":\"\"}],\"customKey\":\"n\"}],\"op\":\"select\",\"requires\":[\"groupBy\"],\"groupBy\":[\"hobby\"]}",
               "answer": []
             }
           ],
@@ -160,7 +160,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"groupBy\",\"min\",\"max\"],\"fields\":[{\"hobby\":{\"customKey\":\"hobby\"}},{\"value\":[\"min\",{\"@path\":\"birthDate\"}],\"customKey\":\"first\"},{\"value\":[\"max\",{\"@path\":\"birthDate\"}],\"customKey\":\"last\"}],\"groupBy\":[\"hobby\"]}",
               "answer": []
             }
           ],
@@ -173,7 +173,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"scores\"}],\"customKey\":\"low\"},{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"high\"}]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"min\",\"max\"],\"fields\":[{\"value\":[\"min\",{\"@path\":\"scores\"}],\"customKey\":\"low\"},{\"value\":[\"max\",{\"@path\":\"scores\"}],\"customKey\":\"high\"}]}",
               "answer": []
             }
           ],
@@ -186,7 +186,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"op\":\"select\",\"requires\":[\"max\"],\"fields\":[\"count\"],\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],10]}",
               "answer": []
             }
           ],
@@ -229,7 +229,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[\"name\",{\"bestFriend.hobby\":{\"sharedAs\":\"hobby\"}},{\"hobby\":{\"sharedAs\":\"hobby\"}}]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"op\":\"select\",\"requires\":[\"sharedNodes\"],\"fields\":[\"name\",{\"bestFriend.hobby\":{\"sharedAs\":\"hobby\"}},{\"hobby\":{\"sharedAs\":\"hobby\"}}]}",
               "answer": []
             }
           ],
@@ -332,7 +332,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"name\":\"Hall\",\"during\":{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"},\"breaks\":{\"@list\":[{\"@value\":\"2..3\",\"@type\":\"https://example.org/field/span\"}]}}}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"name\":\"Hall\",\"during\":{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"},\"breaks\":{\"@list\":[{\"@value\":\"2..3\",\"@type\":\"https://example.org/field/span\"}]}}}",
               "answer": {
                 "id": "linked://tmp/entities/p1"
               }
@@ -350,7 +350,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}",
               "answer": []
             }
           ],
@@ -364,7 +364,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"count\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"count\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"where\":[\"span.overlaps\",{\"@path\":\"during\"},{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"}]}",
               "answer": 1
             }
           ],
@@ -378,7 +378,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"span.measure\",{\"@path\":\"during\"}],\"direction\":\"ASC\"}]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"op\":\"select\",\"requires\":[\"span\"],\"fields\":[\"name\"],\"sortBy\":[{\"value\":[\"span.measure\",{\"@path\":\"during\"}],\"direction\":\"ASC\"}]}",
               "answer": []
             }
           ],
@@ -392,7 +392,7 @@
             {
               "store": "b",
               "method": "updateQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"update\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"during\":[\"span.widen\",{\"@path\":\"during\"},1]},\"targetId\":\"linked://tmp/entities/b1\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"for\",\"data\":{\"during\":[\"span.widen\",{\"@path\":\"during\"},1]},\"targetId\":\"linked://tmp/entities/b1\"}",
               "answer": {
                 "id": "linked://tmp/entities/b1"
               }
@@ -410,7 +410,7 @@
             {
               "store": "b",
               "method": "deleteQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"delete\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"delete\",\"requires\":[\"span\"],\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"mode\":\"where\",\"where\":[\">\",[\"span.measure\",{\"@path\":\"during\"}],3]}",
               "answer": {
                 "deleted": [],
                 "count": 0
@@ -426,7 +426,7 @@
             {
               "store": "b",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"name\":\"Hall\",\"during\":{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"},\"breaks\":{\"@list\":[{\"@value\":\"2..3\",\"@type\":\"https://example.org/field/span\"}]}}}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/field-notes/Booking\",\"data\":{\"name\":\"Hall\",\"during\":{\"@value\":\"1..5\",\"@type\":\"https://example.org/field/span\"},\"breaks\":{\"@list\":[{\"@value\":\"2..3\",\"@type\":\"https://example.org/field/span\"}]}}}",
               "answer": {
                 "id": "linked://tmp/entities/p1"
               }
@@ -482,7 +482,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
               "answer": []
             }
           ],
@@ -495,7 +495,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": 0
             }
           ],
@@ -508,7 +508,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -525,7 +525,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}},{\"nickNames\":{\"aggregation\":\"count\",\"customKey\":\"nicks\"}}]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"aggregation\":\"count\",\"customKey\":\"friends\"}},{\"nickNames\":{\"aggregation\":\"count\",\"customKey\":\"nicks\"}}]}",
               "answer": []
             }
           ],
@@ -538,7 +538,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":3,\"fields\":[\"name\"]}}]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends\":{\"limit\":3,\"fields\":[\"name\"]}}]}",
               "answer": []
             }
           ],

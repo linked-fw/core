@@ -10,6 +10,7 @@ import {Shape} from '../shapes/Shape';
 import {literalProperty, objectProperty} from '../shapes/SHACL';
 import {OxigraphStore} from '../test-helpers/OxigraphStore';
 import {LinkedStorage} from '../utils/LinkedStorage';
+import {WIRE_VERSION} from '../queries/wireVersion';
 import {fromJSON} from '../queries/fromJSON';
 import {fillQueryContexts} from '../queries/ContextRef';
 import {readKindOf} from '../queries/readQuery';
@@ -99,6 +100,18 @@ describe('defining one', () => {
     for (const [, build] of reads) expect(JSON.stringify(build())).toContain('{"@ctx":"sc-user"');
     expect(JSON.stringify(P.select().where((p: any) => p.name.equals(found.best.name)))).toBe(JSON.stringify(P.select().where((p: any) => p.name.equals(me.best.name))));
     expect(me.id).toBeUndefined();
+  });
+
+  test('is typed by its shape', () => {
+    const user = defineServerContext('sc-user', Person);
+    Person.select((p) => p.name).where((p) => p.name.equals(user.best.name));
+    Person.select((p) => p.name).for(user);
+    cleanup.push(provideServerContext(user, (request: {id?: string}) => request.id));
+    cleanup.push(provideServerContext(user, async ({session}) => session?.user));
+    // @ts-expect-error not a property of Person
+    expect(() => user.salary).toThrow(/salary/);
+    // @ts-expect-error a provider answers a node, an IRI or nothing
+    cleanup.push(provideServerContext(user, () => 5));
   });
 
   test('twice is one, with another shape an error', () => {
@@ -285,7 +298,7 @@ describe('a server that receives a query', () => {
     const provider = jest.fn(() => ex('ann'));
     serving(provider);
     setQueryContext('sc-own', ex('bob'), Person);
-    const where = (names: string[]) => ({v: '1.12', shape: Person.shape.id, where: {and: names.map((name) => ({best: {'@ctx': name}}))}});
+    const where = (names: string[]) => ({v: WIRE_VERSION, shape: Person.shape.id, where: {and: names.map((name) => ({best: {'@ctx': name}}))}});
     await as('ann', async () => {
       for (const unknown of ['sc-own', 'toString']) await expect(fillServerContexts(where(['sc-user', unknown]))).rejects.toThrow(UnknownServerContextError);
       expect(provider).not.toHaveBeenCalled();

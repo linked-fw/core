@@ -1,4 +1,5 @@
 [
   {"contractVersion":"1.11.1","digest":"5088b5e2ee804467b4c561f3a05aff46e0b124ef60889c1f5f2961b5c25b4649"},
-  {"contractVersion":"1.12.0","digest":"675e25b3ec723e29e950566ab6ec0a226e447ea2734806c9211257959e16ba23"}
+  {"contractVersion":"1.12.0","digest":"675e25b3ec723e29e950566ab6ec0a226e447ea2734806c9211257959e16ba23"},
+  {"contractVersion":"1.13.0","digest":"ef3fc45eb567629c9a76c1f04bdeecf2cd373c02d6df8ad68dc9aacb8accab0b"}
 ]

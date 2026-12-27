@@ -1670,6 +1670,35 @@ the shape is the one given to `setQueryContext`, so the context has to be set fi
 When a query goes to a data server, the client fills in its contexts first. A store you write that sends
 queries does that with `fillQueryContexts(query.toJSON())`.
 
+**Server contexts.** Some values only the server knows for sure, such as who is signed in. Define the
+context in code that client and server share, and say in the server what it is:
+
+```typescript
+// shared
+export const currentUser = defineServerContext('currentUser', Person);
+
+// server
+provideServerContext(currentUser, (request) => request.session?.userId); // a node, an IRI or nothing; may be async
+
+// anywhere: the client sends the name, the server fills it in
+const mine = await Person.select((p) => p.name).where((p) => p.knows.some((k) => k.equals(currentUser)));
+```
+
+- The provider runs at most once per request, when a query first uses the context. Queries that the
+  server runs itself in that request use it too. Work outside a request has no value.
+- When nobody is signed in, a select gives `null`. A count, an `exists` and a write are an
+  `UnresolvedContextError`, never about everyone.
+- `setQueryContext` refuses the name. `getQueryContext('currentUser')` gives the same context.
+- After signing in or out, call `refreshServerContexts()` in the client: live queries that use a server
+  context drop what they show and run again.
+- **It is not an access rule.** It saves the client from having to know the id. A client can still send
+  a query with another id in its place, so what a user may read or write belongs in the access rules of the server.
+
+A server that handles several requests at the same time tells core which one is running, once, at boot:
+`scopeQueryContexts(() => requestStorage.getStore())`, with an `AsyncLocalStorage` of its own. From then on
+`setQueryContext` in a request holds for that request only; what was set at boot stays visible to all.
+A data server fills in a query it received with `await fillServerContexts(json)`, before it checks access.
+
 #### Preload
 Preloading appends another query to the current query so the combined data is loaded in one round-trip. This is helpful when rendering a nested tree of components and loading all data at once.
 
@@ -2214,7 +2243,7 @@ Every envelope carries a wire version (`v`) and the target shape. A select:
 
 ```json
 {
-  "v": "1.12",
+  "v": "1.13",
   "shape": "https://schema.org/Person",
   "fields": ["name", "hobby"],
   "limit": 10
@@ -2225,7 +2254,7 @@ A create:
 
 ```json
 {
-  "v": "1.12",
+  "v": "1.13",
   "op": "create",
   "shape": "https://schema.org/Person",
   "data": { "name": "Alice", "hobby": "Chess" }
@@ -2235,11 +2264,11 @@ A create:
 An update targeting one node, and a delete by id:
 
 ```json
-{ "v": "1.12", "op": "update", "shape": "https://schema.org/Person", "mode": "for",
+{ "v": "1.13", "op": "update", "shape": "https://schema.org/Person", "mode": "for",
   "data": { "hobby": "Go" }, "targetId": "https://my.app/alice" }
 ```
 ```json
-{ "v": "1.12", "op": "delete", "shape": "https://schema.org/Person", "mode": "ids",
+{ "v": "1.13", "op": "delete", "shape": "https://schema.org/Person", "mode": "ids",
   "ids": ["https://my.app/alice"] }
 ```
 
@@ -2248,7 +2277,7 @@ yet: it travels as an `{"@ctx"}` marker. The client fills it in before the query
 store that is called directly resolves it itself:
 
 ```json
-{ "v": "1.12", "shape": "https://schema.org/Person",
+{ "v": "1.13", "shape": "https://schema.org/Person",
   "fields": ["name"], "subject": { "@ctx": "user" }, "one": true }
 ```
 

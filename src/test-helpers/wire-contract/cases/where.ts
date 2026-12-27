@@ -1,7 +1,8 @@
 import {getQueryContext, setQueryContext} from '../../../queries/QueryContext';
+import {defineServerContext} from '../../../queries/serverContext';
 import {Expr} from '../../../expressions/Expr';
 import {feature, refused, sent, untyped, wire} from '../define';
-import {Article, Dog, Employee, entity, field, Metric, Notice, PathNode, Person, Pet, PressReleaseShape, Topic} from './common';
+import {account, Article, Dog, Employee, entity, field, Metric, Notice, PathNode, Person, Pet, PressReleaseShape, Topic} from './common';
 
 const EITHER_ORDER =
   'Core\'s builder refuses this order. A library takes it as well and writes the quantifier first, as for `quantifier.and(condition)`; see "Where a case is silent" in the README.';
@@ -900,5 +901,22 @@ export const whereFeatures = [
     refused('remove-unset', 'without a value in `{remove}`', () =>
       Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1')),
     ),
+  ]),
+
+  feature('context.server', 'A context whose value only the server knows: a reference in every place', [
+    wire('subject', 'as the subject', () => Person.select((p) => p.name).for(account)),
+    wire('subjects', 'in `.forAll`', () => Person.select((p) => p.name).forAll([account, entity('p1')])),
+    wire('count', 'in a count', () => Person.select().forAll([account]).toCount()),
+    wire('where', 'in a condition', () => Person.select((p) => p.name).where((p) => p.friends.some((f) => f.equals(account)))),
+    wire('path', 'a path of it: the shape is the one of the definition', () => Person.select((p) => p.name).where((p) => p.name.equals(account.bestFriend.name))),
+    wire('update', 'as the target and as a value', () => Person.update({bestFriend: account as any}).for(account)),
+    wire('add-remove', 'in `{add}` and `{remove}`', () => Person.update({friends: {add: [account as any], remove: [account as any, entity('p2')]}}).for(entity('p1'))),
+    wire('delete', 'as the node to delete', () => Person.delete(account as any)),
+    wire('by-name', '`getQueryContext` gives the same one', () => Person.select((p) => p.name).for(getQueryContext('account'))),
+    refused('set', 'the client cannot give it a value', () => {
+      setQueryContext('account', entity('p3'), Person);
+      return Person.select((p) => p.name).for(account);
+    }),
+    refused('other-shape', 'defined again with another shape', () => Employee.select((p) => p.name).for(defineServerContext('account', Employee))),
   ]),
 ];

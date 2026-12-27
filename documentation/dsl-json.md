@@ -14,8 +14,8 @@ or JavaScript to any other language. If you are building an endpoint, a cache, a
 non-JS backend, or anything that needs to send, store, or inspect a Linked query, this is
 the structure you target.
 
-The wire version is **1.12**. An example here with an older `v` shows a form that version already had;
-core writes `"1.12"` in every envelope. Most examples are also run by
+The wire version is **1.13**. An example here with an older `v` shows a form that version already had;
+core writes `"1.13"` in every envelope. Most examples are also run by
 `src/tests/dsl-json-spec.test.ts`; change its fixtures with them.
 
 A Linked query exists in three tiers:
@@ -44,13 +44,13 @@ await rebuilt.exec();                  // run it on whatever dataset is configur
 Every envelope carries a wire-format version under `v`:
 
 ```json
-{ "v": "1.12", ... }
+{ "v": "1.13", ... }
 ```
 
 `fromJSON` checks it with `assertWireVersion`: a mismatched **major** is rejected; a missing
 `v` is tolerated (treated as the current major). Bump the major only for breaking wire changes.
-The current version is 1.12: paths of any length on a query context, quantifiers on one, and `{@id, @path}`
-([Context references](#context-references-ctx)). 1.11 added paths of the scopes around one (`^.name`), the `match(Shape)` segment,
+The current version is 1.13: `{@ctx}` among `subjects` and `@remove`, for a [server context](#context-references-ctx).
+1.12 added paths of any length on a query context, quantifiers on one, and `{@id, @path}`. 1.11 added paths of the scopes around one (`^.name`), the `match(Shape)` segment,
 `sharedAs` (feature `sharedNodes`), literals with their datatype (`@value`/`@type`), and the
 functions of query extensions. 1.10 gave the terms read its own kind (a terms read is `kind: "triples_terms"`, and every read goes to
 `readQuery`; see [Triples reads](#triples-reads)); 1.9 let a triples read list `objects` or
@@ -103,7 +103,7 @@ a word: check an envelope you did not write yourself against the schema. Only `v
 
 ```jsonc
 {
-  "v": "1.12",
+  "v": "1.13",
   "shape": "https://linked.cm/shape/core/Person",  // target shape IRI — the routing key
   "fields": [ "name", "hobby" ],                    // projection (see Projection)
   "where":  { "name": "Alice" },                    // filter (see Conditions)
@@ -397,7 +397,7 @@ scalar is always a **literal** (there is no property-vs-literal ambiguity — a 
 | `{ "@date": "<ISO-8601>" }` | a `Date` (marked — an ISO string ≈ a literal string) |
 | `{ "@value": "<lexical form>", "@type": "<datatype iri>" }` | a literal of any other datatype (1.11), such as an extension's |
 | `{ "@list": [ <value>, … ] }` | a list (marked — a bare array ≈ an S-expr) |
-| `{ "@add"?: [<value>], "@remove"?: ["<iri>"] }` | add/remove on a set relation |
+| `{ "@add"?: [<value>], "@remove"?: ["<iri>" \| {"@ctx"}] }` | add/remove on a set relation |
 | `{ "@unset": true }` | clear the property (`undefined`/`null`) |
 | `{ "name": "…", … }` | a nested node description (a create) |
 
@@ -438,6 +438,11 @@ property that is not of that shape is written with a cast to its own. The quanti
 before it is sent: the server does not know the client's contexts. Only a store that is called
 directly, in the process that has them, resolves them itself, at lowering time.
 
+A **server context** (`defineServerContext`: who is signed in) is the other way round. The client sends
+it as `{@ctx}`, and the server fills it in for the request, before it checks access. A server refuses
+every other name, and one it has no `provideServerContext` for, with a 400. When it has no value there,
+a select answers `null`; everything else is an `UnresolvedContextError`.
+
 A filled in reference is the node by its IRI, with the path as it was:
 
 ```json
@@ -446,7 +451,8 @@ A filled in reference is the node by its IRI, with the path as it was:
 
 `fillQueryContexts(json)` does that for a whole query, with the values the contexts have now.
 `fillQueryContexts(json, resolve)` asks `resolve(name)` for the id of each; one that returns
-`KEEP_CONTEXT` leaves that reference as it is. A context without a value is an
+`KEEP_CONTEXT` leaves that reference as it is, as the default does for a server context that this
+process does not provide. A server that receives a query calls `await fillServerContexts(json)`. A context without a value is an
 `UnresolvedContextError`.
 
 `{@ctx}` and `{@id}`, with or without `@path`, may stand as a condition value, an expression operand and
@@ -466,7 +472,7 @@ Resolution at lowering:
   layer re-runs once the context lands via `subscribeQueryContext`).
 
 `subjects` and `@remove` hold plain ids: a context there is written as the id it has, and an unset
-one is an `UnresolvedContextError` when the query is serialized.
+one is an `UnresolvedContextError` when the query is serialized. A server context stays `{@ctx}` there too.
 
 ## Mutations
 
@@ -474,7 +480,7 @@ one is an `UnresolvedContextError` when the query is serialized.
 
 ```json
 {
-  "v": "1.12", "op": "create", "shape": "https://linked.cm/shape/core/Person",
+  "v": "1.13", "op": "create", "shape": "https://linked.cm/shape/core/Person",
   "data": {
     "name": "Alice",
     "hobby": "Chess",
@@ -493,7 +499,7 @@ predefined id (and `__shape` records a concrete subclass — see mutation node d
 
 ```json
 {
-  "v": "1.12", "op": "update", "shape": "…/Person",
+  "v": "1.13", "op": "update", "shape": "…/Person",
   "mode": "for", "targetId": "https://ex.org/p1",
   "data": { "hobby": "Go", "guardDogLevel": ["+", {"@path":"guardDogLevel"}, 1] }
 }
@@ -529,7 +535,7 @@ Create the node if absent, replace the named properties if present — one reque
 
 ```json
 {
-  "v": "1.12", "op": "upsert", "shape": "…/Person",
+  "v": "1.13", "op": "upsert", "shape": "…/Person",
   "mode": "for", "targetId": "https://ex.org/p1",
   "data": { "hobby": "Go" }
 }
@@ -559,10 +565,10 @@ the unknown-op guard instead and throws.
 ### Delete
 
 ```jsonc
-{ "v":"1.12", "op":"delete", "shape":"…", "mode":"ids",
+{ "v":"1.13", "op":"delete", "shape":"…", "mode":"ids",
   "ids": [ "https://ex.org/p1", { "@ctx": "user" } ] }   // ids and/or {@ctx}
-{ "v":"1.12", "op":"delete", "shape":"…", "mode":"all" }
-{ "v":"1.12", "op":"delete", "shape":"…", "mode":"where", "where": { "hobby": "Chess" } }
+{ "v":"1.13", "op":"delete", "shape":"…", "mode":"all" }
+{ "v":"1.13", "op":"delete", "shape":"…", "mode":"where", "where": { "hobby": "Chess" } }
 ```
 
 A delete by ids may carry `"keepIncoming": true`. It deletes only each id's own description (its
@@ -578,7 +584,7 @@ to `fromJSON`, `DeleteBuilder.fromJSON` or `lowerMutationJSON`, and a delete tha
 is then refused; without the option the flag is accepted.
 
 ```jsonc
-{ "v":"1.12", "op":"delete", "shape":"…", "mode":"ids", "ids": [ "https://ex.org/shape" ],
+{ "v":"1.13", "op":"delete", "shape":"…", "mode":"ids", "ids": [ "https://ex.org/shape" ],
   "keepIncoming": true }
 ```
 
