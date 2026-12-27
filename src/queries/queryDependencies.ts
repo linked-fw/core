@@ -21,7 +21,7 @@
  */
 import {lower} from './lower.js';
 import {answerForNobody, type ReadQuery} from './readQuery.js';
-import {serverContextStandIns, withContextStandIns} from './QueryContext.js';
+import {UNKNOWN_NODE, withUnknownNodes} from './QueryContext.js';
 import {RegistryCache} from '../utils/registryCache.js';
 import type {
   LowerableAsk,
@@ -430,7 +430,7 @@ export function queryDependencies(
   const deps = collector.deps;
   // Of nobody, no change is seen.
   if (answerForNobody(query as ReadQuery)) return {...deps, unbound: false};
-  const ir = withContextStandIns(() => lowerQuery(query));
+  const ir = withUnknownNodes(() => lowerQuery(query));
 
   if (!ir.root) {
     // Shapeless ask: no rdf:type constraint, no properties — nothing is read but
@@ -650,12 +650,12 @@ export function mutationEffects(
     return withShapeCatalog(catalog, () => mutationEffects(mutation, result));
   }
   const effects = effectsOf(mutation, result);
-  // A client does not know which node a server context is: a write to it reaches any.
-  return effects.ids && serverContextStandIns().some((id) => effects.ids!.has(id)) ? {...effects, ids: undefined} : effects;
+  // Which node a context without a value here is, is not known: a write to it reaches any.
+  return effects.ids?.has(UNKNOWN_NODE) ? {...effects, ids: undefined} : effects;
 }
 
 function effectsOf(mutation: LowerableCreate | LowerableUpdate | LowerableDelete, result?: unknown): MutationEffects {
-  const ir = withContextStandIns(() => lowerMutation(mutation));
+  const ir = withUnknownNodes(() => lowerMutation(mutation));
   const collector = new EffectCollector();
 
   switch (ir.kind) {

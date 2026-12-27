@@ -1671,48 +1671,43 @@ A context is looked up when the query runs, also in `.for(user)` and `.forAll([u
 the value of that moment. `user.id` is plain text, the id of now: `.for(user.id)` keeps it. `setQueryContext`
 copies the id, so it can take another context.
 
-When a query goes to a data server, the client fills in its contexts first. A store you write that sends
-queries does that with `fillQueryContexts(query.toJSON())`.
-
-**Server contexts.** Some values only the server knows for sure, such as who is signed in. Define the
-context in code that client and server share, and say in the server what it is:
+**A value that can change**, such as who is signed in, is given by a function. It is asked each time a query
+that uses the context runs. It may be async, and answers a node, an absolute IRI, or nothing:
 
 ```typescript
-// shared
-export const currentUser = defineServerContext('currentUser', Person);
-
-// server: `request` is what your server gave scopeQueryContexts (see below), here with a session of its own
-provideServerContext(currentUser, (request) => request.session && `https://my.app/user/${request.session.userId}`);
-
-// anywhere: the client sends the name, the server fills it in
-const mine = await Person.select((p) => p.name).where((p) => p.knows.some((k) => k.equals(currentUser)));
+setQueryContext('user', () => session.current?.userIri, Person);
 ```
 
-- The provider answers a node, an absolute IRI, or nothing for nobody; it may be async. It runs at most once
-  per request, when a query first uses the context. Queries that the server runs itself in that request use
-  it too. Work outside a request has no value.
-- It may run queries, but one that uses the same context waits for itself, forever.
-- When nobody is signed in, a select gives `null`. A count, an `exists` and a write are an
-  `UnresolvedContextError`, never about everyone.
-- `setQueryContext` refuses the name. `getQueryContext('currentUser')` gives the same context.
-- After signing in or out, call `refreshServerContexts()` in the client: live queries that use a server
-  context drop what they show and run again. In a request on the server the same call asks the provider
-  again: also within a transaction, whose later queries are then about the new user.
-- **It is not an access rule.** It saves the client from having to know the id. A client can still send
-  a query with another id in its place, so what a user may read or write belongs in the access rules of the server.
+Such a function may run queries of its own, but not one that uses the same context: that is an error.
 
-**If you write the server itself**, two more calls. An app on an existing server does not need them.
+**A context without a value here travels on by name.** A store that sends queries elsewhere sends the name along,
+and whoever receives the query fills it in. So a frontend can use `getQueryContext('user', Person)` without knowing
+who that is. The store that runs the query refuses a name that nobody filled in, before it asks its database
+anything: a select gives `null`, a count of that node `0`, an `exists` on it `false`, and everything else is an
+`UnresolvedContextError`. It is never about everyone.
 
-- `scopeQueryContexts(() => requestStorage.getStore())`, once, at boot, with an `AsyncLocalStorage` of your
-  own. It says which request is running: an object, the same one during the request, that the providers get. Without it a
-  query that uses a provided context is an error. From then on `setQueryContext` in a request holds for that
-  request only; what was set at boot stays visible to all.
-- `await fillServerContexts(json)`, for a query you received, inside the request and before you check access.
-  It rejects with `UnknownServerContextError` (a name nobody provides) or `InvalidQueryJSONError`: the sender's
-  fault; `UnresolvedContextError`: nobody, so answer a select with `null`; `ServerContextProviderError`: yours.
+**A backend answers for a name with a function, or with what was set for this request.** A plain node that was
+set at boot is for queries outside any request.
 
-Every copy of core in the server process must have these functions: an older copy would share the values
-of one request with all.
+`setQueryContext(name, value)` makes live queries that use the name run again, and drops what they show.
+When a value that is known elsewhere changed, say so with `setQueryContext('user', null)`, for example after
+signing in or out.
+
+**It is not an access rule.** A client can send any id in place of the name, and can use any name that the
+receiver answers for. What a user may read or write belongs in the access rules of the receiver.
+
+**If you write the host yourself**, two more calls. An app on an existing one does not need them.
+
+- `scopeQueryContexts(() => storage.getStore())`, once, at boot, for a process that works for several users at the
+  same time, with an `AsyncLocalStorage` of your own. It says which piece of work is running: an object, the same
+  one until that work is done. From then on `setQueryContext` during it holds for it alone. Without this call a value that is
+  set for one user is seen by all.
+- `await fillReceivedQueryContexts(json)`, for a query that somebody else sent, before you check access. A name
+  that has no function, and was not set in the running work, is an `UnresolvedContextError`: answer a select with `null`.
+  `InvalidQueryJSONError` is the sender's fault as well. An error of your own function comes through as it is. With
+  `{passOn: true}` unknown names stay in, for a process that sends the query on to another.
+
+Every copy of core in such a process must have these functions: an older copy would share the values of one user with all.
 
 #### Preload
 Preloading appends another query to the current query so the combined data is loaded in one round-trip. This is helpful when rendering a nested tree of components and loading all data at once.

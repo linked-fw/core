@@ -8,8 +8,8 @@
 import {afterEach, beforeEach, describe, expect, jest, test} from '@jest/globals';
 import {LinkedStorage} from '../utils/LinkedStorage';
 import type {IDataset} from '../interfaces/IDataset';
+import {lower} from '../queries/lower';
 import {getQueryContext, setQueryContext} from '../queries/QueryContext';
-import {isContextRefJSON, resolveContextId, CONTEXT_REF_KEY} from '../queries/ContextRef';
 import {AskBuilder} from '../queries/AskBuilder';
 import {resetLiveQueryStore, getLiveQueryStore, LiveQueryStore} from '../live/LiveQueryStore';
 import {splitQuery, templateKey, stripSubjects, stableStringify} from '../live/keys';
@@ -57,6 +57,7 @@ class ScriptedDataset implements IDataset {
   readonly supports: readonly QueryFeature[] = ['ask'];
   readQuery = readQueryOf({select: (q) => this.select(q), ask: (q) => this.ask(q)});
   async select(query: any): Promise<any> {
+    lower(query); // as a store that runs the query: refuses a context without a value, before any request
     this.selects++;
     if (this.failNext) {
       this.failNext = false;
@@ -65,10 +66,7 @@ class ScriptedDataset implements IDataset {
     if (this.queue.length) return this.queue.shift()!.promise;
     const json = query.toJSON();
     if (json.op === 'count') return [...this.rows.values()].length;
-    // A real dataset resolves `{@ctx}` references when it lowers the query.
-    const subject = isContextRefJSON(json.subject)
-      ? resolveContextId((json.subject as any)[CONTEXT_REF_KEY], false)
-      : json.subject;
+    const {subject} = json;
     if (subject) return this.rows.get(subject) ?? null;
     if (json.subjects) return json.subjects.map((s: string) => this.rows.get(s)).filter(Boolean);
     const all = [...this.rows.values()];
@@ -106,7 +104,7 @@ afterEach(() => {
 
 /** Advance the fake timers by 0 and let promises settle. */
 async function settle() {
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 20; i++) {
     await Promise.resolve();
     jest.advanceTimersByTime(0);
   }
@@ -427,13 +425,10 @@ describe('LiveQueryStore', () => {
     await settle();
     expect(live.state.status).toBe('success'); // exec() answers null/[] while unresolved
     expect(splitQuery(Person.select((p) => p.name).where((p) => p.bestFriend.equals(getQueryContext('user')))).params.contextNames).toEqual(['user']);
-    const template = [...store._templates.values()][0];
-    expect(template.depsProvisional).toBe(true);
     const before = dataset.selects;
     setQueryContext('user', {id: ids.P2}, Person);
     await settle();
     expect(dataset.selects).toBe(before + 1);
-    expect(template.depsProvisional).toBe(false);
   });
 
   test('a field and a path read off a query context fetch again when it changes', async () => {

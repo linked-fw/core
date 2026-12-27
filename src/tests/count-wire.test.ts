@@ -215,10 +215,11 @@ describe('count exec — no subject to count', () => {
     expect(dispatched).toBe(false);
   });
 
-  test('an unresolved pending-context subject answers 0 without dispatching', async () => {
+  test('an unresolved pending-context subject answers 0, and the store asks its database nothing', async () => {
     let dispatched = false;
     const target = {
-      readQuery: async () => {
+      readQuery: async (query: any) => {
+        lower(query);
         dispatched = true;
         return 7;
       },

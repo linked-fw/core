@@ -399,6 +399,20 @@
       "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":[\"UCASE\",{\"@ctx\":\"user\",\"@path\":\"bestFriend.name\"}]},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
+      "id": "context/function",
+      "title": "given by a function, which is asked when the query runs: the same reference",
+      "kind": "select",
+      "ts": "setQueryContext('user', () => entity('p3'), Person);\nreturn Person.select((p) => p.name).for(getQueryContext('user'));",
+      "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":{\"@ctx\":\"user\"},\"one\":true}"
+    },
+    {
+      "id": "context/function-path",
+      "title": "a path of it, on the shape given with the function",
+      "kind": "select",
+      "ts": "setQueryContext('user', () => entity('p3'), Person);\nreturn Person.select((p) => p.name).where((p) => p.name.equals(getQueryContext<Person>('user').bestFriend.name));",
+      "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@ctx\":\"user\",\"@path\":\"bestFriend.name\"}}}"
+    },
+    {
       "id": "context/subjects-unset",
       "title": "without a value in `.forAll`",
       "kind": "select",

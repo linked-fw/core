@@ -434,14 +434,13 @@ The marker carries no shape, so its path starts at the shape the query (or the q
 property that is not of that shape is written with a cast to its own. The quantifier form
 (`some`, `none`, `every`) is a condition, never a value.
 
-**Who fills it in.** A query that goes to a data server has its contexts filled in by the client,
-before it is sent: the server does not know the client's contexts. Only a store that is called
-directly, in the process that has them, resolves them itself, at lowering time.
+**Who fills it in.** Any process on the way that knows the value, a frontend or a backend: `exec()` fills in
+what `setQueryContext` gave there, a node or the answer of a function. What it does not know is sent on as
+`{@ctx}`. The store that runs the query refuses a reference that is still there, at lowering time.
 
-A **server context** (`defineServerContext`: who is signed in) is the other way round. The client sends
-it as `{@ctx}`, and the server fills it in for the request, before it checks access. A server refuses
-every other name, and one it has no `provideServerContext` for, with a 400. When it has no value there,
-a select answers `null`; everything else is an `UnresolvedContextError`.
+A process that receives a query calls `await fillReceivedQueryContexts(json)` before it checks access. It uses only
+functions, and what was set for the running piece of work: a plain node set for the process is for its own queries. Any other
+name is an `UnresolvedContextError`, whether it is unset or not for the sender.
 
 A filled in reference is the node by its IRI, with the path as it was:
 
@@ -451,9 +450,8 @@ A filled in reference is the node by its IRI, with the path as it was:
 
 `fillQueryContexts(json)` does that for a whole query, with the values the contexts have now.
 `fillQueryContexts(json, resolve)` asks `resolve(name)` for the id of each; one that returns
-`KEEP_CONTEXT` leaves that reference as it is, as the default does for a server context that this
-process does not provide. A server that receives a query calls `await fillServerContexts(json)`. A context without a value is an
-`UnresolvedContextError`.
+`KEEP_CONTEXT` leaves that reference as it is. A context without a value is an `UnresolvedContextError`, and
+functions are not asked.
 
 `{@ctx}` and `{@id}`, with or without `@path`, may stand as a condition value, an expression operand and
 a mutation field value. The places that name the nodes of a query take a node only, without `@path`:
@@ -468,8 +466,8 @@ followed, and the type of the node at its end is not asked for.
 Resolution at lowering:
 
 - **Mutations** must hit a concrete node — an unresolved context throws `UnresolvedContextError`.
-- **Selects** never throw — an unresolved context makes `exec()` resolve to `null` (a reactive
-  layer re-runs once the context lands via `subscribeQueryContext`).
+- **Selects** throw it too, in the store. `exec()` makes `null` of it: not ready (a reactive
+  layer runs again once the context lands via `subscribeQueryContext`).
 
 A context is a reference in every place, `subjects` and `@remove` included, whether it has a value or not:
 the value counts that it has when the query runs, not when it was built.

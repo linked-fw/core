@@ -24,7 +24,7 @@ import type {RawMinusEntry} from './IRDesugar.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {NodeReferenceValue} from './QueryFactory.js';
 import type {IDataset} from '../interfaces/IDataset.js';
-import {isUnsetContext, PendingQueryContext} from './QueryContext.js';
+import {isUnresolvedNode, PendingQueryContext} from './QueryContext.js';
 import {encodeContextRef, encodeNodeId, targetRefFromJSON} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
@@ -237,14 +237,16 @@ export class CountBuilder implements PromiseLike<number>, Promise<number> {
    */
   async exec(target?: IDataset): Promise<number> {
     const {subject} = this._spec;
-    // A context that is not set yet is "nobody" for the app that runs the query only; a store refuses it.
-    if (this._readsNobody() || isUnsetContext(subject)) return 0;
+    if (this._readsNobody()) return 0;
     // `async` ensures a missing global dispatch rejects rather than throwing
     // synchronously past the caller's `.catch()`.
     const dispatch = target ?? getQueryDispatch();
     // `resolveRead` checks the answer is a real non-negative integer before it
     // reaches the caller.
-    return resolveRead(dispatch, this);
+    return resolveRead(dispatch, this).catch((err) => {
+      if (isUnresolvedNode(err, subject)) return 0;
+      throw err;
+    });
   }
 
 

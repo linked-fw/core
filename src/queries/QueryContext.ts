@@ -1,110 +1,133 @@
 import {type ContextSource, INTEROP_PASSTHROUGH_KEYS, type QShape, QueryShape} from './SelectQuery.js';
 import {Shape, type ShapeConstructor, createShapeTarget} from '../shapes/Shape.js';
-import {brandLinkedClass, brandLinkedError, isLinkedInstance} from '../utils/linkedError.js';
+import {brandLinkedClass, brandLinkedError, isLinkedError, isLinkedInstance} from '../utils/linkedError.js';
 import {sharedState} from '../utils/sharedState.js';
+import {ABSOLUTE_IRI} from '../utils/graphTargets.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 
-/** What a provider of a server context answers: its node, an IRI, or nothing. */
-export type ServerContextValue = string | NodeReferenceValue | null | undefined;
-export type ServerContextProvider<R = any> = (request: R) => ServerContextValue | Promise<ServerContextValue>;
+/** What a function of a query context answers: its node, an absolute IRI, or nothing when it knows none. */
+export type QueryContextAnswer = string | NodeReferenceValue | null | undefined;
+/** Asked for the value of a query context each time a query that uses it runs. */
+export type QueryContextFunction = () => QueryContextAnswer | Promise<QueryContextAnswer>;
 
-/** The contexts of one request. A name with an `undefined` value has none here, whatever the process has. */
-export type RequestContexts = {
-  request: object;
-  values: Map<string, {id?: string} | undefined>;
-  /** What the providers answered. Apart from `values`, so that nothing that was set stands in for it. */
-  answers: Map<string, string | undefined>;
-  /** The answers that are on their way. */
-  loading: Map<string, Promise<void>>;
+type AskedValue = {
+  ask: QueryContextFunction;
+  shape?: ShapeConstructor<any>;
+  /** How to fail each caller whose answer is on its way. */
+  waiting: Set<(error: Error) => void>;
 };
+type ContextValue = QShape<any, any, any> | AskedValue;
 
 type ContextState = {
-  contexts: Map<string, QShape<any, any, any>>;
+  contexts: Map<string, ContextValue>;
   listeners: Set<QueryContextListener>;
-  /** The names the server fills in (`serverContext.ts`). */
-  server: Map<string, {shape: ShapeConstructor<any>; provide?: ServerContextProvider}>;
-  /** The running request, in a process that serves them (`scopeQueryContexts`). */
-  currentRequest?: () => object | undefined;
-  requests: WeakMap<object, RequestContexts>;
-  /** Whether a server context without a value stands for a node of its own now (`withContextStandIns`). */
-  standIns?: boolean;
+  /** The piece of work that runs now, in a process that works for several users ({@link scopeQueryContexts}). */
+  currentScope?: () => object | undefined;
+  /** What was set in each piece of work. `undefined`: cleared there, also a function of the process. */
+  scopes: WeakMap<object, Map<string, ContextValue | undefined>>;
+  /** Stands in for every context without a value ({@link withUnknownNodes}). */
+  standIn?: string;
 };
 
 /**
  * The context map and its listeners, shared by every copy of core in the runtime: a context
  * the app sets through one copy must resolve for a query lowered by the other, and a React
  * layer subscribed through one copy must hear a change made through the other.
- * @internal
  */
-export const contextState = sharedState<Partial<ContextState>>('@_linked/core', 'QueryContext', () => ({
+const contextState = sharedState<Partial<ContextState>>('@_linked/core', 'QueryContext', () => ({
   contexts: new Map(),
   listeners: new Set(),
 })) as ContextState;
-// An older copy made the container without these.
-contextState.server ??= new Map();
-contextState.requests ??= new WeakMap();
+contextState.scopes ??= new WeakMap(); // an older copy made the container without it
 const queryContext = contextState.contexts;
 
 /**
- * Give each request its own query contexts, in a process that serves several at the same time.
- * `currentRequest` answers the running request (from the server's async storage; core has none), or
- * nothing outside one. In a request `setQueryContext` holds for that request alone, and a value is
- * looked up there first. What was set outside a request, at boot, stays visible to all.
+ * For a host that works for several users at the same time in one process. `current` answers the piece of
+ * work that runs now, such as a job or a call it handles: an object, the same one for as long as that work
+ * takes (from the async storage of the host; core has none), or nothing.
+ *
+ * What {@link setQueryContext} sets during such work is seen by that work only. What was set outside it is seen
+ * there only when it is a function, asked again for each query. A plain node is not: it would be somebody else's.
  */
-export function scopeQueryContexts(currentRequest: () => object | undefined): void {
-  contextState.currentRequest = currentRequest;
+export function scopeQueryContexts(current: () => object | undefined): void {
+  contextState.currentScope = current;
 }
 
-/** @internal The contexts of the running request, if there is one. */
-export function requestOf(): RequestContexts | undefined {
-  const request = contextState.currentRequest?.();
-  if (!request) return undefined;
-  let own = contextState.requests.get(request);
-  if (!own) contextState.requests.set(request, (own = {request, values: new Map(), answers: new Map(), loading: new Map()}));
+/** What was set in the piece of work that runs now, if any runs. */
+function scopeOf(): Map<string, ContextValue | undefined> | undefined {
+  const work = contextState.currentScope?.();
+  if (!work) return undefined;
+  let own = contextState.scopes.get(work);
+  if (!own) contextState.scopes.set(work, (own = new Map()));
   return own;
 }
 
-/** @internal The id a context has now: in this request, or else in the process. */
-export function contextIdOf(name: string): string | undefined {
-  const own = requestOf();
-  if (isServerContext(name)) return own?.answers.get(name) || (contextState.standIns ? standInFor(name) : undefined);
-  return (own?.values.has(name) ? own.values.get(name) : queryContext.get(name))?.id;
+/** @internal Whether a piece of work for one of several users runs now. */
+export const inScope = (): boolean => !!scopeOf();
+
+/** The value of a context: of the work that runs, else of the process, of which work and `received` queries see functions only. */
+function valueOf(name: string, received = false): ContextValue | undefined {
+  const own = scopeOf();
+  if (own?.has(name)) return own.get(name);
+  const value = queryContext.get(name);
+  return (own || received) && !isAsked(value) ? undefined : value;
 }
 
-/** @internal Whether the server fills in `name`. */
-export const isServerContext = (name: string): boolean => contextState.server.has(name);
+const isAsked = (value: ContextValue | undefined): value is AskedValue => !!value && !isLinkedInstance(value, QueryShape);
 
-/**
- * @internal Whether `node` is a context the app has not set yet, which is "nobody" for the app that runs the
- * query. A server context is not: its value is known where the query arrives, or once it is asked for.
- */
+/** @internal Whether any context has a value here. */
+export const anyContextKnown = (): boolean => queryContext.size > 0 || !!scopeOf()?.size;
+
+/** @internal The id a context has now. A function is not asked: it has none until a query runs. */
+export function contextIdOf(name: string): string | undefined {
+  const value = valueOf(name);
+  return (isAsked(value) ? undefined : value?.id) || contextState.standIn;
+}
+
+/** @internal Whether `node` is a context without a value here, nor a function to ask for it. */
 export const isUnsetContext = (node: unknown): boolean =>
-  isLinkedInstance(node, PendingQueryContext) && !isServerContext(node.contextName) && !node.id;
+  isLinkedInstance(node, PendingQueryContext) && !node.id && !isAsked(valueOf(node.contextName));
 
-/** @internal Whether this process leaves `name` in a query it sends: it is a server context, and nobody provides it here. */
-export const leavesContext = (name: string): boolean => {
-  const context = contextState.server.get(name);
-  return context !== undefined && !context.provide;
-};
+/** @internal Whether `error` says that nobody knew the context `node`: a query about that node is about none. */
+export const isUnresolvedNode = (error: unknown, node: unknown): boolean =>
+  isLinkedError(error, UnresolvedContextError) && isLinkedInstance(node, PendingQueryContext) && error.contextName === node.contextName;
 
-/** @internal Whether a value of `name` belongs to a request, so that nothing that outlives one may read it. */
-export const belongsToRequest = (name: string): boolean =>
-  !!contextState.currentRequest && (isServerContext(name) || !!requestOf()?.values.has(name));
+/** @internal Whether this process works for several users at the same time. */
+export const isScoped = (): boolean => !!contextState.currentScope;
 
-/** @internal The node a server context stands for where only what a query touches is asked, not whom. */
-export const standInFor = (name: string): string => `urn:linked:context:${encodeURIComponent(name)}`;
+/** With more answers of one function on their way, it is waiting for itself. */
+const MOST_WAITING = 10_000;
 
-/** @internal The nodes all server contexts stand for. */
-export const serverContextStandIns = (): string[] => [...contextState.server.keys()].map(standInFor);
+/** @internal The id `name` has for a query that runs now, its function asked. `received`: a query of somebody else. */
+export async function askContextId(name: string, received = false): Promise<string | undefined> {
+  const value = valueOf(name, received);
+  if (!isAsked(value)) return value?.id;
+  const {ask, waiting} = value;
+  let fail!: (error: Error) => void;
+  const answer = await new Promise<QueryContextAnswer>((resolve, reject) => {
+    waiting.add((fail = reject));
+    if (waiting.size <= MOST_WAITING) Promise.resolve().then(ask).then(resolve, reject);
+    else for (const each of [...waiting]) each(new Error(`The function of the query context "${name}" was asked ${MOST_WAITING} times without an answer. It cannot wait for a query that uses this context itself.`));
+  }).finally(() => waiting.delete(fail));
+  const id = typeof answer === 'string' ? answer : answer?.id;
+  if (!answer || id === '' || (id === undefined && asContextRef(answer))) return undefined;
+  if (typeof id !== 'string' || !ABSOLUTE_IRI.test(id)) {
+    throw new Error(`The function of the query context "${name}" answered ${id === undefined ? 'an object without an id' : JSON.stringify(id)}: it answers a node, an absolute IRI, or nothing.`);
+  }
+  return id;
+}
 
-/** @internal Run `read` with a node for every server context without a value. For analysis only: never for a query that runs. */
-export function withContextStandIns<T>(read: () => T): T {
-  const before = contextState.standIns;
-  contextState.standIns = true;
+/** @internal The node that stands for every context without a value in {@link withUnknownNodes}. */
+export const UNKNOWN_NODE = 'urn:linked:unknown-node';
+
+/** @internal Run `read` with {@link UNKNOWN_NODE} for every context without a value: to see what a query touches, never to run it. */
+export function withUnknownNodes<T>(read: () => T): T {
+  const before = contextState.standIn;
+  contextState.standIn = UNKNOWN_NODE;
   try {
     return read();
   } finally {
-    contextState.standIns = before;
+    contextState.standIn = before;
   }
 }
 
@@ -124,18 +147,12 @@ brandLinkedClass(PendingQueryContext, '@_linked/core', 'PendingQueryContext');
 
 
 /**
- * Thrown when a query carrying a context reference is lowered but the context
- * isn't set in the current process. A context ref is carried in DSL-JSON and
- * resolves at lowering time against whatever context map is available (e.g.
- * server-side auth); if it can't resolve, lowering throws this rather than
- * silently producing a subject-less query.
+ * Thrown by the store that runs a query, before it asks its database anything, for a query context that
+ * nobody on the way there had a value for. A query without its subject would be about every node.
  */
 export class UnresolvedContextError extends Error {
   constructor(public readonly contextName: string) {
-    super(
-      `Query context "${contextName}" is not set and could not be resolved at lowering time.` +
-        (isServerContext(contextName) ? ' It is a server context: the server that runs the query knows no value for it in this request, as when nobody is signed in, or has no provider for it (`provideServerContext`).' : ''),
-    );
+    super(`Query context "${contextName}" is not set and could not be resolved at lowering time.`);
     this.name = 'UnresolvedContextError';
   }
 }
@@ -160,8 +177,7 @@ export function subscribeQueryContext(listener: QueryContextListener): () => voi
   return () => contextListeners.delete(listener);
 }
 
-/** @internal */
-export function notifyContextChange(name: string): void {
+function notifyContextChange(name: string): void {
   // Snapshot so a listener that (un)subscribes or re-sets a context during
   // notification can't mutate the set mid-iteration.
   for (const listener of [...contextListeners]) {
@@ -207,15 +223,11 @@ export function asContextRef(value: unknown): PendingQueryContext | undefined {
  * only once it is set.
  */
 export function getQueryContext<T extends Shape>(name: string, shape?: ShapeConstructor<T>): QShape<T, ContextSource, 'queryContext'> {
-  // Always by reference: its value is another one in each request.
-  const server = contextState.server.get(name);
-  if (server) return pendingContext(name, shape ?? server.shape) as unknown as QShape<T, ContextSource, 'queryContext'>;
-  const own = requestOf()?.values;
-  const value = (own?.has(name) ? own.get(name) : queryContext.get(name)) as QShape<T, ContextSource, 'queryContext'> | undefined;
-  if (value) return shape && value.originalValue.nodeShape?.id !== shape.shape.id ? value.as(shape as unknown as typeof Shape) as unknown as QShape<T, ContextSource, 'queryContext'> : value;
+  const value = valueOf(name);
+  if (value && !isAsked(value)) return shape && value.originalValue.nodeShape?.id !== shape.shape.id ? value.as(shape as unknown as typeof Shape) as unknown as QShape<T, ContextSource, 'queryContext'> : value;
   // A live reference that gets its id when the context is set: a query of a module is built
   // before that (e.g. before a useEffect has fired).
-  return pendingContext(name, shape) as unknown as QShape<T, ContextSource, 'queryContext'>;
+  return pendingContext(name, shape ?? (isAsked(value) ? value.shape : undefined)) as unknown as QShape<T, ContextSource, 'queryContext'>;
 }
 
 /** A context without a value, whose properties are those of `shape`. Without one, reading a property says what is missing. */
@@ -239,12 +251,12 @@ function pendingContext(name: string, shape?: ShapeConstructor): PendingQueryCon
   });
 }
 
-/** Set or clear a context: for the running request alone, or for the process. */
-function keepContext(name: string, value?: QShape<any, any, any>): void {
-  const own = requestOf();
+/** Set or clear a context: for the piece of work that runs now, or for the process. */
+function keepContext(name: string, value?: ContextValue): void {
+  const own = scopeOf();
   if (own) {
     // The listeners are of the process, which does not see this value.
-    own.values.set(name, value);
+    own.set(name, value);
     return;
   }
   if (value) queryContext.set(name, value);
@@ -253,16 +265,21 @@ function keepContext(name: string, value?: QShape<any, any, any>): void {
 }
 
 /**
- * Set the query context `name`, or clear it with an empty value. In a request of a server
- * ({@link scopeQueryContexts}) it holds for that request only. A server context is refused: only the
- * server knows its value (`provideServerContext`).
+ * Set the query context `name`: to a node, or to a function that is asked for it each time a query that uses
+ * the context runs ({@link QueryContextFunction}). An empty value clears it. A query with a context that has
+ * no value here is sent on as it is, for whoever it reaches to fill in.
+ *
+ * Listeners are told each time ({@link subscribeQueryContext}), so live queries that use the context run
+ * again. Call it with `null` when a value that is known elsewhere changed, such as who is signed in.
  */
 export function setQueryContext(name: string, value: any, shapeType?) {
-  if (isServerContext(name)) {
-    throw new Error(`setQueryContext('${name}'): "${name}" is a server context, so only the server gives it a value, with provideServerContext().`);
-  }
   if (!value) {
     keepContext(name);
+    return;
+  }
+
+  if (typeof value === 'function') {
+    keepContext(name, {ask: value, shape: shapeType, waiting: new Set()});
     return;
   }
 

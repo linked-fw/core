@@ -5,9 +5,9 @@
  */
 import {LinkedStorage} from '../utils/LinkedStorage.js';
 import type {IDataset} from '../interfaces/IDataset.js';
-import {belongsToRequest, isServerContext, standInFor, subscribeQueryContext, UnresolvedContextError} from '../queries/QueryContext.js';
-import {resolveContextId} from '../queries/ContextRef.js';
-import {subscribeQueryDispatch, type QueryDispatchEvent} from '../queries/queryDispatch.js';
+import {isScoped, isUnsetContext, PendingQueryContext, subscribeQueryContext, UNKNOWN_NODE, UnresolvedContextError} from '../queries/QueryContext.js';
+import {CONTEXT_REF_KEY, resolveContextId} from '../queries/ContextRef.js';
+import {dispatchRead, runSelect, subscribeQueryDispatch, type QueryDispatchEvent} from '../queries/queryDispatch.js';
 import {
   mutationEffects,
   queryDependencies,
@@ -124,8 +124,6 @@ export type Template = {
   reactive: boolean;
   pinned: boolean;
   deps?: QueryDependencies;
-  /** `deps` could not be computed (a query context in `where` is unset); recomputed on the next use. */
-  depsProvisional?: boolean;
   instances: Map<string, Instance>;
 };
 
@@ -244,30 +242,12 @@ export class LiveQueryStore {
     for (const t of this._templates.values()) this.depsOf(t);
   }
 
-  /**
-   * The watch set of a template, computed once. When a query context used in
-   * `where` is not set yet, lowering throws; the template then gets provisional
-   * dependencies (its shape only) and is recomputed on its next use, which the
-   * context change triggers.
-   */
+  /** The watch set of a template, computed once. It does not depend on the values of query contexts. */
   depsOf(template: Template): QueryDependencies {
-    if (template.deps && !template.depsProvisional) return template.deps;
-    try {
+    if (!template.deps) {
       template.deps = queryDependencies(template.builder as any);
-      template.depsProvisional = false;
-    } catch (err) {
-      if (!isLinkedError(err, UnresolvedContextError)) throw err;
-      if (template.deps) return template.deps; // still provisional
-      template.deps = {
-        narrow: new Set(),
-        filter: new Set(),
-        hidden: new Set(),
-        shapes: new Set(template.shapeIri ? [template.shapeIri] : []),
-        unbound: false,
-      };
-      template.depsProvisional = true;
+      this._index(template);
     }
-    this._index(template);
     return template.deps;
   }
 
@@ -630,39 +610,50 @@ export class LiveQueryStore {
   // -------------------------------------------------------------------------
 
   private async _fetch(inst: Instance): Promise<void> {
-    const unresolvedSubject = !!inst.params.contextName && !inst.params.subject;
-    if (!LinkedStorage.isInitialised() || unresolvedSubject) {
+    const {contextName, contextNames = []} = inst.params;
+    const names = contextName ? [contextName, ...contextNames] : contextNames;
+    const unset = names.filter((name) => isUnsetContext(new PendingQueryContext(name)));
+    if (!LinkedStorage.isInitialised()) {
       // Nothing to request yet. Stay quiet if that is already what listeners know.
       if (inst.state.status !== 'pending' || inst.state.refreshing) {
         this._setState(inst, {...inst.state, status: 'pending', refreshing: false});
       }
       return;
     }
-    const {contextName, contextNames = []} = inst.params;
-    const ofRequest = [...contextNames, ...(contextName ? [contextName] : [])].find(belongsToRequest);
-    if (ofRequest !== undefined) {
-      // One request's answer would be the next one's too, and a refetch runs in whichever request wrote.
-      const error = new Error(`A live query cannot read the query context "${ofRequest}" in a server: its value belongs to one request. Run the query without .live().`);
+    if (names.length > 0 && isScoped()) {
+      // One user's answer would be the next one's too, and a refetch runs in the work of whoever wrote.
+      const error = new Error(`A live query cannot read the query context "${names[0]}" in a process that works for several users: its value can be that of one. Run the query without .live().`);
       this._setState(inst, {...IDLE, status: 'error', error});
       return;
     }
-    if (inst.template.depsProvisional) this.depsOf(inst.template); // a context may have landed
     const seq = ++inst.seq;
     inst.inflight = true;
     const hasData = inst.state.data !== undefined;
-    this._setState(inst, {
-      ...inst.state,
-      status: hasData ? inst.state.status : 'loading',
-      refreshing: hasData,
-    });
+    // About a node that nobody may know, there is nothing to say before the answer.
+    if (hasData || !contextName || !unset.includes(contextName)) {
+      this._setState(inst, {
+        ...inst.state,
+        status: hasData ? inst.state.status : 'loading',
+        refreshing: hasData,
+      });
+    }
     try {
-      // `exec()` is the same path `await query` takes: dispatch, count/ask
-      // contracts, error wrapping. The store adds nothing of its own to it.
-      const data = await (inst.builder as {exec(): Promise<unknown>}).exec();
+      // The path `await query` takes, but for a context that nobody knows, which it answers with a value.
+      const {builder} = inst;
+      const read = builder.__queryKind === 'select' ? runSelect(builder) : dispatchRead(builder);
+      const data = await read.catch((err) => {
+        if (isLinkedError(err, UnresolvedContextError) && err.contextName !== contextName && inst.template.kind === 'select') return null;
+        throw err;
+      });
       if (seq !== inst.seq) return;
       this._applyResult(inst, data);
     } catch (err) {
       if (seq !== inst.seq) return;
+      if (isLinkedError(err, UnresolvedContextError) && err.contextName === contextName) {
+        // Nobody knows it, or no longer: what it had was about another node.
+        if (inst.state !== IDLE) this._setState(inst, IDLE);
+        return;
+      }
       this._setState(inst, {
         ...inst.state,
         status: 'error',
@@ -681,7 +672,7 @@ export class LiveQueryStore {
   }
 
   private _applyResult(inst: Instance, data: unknown): void {
-    const notFound = data === null && inst.template.kind === 'select' && !!(inst.params.subject || inst.params.one);
+    const notFound = data === null && inst.template.kind === 'select' && !!(inst.params.subject || inst.params.contextName || inst.params.one);
     if (inst.state.status === 'success' && deepEqual(inst.state.data, data)) {
       // Structural sharing: same data, keep the reference and stay quiet.
       if (inst.state.refreshing) this._setState(inst, {...inst.state, refreshing: false, error: undefined});
@@ -693,12 +684,9 @@ export class LiveQueryStore {
 
   private _collectIds(inst: Instance, data: unknown): void {
     const ids = new Set<string>();
-    if (inst.params.subject) ids.add(inst.params.subject);
-    if (inst.params.subjects) {
-      for (const s of inst.params.subjects) ids.add(s);
-      // A context among them is in the key by its name.
-      for (const name of inst.params.contextNames ?? []) ids.add(resolveContextId(name, false) ?? standInFor(name));
-    }
+    const {subject, contextName, subjects = []} = inst.params;
+    if (subject || contextName) ids.add(subject ?? UNKNOWN_NODE);
+    for (const s of subjects) ids.add(typeof s === 'string' ? s : resolveContextId(s[CONTEXT_REF_KEY], false) ?? UNKNOWN_NODE);
     collectIds(data, ids);
     for (const old of inst.ids) if (!ids.has(old)) removeFromIndex(this.instancesById, old, inst);
     for (const id of ids) if (!inst.ids.has(id)) addToIndex(this.instancesById, id, inst);
@@ -721,39 +709,21 @@ export class LiveQueryStore {
   // -------------------------------------------------------------------------
 
   /**
-   * A query context changed. An instance whose *subject* is that context is
-   * re-keyed to the new id (the builder resolves the context lazily, so it is
-   * reused); an instance that reads it elsewhere (a condition, a field) just fetches again.
-   *
-   * A server context has no value here to tell one login from the next, so everything read with it
-   * is dropped: a listener sees `loading`, never the data of who was signed in before.
+   * A query context changed. An instance whose *subject* is that context is re-keyed to the new id (the
+   * builder resolves the context lazily, so it is reused). One that reads it elsewhere (a condition, a
+   * field), or whose subject has no value here, drops what it has and runs again: a listener sees
+   * `loading`, never the answer for the value before.
    */
   private _onContextChange(name: string): void {
-    if (isServerContext(name)) {
-      for (const t of [...this._templates.values()]) {
-        for (const inst of [...t.instances.values()]) {
-          if (inst.params.contextName !== name && !inst.params.contextNames?.includes(name)) continue;
-          this._forget(inst);
-        }
-      }
-      return;
-    }
     const resolved = resolveContextId(name, false);
     for (const t of [...this._templates.values()]) {
       for (const inst of [...t.instances.values()]) {
-        if (inst.params.contextNames?.includes(name)) {
-          if (t.depsProvisional) {
-            this._unindexTemplate(t);
-            this.depsOf(t);
-          }
-          this._collectIds(inst, inst.state.data);
-          if (inst.listeners.size > 0) this._refetchAll([inst]);
+        const {contextName, contextNames, subject: before, ...rest} = inst.params;
+        if (contextName !== name || before === resolved) {
+          if (contextNames?.includes(name) || (contextName === name && !resolved)) this._forget(inst);
+          continue;
         }
-        if (inst.params.contextName !== name) continue;
-        const params: InstanceParams = {...inst.params};
-        if (resolved) params.subject = resolved;
-        else delete params.subject;
-        if (paramsKey(params) === paramsKey(inst.params)) continue;
+        const params: InstanceParams = {...rest, contextName, ...(contextNames && {contextNames}), ...(resolved && {subject: resolved})};
         // Move the listeners to the instance for the new subject and drop the old one.
         const next = this.instance(t, params, inst.builder);
         this._cancelGc(next);
@@ -764,9 +734,8 @@ export class LiveQueryStore {
         this._dropInstance(inst, true);
         for (const l of listeners) next.listeners.add(l);
         if (next.listeners.size > 0) {
-          if (!resolved) this._setState(next, {...IDLE});
-          else if (next.state.status === 'pending' && !next.inflight) void this._fetch(next);
-          else this._setState(next, next.state); // publish the cached state to the moved listeners
+          this._setState(next, next.state); // publish the state to the moved listeners
+          if (next.state.status === 'pending' && !next.inflight) void this._fetch(next);
         } else {
           this._scheduleGc(next);
         }

@@ -19,7 +19,9 @@ import {catalogOf, withShapeCatalog} from '../utils/ShapeClass.js';
 import {isOutcomeUnknown, markOutcome} from '../utils/outcomeUnknown.js';
 import {ALL_QUERY_FEATURES, type QueryFeature} from './queryFeatures.js';
 import {inTransaction, txIdOf} from './transactionQuery.js';
-import {loadServerContexts} from './serverContext.js';
+import {withKnownContexts} from './knownContexts.js';
+import {UnresolvedContextError} from './QueryContext.js';
+import {isLinkedError} from '../utils/linkedError.js';
 
 /**
  * Abstraction boundary between the DSL layer (Shape) and the storage layer
@@ -171,7 +173,9 @@ export function assertReadSupported(target: FeatureTarget, query: ReadQuery): vo
  * - a **terms read** must answer an array of IRIs, of which only the list's own are kept (each
  *   once, in the list's order); an empty list answers `[]` without asking.
  *
- * The server contexts the read uses get their values before it is sent.
+ * The query contexts of the read that have a value here are filled in before it is sent. The others go
+ * along: a store that runs the read itself refuses them (`UnresolvedContextError`), one that passes it on
+ * does not.
  *
  * Errors propagate: "could not read" is never an empty answer, `false` or `0`.
  */
@@ -182,8 +186,8 @@ export async function resolveRead<Q extends ReadQuery>(
   const nobody = answerForNobody(query);
   if (nobody) return nobody.answer as ReadResult<Q>;
   assertReadSupported(target, query);
-  const contexts = loadServerContexts(query);
-  if (contexts) await contexts;
+  const known = withKnownContexts(query);
+  if (known) query = (await known).query;
   const kind = readKindOf(query);
   if (kind === 'ask' && !(target?.supports ?? []).includes('ask')) {
     return existenceBySelect(target, query as AskQuery) as Promise<ReadResult<Q>>;
@@ -230,6 +234,34 @@ export async function resolveRead<Q extends ReadQuery>(
       return answer as ReadResult<Q>;
   }
 }
+
+/**
+ * Run a select for its builder, grouped or not. An `UnresolvedContextError` arrives as it is; any other error
+ * names the query, which is what a human needs, and has the original as its `cause`, which is what code
+ * needs: a store error's status or class tells "this dataset does not exist" from "this query is wrong".
+ */
+export async function runSelect(query: SelectQuery, target?: IDataset): Promise<unknown> {
+  const nobody = answerForNobody(query);
+  if (nobody) return nobody.answer;
+  const dispatch = target ?? getQueryDispatch();
+  // A select with min/max is refused by a dataset that does not declare them, before it is sent.
+  assertQuerySupported(dispatch, query);
+  try {
+    return await resolveRead(dispatch, query);
+  } catch (err) {
+    if (isLinkedError(err, UnresolvedContextError)) throw err;
+    const wrapped = Error(`Error while executing query: ${(err as Error).stack}.\n\nQuery related to this error: ${JSON.stringify(query.toJSON())}`);
+    // `new Error(msg, {cause})` is not typed for es6, which this package targets.
+    Object.defineProperty(wrapped, 'cause', {value: err, writable: true, configurable: true, enumerable: false});
+    throw wrapped;
+  }
+}
+
+/** What a select answers whose query context nobody knew: `null`, not ready. It runs again once there is a value. */
+export const notReady = (err: unknown): null => {
+  if (isLinkedError(err, UnresolvedContextError)) return null;
+  throw err;
+};
 
 /**
  * The answer to a count, checked: a finite, non-negative integer. A store that ran the pattern as a
@@ -453,8 +485,8 @@ function instrumentDispatch(d: QueryDispatch, target?: IDataset): QueryDispatch 
     result.then(undefined, (err) => { if (isOutcomeUnknown(err)) markOutcome(err, true); });
     return result;
   };
-  // Its server contexts have their values before the query is lowered or sent.
-  const send = <R>(query: object, run: () => Promise<R>): Promise<R> => loadServerContexts(query)?.then(run) ?? Promise.resolve(run());
+  // With the query contexts filled in that have a value here.
+  const send = <Q extends object, R>(query: Q, run: (known: Q) => Promise<R>): Promise<R> => withKnownContexts(query)?.then((known) => run(known.query)) ?? Promise.resolve(run(query));
   const wrapped: QueryDispatch = {
     readQuery<Q extends ReadQuery>(query: Q): Promise<ReadResult<Q>> {
       const result = resolveRead(d, query);
@@ -462,17 +494,17 @@ function instrumentDispatch(d: QueryDispatch, target?: IDataset): QueryDispatch 
       return result;
     },
     createQuery<R = any>(query: CreateQuery): Promise<R> {
-      const result = written(send(query, () => d.createQuery<R>(query)));
+      const result = written(send(query, (known) => d.createQuery<R>(known)));
       notifyDispatch({kind: 'create', query, result, target});
       return result;
     },
     updateQuery<R = any>(query: UpdateQuery): Promise<R> {
-      const result = written(send(query, () => d.updateQuery<R>(query)));
+      const result = written(send(query, (known) => d.updateQuery<R>(known)));
       notifyDispatch({kind: 'update', query, result, target});
       return result;
     },
     deleteQuery(query: DeleteQuery): Promise<DeleteResponse> {
-      const result = written(send(query, () => d.deleteQuery(query)));
+      const result = written(send(query, (known) => d.deleteQuery(known)));
       notifyDispatch({kind: 'delete', query, result, target});
       return result;
     },

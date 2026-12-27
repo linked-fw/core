@@ -132,8 +132,8 @@ export const storeFeatures: DataFeature<StoreCaseDefinition>[] = [
     withContexts('unset-update-target', 'a write without a value fails', [{}], 'context/update-target'),
     withContexts('unset-update-value', 'also for a value', [{}], 'context/update-value'),
     withContexts('unset-delete', 'and for a delete', [{}], 'context/delete'),
-    withContexts('path', 'a property of a context has no form: refused', [{user: 'p3'}], 'context/path'),
-    withContexts('path-unset', 'with or without a value', [{}], 'context/path'),
+    withContexts('path', 'a property of a context: a path of the node', [{user: 'p3'}], 'context/path', ROWS),
+    withContexts('path-unset', 'without a value: refused by the recorded build', [{}], 'context/path'),
   ]),
   dataFeature('store.config', 'Url and token', [
     store('path', 'a url with a path', [query(SELECT, ROWS)], {config: {url: '{base}/data/api'}}),

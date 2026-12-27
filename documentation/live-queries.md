@@ -152,22 +152,23 @@ server's confirmation.
 
 ## Query context
 
-An instance bound to `getQueryContext('user')` stays `pending` until that
-context is set. When it is set, changed or cleared, the store re-keys the
-instance to the new subject, fetches, and notifies the same listeners; nothing
-upstream has to rerender. A context referenced elsewhere (in `where`, `.forAll([…])`, a sort key or a field) does not re-key —
-the instance simply fetches again when that context changes; until it is set,
-the template's dependencies are provisional (its shape only) and are computed
-once the context lands. A path read off a context (`user.bestFriend.name`) depends on every
-shape and property it goes through, not on the node: a write to any of them fetches again.
+A live query runs again when a context it uses is set, changed or cleared, and the listeners stay the same;
+nothing upstream has to rerender. An instance *bound* to the context (`.for(getQueryContext('user'))`) moves to the new
+subject. One that uses it elsewhere (in `where`, `.forAll([…])`, a sort key or a field) runs again. Either
+way listeners see `pending` or `loading` before the new answer, never the data for the value before; an answer that is
+still on its way is ignored.
 
-A **server context** (`defineServerContext`) is never pending: the client does not know its value and
-asks the server. It cannot see a login change either, so tell it: `refreshServerContexts()`. Every
-instance that uses one drops its data, also one that nobody watches now, and an answer that is still
-on its way is ignored. Listeners see `pending` and `loading` before the new answer, never the data of
-the user before. `null` means that nobody is signed in, or that the node is not there.
-A write by the id of that node reaches these instances as well. In a server, a live query on a
-context that belongs to a request is an error.
+A context without a value here is asked for anyway: whoever the query is sent to may know it. An instance bound to
+one stays `pending` until there is an answer. When nobody knows it, it stays that way. What a value that is known elsewhere becomes, this process cannot see: say it with
+`setQueryContext('user', null)`, also when the name was never set here. The same goes for a function that
+starts to answer another node: set it again.
+
+What a query reads does not depend on the value. A path read off a context (`user.bestFriend.name`) depends on every
+shape and property it goes through: a write to any of them fetches again. A write to a node that is known only by such a name counts as a
+write to any node.
+
+In a process that works for several users (`scopeQueryContexts`) a live query on a context is an error: its
+answer would be shared.
 
 ## Related
 

@@ -6,8 +6,7 @@
 import type {SelectBuilder, QueryBuilderJSON} from '../queries/QueryBuilder.js';
 import type {CountBuilder} from '../queries/CountBuilder.js';
 import type {AskBuilder} from '../queries/AskBuilder.js';
-import {contextNamesIn, isContextRefJSON, resolveContextId, CONTEXT_REF_KEY} from '../queries/ContextRef.js';
-import {isServerContext, standInFor} from '../queries/QueryContext.js';
+import {contextNamesIn, type ContextRefJSON, isContextRefJSON, resolveContextId, CONTEXT_REF_KEY} from '../queries/ContextRef.js';
 import {catalogOf, shapeCatalogKey} from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
 import {isLiteralObject} from '../extensions/TypedLiteral.js';
@@ -26,10 +25,10 @@ export type LiveQueryKind = 'select' | 'count' | 'ask';
  */
 export type InstanceParams = {
   subject?: string;
-  subjects?: string[];
+  subjects?: (string | ContextRefJSON)[];
   /** The query context the subject comes from (`.for(getQueryContext(name))`). */
   contextName?: string;
-  /** Query contexts the query reads (`p.x.equals(getQueryContext(name))`, `getQueryContext(name).x`): a change refetches, it does not re-key. */
+  /** Query contexts the query reads (`p.x.equals(getQueryContext(name))`, `getQueryContext(name).x`): a change runs it again, it does not re-key. */
   contextNames?: string[];
   one?: boolean;
   limit?: number;
@@ -69,13 +68,12 @@ export function splitQuery(query: LiveBuilder): SplitQuery {
     if (isContextRefJSON(subject)) {
       const name = (subject as unknown as Record<string, string>)[CONTEXT_REF_KEY];
       params.contextName = name;
-      // The client does not know who the server says it is, so the key holds the name in place of the id.
-      return isServerContext(name) ? standInFor(name) : resolveContextId(name, false);
+      return resolveContextId(name, false);
     }
     return typeof subject === 'string' ? subject : undefined;
   };
 
-  // Every query context it reads beside the subject, itself or a path of it, so that a change refetches the instance.
+  // Every query context it reads beside the subject, itself or a path of it, so that a change runs the instance again.
   const liftContexts = (read: unknown): void => {
     const names = contextNamesIn(read);
     if (names.size) params.contextNames = [...names].sort();
@@ -89,7 +87,7 @@ export function splitQuery(query: LiveBuilder): SplitQuery {
     const j = json as QueryBuilderJSON;
     const subject = liftContext(j.subject);
     if (subject) params.subject = subject;
-    if (j.subjects) params.subjects = j.subjects.map((id) => (typeof id === 'string' ? id : standInFor(id[CONTEXT_REF_KEY])));
+    if (j.subjects) params.subjects = [...j.subjects];
     // `.for(id)` / `.for(ctx)` imply `one`; it is only a param for a subject-less `.one()`.
     if (j.one && !subject && !params.contextName) params.one = true;
     if (j.limit !== undefined) params.limit = j.limit;

@@ -26,8 +26,8 @@
  * 1.12: a path of any length from a query context, `{"@ctx", "@path"}`, or from a node by its IRI,
  * `{"@id", "@path"}`; a quantifier over such a relation (`["some", {"@ctx", "@path"}, condition]`).
  * Such a node is read as an instance of the shape the path starts at.
- * 1.13: `{"@ctx"}` among the `subjects` of a read and the nodes of `@remove`, for a context whose value
- * only the server knows (`defineServerContext`).
+ * 1.13: `{"@ctx"}` among the `subjects` of a read and the nodes of `@remove`, for a context that has no value
+ * where the query is made.
  */
 export const WIRE_VERSION = '1.13';
 

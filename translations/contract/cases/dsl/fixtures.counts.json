@@ -56,8 +56,7 @@
       "title": "count by context subject",
       "kind": "count",
       "ts": "Person.select().for(getQueryContext('user')).count()",
-      "wire": "{\"v\":\"1.13\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":{\"@ctx\":\"user\"}}",
-      "note": "Runs after `setQueryContext('user', entity('p3'), Person)`."
+      "wire": "{\"v\":\"1.13\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":{\"@ctx\":\"user\"}}"
     },
     {
       "id": "fixtures.counts/count-multi-valued-where",

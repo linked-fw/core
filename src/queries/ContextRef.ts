@@ -18,7 +18,7 @@
  * appear: the select subject, the update target, where-clause arguments, and
  * mutation field values. One marker, one resolver, everywhere.
  */
-import {asContextRef, contextIdOf, leavesContext, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
+import {asContextRef, askContextId, contextIdOf, inScope, PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
 import type {NodeReferenceValue} from '../utils/NodeReference.js';
 import {brandLinkedError, isLinkedInstance} from '../utils/linkedError.js';
 
@@ -146,16 +146,40 @@ export const KEEP_CONTEXT = Symbol('keep this query context');
 /** The members of an envelope that hold a node's IRI as text, as `@remove` does; everywhere else a node is `{"@id": iri}`. */
 const IRI_PLACES: ReadonlySet<string> = new Set(['subject', 'subjects', 'targetId', 'ids']);
 
+/** @internal `json` with the contexts filled in that have a value here, their functions asked, each once. The others stay. */
+export async function fillKnownQueryContexts<J>(json: J, received = false): Promise<J> {
+  const names = [...contextNamesIn(json)];
+  if (names.length === 0) return json;
+  const ids = new Map(await Promise.all(names.map(async (name) => [name, await askContextId(name, received)] as const)));
+  return fillQueryContexts(json, (name) => ids.get(name) || KEEP_CONTEXT);
+}
+
 /**
- * A query's DSL-JSON with its query contexts filled in, for a store that sends it to a server,
- * whose contexts are not those of the caller. `{"@ctx": "user"}` becomes `{"@id": iri}` (the IRI
+ * The query contexts of a query that somebody else sent, filled in. Call it on the JSON before access is checked,
+ * so that the check and the store see the same nodes.
+ *
+ * Only a function answers, or what was set in the work that runs now ({@link scopeQueryContexts}). A node set for
+ * the process is for its own queries. For any other name this throws {@link UnresolvedContextError}, the same one
+ * whether the name is unset, set to a plain node or answered with nothing: the query ends here.
+ *
+ * `passOn` leaves those names in, for a process that sends the query to another one that may know them.
+ */
+export async function fillReceivedQueryContexts<J>(json: J, options?: {passOn?: boolean}): Promise<J> {
+  // Outside a scope the names left in would be filled in after all, from the process, when the query is sent.
+  if (options?.passOn && !inScope()) throw new Error('fillReceivedQueryContexts: `passOn` needs scopeQueryContexts(), and a piece of work that runs.');
+  const known = await fillKnownQueryContexts(json, true);
+  if (!options?.passOn) for (const name of contextNamesIn(known)) throw new UnresolvedContextError(name);
+  return known;
+}
+
+/**
+ * The DSL-JSON of a query with every query context filled in. `{"@ctx": "user"}` becomes `{"@id": iri}` (the IRI
  * as text where a target stands), and a path of a context keeps its path: `{"@id": iri, "@path": "name"}`.
  *
- * `resolve` gives the id of a context, by default its value in this process now; a server context
- * that this process has no provider for stays. A context without a value throws
- * {@link UnresolvedContextError}, so that nothing is sent.
+ * `resolve` gives the id of a context, by default its value in this process now. One without a value throws
+ * {@link UnresolvedContextError}. It asks no functions: for a query that was received, use {@link fillReceivedQueryContexts}.
  */
-export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (name) => (leavesContext(name) ? KEEP_CONTEXT : resolveContextId(name, false))): J {
+export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (name) => resolveContextId(name, false)): J {
   const fill = (value: unknown, isTarget: boolean): unknown => {
     if (Array.isArray(value)) return value.map((item) => fill(item, isTarget));
     if (!value || typeof value !== 'object') return value;

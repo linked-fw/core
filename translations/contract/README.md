@@ -73,13 +73,13 @@ The first released version is 1.11.1: a contract counts as released once it is o
 
 ### From 1.12.0 to 1.13.0
 
-Contexts whose value the server knows, and one rule for every context: it is a reference until the query runs (SPEC 15).
+One rule for every query context: it is a reference until the query runs, and is filled in where its value is known (SPEC 15).
 
 1. `v` is `"1.13"`.
 2. A context that has a value is written as `{"@ctx"}` in the four places where its id stood: as the subject, as the target of an update or upsert, among `subjects`, and in `@remove` (`context/subject-set`, `/subject-then-changed`, `/update-target-then-changed`, `/upsert-target-then-changed`, `/subjects-then-changed`, `/remove-set`, `/remove-then-*`). Look its value up when the query runs or is sent, also for a query that was made earlier. Without a value the last two are written now as well (`/subjects-unset`, `/remove-unset`). Refuse a context in a read of triples.
-3. A call that defines a server context, by name and shape, and refuses a value for it and another shape (`context.server/set`, `/other-shape`).
+3. A context can be given by a function, asked each time a query runs (`context/function`, `/function-path`).
 4. Only if your library reads JSON: take `{"@ctx"}` in those two places.
-5. Only if it sends to a data server: do not fill in a server context, and send a query that has one without a value (SPEC 28). Give the app a call for a changed login if you keep answers.
+5. Only if it sends to a data server: send a query whose context has no value as it is, once the server knows such names (SPEC 28).
 
 ### From 1.11.1 to 1.12.0
 
@@ -194,7 +194,7 @@ Registering for this layer:
 | `ds` | the store of a sync case |
 | `as any`, `as never`, `!` | TypeScript only: ignore |
 
-The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every case starts without contexts; the server context `account`, of the shape Person, is defined.
+The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every case starts without contexts.
 
 ## Changing it
 

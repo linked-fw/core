@@ -23,7 +23,8 @@ type Factories = Record<string, () => unknown>;
 function casesOf(declaration: string, factories: Factories, mode: typeof wire | typeof sent): CaseDefinition[] {
   const sources = readFactorySources(FIXTURES, declaration);
   return Object.entries(factories).map(([name, build]) =>
-    sources.get(name).includes('getQueryContext')
+    // One that is sent has no value for it: `exec()` would fill it in.
+    mode === wire && sources.get(name).includes('getQueryContext')
       ? mode(kebab(name), title(name), withUser(build) as () => Promise<unknown>, CONTEXT_NOTE)
       : mode(kebab(name), title(name), build as () => Promise<unknown>),
   );
