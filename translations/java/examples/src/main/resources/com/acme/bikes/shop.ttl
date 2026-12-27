@@ -1,0 +1,21 @@
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix shop: <https://acme.example/shop/> .
+
+shop:Customer a rdfs:Class ; rdfs:label "Customer" .
+shop:Address a rdfs:Class ; rdfs:label "Address" .
+shop:Bike a rdfs:Class ; rdfs:label "Bike" .
+shop:Brand a rdfs:Class ; rdfs:label "Brand" .
+shop:Repair a rdfs:Class ; rdfs:label "Repair" .
+
+shop:name a rdf:Property ; rdfs:label "name" .
+shop:email a rdf:Property ; rdfs:label "email" .
+shop:address a rdf:Property ; rdfs:label "address" .
+shop:street a rdf:Property ; rdfs:label "street" .
+shop:postcode a rdf:Property ; rdfs:label "postcode" .
+shop:owns a rdf:Property ; rdfs:label "owns" .
+shop:kind a rdf:Property ; rdfs:label "kind" .
+shop:brand a rdf:Property ; rdfs:label "brand" .
+shop:bike a rdf:Property ; rdfs:label "bike" .
+shop:minutes a rdf:Property ; rdfs:label "minutes" .
+shop:finishedOn a rdf:Property ; rdfs:label "finished on" .

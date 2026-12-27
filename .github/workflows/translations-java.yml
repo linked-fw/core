@@ -1,0 +1,50 @@
+name: Java
+
+on:
+  pull_request:
+    paths:
+      - translations/java/**
+      - translations/contract/**
+      - .github/workflows/translations-java.yml
+  push:
+    branches:
+      - translations/java
+    paths:
+      - translations/java/**
+      - translations/contract/**
+      - .github/workflows/translations-java.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: java-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: JDK ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21']
+    defaults:
+      run:
+        working-directory: translations/java
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Compile, test and check the format
+        run: ./mvnw -B -ntp verify
+      - name: Run the example as the README says
+        run: ./mvnw -B -ntp -q package -DskipTests && java -jar examples/target/linked-examples-0.1.0-SNAPSHOT.jar
+      - name: Build the API documentation
+        run: ./mvnw -B -ntp -pl core,processor,turtle package javadoc:javadoc -DskipTests

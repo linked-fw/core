@@ -1,0 +1,13 @@
+{
+  "_": "Where the data is. Which shapes are kept where is said in BikeShop.",
+  "datasets": {
+    "main": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {"url": "${MAIN_URL}", "token": "${MAIN_TOKEN:-}"}
+    },
+    "workshop": {
+      "store": "@_linked/server/shapes/quadstores/RemoteDataset",
+      "config": {"url": "${WORKSHOP_URL}", "token": "${WORKSHOP_TOKEN:-}"}
+    }
+  }
+}

@@ -1,0 +1,16 @@
+# What StandIn knows: a query, and below it the answer.
+
+{"v":"1.11","shape":"https://linked.cm/shape/bikes/Customer","fields":["name","address.postcode","bikes.name"],"where":{"bikes.some":{"kind":"cargo"}},"sortBy":[{"name":"ASC"}]}
+[{"id":"https://acme.example/data/customer-7","name":"Jinx","address":{"id":"https://acme.example/data/address-7","postcode":"1012 CD"},"bikes":[{"id":"https://acme.example/bikes/3","name":"Big Blue"},{"id":"https://acme.example/bikes/4","name":"Night Train"}]}]
+
+{"v":"1.11","shape":"https://linked.cm/shape/bikes/Customer","fields":["name",{"match(Customer)":{"aggregation":"count","customKey":"others","where":{"address.postcode":{"@path":"^.address.postcode"}},"whereIndex":0}}]}
+[{"id":"https://acme.example/data/customer-7","name":"Jinx","others":2},{"id":"https://acme.example/data/customer-8","name":"Semmy","others":2}]
+
+{"v":"1.11","op":"create","shape":"https://linked.cm/shape/bikes/Customer","data":{"name":"Moa","email":"moa@acme.example","address":{"street":"Kade 1","postcode":"1011 AB"},"bikes":{"@list":[{"@id":"https://acme.example/bikes/7"}]}}}
+{"id":"https://acme.example/data/customer-1","name":"Moa","email":"moa@acme.example","address":{"id":"https://acme.example/data/address-1","street":"Kade 1","postcode":"1011 AB"},"bikes":[{"id":"https://acme.example/bikes/7"}]}
+
+{"v":"1.11","op":"update","shape":"https://linked.cm/shape/bikes/Customer","mode":"for","data":{"name":["CONCAT",{"@path":"name"}," Berg"],"email":{"@unset":true}},"targetId":"https://acme.example/data/customer-1"}
+{"id":"https://acme.example/data/customer-1"}
+
+{"v":"1.11","op":"delete","shape":"https://linked.cm/shape/bikes/Customer","mode":"ids","ids":["https://acme.example/data/customer-1"]}
+{"deleted":[{"id":"https://acme.example/data/customer-1"}],"count":1}
