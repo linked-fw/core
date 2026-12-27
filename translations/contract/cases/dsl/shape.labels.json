@@ -8,7 +8,6 @@
       "ts": "class DollarLabel extends Shape {\n  @literalProperty({path: field('x5')})\n  get $price(): any {\n    return null;\n  }\n}\nlinkedShape(DollarLabel);",
       "error": {
         "name": "Error",
-        "message": "Property label '$price' is reserved: `$`-prefixed names are node metadata in queries (facts about the node, not shape fields). Rename the property; its RDF predicate can stay the same.",
         "when": "build"
       }
     },
@@ -18,7 +17,6 @@
       "ts": "class AndLabel extends Shape {\n  @literalProperty({path: field('x6')})\n  get and(): any {\n    return null;\n  }\n}\nlinkedShape(AndLabel);",
       "error": {
         "name": "Error",
-        "message": "Property label 'and' is reserved: `and`, `or` and `not` are the DSL-JSON condition combinators. Rename the property; its RDF predicate can stay the same.",
         "when": "build"
       }
     }

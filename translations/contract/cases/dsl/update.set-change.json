@@ -57,7 +57,6 @@
       "ts": "Person.update({nickNames: {add: ['Mo']} as any}).for(entity('p1'))",
       "error": {
         "name": "Error",
-        "message": "Cannot update properties with plain objects if the shape of the values is not known. Make sure get/set Person.nickNames defines the 'shape' key in its @objectProperty decorator.",
         "when": "serialize"
       }
     },
@@ -67,7 +66,6 @@
       "ts": "Person.update({nickNames: {remove: ['Mo']} as any}).for(entity('p1'))",
       "error": {
         "name": "Error",
-        "message": "Cannot update properties with plain objects if the shape of the values is not known. Make sure get/set Person.nickNames defines the 'shape' key in its @objectProperty decorator.",
         "when": "serialize"
       }
     },
@@ -77,7 +75,6 @@
       "ts": "Person.update({friends: {add: [entity('p2')], other: 1} as any}).for(entity('p1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Invalid property key: add. The shape Person does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator.\nInvalid property key: other. The shape Person does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator.",
         "when": "serialize"
       }
     }

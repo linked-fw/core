@@ -460,8 +460,7 @@
             "max"
           ],
           "error": {
-            "name": "Error",
-            "message": "RemoteDataset does not answer a triples read: the data server's readQuery has none."
+            "name": "Error"
           }
         }
       ]
@@ -484,8 +483,7 @@
             "max"
           ],
           "error": {
-            "name": "Error",
-            "message": "RemoteDataset does not answer a terms read: the data server's readQuery has none."
+            "name": "Error"
           }
         }
       ]

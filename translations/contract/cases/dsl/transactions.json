@@ -64,7 +64,6 @@
       "ts": "inTransaction(inTransaction(Person.select((p) => p.name), 't-1'), 't-2')",
       "error": {
         "name": "Error",
-        "message": "This query already runs in transaction \"t-1\"; it cannot be sent in \"t-2\" as well.",
         "when": "build"
       }
     },
@@ -74,7 +73,6 @@
       "ts": "inTransaction(Person.select((p) => p.name), '')",
       "error": {
         "name": "Error",
-        "message": "A transaction id must be a non-empty string.",
         "when": "build"
       }
     },

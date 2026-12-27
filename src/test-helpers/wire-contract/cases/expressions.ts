@@ -156,7 +156,8 @@ export const expressionFeatures = [
 
   feature('expr.fields', 'Computed fields', [
     wire('unnamed', 'without a name', () => Person.select((p) => p.name.strlen())),
-    wire('unnamed-list', 'in a list with paths', () => Person.select((p) => [p.name, p.name.strlen(), p.hobby.ucase()])),
+    wire('unnamed-list', 'in a list with paths', () => Person.select((p) => [p.name, p.name.strlen(), p.hobby.ucase()]),
+      'Both would be answered as `expr`, so a store refuses two without a name.'),
     wire('named', 'beside plain fields', () => Person.select((p) => ({name: p.name, len: p.name.strlen()}))),
     wire('nested-path', 'on a nested path', () => Person.select((p) => ({x: p.bestFriend.name.ucase()}))),
     wire('subselect', 'in a sub-select', () => Person.select((p) => p.friends.select((f) => ({name: f.name, len: f.name.strlen()})))),

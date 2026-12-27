@@ -83,7 +83,7 @@
         "LINKED_SHAPE_GRAPH": "urn:graph:all"
       },
       "error": {
-        "message": "ontologyGraph and shapeGraph both name <urn:graph:all>: the ontology data and the shapes each need a graph of their own (each is rebuilt whole)."
+        "name": "Error"
       }
     },
     {
@@ -93,7 +93,7 @@
         "LINKED_ONTOLOGY_GRAPH": "shared"
       },
       "error": {
-        "message": "Invalid ontologyGraph \"shared\" (from env LINKED_ONTOLOGY_GRAPH): expected 'package' (one graph per package, the default), 'default' (the default graph) or the absolute IRI of one shared graph."
+        "name": "Error"
       }
     },
     {
@@ -103,7 +103,7 @@
         "LINKED_ONTOLOGY_GRAPH": "Package"
       },
       "error": {
-        "message": "Invalid ontologyGraph \"Package\" (from env LINKED_ONTOLOGY_GRAPH): expected 'package' (one graph per package, the default), 'default' (the default graph) or the absolute IRI of one shared graph."
+        "name": "Error"
       }
     },
     {
@@ -113,7 +113,7 @@
         "LINKED_SHAPE_GRAPH": "https://example.org/a b"
       },
       "error": {
-        "message": "Invalid shapeGraph \"https://example.org/a b\" (from env LINKED_SHAPE_GRAPH): expected 'package' (one graph per package, the default), 'default' (the default graph) or the absolute IRI of one shared graph."
+        "name": "Error"
       }
     },
     {
@@ -123,7 +123,7 @@
         "LINKED_ONTOLOGY_GRAPH": "https://linked.cm/pkg/core/graph/all-ontologies"
       },
       "error": {
-        "message": "Invalid ontologyGraph <https://linked.cm/pkg/core/graph/all-ontologies> (from env LINKED_ONTOLOGY_GRAPH): that name stands for graphs the store resolves itself and cannot be written; name a graph of its own."
+        "name": "Error"
       }
     },
     {
@@ -133,7 +133,7 @@
         "LINKED_ONTOLOGY_GRAPH": "urn:x-arq:UnionGraph"
       },
       "error": {
-        "message": "Invalid ontologyGraph <urn:x-arq:UnionGraph> (from env LINKED_ONTOLOGY_GRAPH): that name stands for graphs the store resolves itself and cannot be written; name a graph of its own."
+        "name": "Error"
       }
     },
     {
@@ -143,7 +143,7 @@
         "LINKED_SHAPE_GRAPH": "https://linked.cm/pkg/core/graph/shapes"
       },
       "error": {
-        "message": "Invalid shapeGraph <https://linked.cm/pkg/core/graph/shapes> (from env LINKED_SHAPE_GRAPH): that is the name of a package's own graph in the 'package' mode; name a shared graph of its own."
+        "name": "Error"
       }
     }
   ]

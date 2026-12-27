@@ -1,7 +1,8 @@
 {
   "source": {
     "package": "@_linked/server",
-    "version": "4.0.2",
+    "released": false,
+    "pullRequest": "https://github.com/linked-fw/server/pull/246",
     "commit": "f570a573606b1e848db659998efbb528458c388f",
     "file": "lib/esm/shapes/quadstores/RemoteDataset.js",
     "sha256": "7baeb78b3acbac9514dfe3a5e1a10713e74d0be2d2de14a7013357deedfa12ed"

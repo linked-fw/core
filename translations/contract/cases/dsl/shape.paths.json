@@ -8,7 +8,6 @@
       "ts": "class BadPath extends Shape {\n  @literalProperty({path: 'field:a/not an iri'})\n  get bad(): any {\n    return null;\n  }\n}\nlinkedShape(BadPath);",
       "error": {
         "name": "Error",
-        "message": "Property path parse error at position 12: Unexpected character 'a' (input: \"field:a/not an iri\")",
         "when": "build"
       }
     },
@@ -18,7 +17,6 @@
       "ts": "class RelativePath extends Shape {\n  @literalProperty({path: {id: 'not an iri'}})\n  get bad(): any {\n    return null;\n  }\n}\nlinkedShape(RelativePath);",
       "error": {
         "name": "InvalidPropertyPathError",
-        "message": "Invalid property path step {\"id\":\"not an iri\"}: its IRI is empty or not safe to write. A step is a prefixed name (`ex:name`) or an absolute IRI (`{id: 'urn:x:name'}`, `<urn:x:name>` or `https://…`).",
         "when": "build"
       }
     },
@@ -28,7 +26,6 @@
       "ts": "class UnclosedPath extends Shape {\n  @literalProperty({path: '(field:a/field:b'})\n  get bad(): any {\n    return null;\n  }\n}\nlinkedShape(UnclosedPath);",
       "error": {
         "name": "Error",
-        "message": "Property path parse error at position 16: Expected ')' (input: \"(field:a/field:b\")",
         "when": "build"
       }
     }

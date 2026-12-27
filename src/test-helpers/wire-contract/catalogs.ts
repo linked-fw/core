@@ -15,6 +15,7 @@ import {
   registerNodeShape,
   withShapeCatalog,
 } from '../../utils/ShapeClass';
+import {type KeptError, keptError} from './errors';
 import {allBuiltInShapes, layerFixtures, withRegistered} from './shapesLayer';
 
 const classOf = (iri: string) => [...allBuiltInShapes, ...layerFixtures].find((shape) => shape.shape.id === iri);
@@ -58,7 +59,7 @@ type CatalogStepResult = CatalogStep & {
   /** What is written again, when that is not `wire`. */
   reencoded?: string;
   store?: string;
-  error?: {message: string};
+  error?: KeptError;
 };
 
 export interface CatalogCaseResult extends Omit<CatalogCaseDefinition, 'steps'> {
@@ -180,7 +181,7 @@ class CatalogRun {
 
   async step(step: CatalogStep): Promise<CatalogStepResult> {
     const result = await this.outcome(step)
-      .catch((error: Error) => ({error: {message: error.message}}) as Partial<CatalogStepResult>)
+      .catch((error: Error) => ({error: keptError(error)}) as Partial<CatalogStepResult>)
       .finally(() => this.place++);
     if (step.do === 'decode' && 'wire' in result && result.wire !== step.wire) return {...step, reencoded: result.wire};
     return {...step, ...result} as CatalogStepResult;

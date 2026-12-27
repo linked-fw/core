@@ -78,7 +78,6 @@
       "ts": "Person.select((p) => p.name).where((p) => p.friends.where((f) => f.hobby.equals('Chess')).friends.size().gt(1))",
       "error": {
         "name": "Error",
-        "message": "The inline filter on \"friends\" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
         "when": "serialize"
       }
     }

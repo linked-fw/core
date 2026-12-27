@@ -102,6 +102,7 @@ const NOT_LOWERED = [
   'update.expression/size',
   'update/blank-id',
   'update/plain-id',
+  'upsert/expression',
 ];
 /** The store has no name for its default graph, so it cannot read it beside others. */
 const NO_DEFAULT_GRAPH_NAME = ['count/graphs-on-count', 'select.graphs/portable'];
@@ -265,6 +266,8 @@ describe('the reference server', () => {
 
   test('refuses what the data server refuses', async () => {
     expect((await post('/call/@_linked/server/ping', {args: []}, 'other')).status).toBe(401);
+    const fromPage = await fetch(`${url}/reset`, {method: 'POST', headers: {origin: 'https://app.example.org', authorization: `Bearer ${TOKEN}`}});
+    expect(fromPage.status).toBe(403);
     expect((await call('nothing')).status).toBe(404);
     expect((await call('constructor')).status).toBe(404);
     expect((await call('readQuery', JSON.parse(wireOf('delete/all')))).status).toBe(400);

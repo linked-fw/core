@@ -71,7 +71,6 @@
       "ts": "Article.update({keywords: 'a' as any}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'keywords' is a list: give it the array of its members, in order.",
         "when": "serialize"
       }
     },
@@ -81,7 +80,6 @@
       "ts": "Article.update({keywords: {add: ['a']} as any}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'keywords' is a list: give it the array of its members, in order.",
         "when": "serialize"
       }
     },
@@ -91,7 +89,6 @@
       "ts": "Article.update({keywords: [entity('p1')] as any}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "A member of the list 'keywords' must be a literal, got {\"id\":\"linked://tmp/entities/p1\"}.",
         "when": "serialize"
       }
     },
@@ -101,9 +98,15 @@
       "ts": "Article.update({contributors: ['p1'] as any}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "A member of the list 'contributors' must be an {id} reference, got \"p1\".",
         "when": "serialize"
       }
+    },
+    {
+      "id": "mutation.lists/any-literal",
+      "title": "members are literals or nodes, as the list says; nothing else about them is checked",
+      "kind": "update",
+      "ts": "Article.update({keywords: ['', 5, true] as any}).for(entity('a1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"keywords\":{\"@list\":[\"\",5,true]}},\"targetId\":\"linked://tmp/entities/a1\"}"
     },
     {
       "id": "mutation.lists/date-member",

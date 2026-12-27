@@ -113,7 +113,6 @@
       "ts": "AskBuilder.forNode(entity('p1')).from([])",
       "error": {
         "name": "Error",
-        "message": ".from() takes a graph name or a non-empty list of graph names; got [].",
         "when": "build"
       }
     }

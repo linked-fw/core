@@ -8,7 +8,6 @@
       "ts": "Article.select((a) => a.title).where((a) => (a.keywords as any).equals('x'))",
       "error": {
         "name": "Error",
-        "message": "The list property \"keywords\" is read as a whole (its members, in order): a query cannot use .equals() on it. Select the list, and work with its members in the result.",
         "when": "serialize"
       }
     },
@@ -18,7 +17,6 @@
       "ts": "Article.select((a) => a.title).where((a) => (a.keywords as any).oneOf(['x']))",
       "error": {
         "name": "Error",
-        "message": "The list property \"keywords\" is read as a whole (its members, in order): a query cannot use .oneOf() on it. Select the list, and work with its members in the result.",
         "when": "serialize"
       }
     },
@@ -28,7 +26,6 @@
       "ts": "Article.select((a) => (a.contributors as any).countDistinct())",
       "error": {
         "name": "Error",
-        "message": "The list property \"contributors\" is read as a whole (its members, in order): a query cannot use .countDistinct() on it. Select the list, and work with its members in the result.",
         "when": "serialize"
       }
     },
@@ -38,7 +35,6 @@
       "ts": "Article.select((a) => (a.contributors as any).select((c: any) => c.id))",
       "error": {
         "name": "Error",
-        "message": "The list property \"contributors\" is read as a whole (its members, in order): a query cannot use .select() on it. Select the list, and work with its members in the result.",
         "when": "serialize"
       }
     },
@@ -48,7 +44,6 @@
       "ts": "Article.select((a) => (a.contributors as any).where((c: any) => c.isIri()))",
       "error": {
         "name": "Error",
-        "message": "The list property \"contributors\" is read as a whole (its members, in order): a query cannot use .where() on it. Select the list, and work with its members in the result.",
         "when": "serialize"
       }
     },
@@ -58,7 +53,6 @@
       "ts": "Article.select((a) => (a.contributors as any).as(Person))",
       "error": {
         "name": "Error",
-        "message": "The list property \"contributors\" is read as a whole (its members, in order): a query cannot use .as() on it. Select the list, and work with its members in the result.",
         "when": "serialize"
       }
     }

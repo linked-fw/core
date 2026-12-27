@@ -346,7 +346,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/no-list): expected an array of ontology declarations.",
+        "name": "Error",
         "call": 0
       }
     },
@@ -376,7 +376,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/no-name): undefined is not a valid ontology name (lowercase letters and digits in words joined by \"-\" or \"_\").",
+        "name": "Error",
         "call": 0
       }
     },
@@ -406,7 +406,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/name-capital): \"Birds\" is not a valid ontology name (lowercase letters and digits in words joined by \"-\" or \"_\").",
+        "name": "Error",
         "call": 0
       }
     },
@@ -436,7 +436,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/name-double-hyphen): \"my--birds\" is not a valid ontology name (lowercase letters and digits in words joined by \"-\" or \"_\").",
+        "name": "Error",
         "call": 0
       }
     },
@@ -466,7 +466,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/name-newline): \"birds\\n\" is not a valid ontology name (lowercase letters and digits in words joined by \"-\" or \"_\").",
+        "name": "Error",
         "call": 0
       }
     },
@@ -509,7 +509,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/twice): the ontology name \"birds\" is declared twice.",
+        "name": "Error",
         "call": 0
       }
     },
@@ -539,7 +539,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/no-namespace): the ontology \"birds\" has no namespace.",
+        "name": "Error",
         "call": 0
       }
     },
@@ -569,7 +569,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/prefix-digit): the suggested prefix \"1b\" of \"birds\" is not a valid prefix.",
+        "name": "Error",
         "call": 0
       }
     },
@@ -599,7 +599,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/prefix-empty): the suggested prefix \"\" of \"birds\" is not a valid prefix.",
+        "name": "Error",
         "call": 0
       }
     },
@@ -629,7 +629,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/prefix-dot): the suggested prefix \"b.\" of \"birds\" is not a valid prefix.",
+        "name": "Error",
         "call": 0
       }
     },
@@ -660,7 +660,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/data-empty): \"data\" of \"birds\" must be a non-empty array of files.",
+        "name": "Error",
         "call": 0
       }
     },
@@ -692,7 +692,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/data-text): \"data\" of \"birds\" must be a non-empty array of files.",
+        "name": "Error",
         "call": 0
       }
     },
@@ -727,7 +727,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/data-without-base): pass import.meta.url, the base of \"birds\"'s data files.",
+        "name": "Error",
         "call": 0
       },
       "note": "A language that knows the place itself (a resource of the package) has no such case."
@@ -762,7 +762,7 @@
       "registered": [],
       "suggested": [],
       "error": {
-        "message": "registerOntologies (@example/second-wrong): the ontology \"trees\" has no namespace.",
+        "name": "Error",
         "call": 0
       }
     }

@@ -270,6 +270,7 @@ export const selectFeatures = [
       Person.select((p) => ({hobby: p.hobby.as('hobby'), mates: p.bestFriend.hobby.as('hobby'), n: Expr.count()})).groupBy('hobby', 'mates'),
     ),
     wire('in-condition', 'in a condition the name is not written', () => Person.select((p) => p.name).where((p) => p.hobby.as('hobby').equals('Go'))),
+    wire('count-one', 'a name only one path has compares nothing, so a count drops it', () => Person.select((p) => [p.name, p.hobby.as('hobby')]).toCount()),
     refused('onwards', 'a path that goes on from the named end', () => Person.select((p) => [(p.friends.as('mate') as any).name, p.bestFriend.as('mate')])),
     refused('subject', 'the subject has no path to name', () => Person.select((p) => [(p as any).as('me'), p.name])),
     refused('empty-name', 'an empty name', () => Person.select((p) => [p.hobby.as('')])),
@@ -379,6 +380,7 @@ export const selectFeatures = [
       Person.select((p) => p.name).where((p) => p.friends.some((f) => f.$type().equals(field('Topic')).and(f.name.equals('Moa')))),
     ),
     wire('sort', 'as a sort key', () => Person.select((p) => p.name).orderBy((p) => p.bestFriend.$type())),
+    wire('property', 'a property of a type: a type is a node of the root shape', () => Person.select((p) => [p.name, (p.$type() as any).label])),
   ]),
 
   feature('select.preload', 'Preloading what a component needs', [
@@ -459,6 +461,7 @@ export const selectFeatures = [
     wire('several', 'several keys share one direction', () => Person.select((p) => p.name).orderBy((p) => [p.hobby, p.name], 'DESC')),
     wire('nested', 'by a nested path', () => Person.select((p) => p.name).orderBy((p) => p.bestFriend.name)),
     wire('relation', 'by a relation', () => Person.select((p) => p.name).orderBy((p) => p.bestFriend)),
+    wire('list', 'by an ordered list', () => Article.select((a) => a.title).orderBy((a) => a.keywords as any)),
     wire('subject', 'by the subject: the empty path', () => Person.select((p) => p.name).orderBy((p) => p)),
     wire('subject-last', 'the subject as the last key', () => Person.select((p) => p.name).orderBy((p) => [p.name, p])),
     wire('old-name', 'under its old name', () => Person.select((p) => p.name).sortBy((p) => p.name, 'DESC')),
@@ -499,6 +502,9 @@ export const selectFeatures = [
     wire('nested', 'those that have a nested value', () => Person.select((p) => p.name).minus((p) => [p.bestFriend.name])),
     wire('nested-mixed', 'flat and nested together', () => Person.select((p) => p.name).minus((p) => [p.hobby, p.bestFriend.friends.name])),
     wire('relation', 'those that have a relation', () => Person.select((p) => p.name).minus((p) => p.friends)),
+    wire('type', 'those that have a type: the property shape of the root', () => Person.select((p) => p.name).minus((p) => [p.friends.$type()])),
+    wire('list', 'those that have an ordered list', () => Article.select((a) => a.title).minus((a) => a.keywords)),
+    wire('aggregate', '`min` and `max` here are not in `requires`', () => Metric.select((m) => m.count).minus((m) => m.scores.max().gt(5))),
     wire('inherited', 'an inherited property keeps the IRI of the shape that declares it', () =>
       Employee.select((e) => e.name).minus((e) => [e.name, e.hobby]),
     ),

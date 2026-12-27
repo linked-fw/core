@@ -236,7 +236,7 @@
         }
       },
       "error": {
-        "message": "Required env var \"MISSING\" is not set and has no default (referenced in datasets config)"
+        "name": "Error"
       }
     },
     {
@@ -259,7 +259,7 @@
         }
       },
       "error": {
-        "message": "Required env var \"EMPTY\" is not set and has no default (referenced in datasets config)"
+        "name": "Error"
       }
     },
     {

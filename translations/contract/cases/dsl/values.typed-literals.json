@@ -73,12 +73,18 @@
       "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"mode\":\"for\",\"data\":{\"keywords\":{\"@list\":[{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"},\"b\"]}},\"targetId\":\"linked://tmp/entities/a1\"}"
     },
     {
+      "id": "values.typed-literals/other-datatype-compared",
+      "title": "in a condition the datatype of the property is not looked at",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => a.title.equals(new TypedLiteral('A-1', CODE) as any))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":{\"title\":{\"@value\":\"A-1\",\"@type\":\"https://example.org/field/code\"}}}"
+    },
+    {
       "id": "values.typed-literals/no-datatype",
       "title": "a literal without a datatype",
       "ts": "Booking.select((b) => b.name).where((b) => b.code.equals(new TypedLiteral('A-1', '')))",
       "error": {
         "name": "Error",
-        "message": "A typed literal needs its datatype as an IRI string.",
         "when": "serialize"
       }
     },
@@ -88,7 +94,6 @@
       "ts": "Article.update({title: new TypedLiteral('A-1', CODE)} as any).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'title' expects xsd:string (a string), but was given a https://example.org/field/code literal.",
         "when": "serialize"
       }
     }

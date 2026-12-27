@@ -186,7 +186,7 @@
             "done"
           ],
           "error": {
-            "message": "Task.done is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty)."
+            "name": "Error"
           }
         },
         {
@@ -197,7 +197,7 @@
             "priority"
           ],
           "error": {
-            "message": "Task.priority is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty)."
+            "name": "Error"
           }
         }
       ]
@@ -376,7 +376,7 @@
             "assignee.hobby"
           ],
           "error": {
-            "message": "Person.hobby is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty)."
+            "name": "Error"
           }
         }
       ]
@@ -714,7 +714,7 @@
             "bestFriend"
           ],
           "error": {
-            "message": "Cannot resolve shape for 'https://linked.cm/shape/core/Pet' (not among the shapes in scope 'main')"
+            "name": "Error"
           }
         },
         {
@@ -892,7 +892,7 @@
             "title"
           ],
           "error": {
-            "message": "Cannot resolve shape for 'https://example.org/catalog/shape/Task'"
+            "name": "Error"
           }
         }
       ]
@@ -1081,7 +1081,7 @@
             "hobby"
           ],
           "error": {
-            "message": "Person.hobby is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty)."
+            "name": "Error"
           }
         },
         {
@@ -1092,7 +1092,7 @@
             "team"
           ],
           "error": {
-            "message": "Person.team is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty)."
+            "name": "Error"
           }
         }
       ]
@@ -1288,7 +1288,7 @@
             "equals": "Moa"
           },
           "error": {
-            "message": "Task.assignee is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty)."
+            "name": "Error"
           }
         }
       ]
@@ -1534,7 +1534,7 @@
             "done": true
           },
           "error": {
-            "message": "Invalid property key: done. The shape Task does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator."
+            "name": "ShapeValidationError"
           }
         },
         {
@@ -1731,7 +1731,7 @@
           },
           "for": "https://data.example.org/1",
           "error": {
-            "message": "Invalid property key: priority. The shape Task does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator."
+            "name": "ShapeValidationError"
           }
         },
         {

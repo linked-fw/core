@@ -138,6 +138,19 @@
       "reference": true
     },
     {
+      "id": "results.conditions/through-set",
+      "title": "one node behind a set: one of them fits",
+      "query": "where.implicit-some/through-set",
+      "answer": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]",
+      "value": [
+        {
+          "id": "linked://tmp/entities/p1",
+          "name": "Semmy"
+        }
+      ],
+      "reference": true
+    },
+    {
       "id": "results.conditions/several-some-neq",
       "title": "another question: one value is another",
       "query": "where.logic/several-some-neq",

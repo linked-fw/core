@@ -133,11 +133,11 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
       decode(null, {op: 'delete', shape: TASK, mode: 'ids', ids: [one]}, {with: 'draft'}),
     ]),
     catalogs('empty-subjects', 'an empty `subjects` is nobody, with or without `nullSubject`', both, [
-      {...TITLE, v: '1.11', subjects: []}, {v: '1.11', op: 'count', shape: TASK, subjects: []}, {v: '1.11', op: 'ask', shape: TASK, subjects: []},
+      {...TITLE, v: WIRE_VERSION, subjects: []}, {v: WIRE_VERSION, op: 'count', shape: TASK, subjects: []}, {v: WIRE_VERSION, op: 'ask', shape: TASK, subjects: []},
     ].map((wire) => decode(null, wire, {with: 'main'}))),
     catalogs('not-a-condition', 'a path that is no condition is refused as a part of `and` and `not`', both, [
       ['and', {'@path': 'blockedBy'}], ['not', {'@path': 'blockedBy'}],
-    ].map((where) => decode(null, {...TITLE, v: '1.11', where}, {with: 'main'}))),
+    ].map((where) => decode(null, {...TITLE, v: WIRE_VERSION, where}, {with: 'main'}))),
     catalogs('contradictions', 'a write whose mode does not fit its target or filter is refused', both, [
       {op: 'delete', mode: 'all', where: {title: 'x'}},
       {op: 'delete', mode: 'all', ids: [one]},
@@ -176,6 +176,9 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
     catalogs('context-path', 'a property of a query context as a value is that property, not the node', both, [
       decode(null, {op: 'update', shape: PERSON, mode: 'for', data: {name: {'@ctx': 'user', '@path': 'team'}}, targetId: one}, {with: 'main'}),
       decode(null, {op: 'update', shape: TASK, mode: 'for', data: {assignee: {'@ctx': 'user'}}, targetId: one}, {with: 'main'}),
+    ]),
+    catalogs('property-value', 'a property as the new value of another: read, though no call of core writes it', both, [
+      decode(null, {op: 'update', shape: PERSON, mode: 'for', data: {name: {'@path': 'team'}}, targetId: one}, {with: 'main'}),
     ]),
     catalogs('context-path-malformed', 'a `@path` beside `@ctx` that is no text is refused, not dropped', both,
       [null, 1, ['team']].map((path) => decode(null, {op: 'update', shape: PERSON, mode: 'for', targetId: one, data: {name: {'@ctx': 'user', '@path': path}}}, {with: 'main'})),

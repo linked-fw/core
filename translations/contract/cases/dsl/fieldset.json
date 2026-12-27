@@ -92,7 +92,6 @@
       "ts": "FieldSet.for(Person, ['nope'])",
       "error": {
         "name": "Error",
-        "message": "Property 'nope' not found on shape 'Person' while resolving path 'nope'",
         "when": "build"
       }
     },
@@ -102,7 +101,6 @@
       "ts": "FieldSet.for(Person, ['friends.nope'])",
       "error": {
         "name": "Error",
-        "message": "Property 'nope' not found on shape 'Person' while resolving path 'friends.nope'",
         "when": "build"
       }
     },
@@ -112,7 +110,6 @@
       "ts": "FieldSet.for(Person, ['name.length'])",
       "error": {
         "name": "Error",
-        "message": "Property 'name' on shape 'Person' has no valueShape; cannot traverse further in path 'name.length'",
         "when": "build"
       }
     },
@@ -122,7 +119,6 @@
       "ts": "FieldSet.for('https://example.org/shape/Unknown', ['name'])",
       "error": {
         "name": "Error",
-        "message": "Cannot resolve shape for 'https://example.org/shape/Unknown'",
         "when": "build"
       }
     }

@@ -57,7 +57,6 @@
       "ts": "SelectBuilder.from('https://example.org/shape/Unknown').select(['name']).toJSON()",
       "error": {
         "name": "Error",
-        "message": "Cannot resolve shape for 'https://example.org/shape/Unknown'",
         "when": "build"
       }
     },
@@ -67,7 +66,6 @@
       "ts": "SelectBuilder.from(Person).select(['nope'])",
       "error": {
         "name": "Error",
-        "message": "Person.nope is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty).",
         "when": "serialize"
       }
     },
@@ -77,7 +75,6 @@
       "ts": "Person.select((p) => (p as any).nope)",
       "error": {
         "name": "Error",
-        "message": "Person.nope is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty).",
         "when": "serialize"
       }
     },
@@ -87,7 +84,6 @@
       "ts": "Person.select((p) => (p.bestFriend as any).nope)",
       "error": {
         "name": "Error",
-        "message": "Person.nope is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty).",
         "when": "serialize"
       }
     },

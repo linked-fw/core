@@ -29,7 +29,6 @@
       "ts": "Notice.create({blank: '\\u0085'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'blank' must match /^\\s$/, but was given \"\".",
         "when": "serialize"
       }
     },
@@ -39,7 +38,6 @@
       "ts": "Notice.create({blank: '\\u001c'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'blank' must match /^\\s$/, but was given \"\u001c\".",
         "when": "serialize"
       }
     },
@@ -49,7 +47,6 @@
       "ts": "Notice.create({digits: '\\u0663'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'digits' must match /^\\d+$/, but was given \"٣\".",
         "when": "serialize"
       }
     },
@@ -59,7 +56,6 @@
       "ts": "Notice.create({digits: '12\\n'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'digits' must match /^\\d+$/, but was given \"12\n\".",
         "when": "serialize"
       }
     },
@@ -69,7 +65,6 @@
       "ts": "Notice.create({word: '\\u00e9'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'word' must match /^\\w+$/, but was given \"é\".",
         "when": "serialize"
       }
     },
@@ -79,7 +74,6 @@
       "ts": "Notice.create({unit: '🎻'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'unit' must match /^.$/, but was given \"🎻\".",
         "when": "serialize"
       }
     },
@@ -96,7 +90,6 @@
       "ts": "Notice.create({unit: '\\u2028'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'unit' must match /^.$/, but was given \" \".",
         "when": "serialize"
       }
     },
@@ -106,7 +99,6 @@
       "ts": "Notice.create({unit: '\\r'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'unit' must match /^.$/, but was given \"\r\".",
         "when": "serialize"
       }
     },
@@ -130,7 +122,6 @@
       "ts": "Notice.create({dashed: 'a'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'dashed' must match /^[\\d-x]+$/, but was given \"a\".",
         "when": "serialize"
       }
     },
@@ -147,7 +138,6 @@
       "ts": "Notice.create({letter: '\\u212a'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'letter' must match /^[ks]$/i, but was given \"K\".",
         "when": "serialize"
       }
     },
@@ -157,7 +147,6 @@
       "ts": "Notice.create({letter: '\\u017f'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'letter' must match /^[ks]$/i, but was given \"ſ\".",
         "when": "serialize"
       }
     },
@@ -181,7 +170,6 @@
       "ts": "Notice.create({folded: '\\u00e9'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'folded' must match /^\\w$/iu, but was given \"é\".",
         "when": "serialize"
       }
     },
@@ -191,7 +179,6 @@
       "ts": "Notice.create({edge: '\\u017fx'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'edge' must match /\\bx/iu, but was given \"ſx\".",
         "when": "serialize"
       }
     },
@@ -215,7 +202,6 @@
       "ts": "Notice.create({line: 'nok'})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'line' must match /^ok$/m, but was given \"nok\".",
         "when": "serialize"
       }
     }

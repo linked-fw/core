@@ -134,7 +134,6 @@
       "ts": "FieldSet.merge([])",
       "error": {
         "name": "Error",
-        "message": "Cannot merge empty array of FieldSets",
         "when": "build"
       }
     },
@@ -144,7 +143,6 @@
       "ts": "FieldSet.merge([FieldSet.for(Person, ['name']), FieldSet.for(Topic, ['name'])])",
       "error": {
         "name": "Error",
-        "message": "Cannot merge FieldSets with different shapes: 'Person' and 'Topic'",
         "when": "build"
       }
     }

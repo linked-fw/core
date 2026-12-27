@@ -78,7 +78,6 @@
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.bestFriend.name))",
       "error": {
         "name": "Error",
-        "message": "orderBy: a nested select sorts by the member's own properties, and \"bestFriend.name\" is a path of another node. Use one property of the callback's own argument.",
         "when": "serialize"
       }
     },
@@ -88,7 +87,6 @@
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy((f) => f.friends.where((g) => g.name.equals('Moa')) as never))",
       "error": {
         "name": "Error",
-        "message": "The inline filter on \"friends\" cannot be used in the orderBy of a nested select: it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
         "when": "serialize"
       }
     },
@@ -98,7 +96,6 @@
       "ts": "Person.select((p) => p.friends.select((f) => f.name).orderBy(() => p.name))",
       "error": {
         "name": "Error",
-        "message": "orderBy: a nested select sorts by the member's own properties, not by one of the select around it",
         "when": "serialize"
       }
     },
@@ -108,7 +105,6 @@
       "ts": "Person.select((p) => p.friends.select((f) => f.name).limit(-1))",
       "error": {
         "name": "Error",
-        "message": "limit must be an integer of 0 or more; got -1.",
         "when": "serialize"
       }
     }

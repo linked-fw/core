@@ -67,8 +67,7 @@
       "title": "a fixed prefix for another namespace",
       "ts": "shapesToTurtle([], {prefixes: {sh: 'https://example.org/'}})",
       "error": {
-        "name": "Error",
-        "message": "shapesToTurtle: the prefix \"sh\" is fixed to <http://www.w3.org/ns/shacl#>."
+        "name": "Error"
       }
     },
     {
@@ -76,8 +75,7 @@
       "title": "a name that is no prefix",
       "ts": "shapesToTurtle([], {prefixes: {'1st': 'https://example.org/'}})",
       "error": {
-        "name": "Error",
-        "message": "shapesToTurtle: \"1st\" is not a valid prefix name."
+        "name": "Error"
       }
     },
     {
@@ -85,8 +83,7 @@
       "title": "a namespace that is no absolute IRI",
       "ts": "shapesToTurtle([], {prefixes: {e: 'example'}})",
       "error": {
-        "name": "Error",
-        "message": "shapesToTurtle: the namespace of prefix \"e\" is not an absolute IRI."
+        "name": "Error"
       }
     },
     {
@@ -94,8 +91,7 @@
       "title": "an own namespace that is no absolute IRI",
       "ts": "shapesToTurtle([], {ownNamespace: '/shape/'})",
       "error": {
-        "name": "Error",
-        "message": "shapesToTurtle: the own namespace </shape/> is not an absolute IRI."
+        "name": "Error"
       }
     },
     {
@@ -103,8 +99,7 @@
       "title": "a shape without an IRI",
       "ts": "shapesToTurtle([{propertyShapes: []} as never])",
       "error": {
-        "name": "Error",
-        "message": "shapesToTurtle: every entry must be a shape class or node shape data with an id."
+        "name": "Error"
       }
     },
     {
@@ -112,8 +107,7 @@
       "title": "a path SHACL cannot express",
       "ts": "shapesToTurtle([Route])",
       "error": {
-        "name": "Error",
-        "message": "negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation."
+        "name": "Error"
       }
     },
     {
@@ -121,8 +115,7 @@
       "title": "metadata of the wrong kind: the data is validated like any create",
       "ts": "shapesToTurtle([{id: 'urn:s', propertyShapes: [{id: 'urn:s.a', label: 'a', path: {id: 'urn:p'}, displayRank: 2.5}]}])",
       "error": {
-        "name": "ShapeValidationError",
-        "message": "Property 'displayRank' expects xsd:integer (a whole number), but was given a decimal number."
+        "name": "ShapeValidationError"
       }
     },
     {
@@ -130,8 +123,7 @@
       "title": "an IRI Turtle cannot hold",
       "ts": "shapesToTurtle([{id: 'https://example.org/a b', propertyShapes: []}])",
       "error": {
-        "name": "Error",
-        "message": "shapesToTurtle: <https://example.org/a b> is not a valid IRI."
+        "name": "Error"
       }
     }
   ]

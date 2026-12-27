@@ -10,6 +10,7 @@ import {LinkedStorage} from '../../utils/LinkedStorage';
 import type {Transaction} from '../../utils/Transaction';
 import {Dog, Employee, Metric, Person, Pet} from '../query-fixtures';
 import {type Corpus, decode, type Refusals, wireOf} from './decode';
+import {givenTexts, keptError} from './errors';
 
 const shapes = {Person, Employee, Pet, Dog, Metric, NamedGraph, OntologyGraph, DraftGraph};
 export type RoutedShape = keyof typeof shapes;
@@ -61,7 +62,8 @@ type RoutingStepResult = RoutingStep & {
   sent: Sent[];
   value?: unknown;
   error?: Record<string, unknown>;
-  warnings?: string[];
+  /** How many warnings core gave. */
+  warnings?: number;
   /** Of the transaction, after the step. */
   state?: string;
 };
@@ -83,10 +85,10 @@ const usual = (store: string, method: string, wire: string | undefined): unknown
 };
 
 /** Core's select wraps a failure in a message with a stack trace; the failure itself is its cause. */
-const describeError = (error: any): Record<string, unknown> => {
+const describeError = (error: any, given: readonly string[]): Record<string, unknown> => {
   const wrapped = error.message.startsWith('Error while executing query: ') && error.cause;
-  const {name, message, code} = wrapped || error;
-  return {name, message, ...(code && {code}), ...(!wrapped && error.cause instanceof Error && {cause: error.cause.message}), ...(isOutcomeUnknown(error) && {outcomeUnknown: true})};
+  const {code} = wrapped || error;
+  return {...keptError(wrapped || error, given), ...(code && {code}), ...(!wrapped && error.cause instanceof Error && {cause: keptError(error.cause, given)}), ...(isOutcomeUnknown(error) && {outcomeUnknown: true})};
 };
 
 class RoutingRun {
@@ -94,9 +96,9 @@ class RoutingRun {
   private readonly transactions = new Map<string, Transaction>();
   private answers: StoreAnswer[] = [];
   private sent: Sent[] = [];
-  private warnings: string[] = [];
+  private warnings = 0;
 
-  constructor(settings: Record<string, StoreSettings>, private readonly corpus: Corpus, private readonly refusals: Refusals) {
+  constructor(settings: Record<string, StoreSettings>, private readonly corpus: Corpus, private readonly refusals: Refusals, private readonly texts: readonly string[]) {
     this.stores = Object.fromEntries(Object.entries(settings).map(([name, store]) => [name, this.store(name, store)]));
   }
 
@@ -170,7 +172,7 @@ class RoutingRun {
 
   async step(step: RoutingStep): Promise<RoutingStepResult> {
     const outer = {answers: this.answers, sent: this.sent, warnings: this.warnings};
-    const own = {answers: [...(step.answers ?? [])], sent: [] as Sent[], warnings: [] as string[]};
+    const own = {answers: [...(step.answers ?? [])], sent: [] as Sent[], warnings: 0};
     Object.assign(this, own);
     const {answers: _, ...input} = step;
     const inner: RoutingStepResult[] = [];
@@ -179,8 +181,9 @@ class RoutingRun {
       const value = await this.perform(step, inner);
       if (value !== undefined) outcome.value = value;
     } catch (error) {
-      outcome.error = describeError(error);
+      outcome.error = describeError(error, this.texts);
     }
+    const {warnings} = this;
     Object.assign(this, outer);
     if (own.answers.length > 0) throw new Error(`Answers nobody asked for: ${JSON.stringify(own.answers)}`);
     const tx = 'tx' in step ? step.tx : 'in' in step ? step.in : undefined;
@@ -189,14 +192,14 @@ class RoutingRun {
       ...(step.do === 'transaction' && {steps: inner}),
       sent: own.sent,
       ...outcome,
-      ...(own.warnings.length > 0 && {warnings: own.warnings}),
+      ...(warnings > 0 && {warnings}),
       ...(tx && {state: this.transactions.get(tx).state}),
     } as RoutingStepResult;
   }
 
   /** The texts about transactions; other notices of core appear once in a process. */
   note = (text: unknown): void => {
-    if (/^\[linked\] (store .* transactions|This transaction|rolling back)/.test(String(text))) this.warnings.push(String(text));
+    if (/^\[linked\] (store .* transactions|This transaction|rolling back)/.test(String(text))) this.warnings++;
   };
 }
 
@@ -208,7 +211,7 @@ const reset = (): void => {
 /** Changes the process's router: install the recorder again afterwards. */
 export async function runRoutingCase(id: string, definition: RoutingCaseDefinition, corpus: Corpus, refusals: Refusals): Promise<RoutingCaseResult> {
   const {title, stores, steps, note} = definition;
-  const run = new RoutingRun(stores, corpus, refusals);
+  const run = new RoutingRun(stores, corpus, refusals, givenTexts(steps));
   const {warn, error} = console;
   console.warn = console.error = run.note;
   reset();
@@ -216,8 +219,6 @@ export async function runRoutingCase(id: string, definition: RoutingCaseDefiniti
     const results: RoutingStepResult[] = [];
     for (const step of steps) results.push(await run.step(step));
     return {id, title, stores, steps: results, ...(note && {note})};
-  } catch (error) {
-    throw new Error(`${id}: ${(error as Error).message}`);
   } finally {
     reset();
     Object.assign(console, {warn, error});

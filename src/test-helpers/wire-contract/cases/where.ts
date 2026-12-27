@@ -52,6 +52,15 @@ export const whereFeatures = [
     ),
     wire('relation-set-not', 'and its negation', () => Person.select((p) => p.name).where((p) => p.friends.equals(entity('p2')).not())),
     wire('nested-relation-set', 'at the end of a path', () => Person.select((p) => p.name).where((p) => p.bestFriend.friends.equals(entity('p2')))),
+    wire('through-set', 'a path through a set is a set, though its last property has one value', () =>
+      Person.select((p) => p.name).where((p) => p.friends.bestFriend.equals(entity('p3'))),
+    ),
+    wire('through-set-further', 'also when more such properties follow', () => Person.select((p) => p.name).where((p) => p.friends.bestFriend.firstPet.equals(entity('d1')))),
+    wire('through-set-some', 'so it has quantifiers', () => Person.select((p) => p.name).where((p) => (p.friends.bestFriend as any).some((f: any) => f.name.equals('Jinx')))),
+    wire('in-quantifier', 'inside a quantifier the member is one node, and so is its property', () =>
+      Person.select((p) => p.name).where((p) => p.friends.some((f) => f.bestFriend.equals(entity('p3')))),
+    ),
+    refused('through-set-one-of', 'and not the methods of one node', () => Person.select((p) => p.name).where((p) => p.friends.bestFriend.oneOf([entity('p3')]))),
   ]),
 
   feature('where.compare', 'Comparison operators', [
@@ -605,6 +614,7 @@ export const whereFeatures = [
 
   feature('where.existence', 'Having a value', [
     wire('defined', 'a literal has a value', () => Person.select((p) => p.name).where((p) => p.hobby.isDefined())),
+    wire('list-defined', 'an ordered list has a value', () => Article.select((a) => a.title).where((a) => (a.keywords as any).isDefined())),
     wire('not-defined', 'a literal has none', () => Person.select((p) => p.name).where((p) => p.hobby.isNotDefined())),
     wire('relation', 'a relation has a value', () => Person.select((p) => p.name).where((p) => p.bestFriend.isDefined())),
     wire('relation-not', 'a relation has none', () => Person.select((p) => p.name).where((p) => p.bestFriend.isNotDefined())),

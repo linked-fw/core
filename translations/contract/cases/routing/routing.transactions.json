@@ -271,8 +271,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query runs in transaction \"t-1\", and the dataset it was sent to (Transaction) does not declare 'transactions' in `supports`. It is refused rather than run outside its transaction."
+            "name": "Error"
           },
           "state": "open"
         },
@@ -395,9 +394,7 @@
           "value": {
             "id": "https://data.example.org/moa"
           },
-          "warnings": [
-            "[linked] This transaction now reaches a as well as b: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -473,9 +470,7 @@
           "value": {
             "id": "https://data.example.org/moa"
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -545,9 +540,7 @@
           "value": {
             "id": "https://data.example.org/moa"
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -593,9 +586,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -645,9 +636,7 @@
           "value": {
             "id": "https://data.example.org/moa"
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -708,9 +697,7 @@
             "name": "Error",
             "message": "out of order"
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "rolledBack"
         }
       ]
@@ -752,9 +739,7 @@
               "value": {
                 "id": "https://data.example.org/moa"
               },
-              "warnings": [
-                "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-              ],
+              "warnings": 1,
               "state": "open"
             }
           ],
@@ -828,9 +813,7 @@
           "value": {
             "id": "https://data.example.org/moa"
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -851,9 +834,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -950,10 +931,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] store b does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one.",
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 2,
           "state": "open"
         },
         {
@@ -1030,9 +1008,7 @@
           "value": {
             "id": "https://data.example.org/moa"
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -1053,9 +1029,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -1162,10 +1136,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] store b does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one.",
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 2,
           "state": "open"
         },
         {
@@ -1288,9 +1259,7 @@
             "name": "Error",
             "message": "out of order"
           },
-          "warnings": [
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "rolledBack"
         },
         {
@@ -1299,8 +1268,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was rolled back after a failed query (out of order); you cannot run a query in it."
+            "name": "TransactionEndedError"
           },
           "state": "rolledBack"
         },
@@ -1309,8 +1277,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was rolled back after a failed query (out of order); you cannot commit() it."
+            "name": "TransactionEndedError"
           },
           "state": "rolledBack"
         },
@@ -1381,8 +1348,7 @@
             }
           ],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'groupBy', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           },
           "state": "rolledBack"
         }
@@ -1454,8 +1420,7 @@
             }
           ],
           "error": {
-            "name": "ShapeValidationError",
-            "message": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
+            "name": "ShapeValidationError"
           },
           "state": "rolledBack"
         },
@@ -1464,8 +1429,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was rolled back after a failed query (Property 'digits' must match /^\\d+$/, but was given \"٣\".); you cannot commit() it."
+            "name": "TransactionEndedError"
           },
           "state": "rolledBack"
         },
@@ -1544,8 +1508,7 @@
             }
           ],
           "error": {
-            "name": "ShapeValidationError",
-            "message": "Property 'rating' must be at least 0, but was given -1."
+            "name": "ShapeValidationError"
           },
           "state": "rolledBack"
         },
@@ -1555,8 +1518,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was rolled back after a failed query (Property 'rating' must be at least 0, but was given -1.); you cannot run a query in it."
+            "name": "TransactionEndedError"
           },
           "state": "rolledBack"
         },
@@ -1565,8 +1527,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was rolled back after a failed query (Property 'rating' must be at least 0, but was given -1.); you cannot commit() it."
+            "name": "TransactionEndedError"
           },
           "state": "rolledBack"
         }
@@ -1639,8 +1600,7 @@
             }
           ],
           "error": {
-            "name": "Error",
-            "message": "DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON()."
+            "name": "Error"
           },
           "state": "rolledBack"
         },
@@ -1649,8 +1609,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was rolled back after a failed query (DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON().); you cannot commit() it."
+            "name": "TransactionEndedError"
           },
           "state": "rolledBack"
         }
@@ -1721,8 +1680,7 @@
                 }
               ],
               "error": {
-                "name": "ShapeValidationError",
-                "message": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
+                "name": "ShapeValidationError"
               },
               "state": "rolledBack"
             }
@@ -1730,8 +1688,9 @@
           "sent": [],
           "error": {
             "name": "TransactionEndedError",
-            "message": "The transaction was rolled back after a failed query (Property 'digits' must match /^\\d+$/, but was given \"٣\".), and fn returned as if it had succeeded: nothing it wrote was committed.",
-            "cause": "Property 'digits' must match /^\\d+$/, but was given \"٣\"."
+            "cause": {
+              "name": "ShapeValidationError"
+            }
           },
           "state": "rolledBack"
         }
@@ -1805,8 +1764,7 @@
             }
           ],
           "error": {
-            "name": "UnresolvedContextError",
-            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+            "name": "UnresolvedContextError"
           },
           "state": "open"
         },
@@ -1831,8 +1789,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "UnresolvedContextError",
-            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+            "name": "UnresolvedContextError"
           },
           "state": "open"
         },
@@ -1922,8 +1879,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was rolled back after a failed query (out of order); you cannot commit() it."
+            "name": "TransactionEndedError"
           },
           "state": "rolledBack"
         }
@@ -1971,8 +1927,7 @@
             }
           ],
           "error": {
-            "name": "Error",
-            "message": "a.beginTransaction() must answer a non-empty string; got string."
+            "name": "Error"
           },
           "state": "rolledBack"
         }
@@ -2071,9 +2026,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -2204,9 +2157,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -2233,8 +2184,10 @@
           ],
           "error": {
             "name": "Error",
-            "message": "The transaction committed in a and failed in b: conflict. The stores together were not atomic.",
-            "cause": "conflict"
+            "cause": {
+              "name": "Error",
+              "message": "conflict"
+            }
           },
           "state": "failed"
         },
@@ -2243,8 +2196,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction failed to commit in every store; you cannot rollback() it."
+            "name": "TransactionEndedError"
           },
           "state": "failed"
         }
@@ -2340,8 +2292,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction may or may not have been committed: no clear answer came to its commit (no answer); you cannot run a query in it."
+            "name": "TransactionEndedError"
           },
           "state": "unknown"
         },
@@ -2350,8 +2301,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction may or may not have been committed: no clear answer came to its commit (no answer); you cannot commit() it."
+            "name": "TransactionEndedError"
           },
           "state": "unknown"
         }
@@ -2451,9 +2401,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -2580,9 +2528,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -2610,8 +2556,10 @@
           ],
           "error": {
             "name": "Error",
-            "message": "The transaction committed in a and got no clear answer from b, which may have committed too: no answer. The stores together were not atomic.",
-            "cause": "no answer",
+            "cause": {
+              "name": "Error",
+              "message": "no answer"
+            },
             "outcomeUnknown": true
           },
           "state": "failed"
@@ -2678,9 +2626,7 @@
           "value": {
             "id": "https://data.example.org/moa"
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -2701,9 +2647,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -2980,8 +2924,10 @@
           "sent": [],
           "error": {
             "name": "TransactionEndedError",
-            "message": "The transaction was rolled back after a failed query (no answer), and fn returned as if it had succeeded: nothing it wrote was committed.",
-            "cause": "no answer"
+            "cause": {
+              "name": "Error",
+              "message": "no answer"
+            }
           },
           "state": "rolledBack"
         }
@@ -3027,9 +2973,7 @@
             "message": "no answer",
             "outcomeUnknown": true
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "unknown"
         },
         {
@@ -3079,9 +3023,7 @@
           "value": {
             "id": "https://data.example.org/moa"
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -3145,9 +3087,7 @@
             "name": "Error",
             "message": "no answer"
           },
-          "warnings": [
-            "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-          ],
+          "warnings": 1,
           "state": "rolledBack"
         }
       ]
@@ -3190,17 +3130,17 @@
                 "message": "no answer",
                 "outcomeUnknown": true
               },
-              "warnings": [
-                "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-              ],
+              "warnings": 1,
               "state": "unknown"
             }
           ],
           "sent": [],
           "error": {
             "name": "TransactionEndedError",
-            "message": "The transaction was rolled back after a failed query (no answer), except in a, which gave no clear answer to a write and may have kept it, and fn returned as if it had succeeded.",
-            "cause": "no answer",
+            "cause": {
+              "name": "Error",
+              "message": "no answer"
+            },
             "outcomeUnknown": true
           },
           "state": "unknown"
@@ -3245,9 +3185,7 @@
                 "message": "no answer",
                 "outcomeUnknown": true
               },
-              "warnings": [
-                "[linked] store a does not support transactions; these writes are not atomic. The queries of a transaction run directly on it, one by one."
-              ],
+              "warnings": 1,
               "state": "unknown"
             }
           ],
@@ -3497,9 +3435,7 @@
             }
           ],
           "value": [],
-          "warnings": [
-            "[linked] This transaction now reaches b as well as a: each store has a transaction of its own, and the stores together are not atomic."
-          ],
+          "warnings": 1,
           "state": "open"
         },
         {
@@ -3518,9 +3454,7 @@
               "txId": "tx-b"
             }
           ],
-          "warnings": [
-            "[linked] rolling back transaction tx-a in a failed; it expires there instead."
-          ],
+          "warnings": 1,
           "state": "rolledBack"
         }
       ]
@@ -3597,8 +3531,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was committed; you cannot run a query in it."
+            "name": "TransactionEndedError"
           },
           "state": "committed"
         },
@@ -3607,8 +3540,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was committed; you cannot commit() it."
+            "name": "TransactionEndedError"
           },
           "state": "committed"
         },
@@ -3617,8 +3549,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was committed; you cannot rollback() it."
+            "name": "TransactionEndedError"
           },
           "state": "committed"
         }
@@ -3702,8 +3633,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "TransactionEndedError",
-            "message": "This transaction was rolled back; you cannot run a query in it."
+            "name": "TransactionEndedError"
           },
           "state": "rolledBack"
         }
@@ -3744,8 +3674,7 @@
           "tx": "tx",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "Nested transactions are refused: this is a transaction already. Run the queries in it (exec(tx)), or commit it before you begin another."
+            "name": "Error"
           },
           "state": "open"
         }
@@ -3787,8 +3716,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "The dataset this triples read was sent to (Transaction) does not declare 'triples' in `supports`, so a triples read (a graph, node or predicate read) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+            "name": "Error"
           },
           "state": "open"
         },
@@ -3798,8 +3726,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "The dataset this terms read was sent to (Transaction) does not declare 'triplesTerms' in `supports`, so a terms read (TriplesBuilder.whichExist()) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+            "name": "Error"
           },
           "state": "open"
         },
@@ -3809,8 +3736,7 @@
           "in": "tx",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "A graph query does not run in a transaction: send it with exec() or exec(dataset)."
+            "name": "Error"
           },
           "state": "open"
         },
@@ -4020,8 +3946,7 @@
             }
           ],
           "error": {
-            "name": "Error",
-            "message": "A query without a shape has no store to run in, in a transaction: LinkedStorage knows 2 datasets. Ask through a shape, or send it with exec(dataset)."
+            "name": "Error"
           },
           "state": "rolledBack"
         }
@@ -4240,8 +4165,10 @@
           "sent": [],
           "error": {
             "name": "TransactionEndedError",
-            "message": "The transaction was rolled back after a failed query (out of order), and fn returned as if it had succeeded: nothing it wrote was committed.",
-            "cause": "out of order"
+            "cause": {
+              "name": "Error",
+              "message": "out of order"
+            }
           },
           "state": "rolledBack"
         }

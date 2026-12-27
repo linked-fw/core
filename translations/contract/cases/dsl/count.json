@@ -127,7 +127,6 @@
       "ts": "Shape.count()",
       "error": {
         "name": "Error",
-        "message": "Shape.count() has no meaning on the base class: there is no shape to constrain by, so it would count every node in the store, under any type or none. Call it on a shape subclass (`Person.count()`), or compose a filter on the builder (`Person.select().where(…).count()`).",
         "when": "send"
       }
     }

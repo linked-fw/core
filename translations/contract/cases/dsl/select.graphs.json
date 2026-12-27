@@ -50,7 +50,6 @@
       "ts": "Person.select((p) => p.name).from([])",
       "error": {
         "name": "Error",
-        "message": ".from() takes a graph name or a non-empty list of graph names; got [].",
         "when": "build"
       }
     },
@@ -60,7 +59,6 @@
       "ts": "Person.select((p) => p.name).from('graph/a')",
       "error": {
         "name": "Error",
-        "message": ".from(): a graph name must be an absolute IRI; got \"graph/a\".",
         "when": "build"
       }
     },
@@ -70,7 +68,6 @@
       "ts": "Person.select((p) => p.name).from('https://data.example.org/graph a')",
       "error": {
         "name": "Error",
-        "message": ".from(): a graph name must be an absolute IRI; got \"https://data.example.org/graph a\".",
         "when": "build"
       }
     }

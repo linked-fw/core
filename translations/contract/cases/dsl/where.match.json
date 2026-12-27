@@ -50,7 +50,6 @@
       "ts": "Person.select((p) => p.name).where((p) => Article.match((a) => a.author.equals(p)).size().gt(1))",
       "error": {
         "name": "Error",
-        "message": "The inline filter on \"match(Article)\" cannot be used in a condition or a computed value: it filters selected fields only. State the filter as a condition, such as `p.match(Article).some((m) => …)` on a relation.",
         "when": "serialize"
       }
     },

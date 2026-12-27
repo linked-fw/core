@@ -247,9 +247,7 @@
             "pruned": [],
             "target": "package"
           },
-          "warnings": [
-            "[syncOntologies] ontologyGraph is 'package', but the dataset also holds shared ontology graphs: <https://example.org/graph/ontology>. The sync leaves it as it is and never copies it: clear it to switch modes (see \"Ontology and shape graphs\" in @_linked/core's README)."
-          ]
+          "warnings": 1
         }
       ]
     },
@@ -329,9 +327,7 @@
             "pruned": [],
             "target": "package"
           },
-          "warnings": [
-            "[linked] Could not read the ontology data of @example/lost (lost, ../data/lost.ttl); the package is skipped: no such file"
-          ]
+          "warnings": 1
         }
       ]
     },

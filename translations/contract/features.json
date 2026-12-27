@@ -395,6 +395,7 @@
         "select.shared-nodes/with-min",
         "select.shared-nodes/grouped",
         "select.shared-nodes/in-condition",
+        "select.shared-nodes/count-one",
         "select.shared-nodes/onwards",
         "select.shared-nodes/subject",
         "select.shared-nodes/empty-name",
@@ -480,7 +481,8 @@
         "select.type/where-none",
         "select.type/where-nested",
         "select.type/where-in-quantifier",
-        "select.type/sort"
+        "select.type/sort",
+        "select.type/property"
       ]
     },
     {
@@ -567,6 +569,7 @@
         "select.sort/several",
         "select.sort/nested",
         "select.sort/relation",
+        "select.sort/list",
         "select.sort/subject",
         "select.sort/subject-last",
         "select.sort/old-name",
@@ -599,6 +602,9 @@
         "select.minus/nested",
         "select.minus/nested-mixed",
         "select.minus/relation",
+        "select.minus/type",
+        "select.minus/list",
+        "select.minus/aggregate",
         "select.minus/inherited",
         "select.minus/several",
         "select.minus/filtered-path",
@@ -738,7 +744,12 @@
         "where.implicit-some/through-two",
         "where.implicit-some/relation-set",
         "where.implicit-some/relation-set-not",
-        "where.implicit-some/nested-relation-set"
+        "where.implicit-some/nested-relation-set",
+        "where.implicit-some/through-set",
+        "where.implicit-some/through-set-further",
+        "where.implicit-some/through-set-some",
+        "where.implicit-some/in-quantifier",
+        "where.implicit-some/through-set-one-of"
       ]
     },
     {
@@ -1040,6 +1051,7 @@
       "title": "Having a value",
       "cases": [
         "where.existence/defined",
+        "where.existence/list-defined",
         "where.existence/not-defined",
         "where.existence/relation",
         "where.existence/relation-not",
@@ -1431,6 +1443,7 @@
         "values.typed-literals/fields",
         "values.typed-literals/update",
         "values.typed-literals/list",
+        "values.typed-literals/other-datatype-compared",
         "values.typed-literals/no-datatype",
         "values.typed-literals/other-datatype"
       ]
@@ -1515,6 +1528,7 @@
         "mutation.lists/add",
         "mutation.lists/node-in-literals",
         "mutation.lists/literal-in-nodes",
+        "mutation.lists/any-literal",
         "mutation.lists/date-member"
       ]
     },
@@ -1578,6 +1592,7 @@
         "update.expression/nested-path",
         "update.expression/two-fields",
         "update.expression/now",
+        "update.expression/property",
         "update.expression/if-then",
         "update.expression/for-all",
         "update.expression/where",
@@ -1617,6 +1632,7 @@
         "upsert/nested",
         "upsert/set-change",
         "upsert/builder",
+        "upsert/expression",
         "upsert/no-target",
         "upsert/for-all",
         "upsert/where",
@@ -2690,6 +2706,7 @@
         "results.conditions/not",
         "results.conditions/not-or",
         "results.conditions/several-not",
+        "results.conditions/through-set",
         "results.conditions/several-some-neq",
         "results.conditions/several-literals-not",
         "results.conditions/several-double-not",
@@ -3598,6 +3615,7 @@
         "catalogs.decode/null-members",
         "catalogs.decode/unknown-op",
         "catalogs.decode/context-path",
+        "catalogs.decode/property-value",
         "catalogs.decode/context-path-malformed",
         "catalogs.decode/version",
         "catalogs.decode/other-major",

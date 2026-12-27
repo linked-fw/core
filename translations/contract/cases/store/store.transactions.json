@@ -306,7 +306,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered beginTransaction without a transaction id",
             "url": "{base}",
             "status": 200
           }
@@ -338,7 +337,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered beginTransaction without a transaction id",
             "url": "{base}",
             "status": 200
           }
@@ -370,7 +368,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered beginTransaction without a transaction id",
             "url": "{base}",
             "status": 200
           }
@@ -414,7 +411,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 409 (transaction-unknown): Unknown transaction",
             "url": "{base}",
             "status": 409,
             "code": "transaction-unknown",
@@ -452,7 +448,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 500: internal server error",
             "url": "{base}",
             "status": 500,
             "detail": "internal server error"
@@ -495,7 +490,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: cannot reach the data server at {base} (commit)",
             "url": "{base}",
             "status": 0
           },
@@ -544,7 +538,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 502: Bad Gateway",
             "url": "{base}",
             "status": 502
           },
@@ -580,7 +573,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 504: gateway timeout",
             "url": "{base}",
             "status": 504,
             "detail": "gateway timeout"
@@ -620,7 +612,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 408: Request Timeout",
             "url": "{base}",
             "status": 408
           },
@@ -659,7 +650,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 524: A timeout occurred",
             "url": "{base}",
             "status": 524
           },
@@ -698,7 +688,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with a body that is not JSON",
             "url": "{base}",
             "status": 200
           },
@@ -734,7 +723,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with an empty body",
             "url": "{base}",
             "status": 200
           },
@@ -771,7 +759,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: the answer of the data server at {base} broke off (commit)",
             "url": "{base}",
             "status": 0
           },
@@ -820,7 +807,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
           },
@@ -859,7 +845,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 500: Internal Server Error",
             "url": "{base}",
             "status": 500
           },
@@ -895,7 +880,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 503: Service Unavailable",
             "url": "{base}",
             "status": 503
           },
@@ -931,7 +915,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 520: unknown",
             "url": "{base}",
             "status": 520
           },
@@ -967,7 +950,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 503: busy",
             "url": "{base}",
             "status": 503,
             "detail": "busy"
@@ -1004,7 +986,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 500: internal server error",
             "url": "{base}",
             "status": 500,
             "detail": "internal server error"
@@ -1044,7 +1025,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered commit with 501: Not Implemented",
             "url": "{base}",
             "status": 501
           },
@@ -1091,7 +1071,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
           },
@@ -1128,7 +1107,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 500: Internal Server Error",
             "url": "{base}",
             "status": 500
           },
@@ -1162,7 +1140,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 503: Service Unavailable",
             "url": "{base}",
             "status": 503
           },
@@ -1196,7 +1173,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 520: unknown",
             "url": "{base}",
             "status": 520
           },
@@ -1233,7 +1209,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered updateQuery with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
           },
@@ -1270,7 +1245,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered deleteQuery with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
           },
@@ -1304,7 +1278,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 503: busy",
             "url": "{base}",
             "status": 503,
             "detail": "busy"
@@ -1339,7 +1312,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 500: internal server error",
             "url": "{base}",
             "status": 500,
             "detail": "internal server error"
@@ -1377,7 +1349,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 404: Not Found",
             "url": "{base}",
             "status": 404
           },
@@ -1414,7 +1385,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 501: Not Implemented",
             "url": "{base}",
             "status": 501
           },
@@ -1461,7 +1431,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered graphQuery with 503: <html><body>Service Unavailable</body></html>",
             "url": "{base}",
             "status": 503
           },
@@ -1495,7 +1464,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered graphQuery with 503: busy",
             "url": "{base}",
             "status": 503,
             "detail": "busy"
@@ -1533,7 +1501,6 @@
           ],
           "error": {
             "name": "GraphQueryError",
-            "message": "This dataset does not support graph queries (graph_drop on <urn:graph:d>): RemoteDataset: the data server at {base} answered graphQuery with 501: Not Implemented",
             "code": "unsupported-query-kind",
             "graph": "urn:graph:d",
             "cause": {
@@ -1584,7 +1551,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 408: Request Timeout",
             "url": "{base}",
             "status": 408
           },
@@ -1621,7 +1587,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 502: Bad Gateway",
             "url": "{base}",
             "status": 502
           },
@@ -1655,7 +1620,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 504: gateway timeout",
             "url": "{base}",
             "status": 504,
             "detail": "gateway timeout"
@@ -1693,7 +1657,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 524: A timeout occurred",
             "url": "{base}",
             "status": 524
           },
@@ -1724,7 +1687,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
             "url": "{base}",
             "status": 0
           },

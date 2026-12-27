@@ -653,7 +653,7 @@
         "label",
         "type"
       ],
-      "ts": "@linkedShape\nexport class Employee extends Person {\n  static targetClass = employeeClass;\n\n  // An override keeps the inherited path (tighten-only); it may only narrow the constraints.\n  @literalProperty({path: name, maxCount: 1})\n  get name(): string {\n    return '';\n  }\n\n  @objectProperty({path: bestFriend, maxCount: 1, shape: Employee})\n  get bestFriend(): Employee {\n    return null;\n  }\n\n  @literalProperty({path: employeeDepartment, maxCount: 1})\n  get department(): string {\n    return '';\n  }\n}"
+      "ts": "@linkedShape\nexport class Employee extends Person {\n  static targetClass = employeeClass;\n\n  @literalProperty({path: name, maxCount: 1})\n  get name(): string {\n    return '';\n  }\n\n  @objectProperty({path: bestFriend, maxCount: 1, shape: Employee})\n  get bestFriend(): Employee {\n    return null;\n  }\n\n  @literalProperty({path: employeeDepartment, maxCount: 1})\n  get department(): string {\n    return '';\n  }\n}"
     },
     {
       "name": "Pet",
@@ -954,7 +954,7 @@
         "label",
         "type"
       ],
-      "ts": "@linkedShape\nexport class PathNode extends Shape {\n  static targetClass = pathNodeClass;\n\n  // sequence: knows / name → the name of who this node knows\n  @literalProperty({path: {seq: [{id: `${PP}knows`}, {id: `${PP}name`}]}, maxCount: 1})\n  get friendName(): string {\n    return '';\n  }\n\n  // alternative: email | phone\n  @literalProperty({path: {alt: [{id: `${PP}email`}, {id: `${PP}phone`}]}})\n  get contact(): string[] {\n    return [];\n  }\n\n  // inverse + sequence: ^knows / name → name of who knows this node\n  @literalProperty({path: {seq: [{inv: {id: `${PP}knows`}}, {id: `${PP}name`}]}, maxCount: 1})\n  get knownByName(): string {\n    return '';\n  }\n\n  // transitive sequence: manages+ / name → names of all transitive reports\n  @literalProperty({path: {seq: [{oneOrMore: {id: `${PP}manages`}}, {id: `${PP}name`}]}})\n  get reportNames(): string[] {\n    return [];\n  }\n\n  // zeroOrMore: knows* / name → self + all transitively-known names\n  @literalProperty({path: {seq: [{zeroOrMore: {id: `${PP}knows`}}, {id: `${PP}name`}]}})\n  get knowsChainNames(): string[] {\n    return [];\n  }\n\n  // zeroOrOne: knows? / name → self + directly-known name\n  @literalProperty({path: {seq: [{zeroOrOne: {id: `${PP}knows`}}, {id: `${PP}name`}]}})\n  get maybeKnownNames(): string[] {\n    return [];\n  }\n}"
+      "ts": "@linkedShape\nexport class PathNode extends Shape {\n  static targetClass = pathNodeClass;\n\n  @literalProperty({path: {seq: [{id: `${PP}knows`}, {id: `${PP}name`}]}, maxCount: 1})\n  get friendName(): string {\n    return '';\n  }\n\n  @literalProperty({path: {alt: [{id: `${PP}email`}, {id: `${PP}phone`}]}})\n  get contact(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: {seq: [{inv: {id: `${PP}knows`}}, {id: `${PP}name`}]}, maxCount: 1})\n  get knownByName(): string {\n    return '';\n  }\n\n  @literalProperty({path: {seq: [{oneOrMore: {id: `${PP}manages`}}, {id: `${PP}name`}]}})\n  get reportNames(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: {seq: [{zeroOrMore: {id: `${PP}knows`}}, {id: `${PP}name`}]}})\n  get knowsChainNames(): string[] {\n    return [];\n  }\n\n  @literalProperty({path: {seq: [{zeroOrOne: {id: `${PP}knows`}}, {id: `${PP}name`}]}})\n  get maybeKnownNames(): string[] {\n    return [];\n  }\n}"
     },
     {
       "name": "Topic",

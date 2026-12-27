@@ -4,24 +4,25 @@ What every translation of core agrees on: the same query gives the same JSON, th
 
 | File | What it is |
 | --- | --- |
-| [`SPEC.md`](SPEC.md) | How the encoder works, rule by rule |
-| [`UPGRADE-1.11.md`](UPGRADE-1.11.md) | The way from 1.10.8 to 1.11 for a library, step by step |
+| [`SPEC.md`](SPEC.md) | The rules, one by one, with the cases that show each |
+| [`UPGRADE-1.11.md`](UPGRADE-1.11.md) | Only for a library written against the draft 1.10.8: the way to this version |
 | `cases/dsl/<feature>.json` | Queries and the exact JSON core writes for them. The tests |
 | `cases/shapes/<feature>.json` | The registry, shapes as Turtle, their hash, and what a sync sends |
 | `cases/ontologies`, `results`, `store`, `routing`, `config`, `turtle`, `sync`, `catalogs` | The other layers, see below |
-| [`CASES.md`](CASES.md), [`CASES-SHAPES.md`](CASES-SHAPES.md) | The cases of `dsl` and `shapes`, indented for reading |
 | `features.json` | The features, in order, with their case ids. The checklist |
 | `shapes.json` | The shapes the cases use: metadata, and the TypeScript declaration |
 | `shapes-layer.json` | What the `shapes` layer needs beside it: the rest of the built-in shapes, more fixtures, shapes given as data, the order of registration |
 | `extension.json` | The query extension `span`, which the cases of extensions use (SPEC 35). Test data, not a part of a library |
 | `ontologies.json` | The vocabularies core has constants for, the portable graph names, the reserved words |
 | `results-data.json` | The data behind the cases of `results`: creates to send, and their N-Triples |
-| `store.json` | Which build of the store of `@_linked/server` the cases of `store` were recorded from (package, commit, hash), what such a store lists in `supports`, and the headers the cases state |
+| `store.json` | Which build of the store of `@_linked/server` the cases of `store` were recorded from (not a release, see below), what such a store lists in `supports`, and the headers the cases state |
 | `data/core.ttl` | The data file of core's own ontology, to ship with a library that syncs ontologies |
 | [`server/`](server/README.md) | A server for tests that speaks the protocol of a data server |
 | `schema/dsl-json.schema.json` | JSON Schema of every envelope (it cannot state key order) |
 | [`COVERAGE.md`](COVERAGE.md) | Every public member of the TypeScript DSL, every shape function, and the cases that use it |
-| `version.json` | Wire version, contract version, digest |
+| `version.json` | Wire version, contract version, digest, and the version of core it was made from |
+
+To read the cases with their JSON indented, run `npm run contract:cases` in core's repository. It writes `CASES.md` and `CASES-SHAPES.md`, which are not in git, with core's message for each query it refuses.
 
 Each feature has a `layer`: the folder under `cases/`, and a field in `features.json`. A suite reads the layers it implements and ignores the others.
 
@@ -41,10 +42,10 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 ## Version and digest
 
 ```json
-{"wireVersion": "1.11", "contractVersion": "1.11.0", "digest": "…"}
+{"wireVersion": "1.11", "contractVersion": "1.11.1", "digest": "…", "coreVersion": "5.4.0"}
 ```
 
-`wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released corpus changes while the wire stays the same. `digest` names the exact files:
+`wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released contract changes while the wire stays the same. One version never has two digests: core's tests hold every released pair ("Changing it", below). `digest` names the exact files:
 
 1. Take every file under this folder, except `version.json`, `*.md`, and any path with a part that starts with a dot.
 2. Write each path relative to this folder with `/`, and sort the paths by their UTF-8 bytes.
@@ -62,79 +63,13 @@ So the digest pins what a program checks against: the cases, lists, schemas, dat
 
 `.gitattributes` keeps the line ends `\n` on every platform, which the digest needs.
 
-## What changes for a library since 1.10.8
+## What it is made from
 
-The wire is 1.11. [`UPGRADE-1.11.md`](UPGRADE-1.11.md) has all of it, in the order of work: for each step what core offers, the JSON, the cases, and what goes wrong easily. It includes 1.10.9, which was never published.
+`coreVersion` in `version.json` is the version of `@_linked/core` in the repository when these files were last written. Core's current version can be higher: a release that changes nothing here leaves the contract as it is. The files are written from core's source, so they can hold a change that core's next release brings.
 
-## What changes for a library since 1.10.7
+The layer `store` is not made from core but from `RemoteDataset` of `@_linked/server`, and from **a build without a release**: an open pull request, named with its commit in `store.json` (`"released": false`). Released versions up to 4.0.2 behave otherwise (SPEC section 28), and the pull request can still change. Build the store of your library on it only when you can follow.
 
-Two answers of `results` are to another query, and two cases are new. No JSON of an existing case, no hash and no request changed.
-
-- [ ] **To add to the tests**: the query `select.target/one-sorted`, `.one()` of a sorted select; its answer is that of `results.rows/one` now. The answer it had is `results.rows/one-filtered`.
-- [ ] **To check**: `results.labels/size` has the query `select.size/relation`, whose number has no name of its own in the query, so the answer has the label of the property. The query before named it.
-- [ ] **Nothing to do** for the schema and the server, unless you use them. The schema refuses a grouped select without `fields` and a select with `requires` and no `op`; core writes neither. The server finds an instance through classes in several graphs at once, answers 413 to every client, and never gives the id of a transaction twice.
-
-## What changes for a library since 1.10.6
-
-Five cases of `store.answers` got the mark `library: "unknown"` at a write that may have been carried out: `/empty`, `/closed`, `/closed-reused`, `/closed-in-headers`, `/cut-off`. In five cases of `routing` the made-up answer to a delete by id now names the ids: `routing.shapes/default`, `routing.shapeless/delete`, `/delete-named`, `routing.transactions/commit`, `/shapeless`. 26 cases are new. No JSON of an existing case, no hash and no request changed. The reference server takes the update of the inference trial (`ClassAxioms`).
-
-- [ ] **To write**: the datatype of a native type (2): every whole number `xsd:integer`, every binary float `xsd:double`. Java and C# change `long` and `float`; a shape that means `xsd:long` or `xsd:float` names it. `shape-hash.shapes/NativeTypes`.
-- [ ] **To write**: a 5xx without the server's own JSON leaves a commit and a write unknown (28). `store.transactions/commit-page`, `/write-page`, `/graph-page`.
-- [ ] **To write**: a query that is not valid ends its transaction, also when the application catches the error (27, point 3). `routing.transactions/invalid-*`; `/unset-context` is the exception.
-- [ ] **To write**: a public flag or type for a write with an unknown outcome (28). Test it with every write of `store`. (The mark was `library: "unknown"`; it is `outcomeUnknown` since 1.11.)
-- [ ] **To refuse, if your library decodes**: `null` for a target or filter, and an operation that does not exist (13). `catalogs.decode/null-members`, `/unknown-op`. A property of a context as a value stays the property: `/context-path`; a `@path` beside `@ctx` that is no text is refused: `/context-path-malformed`.
-- [ ] **To add to the tests**: `context/update-computed`, and six queries of `group-by` with their answers in `results.grouped`: `missing-values`, `two-paths`, `having-missing`, `having-missing-not`, `order-missing`, `order-missing-descending`. A store of yours that computes groups itself has to follow the rules in 26; one that sends the query has nothing to change.
-
-## What changes for a library since 1.10.5
-
-22 cases of `routing` changed: the made-up answer to a create now has the id the query asked for, and `routing.transactions/unsupported` has a new mark. `store.ping/empty` got a note. 44 cases are new. No JSON of an existing case, no hash, no shape and no request changed.
-
-- [ ] **To write**: a transaction that rolls back after a store without transactions kept a write is `failed`, not `rolledBack` (27, point 7). Cases: `routing.transactions/unsupported`, `/unsupported-fails`, `/unsupported-block`, `/mixed-rollback`, `/mixed-commit-fails`. Four more cases show where the state stays as in core.
-- [ ] **To write**: the list of `oneOf` and `notOneOf` of a property may hold a count or a path (5): `where.size/one-of-member`, `{"count":{"oneOf":[["count",{"@path":"scores"}],7]}}`. It was refused before.
-- [ ] **To refuse**, each with a case: a filtered path in the `orderBy` of a sub-select (`select.nested-paging/order-filtered`); a path of an outer node at every depth, also in a condition made before (`where.quantifiers/outer-prebuilt`); a computed value and a query context for a disallowed property (`validation/disallowed-computed`, `-context`).
-- [ ] **To refuse, if your library decodes**: an update, upsert or delete whose mode does not fit its target or filter (13). `catalogs.decode/contradictions`.
-- [ ] **To add to the tests**: nineteen more `dsl` cases, `where.logic/several-*`, `where.logic/boolean-property-alone`, `-last` and `-last-or` (refused), `context/path-size*`, `context/sort` (refused) and `/sort-computed`, `transactions/count-after` and `/exists-after`, `count/nobody-where`, `ask/nobody` and `ask/nobody-shapeless`, and eleven answers, `results.conditions/several-*` and `results.scalars/*nobody*`. They need no new code when your library already writes `not` and the number of values of a context's property (15), and answers a read of nobody without sending it (26).
-- [ ] **To document**: the negation of a comparison over several values holds when none fits (6).
-- [ ] **Allowed**: a list read whose context has no value may be an empty list instead of `null` (15). `store.contexts/unset-where` and `/unset-grouped` still show core's `null`.
-
-## What changes for a library since 1.10.4
-
-The wire is still 1.10, and no form was taken away. 33 cases changed (31 through fixes in core, two of `store`: `store.transactions/commit-unknown` and `store.answers/empty`); in 74 more only a shape hash did. New cases show the rest. The sections are those of SPEC.
-
-**Queries** (`dsl`)
-
-- [ ] A second `where` adds its condition with `and`, also in core, on selects, counts, asks, updates and deletes (6). `select.builder/where-replaced` has another `wire`.
-- [ ] A target with a filter on a write is refused, in both orders (13). `update.bulk/one-after-where` is an `error` now.
-- [ ] Casts are written in computed fields, computed sort keys and update values (3). `expr.fields/cast`, `/sort-cast`.
-- [ ] A boolean property inside `and`, `or`, `not` gives the array form of that node (6). `where.logic/boolean-property*`.
-- [ ] `.size()` keeps the filter of its relation (8). `select.inline-filter/count`.
-- [ ] A count can be the argument of a property's method, and has `oneOf` and `notOneOf` (5). Selecting and comparing with it was "may refuse" before.
-- [ ] A filter before `some`, `every`, `none`, `equals` and `preloadFor` is kept; before a property in a condition it is refused (6, 8).
-- [ ] A path of an outer node in a quantifier, filter or sub-select is refused (6). `where.quantifiers/outer-path` is an `error` now.
-- [ ] `.for(id)`, `.for(context)` with a value and `.forAll` take back `.for(null)` (7). `select.target/*-after-null`, `context/subject-set-after-null`.
-- [ ] A property of a context gets a cast when the read shape lacks it or has another one; a longer path and a quantifier are refused (15). `context/path-other-shape`, `/path-nested`. It can be selected (`/path-field`).
-- [ ] `limit` and `offset` are whole numbers from 0; a sub-select sorts by its own properties only; a context without a value in `.forAll` or `{remove}` is refused; a step after `inTransaction` keeps the `txId` (7, 8, 15).
-- [ ] Nested data is validated at every level, not to depth 10 (14).
-
-**Shapes** (`shapes`)
-
-- [ ] The hash text starts with `linked-shape-sync/6`, so every hash is another (23).
-- [ ] Prefixed names in paths are expanded with the prefix map of the app; an unknown prefix is refused (21).
-- [ ] `flags` holds what the pattern's flags have of `i`, `m`, `s`; `languageIn` and `uniqueLang` are recorded (2, 21).
-- [ ] A disallowed property has `maxCount: 0`, always (2).
-- [ ] A sync builds and checks the create before it sends the delete, names the shape in the error, and takes `null` as no rows (24).
-
-**Answers, stores and routing**
-
-- [ ] A change with `{add}` or `{remove}` answers `{"added": […], "removed": […]}` (26). Computed fields and counts of a sub-select stand on their member.
-- [ ] A comparison with a missing value is false and its negation true (6, `results.conditions`): the server does it, your documentation says it.
-- [ ] The store of a data server fills query contexts in when it sends (28, `store.contexts`).
-- [ ] An empty answer is an error for a write too (28, `store.answers/empty`).
-- [ ] 408 and 524 are gateway timeouts like 502 and 504: the outcome of a commit or write is unknown (27, 28).
-- [ ] A shape of a catalog goes to the store of its IRI, or of the nearest shape it extends (33). `catalogs.routing/same-iri`, `/extends`.
-- [ ] `ontologies.json` has `owl:DatatypeProperty`.
-
-**Lists of exceptions**: the table "What a library may refuse" (19) has five rows left. The `note` about steps that replace each other is only on `update.bulk/all-after-one`. New fixture: `Translated`, registered by its own cases only. New key in the layer `store`: `contexts`.
+The first released version is 1.11.1: a contract counts as released once it is on core's `main`. For a library that was written against a draft (1.10.8), [`UPGRADE-1.11.md`](UPGRADE-1.11.md) is the way to this one.
 
 ## Using it from a language
 
@@ -172,9 +107,9 @@ Any query a user can write falls under one rule: **the bytes core writes, or a r
 | `kind` | `op` or `kind` of the envelope; `fieldset` for a field set alone |
 | `ts` | The query in TypeScript. Statements before the last one set something up; the last one is the query |
 | `wire` | The expected bytes. When `ts` ends in a call that runs (`.count()`, `.exists()`, `.exec()`), it is the envelope that call sends |
-| `error` | Instead of `wire`: the query is refused. Yours must refuse it too, unless the `note` says otherwise; `name`, `message` and `when` are core's and need not match |
+| `error` | Instead of `wire`: the query is refused. Yours must refuse it too, unless the `note` says otherwise. The title says why. `name` (core's class of error) and `when` (SPEC section 18) need not match |
 | `note` | What else to know |
-| `reencoded`, `undecodable` | What core does when it decodes `wire`. Only for a library that decodes |
+| `reencoded`, `undecodable` | What core writes after decoding `wire`, or `true` when it cannot decode it. Only for a library that decodes |
 
 ### A case of the `shapes` layer
 
@@ -189,7 +124,7 @@ Any query a user can write falls under one rule: **the bytes core writes, or a r
 | `error` | The call is refused (after the exchanges of `plan`) |
 | `registered` | Beside any of these: the fixtures to register after the built-in shapes, in order. Always there for a sync; elsewhere only when it is not the usual list of `shapes-layer.json#registered` |
 
-An exchange is `{"wire", "answer"}` for a select, `{"wire"}` for a write, and has `fails` when the store must fail it. A task that fails has `rejects`, core's message. Write a small store in your tests that compares each envelope with the next `wire` and gives the `answer`.
+An exchange is `{"wire", "answer"}` for a select, `{"wire"}` for a write, and has `fails` when the store must fail it. A task that fails has `rejects: true`. Write a small store in your tests that compares each envelope with the next `wire` and gives the `answer`.
 
 Registering for this layer:
 
@@ -199,13 +134,13 @@ Registering for this layer:
 
 ### A case of the other layers
 
-`id`, `title` and `note` as above. A `query` is the id of a case of `dsl`: write that query with your DSL, and it has that case's `wire`. Messages in `error` are core's and need not match; whether there is an error must, and so must the fields this table names.
+`id`, `title` and `note` as above. A `query` is the id of a case of `dsl`: write that query with your DSL, and it has that case's `wire`. Whether there is an `error` must match, and so must the fields this table names; its `name` is core's class of error. An `error` or `cause` has a `message` only when that is a text the case gives itself, the failure of a store or function: then the error has come through unchanged.
 
 | Layer | Keys |
 | --- | --- |
 | `ontologies` | `names` with `named`, or `clashes`: the constants, or the names that several terms get. `register`: calls in order, with `registered` and `suggested` after them and `error.call`, the index of the call that is refused. `prefixes`: the map to load (`before`: the one loaded earlier), `loaded` after it, and `calls` with `result` (`null`: none) or `unknownPrefix` |
 | `results` | `query`, `answer` (the text the store sends) and `value` (SPEC section 26). `misfit` instead of `value`: refused, naming that field; empty when the answer as a whole does not fit. `reference`: the server in `server/` gives this answer. `authored`: a rule of the libraries, not of core |
-| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers; `cut`: the connection ends after this much of the body, while the header promises more; `closed`: before any answer; or `closed-in-headers`), then `supports` after it, and `value` or `error` with its kind (`name`), `status`, `code` and `detail` (the server's own words). `messageStart` instead of `message`: the rest is up to the language. A date in `value` is `{"@type": "xsd:dateTime", "@value"}`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `reused`: the request comes on the connection of the step before, so keep that open. `outcomeUnknown`, at each write and commit that fails: whether it may have been carried out, so whether the flag of section 28 is set. After such a commit a transaction is `unknown` when it is `true`, `rolledBack` when it is `false`. `contexts`: the query contexts that have a value when this step sends, as name and IRI; the query is made before, and the others have no value. `supports` is a set |
+| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers; `cut`: the connection ends after this much of the body, while the header promises more; `closed`: before any answer; or `closed-in-headers`), then `supports` after it, and `value` or `error` with its kind (`name`), `status`, `code` and `detail` (the server's own words). A date in `value` is `{"@type": "xsd:dateTime", "@value"}`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `reused`: the request comes on the connection of the step before, so keep that open. `outcomeUnknown`, at each write and commit that fails: whether it may have been carried out, so whether the flag of section 28 is set. After such a commit a transaction is `unknown` when it is `true`, `rolledBack` when it is `false`. `contexts`: the query contexts that have a value when this step sends, as name and IRI; the query is made before, and the others have no value. `supports` is a set |
 | `routing` | `stores` with what each `supports`, and `steps`. `do`: `default`, `pin` and `unpin` set the routing; `send` sends a `query`, `in` a transaction or `to` a store; `begin`, `commit`, `rollback` and `transaction` (a function, with its own `steps`, and `throws` when it fails); `nest` begins a transaction in one; `storeOf` and `stores` ask the registry. `sent`: what the stores receive, in order, with their `answer`, `fails`, or `unset` (the store cannot run it, since that query context has no value). A `query` may be a case of `dsl` that is refused: sending it fails. Then `value` or `error`, `warnings`, and the `state` of the transaction. `outcomeUnknown` beside `fails`: the store gave no clear answer, so its error carries your flag; in `error`: the error the caller gets carries it |
 | `config` | `env` and `file`, with `result` or `error`. For `config.graph-targets` only `env` |
 | `turtle` | `files`, with `nTriples`, `subClassOf` (the pairs for the hierarchy) and `hash`, or `refused` |
@@ -215,8 +150,7 @@ Registering for this layer:
 - **`untyped: true`**: only a language without types can write this call (a text where a list belongs, a missing argument, a time of day for an `xsd:date`). A library may leave such a case out by this flag, without a reason of its own.
 - **Placeholders**: `{base}` is the address of the test server, `{closed}` an address where nothing listens, `{token}` a random token of lowercase letters and digits, the same within a run.
 - **Headers**: names are in small letters. A request must have those that are stated, with these values. Of the headers listed in `store.json`, one that is not stated must not be sent. Others are free.
-- A message that depends on the platform is recorded as `messageStart` only.
-- `messageStart`, `message` and `warnings` are core's words. That there is a warning counts, its text does not.
+- **Core's own words are not in the cases**: a better message is no change of the contract. `warnings` is how many warnings core gives; that there is one counts, not how many. `{message}` in a result stands for any text.
 
 ### Names in `ts`
 
@@ -242,13 +176,19 @@ The prefixes of `shapes.json#prefixes` are loaded before the cases run. Every ca
 
 ## Changing it
 
-The files are generated from core, in core's repository:
+The files are generated from core, in core's repository, by `npm run contract:update`. The steps, and when to raise the version, are in core's `AGENTS.md`, "The wire contract". What to know beside them:
 
-- `npm run contract:update` runs every case through core and rewrites this folder (not `README.md`, `SPEC.md`, the schema and `server/`, which are written by hand). Run it after a change to the wire, and look at the diff: it is what the other languages will have to follow.
-- It runs without a store and never contacts one, whatever the environment says. It removes the case file of a feature that is gone, and leaves files it does not know, which `npm test` then reports.
-- `npm test` fails when the files differ from what core writes, when an envelope does not fit the schema, when a public member of the DSL or a shape function has no case, and when a sync writes metadata no case has.
-- The answers of `results` come from core's SPARQL store on an in-memory SPARQL engine, the requests of `store` from the copy of that store in `src/test-helpers/wire-contract/published/`, whose hash is checked. Nothing leaves the machine.
-- Cases are in `src/test-helpers/wire-contract/cases/`, shapes in `src/test-helpers/wire-contract/shapes.ts`, `moreShapes.ts` (layer `shapes`) and `src/test-helpers/query-fixtures.ts`.
-- When a released contract changes and the wire version does not, raise `CONTRACT_REVISION` in `src/test-helpers/wire-contract/generate.ts`. A new wire version sets it back to 0.
-- Change `SPEC.md` with it. Then, in each language: implement, update `contract.lock.json`.
-- A branch that is stacked on the contract and finds it rewritten (rebased) moves only its own commits. The upstream of its rebase is the last commit of the old contract that it contains, which need not be the last one the old branch had: `git rebase --onto <new contract> <that commit>`. `git merge-base HEAD <old head of the contract>` names it.
+- By hand are written: this file, `SPEC.md`, `UPGRADE-1.11.md`, the schema (but for the wire version in it) and `server/`. The update leaves them alone.
+- Cases are in `src/test-helpers/wire-contract/cases/`, shapes in `shapes.ts` and `moreShapes.ts` beside it and in `src/test-helpers/query-fixtures.ts`.
+- The update runs without a store and never contacts one, whatever the environment says. The answers of `results` come from core's SPARQL store on an in-memory SPARQL engine, the requests of `store` from the copy of that store in `src/test-helpers/wire-contract/published/`, whose hash is checked.
+- It removes the case file of a feature that is gone, and leaves files it does not know, which `npm test` then reports.
+- `src/test-helpers/wire-contract/releases.json` lists every released version with its digest. A line is never changed, so a changed contract needs a new version.
+
+**What core's tests check**: that the files are what core writes; that every envelope fits the schema; that every case named in `SPEC.md`, here and in `UPGRADE-1.11.md` exists; and that these have a case: every public member of the DSL and every function on shapes, every key a shape sync writes, every feature a query can require, every built-in shape.
+
+**What they do not check**, so nobody is told when it is forgotten:
+
+- New public API of the transactions, the routing, the syncs of graphs, the configuration and the catalogs. Those layers have the cases somebody wrote; a new method or option there fails nothing.
+- That a member with a case has a case for each of its uses, or for a new behaviour. A change of behaviour shows only where a case has it.
+- The sentences of `SPEC.md`. A rule can be wrong while the cases it names are right.
+- That the recorded store is the one `@_linked/server` publishes.

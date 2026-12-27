@@ -35,7 +35,7 @@
             }
           ],
           "error": {
-            "message": "Error while executing query: Error: out of order.\n\nQuery related to this error: {\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}"
+            "name": "Error"
           }
         }
       ]
@@ -78,6 +78,7 @@
             }
           ],
           "error": {
+            "name": "Error",
             "message": "out of order"
           }
         }
@@ -123,6 +124,7 @@
             }
           ],
           "error": {
+            "name": "GraphQueryError",
             "message": "The graph exists."
           }
         }

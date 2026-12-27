@@ -5,17 +5,19 @@ packages: [core]
 
 # DSL-JSON encoder findings
 
-Found while writing `translations/contract/` (reports 122 and 123) and the first libraries against it. The cases named here pin today's behaviour, so a fix changes the contract: run `npm run contract:update` and raise `CONTRACT_REVISION` or the wire version.
+Found while writing `translations/contract/` (report 129) and the first libraries against it. The cases named here pin today's behaviour, so a fix changes the contract: AGENTS.md, "The wire contract", has the steps.
 
-Reports 126 and 128 have the fixes of most findings, and of those from their pull requests. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64 and 65 the open part is left.
+Reports 126 and 128 have the fixes of most findings, and of those from their pull requests. They are taken out here, so numbers are missing; the rest keep theirs. Of 5, 6, 24, 64, 65 and 67 the open part is left.
 
 ## Fix first
 
 By what goes wrong without a word, writes before reads.
 
-1. **Wrong pages on Jena when a condition compares with a property of a context** (105): rows are missing or too many, without a word.
-2. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
-3. **A field set nested under a relation** (33): lost filters, counts and fields.
+1. **A write with a misspelled filter writes to everyone** (123): the reader drops the member it does not know.
+2. **A list given to `select().for([a, b])` reads everyone** (124).
+3. **Wrong pages on Jena when a condition compares with a property of a context** (105): rows are missing or too many, without a word.
+4. **`syncShapes` with `orphanScope: 'all'` and a forgotten import deletes the shapes of others** (60).
+5. **A field set nested under a relation** (33): lost filters, counts and fields.
 
 ## Envelopes core writes and cannot read back
 
@@ -36,14 +38,13 @@ By what goes wrong without a word, writes before reads.
 ## Errors and types
 
 17. `condition.and(quantifier)` is refused with "Invalid expression input: [object Object]"; `quantifier.and(condition)` works.
-18. **Comparing a relation with a node of the query** fails when the JSON is written, with "Converting circular structure to JSON": `p.bestFriend.equals(p)`, `p.bestFriend.equals(p.bestFriend.bestFriend)`, `p.friends.some((f) => f.equals(p))`. It has no form; the refusal should say so.
 19. **A cast reached through a set and one more step crashes** with "Cannot read properties of null (reading 'getLeastSpecificShape')", in fields and in conditions: `p.friends.pets.as(Dog)`, `p.friends.firstPet.as(Dog)`, `p.friends.friends.as(Employee)`, also with a filter on either step (`p.friends.where(…).pets.as(Dog)`). `p.pets.as(Dog)`, `p.pets.where(…).as(Dog)` and `p.bestFriend.pets.as(Dog)` work, and so does a sub-select: `p.friends.select((f) => f.pets.as(Dog).guardDogLevel)`.
 20. `FieldSet.for` with an object nested twice crashes with `path.split is not a function`.
 21. The types refuse a `nodeKind` list the documentation describes.
 
 ## Documentation
 
-22. `documentation/dsl-json.md` and the README differ from the wire in places (`as`, `minus`, `$ctx`, `singleResult`, the old create envelope). `translations/contract/SPEC.md` describes the current one; the older document could become a pointer to it.
+22. `documentation/dsl-json.md` is an introduction beside `translations/contract/SPEC.md`, and says so. Its wrong examples are corrected; nothing keeps its prose from drifting again.
 
 ## Shapes: Turtle and sync
 
@@ -84,14 +85,14 @@ Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
 
 ## Found with results, stores, routing, syncs and catalogs
 
-Report 125 has the cases behind these. "Store" is `RemoteDataset` of `@_linked/server` 4.0.2.
+"Store" is `RemoteDataset` of `@_linked/server` 4.0.2, the last release. What is marked fixed is on the open branch the contract records, linked-fw/server#246.
 
 Answers:
 
 64. **Queries that end badly in the store**: `update/plain-id`, an id that is no absolute IRI, is invalid SPARQL and should be refused where it is given. `expr.fields/unnamed-list` fails on a duplicate key, and `expr.arithmetic/power-one` answers a list for one value.
 65. **An overwrite answers an array**, while the README and the types name `updatedTo`; nothing writes it.
 66. **A bulk write says nothing of what it did**: an update of all or with a condition answers `{"id": ""}`, a delete `{"deleted": [], "count": 0}`. A delete by id counts what was asked for, not what existed.
-67. **The name of a sub-select or a filtered relation is not in the answer** (`results.labels/subselect`, `/filtered`), and of a name with a dot only the part after the last one is.
+67. **Of a name with a dot only the part after the last one is in the answer** (`results.labels`).
 68. **A create of a list property with one value answers that value, not a list** (`create/single-in-list`).
 69. `InMemoryDataset` finds instances of subclasses always, `SparqlDataset` only when its store infers them.
 
@@ -177,3 +178,21 @@ What revision 1.11.0 of the contract showed, on the follow-ups of report 128.
 116. **A write takes a literal of any datatype for a property whose own datatype is not of XSD.** Only a declared XSD datatype is compared.
 117. **A 1.10 reader misreads a literal with a datatype in a condition.** It compares with the text `[object Object]`: nothing in `requires` protects it. A server from before 1.11 has to be upgraded first.
 119. **`p.bestFriend.equals(p.firstPet)` runs and does not compile**, see 91.
+
+## Found by the review of the contract
+
+Each was tried on core 5.4.0. The contract tells libraries not to copy them (SPEC 19, 34).
+
+123. **`fromJSON` drops what it does not know, also on a write.** `{"op":"delete","shape":…,"mode":"all","filter":{"name":"Moa"}}` decodes to a delete of every instance; so does `where` misspelled beside `mode: "all"` on an update. In a select, a count and an ask the filter is lost and the answer too large; unknown options of a field go the same way (`{"friends":{"wher":…}}`), and so does the old key `minus`. The reader refuses an unknown mode and a contradicting one, and could as well refuse every member it has no rule for: a newer writer names what may not be dropped in `requires`, which stays.
+124. **`Person.select(…).for([a, b])` reads everyone.** It writes `"one":true` without a subject: a list has no `id`. The types refuse it; a call from untyped code or with a cast gets the first of all persons. `update` and `upsert` with a list write mode `for` without a `targetId`, which reader and store refuse.
+125. **Unknown operators and tags in a condition are kept and compared as the text `[object Object]`**: `{"name":{"~":"x"}}`, `{"name":{"@foo":"x"}}`, `{"name":{"in":{"@list":[…]}}}`. Under a `not` that is every node, also in a delete. A path-keyed object as the `value` of a computed field gives that text as its answer. See 117.
+126. **NaN and the infinities are written as `null`** in conditions, `oneOf`, arguments, list members, and data of a property without a datatype. In data the `null` clears the property.
+127. **Ids are not looked at.** `{id: 5}`, `{id: ''}`, `delete({id: undefined})` (`"ids":[null]`) and a context without a value as an id (`{"@id":{"contextName":"user"}}`) are written; with a value the last fails with "Converting circular structure to JSON".
+128. **A literal of the property's own XSD datatype is refused**: `new TypedLiteral('99', xsd:decimal)` for a decimal gives "Property 'rating' expects xsd:decimal (a number), but was given a xsd:decimal literal". For a property without a datatype any text passes, `"abc"^^xsd:integer` too.
+129. **`Expr.ifThen` takes anything as its condition**, a text or a relation too, where `Expr.not` checks. `p.name.concat()` without arguments and `orderBy(…, 'DOWN')` are written as well.
+130. **A date in the option `in` never matches**: dates are compared by identity, so every value is refused.
+131. **`Person.update((p) => ({hobby: p.name}))` is refused with "was given a node/object value"**, though the JSON `{"hobby":{"@path":"name"}}` is read and runs. `p.name.str()` works; the message could say so, or the builder take it.
+132. **`minus` with `min` or `max` adds no `requires`** (`select.minus/aggregate`), like 7 and 39.
+133. **Data that contains itself overflows the stack** instead of being refused.
+134. **Two computed fields without a name are written and fail in the store** ("Duplicate result key"), and a create or an upsert with a computed value is written though nothing runs it (`expr.fields/unnamed-list`, `create/expression`, `upsert/expression`). They could be refused where they are written.
+135. **`toCount()` drops the name of a shared path that stands alone** without a word (`select.shared-nodes/count-one`). It compares nothing, so the number is right.

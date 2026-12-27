@@ -612,10 +612,7 @@
             "pruned": [],
             "target": "https://example.org/graph/ontology"
           },
-          "warnings": [
-            "[linked] Could not read the ontology data of @example/lost (lost, ../data/lost.ttl); the package is skipped: no such file",
-            "[syncOntologies] The shared ontology graph <https://example.org/graph/ontology> is not rebuilt: the ontology data of @example/lost could not be read, and a rebuild without it would drop its terms. Fix the package and sync again."
-          ]
+          "warnings": 2
         }
       ]
     }

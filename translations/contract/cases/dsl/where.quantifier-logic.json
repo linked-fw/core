@@ -22,7 +22,6 @@
       "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals('Jinx')).and(p.bestFriend as any))",
       "error": {
         "name": "Error",
-        "message": "Not a condition: `bestFriend` is a relation. A condition is a comparison (`.equals(…)`, `.isDefined()`), a quantifier (`.some(…)`, `.none(…)`) or a property with the datatype `xsd:boolean`.",
         "when": "serialize"
       }
     },
@@ -137,7 +136,6 @@
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Semmy').and(p.friends.some((f) => f.name.equals('Jinx')) as never))",
       "error": {
         "name": "Error",
-        "message": "Invalid expression input: [object Object]",
         "when": "serialize"
       },
       "note": "Core's builder refuses this order. A library takes it as well and writes the quantifier first, as for `quantifier.and(condition)`; see \"Where a case is silent\" in the README."
@@ -148,7 +146,6 @@
       "ts": "Person.select((p) => p.name).where((p) => p.name.equals('Semmy').or(p.friends.some((f) => f.name.equals('Jinx')) as never))",
       "error": {
         "name": "Error",
-        "message": "Invalid expression input: [object Object]",
         "when": "serialize"
       },
       "note": "Core's builder refuses this order. A library takes it as well and writes the quantifier first, as for `quantifier.and(condition)`; see \"Where a case is silent\" in the README."

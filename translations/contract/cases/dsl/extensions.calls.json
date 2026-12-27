@@ -57,7 +57,6 @@
       "ts": "Booking.select((b) => ({x: (b.breaks as any).measure()}))",
       "error": {
         "name": "Error",
-        "message": ".measure() on 'breaks' would answer one value per member of a multi-valued path. Call it on each member, in .select((m) => …) or .some((m) => …) of the relation, or combine the values first (.hull()).",
         "when": "serialize"
       }
     },

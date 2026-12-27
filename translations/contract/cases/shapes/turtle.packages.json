@@ -51,8 +51,7 @@
       "title": "one path SHACL cannot express refuses the whole package",
       "ts": "packageShapesTurtle(FIELD_PACKAGE)",
       "error": {
-        "name": "Error",
-        "message": "negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation."
+        "name": "Error"
       }
     }
   ]

@@ -76,9 +76,7 @@
             "pruned": [],
             "target": "package"
           },
-          "warnings": [
-            "[syncOntologies] ontologyGraph is 'package', but the dataset also holds shared ontology graphs: <https://example.org/graph/ontology>; the ontology in the default graph (the 'default' mode, <https://linked.cm/pkg/core/ontology-sync/default-graph>). The sync leaves it as it is and never copies it: clear it to switch modes (see \"Ontology and shape graphs\" in @_linked/core's README)."
-          ]
+          "warnings": 1
         }
       ]
     },
@@ -173,9 +171,7 @@
             "pruned": [],
             "target": "https://example.org/graph/ontology"
           },
-          "warnings": [
-            "[syncOntologies] ontologyGraph is <https://example.org/graph/ontology>, but the dataset also holds package ontology graphs (the 'package' mode): <https://linked.cm/pkg/birds/graph/ontology>; shared ontology graphs: <urn:graph:other>; the ontology in the default graph (the 'default' mode, <https://linked.cm/pkg/core/ontology-sync/default-graph>). The sync leaves it as it is and never copies it: clear it to switch modes (see \"Ontology and shape graphs\" in @_linked/core's README)."
-          ]
+          "warnings": 1
         }
       ]
     }

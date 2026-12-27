@@ -43,7 +43,6 @@
       "ts": "Person.select((p) => p.name).limit(-1)",
       "error": {
         "name": "Error",
-        "message": "limit must be an integer of 0 or more; got -1.",
         "when": "build"
       }
     },
@@ -53,7 +52,6 @@
       "ts": "Person.select((p) => p.name).limit(1.5)",
       "error": {
         "name": "Error",
-        "message": "limit must be an integer of 0 or more; got 1.5.",
         "when": "build"
       }
     },
@@ -63,7 +61,6 @@
       "ts": "Person.select((p) => p.name).offset(-1)",
       "error": {
         "name": "Error",
-        "message": "offset must be an integer of 0 or more; got -1.",
         "when": "build"
       }
     }

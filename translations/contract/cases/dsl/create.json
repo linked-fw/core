@@ -109,10 +109,11 @@
     },
     {
       "id": "create/expression",
-      "title": "a computed value",
+      "title": "a computed value is written, though no store runs it",
       "kind": "create",
       "ts": "Person.create({name: 'Moa', birthDate: Expr.now() as any})",
-      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"birthDate\":[\"NOW\"]}}"
+      "wire": "{\"v\":\"1.11\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"name\":\"Moa\",\"birthDate\":[\"NOW\"]}}",
+      "note": "A store refuses to run it: only an update has a stored value to compute from."
     },
     {
       "id": "create/inherited",
@@ -148,7 +149,6 @@
       "ts": "CreateBuilder.from(Person)",
       "error": {
         "name": "Error",
-        "message": "CreateBuilder requires .set(data) before .toJSON().",
         "when": "serialize"
       }
     },
@@ -158,7 +158,6 @@
       "ts": "Person.create({nope: 1} as any)",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Invalid property key: nope. The shape Person does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator.",
         "when": "serialize"
       }
     },
@@ -168,7 +167,6 @@
       "ts": "Person.create({name: 'Moa'}).into('urn:graph:a')",
       "error": {
         "name": "Error",
-        "message": "CreateBuilder.toJSON(): this mutation names its graph with .into(<urn:graph:a>), which DSL-JSON never carries (the receiving store picks the graph from its routing). Run it on a server-side store, or leave out .into().",
         "when": "serialize"
       }
     },
@@ -178,7 +176,6 @@
       "ts": "Person.create({name: 'Moa'}).into('')",
       "error": {
         "name": "Error",
-        "message": ".into() takes a graph IRI.",
         "when": "build"
       }
     }

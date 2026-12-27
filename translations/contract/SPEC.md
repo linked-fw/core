@@ -1,17 +1,42 @@
-# DSL-JSON: the encoder, and shapes
+# The rules of the contract
 
-How a query becomes JSON, as core writes it (sections 1–19 and 35, layer `dsl`), and what core does with the shapes themselves (sections 20–24, layer `shapes`). Wire version **1.11**. Every rule names the cases that pin it (`cases/<layer>/<feature>.json`, readable in [`CASES.md`](CASES.md) and [`CASES-SHAPES.md`](CASES-SHAPES.md)); where this text and a case disagree, the case is right and this text has a bug.
+What core does, rule by rule, so that a library in another language does the same. Wire version **1.11**. Every rule names the cases that show it (`<feature>/<case>`, in `cases/<layer>/<feature>.json`; a `/<case>` alone is of the feature named before it). Where this text and a case disagree, the case is right and this text has a mistake.
 
-Contents: [1 JSON](#1-json-text) · [2 Shapes](#2-shapes) · [3 Paths](#3-paths) · [4 Values](#4-values-and-expressions) · [5 Expression methods](#5-expression-methods) · [6 Conditions](#6-conditions) · [7 Select](#7-select) · [8 Fields](#8-fields) · [9 Sort](#9-sorting) · [10 Minus](#10-minus) · [11 Groups](#11-grouped-select) · [12 Count, ask](#12-count-and-ask) · [13 Mutations](#13-mutations) · [14 Validation](#14-validation) · [15 Graph names, transactions, contexts](#15-graph-names-transactions-contexts) · [16 Triples](#16-triples) · [17 Graph queries](#17-graph-queries) · [18 Refusals](#18-refusals) · [19 Surprises](#19-surprises) · [20 Registry](#20-registry) · [21 Shapes as data](#21-shapes-as-data) · [22 Turtle](#22-turtle) · [23 Hash](#23-hash) · [24 Sync](#24-sync) · [34 Versions](#34-versions-of-the-wire) · [35 Extensions](#35-query-extensions)
+| Part | Sections |
+| --- | --- |
+| **The JSON of a query** (layer `dsl`) | [1 JSON](#1-json-text) · [Words](#words) · [2 Shapes](#2-shapes) · [3 Paths](#3-paths) · [4 Values](#4-values-and-expressions) · [5 Expression methods](#5-expression-methods) · [6 Conditions](#6-conditions) · [7 Select](#7-select) · [8 Fields](#8-fields) · [9 Sort](#9-sorting) · [10 Minus](#10-minus) · [11 Groups](#11-grouped-select) · [12 Count, ask](#12-count-and-ask) · [13 Mutations](#13-mutations) · [14 Validation](#14-validation) · [15 Graph names, transactions, contexts](#15-graph-names-transactions-contexts) · [16 Triples](#16-triples) · [17 Graph queries](#17-graph-queries) · [18 Refusals](#18-refusals) · [19 Surprises and mistakes](#19-surprises) · [34 Versions, readers](#34-versions-of-the-wire) · [35 Extensions](#35-query-extensions) |
+| **Shapes** (layer `shapes`) | [20 Registry](#20-registry) · [21 Shapes as data](#21-shapes-as-data) · [22 Turtle](#22-turtle) · [23 Hash](#23-hash) · [24 Sync](#24-sync) |
+| **Everything around a query** (a layer each) | [25 Ontologies, prefixes](#25-ontologies-and-prefixes) · [26 Results](#26-results) · [27 Routing, transactions](#27-routing-and-transactions) · [28 The store of a data server](#28-the-store-of-a-data-server) · [29 The file of stores](#29-the-file-that-names-the-stores) · [30 Reading Turtle](#30-reading-turtle) · [31 Syncing ontologies](#31-syncing-ontologies) · [32 Syncing shapes as graphs](#32-syncing-shapes-as-graphs) · [33 Shape catalogs](#33-shape-catalogs) |
+
+A section keeps its number, since cases and libraries refer to it: 34 and 35 are about the JSON and stand after 19.
 
 ## 1. JSON text
 
 One line, no spaces, UTF-8. **Key order is part of the contract**: each envelope below lists its keys in the order they are written. A key described as "when …" is left out otherwise; nothing writes `null` except a cleared graph record field (section 17).
 
 - **Strings**: `"` → `\"`, `\` → `\\`, U+0008 `\b`, U+0009 `\t`, U+000A `\n`, U+000C `\f`, U+000D `\r`, every other character below U+0020 → `\u00xx` with lowercase hex. A lone surrogate → `\udxxx`, lowercase (a language whose strings cannot hold one cannot express `values.strings/lone-surrogate`). Everything else is written raw: `/`, `<`, `>`, `&`, `'`, U+007F, U+2028, U+2029, all non-ASCII. Turn off the "HTML safe" and "ASCII only" options of your JSON library.
-- **Numbers**: every number is an IEEE double, printed as ECMAScript prints it: the shortest digits that read back as the same double. With `d` the digits and `e` the decimal exponent of the first one (`d.ddd × 10^e`): plain notation when `-7 < e < 21`, otherwise exponent notation `1.5e+300`, `1e-7` (sign always, no leading zeros, no `.0`). So `1.0` → `1`, `1e20` → `100000000000000000000`, `1e21` → `1e+21`, `0.000001` stays, `0.0000001` → `1e-7`. `-0` → `0`. (`values.numbers`)
+- **Numbers**: every number is an IEEE double, printed as ECMAScript prints it: the shortest digits that read back as the same double. With `d` the digits and `e` the decimal exponent of the first one (`d.ddd × 10^e`): plain notation when `-7 < e < 21`, otherwise exponent notation `1.5e+300`, `1e-7` (sign always, no leading zeros, no `.0`). So `1.0` → `1`, `1e20` → `100000000000000000000`, `1e21` → `1e+21`, `0.000001` stays, `0.0000001` → `1e-7`. `-0` → `0`. NaN and the infinities have no JSON: refuse them wherever a number stands. (`values.numbers`; core does not, section 19)
 - **Dates**: `YYYY-MM-DDTHH:mm:ss.sssZ`, UTC, always three fraction digits, whatever the property's datatype. **An `xsd:date` value is a calendar day**: write the day type of your language as midnight UTC of that day, whatever the time zone of the machine, and read it back as that day. For an instant given to such a property, refuse it or take the day in the instant's own zone; never shift the day in silence. Core has only JavaScript's `Date`, an instant, and writes it with its time of day; the cases that show this have `untyped: true`, so leave them out (`values.dates/date-only-with-time`, `where.equals/date-with-time`). Years 0–9999 have four digits; others `±YYYYYY`. (`values.dates`)
 - **Booleans** as they are.
+
+## Words
+
+| Word | Here it means |
+| --- | --- |
+| **core**, a **library** | `@_linked/core`, in TypeScript; the same for another language |
+| **envelope** | the JSON object of one query |
+| **writer**, **reader** | what turns a query into an envelope, and an envelope into a query |
+| **store** | what runs queries. That of a **data server** sends them to one over HTTP (section 28) |
+| **literal property**, **relation** | a property whose values are texts, numbers, dates; one whose values are nodes |
+| **label**, **path**, **segment** | the name of a property; labels joined by dots; one of them |
+| **value shape** | the shape a relation states for its values |
+| **root shape** | `Shape`, which every shape extends |
+| **set**, **member** | several values, and one of them, as a callback on the set gets it |
+| **quantifier** | `some`, `every`, `none`: a condition on the members of a set |
+| **sub-select** | `relation.select(…)`: fields of the members |
+| **scope** | what a callback on members opens: the paths in it start at the member (section 3) |
+| **cast** | `.as(Shape)`: reading a node as another shape |
+| **nobody** | the target of a query for `null` or for an empty list. It is not everyone |
 
 ## 2. Shapes
 
@@ -113,9 +138,11 @@ A sub-shape may declare an inherited label again, to narrow it. What it leaves o
 
 ## 3. Paths
 
-A path is the labels joined by `.`: `bestFriend.friends.name`. The subject itself, or the member inside a quantifier, a filter or a sub-select, is the empty string `""`. `$type` is a label like any other, last in its path.
+A path is the labels joined by `.`: `bestFriend.friends.name`. The subject itself, or the member inside a quantifier, a filter or a sub-select, is the empty string `""`. `$type` is a label like any other. Its values are nodes of the root shape, so `$type.label` is a path too (`select.type/property`).
 
 **One or many.** A property with `maxCount: 1` reads one value; any other, `$type` included, reads a set. The path does not show it; it decides which methods exist and how a relation compares (section 6).
+
+**A path through a set is a set**, though its last property has one value: `p.friends.bestFriend` is the best friends of all friends. So a relation there has the methods of a set and compares by a quantifier, `p.friends.bestFriend.equals(x)` → `{"friends.bestFriend.some":{"":{"@id":…}}}`, and `oneOf` and `isDefined` are refused. A literal there has those of a multi-valued literal: `p.friends.name.equals('Moa')` → `{"friends.name":"Moa"}`, and no `gt` or `strlen`. In the callback of a quantifier, a filter or a sub-select the member is one node, and its paths begin anew: `p.friends.some(f => f.bestFriend.equals(x))` → `{"friends.some":{"bestFriend":{"@id":…}}}`. (`where.implicit-some/through-set*`, `/in-quantifier`)
 
 **Casts.** `.as(Shape)` reads a relation as another shape. The cast itself is not written; it shows where the path takes a property the relation's own shape does not have. Writing a path that starts at shape `S`:
 
@@ -182,7 +209,7 @@ Without a condition there is no `where`, and the set is every node. What a filte
 
 Each `.and` and `.or` call makes one two-part node; nothing is flattened. (An `["and", x]` of one part is written in one place, section 6.)
 
-**Literals with a datatype.** A library has a type for a literal whose datatype it has no value for: its text and the IRI of the datatype, both as given (no prefix is expanded, and the text may be empty). It stands wherever a literal does: compared, in `oneOf`, as an argument, in the data of a write and in a list. Without a datatype it is refused; so is one of another datatype than the XSD one its property states. The options of a property (`in`, `hasValue`, `defaultValue`) take none. A reader takes the object only with exactly these two keys, both texts. (`values.typed-literals`, `catalogs.decode/typed-literal*`)
+**Literals with a datatype.** A library has a type for a literal whose datatype it has no value for: its text and the IRI of the datatype, both as given (no prefix is expanded, and the text may be empty). It stands wherever a literal does: compared, in `oneOf`, as an argument, in the data of a write and in a list. Without a datatype it is refused. In the data of a write, one of another datatype than the XSD one its property states is refused as well; in a condition, an argument or a sort key nothing is compared (`values.typed-literals/other-datatype-compared`). The options of a property (`in`, `hasValue`, `defaultValue`) take none. A reader takes the object only with exactly these two keys, both texts. (`values.typed-literals`, `catalogs.decode/typed-literal*`)
 
 ## 5. Expression methods
 
@@ -232,9 +259,9 @@ Each `.and` and `.or` call makes one two-part node; nothing is flattened. (An `[
 - **A count as an argument** of a property's method, or of a count's, is that `["count",…]`: `m.count.gt(m.scores.size())` → `{"count":{">":["count",{"@path":"scores"}]}}`, `a.wordCount.plus(a.sections.size())` (`where.size/argument`, `expr.fields/size-argument`). So it is as the argument of a computed value's method and of the functions of `Expr` (`expr.functions/computed-argument-size`, `/first-defined-size`). A member of the list of a property's `oneOf` and `notOneOf` may be a count or a path (`where.size/one-of-member`). In the value of an update it is written too, but core refuses to run it, as any aggregate there (`update.expression/size`).
 - **A filtered relation** (`friends.where(…)`) in a condition or a computed value is refused, also its `.size()`, unless a quantifier or `equals` follows it, at once or after more relations (section 6).
 - **One node** has `equals`, `oneOf`, `notOneOf`, `isDefined`, `isNotDefined`, `str`, `isIri`, `isBlank`, `countDistinct`, `as`, `$type`, `select`, `selectAll`, `preloadFor`.
-- **A list** (`list: true`) is only selected whole. Any method on it is refused (`select.list-refusals`).
+- **A list** (`list: true`) is one node, and is only read whole. It can be selected, asked for with `isDefined()` and `isNotDefined()` (`where.existence/list-defined`), used in `minus` (`select.minus/list`), as a sort key (`select.sort/list`) and as an argument; of the methods of a node it also has `str`, `isIri` and `isBlank`. Every method that would look at its members is refused, `equals`, `size`, `where`, `select` and `as` among them (`select.list-refusals`).
 - `equals` of a node, or of a set of nodes, takes a node: `{id}` or a context. A string is refused. It also takes a path to a node: `p.bestFriend.equals(p)` is `{"bestFriend":{"@path":""}}` (`where.node-path`). `oneOf` and `notOneOf` take paths as members too (`where.one-of/node-paths`, `where.outer/one-of`).
-- **Arguments** of a method, of a computed value's method and of the `Expr` functions are plain values, nodes, contexts, properties, counts and computed expressions; a relation is written as its path. A boolean property is a condition for `Expr.ifThen` and `Expr.not` (`expr.functions/concat-properties`, `/if-then-property`, `/not-property`, `/computed-argument`, `/relation-argument`).
+- **Arguments** of a method, of a computed value's method and of the `Expr` functions are plain values, nodes, contexts, properties, counts and computed expressions; a relation is written as its path. A boolean property is a condition for `Expr.ifThen` and `Expr.not`; refuse what is no condition there (core does not in `ifThen`, section 19) (`expr.functions/concat-properties`, `/if-then-property`, `/not-property`, `/computed-argument`, `/relation-argument`).
 
 `expr.*` has a case for each row.
 
@@ -246,7 +273,12 @@ A condition is `encodeCondition(expression, shape)`; it is `where` everywhere, a
 2. **`or`** → `{"or":[…]}`. **`not`** → `{"not":…}`; a double `not` stays double.
 3. **Membership of a path** → `{path:{"oneOf":[…]}}` or `{path:{"notOneOf":[…]}}`.
 4. **Comparison with a path on the left** → `=` : `{path: value}`; the others: `{path:{op: value}}` with `op` one of `!= > >= < <=`. The right side is an encoded value of any kind, computed values and paths included.
-5. **A path alone** (a boolean property) has no object form. An `and`, `or` or `not` that has one as a direct part takes the array form of section 4, with everything in it: `["and",{"@path":"isRealPerson"},["=",{"@path":"name"},"Moa"]]`. What holds that node keeps its own form: `{"or":[["and",…],{…}]}` (`where.logic/boolean-property-nested`). A path alone that is a whole condition is `["and",{"@path":…}]`; that comes from `none(f => f.active.not())`, which is `every` of the bare property (`where.quantifiers/boolean-property-every`). It also comes from the property itself where a whole condition stands: `where(p => p.isRealPerson)`, a filter, `some(f => f.isRealPerson)` (`where.logic/boolean-property-alone`, `where.quantifiers/boolean-property-alone`); and after a quantifier, `Q.and(p.isRealPerson)` is `{"and":[Q,["and",{"@path":"isRealPerson"}]]}` (`where.quantifier-logic/and-boolean-property`). Which paths may stand there:
+5. **A path alone** (a boolean property) has no object form.
+   - As a direct part of an `and`, `or` or `not` it puts that node into the array form of section 4, with everything in it: `["and",{"@path":"isRealPerson"},["=",{"@path":"name"},"Moa"]]`. What holds the node keeps its own form: `{"or":[["and",…],{…}]}`. (`where.logic/boolean-property-nested`)
+   - As a whole condition it is an `and` of one part, `["and",{"@path":"isRealPerson"}]`: in `where(p => p.isRealPerson)`, in a filter, in `some(f => f.isRealPerson)`, and in `none(f => f.active.not())`, which is `every` of the property. (`where.logic/boolean-property-alone`, `where.quantifiers/boolean-property-alone`, `/boolean-property-every`)
+   - After a quantifier it is that whole condition too: `Q.and(p.isRealPerson)` is `{"and":[Q,["and",{"@path":"isRealPerson"}]]}`. (`where.quantifier-logic/and-boolean-property`)
+
+   Which paths may stand there:
 
    | Path | alone: `where`, a filter, a quantifier | a part of `and`, `or`; before `.not()` |
    | --- | --- | --- |
@@ -267,7 +299,7 @@ Because `.and` is a chain of two-part nodes, `a.and(b)` merges and `a.and(b).and
 
 **Several values.** A comparison on a path with several values holds when one of them fits, and its negation when none does: `p.friends.name.equals('Moa').not()` finds everybody without a friend called Moa, those without friends included. That one value is another is `friends.some(f => f.name.neq('Moa'))`. This too is the server's work, and worth a sentence in your documentation. (`where.logic/several-*`, `results.conditions/several-*`)
 
-**Many values.** `nickNames.equals(v)` and `friends.name.equals(v)` are written like single values: they hold when some value meets them. A multi-valued **relation** (and `$type`, `type`) compared itself is a quantifier: `friends.equals(node)` is `friends.some(f => f.equals(node))`, so `{"friends.some":{"":{"@id":…}}}`. (`where.implicit-some`)
+**Many values.** `nickNames.equals(v)` and `friends.name.equals(v)` are written like single values: they hold when some value meets them. A **relation that is a set** (section 3: multi-valued itself, or behind a set; `$type` and `type` too) compared itself is a quantifier: `friends.equals(node)` is `friends.some(f => f.equals(node))`, so `{"friends.some":{"":{"@id":…}}}`. (`where.implicit-some`)
 
 ### Quantifiers
 
@@ -331,7 +363,7 @@ Core refuses the other order, `condition.and(quantifier)`, only because its buil
 
 | Name | When |
 | --- | --- |
-| `min`, `max` | in a computed field (of the select or a sub-select) or in `where`. Sorting, a filter inside a path and the fields of a preloaded component do not count (`select.preload/field-min`) |
+| `min`, `max` | in a computed field (of the select or a sub-select) or in `where`. Sorting, `minus`, a filter inside a path and the fields of a preloaded component do not count (`select.preload/field-min`, `select.minus/aggregate`) |
 | `sharedNodes` | when a field at any depth, preloaded ones included, has `sharedAs` (section 8) |
 | the names of extensions, sorted | when a function or aggregate of one occurs **anywhere**: also in sort keys, filters, `minus` and preloaded fields (section 35) |
 
@@ -352,7 +384,7 @@ The builder is immutable: every call gives a new query, and the call order does 
 
 ## 8. Fields
 
-`fields` is a list with one entry per selected item, in the order written, repeats kept. A callback may return one item, a list or named fields; the last gives each entry a `customKey`. (In JavaScript, names that are array indexes, `'2'` and `'10'`, come first and in numeric order: section 19.)
+`fields` is a list with one entry per selected item, in the order written, repeats kept. A callback may return one item, a list or named fields; the last gives each entry a `customKey`. Two computed fields without a name are written, but no store runs them, since both would answer as `expr` (`expr.fields/unnamed-list`): ask for a name. (In JavaScript, names that are array indexes, `'2'` and `'10'`, come first and in numeric order: section 19.)
 
 An **item without options** is its path string. A **computed** item is
 
@@ -389,9 +421,17 @@ Any **other item** is `{path: options}`, where options is
 
 **Filter in a path.** `friends.where(f => …).name` is `{"friends.name":{"where":…,"whereIndex":0}}`: the whole path, and the number of the segment filtered, from 0. The condition is on the member. Its paths are written starting from the segment's **value shape**, so a member that was cast shows it: `pets.as(Dog).where(d => d.guardDogLevel.gt(2))` filters on `as(Dog).guardDogLevel`. Without a value shape they start from the shape of the enclosing select, with the same visible effect (`topics.as(Topic).where(t => t.name…)` → `as(Topic).name`). On a literal the member is `""`. One filter per path; a second is refused. (`select.inline-filter`)
 
-**Paths that end at the same node.** `path.as('name')` gives the end of a path a name, and a row fits only when all paths with one name have a node or value in common there: `[p.friends.hobby.as('h'), p.hobby.as('h')]`. Each writes the name as `sharedAs`, also when it is the only one, and the select has `sharedNodes` in `requires`, since a reader that drops the name answers another question. `path.matches(other)` gives a path the name `other` has; `path.matches('name')` does the same by name, except on one text, where it is the regular expression of section 5. In a list of labels it is `{path: 'bestFriend.hobby', as: 'hobby'}`. The names hold through the whole select, sub-selects included. In a condition the name says nothing and is not written. Refused: an empty name, a name for the subject, a path that goes on from a named one, `matches` with a path that has no name, and a count or an ask of such a select. A store may refuse one through a filtered or paged relation. In your language give it another name than the cast when the two are hard to tell apart. (`select.shared-nodes`)
+**Paths that end at the same node** (`select.shared-nodes`). `path.as('name')` gives the end of a path a name, and a row fits only when all paths with one name have a node or value in common there: `[p.friends.hobby.as('h'), p.hobby.as('h')]`.
 
-**Selections by name.** A select also takes labels and dotted paths as strings (`$type` allowed, casts not), and a `FieldSet`:
+- Each writes the name as `sharedAs`, also when it is the only one, and the select has `sharedNodes` in `requires`, since a reader that drops the name answers another question.
+- The names hold through the whole select, sub-selects included. In a condition the name says nothing and is not written.
+- `path.matches(other)` gives a path the name `other` has; `path.matches('name')` does the same by name, except on one text, where it is the regular expression of section 5. In a list of labels it is `{path: 'bestFriend.hobby', as: 'hobby'}`.
+- Refused: an empty name, a name for the subject, a path that goes on from a named one, `matches` with a path that has no name.
+- A count or an ask of such a select is refused when a name stands on two paths, for it would answer without the comparison. A name only one path has compares nothing, and the count drops it (`/count-one`).
+- A store may refuse a name through a filtered or paged relation.
+- In your language give it another name than the cast when the two are hard to tell apart.
+
+**Selections by name.** A select also takes labels (`$type` too) as strings, and a `FieldSet`. A dotted path as a string works in a `FieldSet` and as `{path: 'bestFriend.hobby', as: 'hobby'}`; `select(['bestFriend.name'])` is refused by core's builder, and a library that takes it writes what the callback writes. No string holds a cast.
 
 - `FieldSet.for(shape, items)` where an item is a string, another field set (its entries are spliced in), or `{relation: [strings]}` / `{relation: fieldSet}`, which flatten to dotted paths (`{friends: ['name']}` is `friends.name`). Of a nested field set only the plain paths are kept; what else it may hold is in section 19.
 - `.set(items)` and `.select(items)` replace; `.add(items)` appends the fields not there yet; `.remove(labels)` and `.pick(labels)` go by the **last** label of each path, `pick` keeping the set's own order; `FieldSet.merge(sets)` appends in order. For both a field is there already when path, aggregation, filter, name and computed value are all the same; two that differ in one of them both stay (`fieldset.compose/merge-*`, `/add-*`). Sub-selects of one relation come together in one entry, with the fields of both (`/merge-nested`).
@@ -419,7 +459,7 @@ One entry per `.minus` call, in call order:
 
 - a shape → `{"shapeId":"…"}`
 - a condition → `{"where":…}`. A property alone is no condition here, a boolean one neither: `.minus(p => p.isRealPerson)` leaves out whoever **has** the property, by the next line, while `.where(p => p.isRealPerson)` keeps those for whom it is true
-- one path or a list of paths → `{"propertyPaths":[[id, …], …]}`: for each path the **property shape IRIs** of its segments. An inherited property has the IRI of the shape that declares it. A path with a filter is refused. (`select.minus`)
+- one path or a list of paths → `{"propertyPaths":[[id, …], …]}`: for each path the **property shape IRIs** of its segments. An inherited property has the IRI of the shape that declares it. A path with a filter is refused. The segment `$type` has the IRI `https://linked.cm/shape/core/Shape.$type` (`/type`); a comparison with it is a condition as in section 6. (`select.minus`)
 
 ## 11. Grouped select
 
@@ -489,8 +529,10 @@ A node is an object: `__id` first when an id is given, then `__shape`, then the 
 
 - `id` (or `__id`) in a description, or `.withId(id)` on a create, gives `__id`. At the top level of an update or upsert it is refused.
 - **`__shape`**: a nested node may name its shape (`shape` in the description). It must be the property's value shape or a sub-shape, and is written only when it is another than the value shape. A property without a value shape needs it, and then it is always written.
+- **A computed value** is for an update: it is worked out from what the node has. In a create and an upsert core writes one all the same, and no store runs it (`create/expression`, `upsert/expression`). Offer it on updates only where your types allow that.
+- A property is no computed value: `{hobby: p.name}` is refused (`update.expression/property`), its text `p.name.str()` is one. A reader takes `{"@path":"name"}` there and it runs (`catalogs.decode/property-value`).
 - `{add}` / `{remove}` need a property with a value shape. An object with any other key beside them is a node description. `remove` takes `{id}`s (contexts: section 15).
-- A list property (`list: true`) takes the list of its members, literals or `{id}`s as `listMemberKind` says, or an unset; nothing else.
+- A list property (`list: true`) takes the list of its members, literals or `{id}`s as `listMemberKind` says, or an unset; nothing else. That kind is all that is checked of a member: a list states no datatype, length or `in` (`mutation.lists/any-literal`).
 - An update may take a callback that gives the data, with the node's properties for expressions. Core also accepts aggregates there; the store refuses them.
 - `create({})` writes `"data":{}`.
 - `.into(graph)` has no JSON form: refused when serialized.
@@ -522,8 +564,8 @@ For each property given (looked up by label, own first; the rules are those of t
     - Without the flag `u` the pattern reads UTF-16 units, so an emoji is two; with it, code points.
     - In a class, `-` beside `\d`, `\w` or `\s` is a plain `-`: `[\d-x]`.
     - The flag `i` without `u` compares the upper case of each character, where one character stays one, and a character outside ASCII never equals one inside it (the Kelvin sign is no `k`). With `u` it compares by simple case folding, and the Kelvin sign is a `k`.
-  - **in**: the same literal, or the same node id
-- nested descriptions are checked against their own shape, at every level (`validation/deep`). A description that contains itself is checked once, and the depth of the data may not overflow the stack.
+  - **in**: the same literal, or the same node id. Compare a date by its instant (core does not, section 19)
+- nested descriptions are checked against their own shape, at every level (`validation/deep`). The depth of the data may not overflow the stack. A description that contains itself has no JSON: refuse it.
 
 Not checked, though declared: `equals`, `disjoint`, `lessThan`, `lessThanOrEquals`, `hasValue`, `uniqueLang`, `class` (it needs data).
 
@@ -543,7 +585,7 @@ Not checked, though declared: `equals`, `disjoint`, `lessThan`, `lessThanOrEqual
 
 Everywhere else it is the reference, whatever happens to its value: conditions, data, `{add}`, the ids of a delete.
 
-**A property read off it** is `{"@ctx":"user","@path":"name"}`. It needs a value, or a shape stated with it, since the shape is known from there. The path is written by the rule of section 3, starting at the shape the expression is read on (that of the query, or of the member in a quantifier or filter): a property that shape does not have under this label, or has with another id, gets a cast, `"as(Person).name"` (`context/path-other-shape`, `/path-override`). As a value in mutation data it is the property, not the node: a reader that looks at `@ctx` alone writes the wrong thing (`catalogs.decode/context-path`); a `@path` that is no text is refused (`/context-path-malformed`). The number of its values is `["count",{"@ctx":"user","@path":"friends"}]`, with the same cast (`/path-size*`). Only one property: a longer path and a condition on a relation of the context are refused (`context/path-nested`, `/quantifier`). It is no sort key by itself, being the same for every row; a computed key may use it (`/sort`, `/sort-computed`).
+**A property read off it** is `{"@ctx":"user","@path":"name"}`. It needs a value, or a shape stated with it, since the shape is known from there. The path is written by the rule of section 3, starting at the shape the expression is read on (that of the query, or of the member in a quantifier or filter): a property that shape does not have under this label, or has with another id, gets a cast, `"as(Person).name"` (`context/path-other-shape`, `/path-override`). As a value in mutation data it is the property, not the node: a reader that looks at `@ctx` alone writes the wrong thing (`catalogs.decode/context-path`); a `@path` that is no text is refused (`/context-path-malformed`). The number of its values is `["count",{"@ctx":"user","@path":"friends"}]`, with the same cast (`context/path-size*`). Only one property: a longer path and a condition on a relation of the context are refused (`context/path-nested`, `/quantifier`). It is no sort key by itself, being the same for every row; a computed key may use it (`/sort`, `/sort-computed`).
 
 **Without a value**, the JSON of a select can be written with the context as its subject or in its condition: it holds the reference. With the context in `.forAll` there is no form for it, so writing the JSON is refused. **Running** such a select gives `null` in all three cases, "not ready", and sends nothing; so it does in core for a list. A library whose type for a list is a list may give an empty one there, for one node no value. It then cannot tell "not ready" from "no match": say so in the documentation, and how to ask whether the context has a value. A count, an ask and a write are as in section 28.
 
@@ -587,26 +629,25 @@ When sent, not when built: the graph must be an absolute IRI and none of the por
 
 ## 18. Refusals
 
-A case with `error` must fail in your library as well. The error's `message` and `name` are core's own, for reading; `when` says where core notices: `build` (a builder call), `serialize` (`toJSON`), `send` (the terminal call). Failing earlier is fine: a compiler that rejects the program is the best refusal. The two `condition-first` cases of section 6 are the exception: a library takes those. List such cases as *not expressible* rather than dropping them, see [`README.md`](README.md).
+A case with `error` must fail in your library as well. The error's `name` is core's own, for reading; `when` says where core notices: `build` (a builder call), `serialize` (`toJSON`), `send` (the terminal call). Failing earlier is fine: a compiler that rejects the program is the best refusal. The two `condition-first` cases of section 6 are the exception: a library takes those. List such cases as *not expressible* rather than dropping them, see [`README.md`](README.md).
 
 Core evaluates callbacks when it serializes, so mistakes inside them show there; a library may evaluate them at once.
 
 ## 19. Surprises
 
-What core does and a careful reader may take for a mistake in this contract. Reproduce it; changes come with a new contract version.
+What core does and a careful reader may take for a mistake in this contract. Reproduce it: it is in the JSON, and changes come with a new contract version. For what core does wrong and you should not repeat, see [below](#mistakes-of-core-not-to-copy).
 
 - `topics.equals(x)` on a relation with only a `class` is `topics.as(Shape).some`.
 - A boolean property as a condition turns the `and`, `or` or `not` around it into the array form (section 6).
 - A required property can be cleared with "undefined", not with `null`, and `create({heading: undefined})` passes.
 - The `requires` of a count, an ask and a write names extensions only, never `min` or `max`.
 - An override of a property loses the pattern, lengths, ranges and `in` of the one it narrows.
-- An aggregate as the value of an update is written, though no store runs it (`update.expression/aggregate`, `/size`).
+- An aggregate as the value of an update is written, though no store runs it (`update.expression/aggregate`, `/size`). So is a computed value in a create and an upsert (section 13).
+- `min` and `max` in `minus` are not in `requires` (section 7).
 
 ### What a library may refuse
 
 Core writes the queries below, but loses or garbles a part of them without a word. No case shows them. A library refuses them, saying how to write the query instead, or writes exactly what core writes; it never writes a third thing ([`README.md`](README.md), "Where a case is silent").
-
-The list was longer up to 1.10.4: what is gone from it is now written in full or refused by core itself, with a case. A library that refused a count as an argument or a filter before a quantifier takes them now.
 
 Size is no reason to refuse. Core overflows its stack on a list of 200,000 values in `oneOf` or a chain of 10,000 conditions; a library writes them by the rules above, or fails with an error, and does not crash the process.
 
@@ -616,7 +657,81 @@ Size is no reason to refuse. Core overflows its stack on a list of 200,000 value
 | named fields whose names are array indexes (`{'10': …, '2': …}`) | JavaScript's order, `2` before `10`, not the order written. A library that takes them must follow that order: names that are whole numbers from 0 to 4294967294 without leading zeros first, by value, then the others as written. The same goes for keys of a graph record. |
 | a field with an empty name (`{'': p.name}`) | the field without a name |
 
+### Mistakes of core, not to copy
+
+Core takes these without a word, and what comes of them is wrong. No case shows them. Refuse them when the query is built, or do what the second column says.
+
+| In core | In a library |
+| --- | --- |
+| A reader ignores a member of an envelope it does not know, also on a write: a delete of everything with a misspelled filter deletes everything | refuse an unknown member (section 34) |
+| `select.for([a, b])` writes `"one":true` without a subject, which reads everyone; the same on an update or upsert writes no target | `for` takes one node; a list is refused |
+| NaN and the infinities are written as `null`. In data that clears the property, in a condition it is compared as a text | refuse |
+| An id is written as it is given: a number, a missing one as `null`, an empty text, a context without a value as `{"@id":{"contextName":…}}` | an id is a text that is not empty, or a context |
+| `p.name.concat()` without an argument, `["CONCAT",x]` | refuse; `Expr.concat` does |
+| `Expr.ifThen` takes a text, a number or a relation as its condition | take what section 6, rule 5 allows as a part |
+| `orderBy` writes any text as its direction | `ASC` and `DESC` |
+| In data, a literal with the very XSD datatype its property states is refused, with a message that names one datatype twice | take it as the native value, or refuse and say to use that |
+| A date in the option `in` never matches, so every date is refused | compare by the instant |
+
 Cases marked `reencoded` or `undecodable` show where core cannot read back exactly what it wrote. That matters only to a library that decodes.
+
+## 34. Versions of the wire
+
+`v` is `<major>.<minor>`. A minor version adds forms; a major one may change what a form means.
+
+- **A writer** gives every envelope the version it is built for, `"1.11"`, whatever the query uses. A query that needs only what 1.10 had differs from what a 1.10 writer gave in `v` alone.
+- **A reader** takes every envelope with its own major version, older and newer, and one without `v`. It refuses another major. It does not refuse a newer minor version for its number. What it writes again has its own version. (`catalogs.decode/version`, `/other-major`)
+- **`requires` protects where an old reader would drop something in silence**: a name in it that a reader does not know is refused (`catalogs.decode/requires`).
+
+**What core's reader does with what it does not know:**
+
+| Not known | Core's reader |
+| --- | --- |
+| an `op`, a shape, a label, a `match`, a name in `requires`, a tag (`@…`) in the data of a write, a function of an extension | refuses |
+| a mode, or a target or filter the mode does not use, on a write | refuses (section 13) |
+| a member of the envelope or of a field's options | **drops it**. `{"op":"delete","mode":"all","filter":{…}}` deletes every instance |
+| a function without a dot, `["NOPE",x]` | keeps it; the store refuses to run it |
+| an operator (`{"name":{"~":"x"}}`) or a tag in a condition | **keeps it, and the store compares with a text that is not the value**: no row, or under a `not` every row |
+
+The last three are for `requires`, for a writer that keeps to this contract, and for a check against `schema/dsl-json.schema.json`, which refuses all three. A reader of your own should refuse the bold ones, on a write above all.
+
+So a reader of 1.11 takes everything a writer of 1.10 gives, and it means the same. The other way round, a reader of 1.10 given an envelope of 1.11:
+
+| Form | A reader of 1.10 |
+| --- | --- |
+| `^.name`, `match(Shape)` | refuses: an unknown property |
+| `sharedAs`, a function of an extension in a select | refuses: an unknown name in `requires` |
+| a function of an extension in a count, an ask or a write | does not look at `requires` there; its store refuses to run the function |
+| `"subjects":[]` with `nullSubject` | reads it as nobody; a select answers `null` and not `[]` |
+| `{"@value","@type"}` in the data of a write | refuses |
+| `{"@value","@type"}` in a condition or as an argument | **reads it and compares with a text that is not the value**: no row, or with `!=` every row |
+
+Upgrade the servers that read before, or together with, the code that writes.
+
+| Version | Added |
+| --- | --- |
+| 1.11 | paths of the nodes around (3), `match` (3), `sharedAs` (8), literals with a datatype (4), functions of extensions (35) |
+| 1.10 | the terms read has a kind of its own, `triples_terms` |
+
+## 35. Query extensions
+
+A package can add functions, aggregates and value types to the query language, `geo` for example. A library needs three things: a place to register an extension, the array form of its calls, and its name in `requires` and `supports`. The cases use the extension `span`, in [`extension.json`](extension.json): whole numbers from one to another, `"1..5"`. Register it in the tests of your library with these methods, on a property of its datatype:
+
+| Method | JSON |
+| --- | --- |
+| `measure()` | `["span.measure",x]` |
+| `widen(by)` | `["span.widen",x,by]` |
+| `overlaps(other)` | `["span.overlaps",x,other]` |
+| `equals(other)` | `["span.same",x,other]`: an extension may replace a method of core |
+| `hull()` | `["span.hull",x]`, an aggregate; the only one a set has |
+
+- **An extension** has a name, functions and aggregates with their IRIs, and datatypes. A function may have IRIs that a store gets after the arguments of the query (`trailing`, a unit); like the IRIs of the functions they never show on the wire.
+- **A name** is a lower-case letter, then letters and digits, and not the name of a feature of core (section 27). A function starts with a letter of any case. No function and aggregate share a name, every IRI is absolute, and a datatype belongs to one extension. Registering a name again replaces the extension. (`extensions.register`)
+- **A call** is an expression like any other: a field, a condition, an argument, a sort key, a value of an update. The result has the methods of its type, so `measure()` those of a number. (`extensions.calls`)
+- **`requires`** names the extension wherever it is called: in a select, a count, an ask, an update, an upsert and a delete (section 7). A value of the datatype alone is a literal (section 4) and needs nothing (`/value-only`, `/create`).
+- **A store** is sent such a query only when it lists the name in `supports` (section 27).
+- **A reader** refuses a function whose extension it does not have, or that the extension does not have (`catalogs.decode/unknown-extension`).
+- **A value type** makes a value of the text of a literal. When it cannot, the literal is read as one of an unknown datatype; one malformed value does not fail a read.
 
 ## 20. Registry
 
@@ -801,7 +916,7 @@ Values that JSON does not tell apart are written with their datatype, `{"@type":
 
 - A select gives a list of rows, and `[]` without a match. With `.for` or `.one` it gives one row, or `null`.
 - A row has the `id` of its node and the fields. The field that names the node itself is `id` too.
-- **The key of a field** is its name, else the label of the last step of its path. A computed field without a name is `expr`, a `.size()` without one has the label of its property. A sub-select answers under its name too, so one relation can stand twice in a row (`results.labels/subselect*`; up to 1.10 it answered under the label of the property). Of a name with a dot core keeps the part after the last one (`results.labels`). So does a filtered relation with a name and no fields (`/filtered`). Read the key core writes; a library that gives results under names of its own may still offer the one from the query.
+- **The key of a field** is its name, else the label of the last step of its path. A computed field without a name is `expr`, a `.size()` without one has the label of its property. A sub-select answers under its name too, so one relation can stand twice in a row (`results.labels/subselect*`). Of a name with a dot core keeps the part after the last one (`results.labels`). So does a filtered relation with a name and no fields (`/filtered`). Read the key core writes; a library that gives results under names of its own may still offer the one from the query.
 - **A path** gives rows in rows: `bestFriend.name` is `{"bestFriend": {"id", "name"}}`, and through a multi-valued property a list of such rows. A sub-select has the same form. A field and a path over the same relation give one key, with the rows.
 - **A relation** that is selected itself is `{"id"}`, or a list of them.
 - **A computed field and a `.size()` of a sub-select** stand on their member, not on the root. One over a relation that is missing is `null`, a count 0; the row stays. (`results.nested/computed*`, `/size-filtered*`)
@@ -830,7 +945,7 @@ Values that JSON does not tell apart are written with their datatype, `{"@type":
 
 A computed value has no property, so no declared datatype. Give it the type its function has (`YEAR` an integer, `CONTAINS` a boolean, `/` a decimal or double), or a plain number.
 
-**Dates.** The JSON of the data server has `{"__dt": "<ISO text>"}` for a date, not a text. The code that writes it is `sendJson` in `lib/esm/shapes/LinkedServer.js` of `@_linked/server` 4.0.2 (line 2276): `let jsonObject = JSONWriter.toJsObject(obj); res.json(jsonObject);`. `JSONWriter.toJsObject` is in `lib/esm/utils/JSONWriter.js` of `@_linked/server-utils` 2.1.1: `if (object instanceof Date) { return { __dt: object.toISOString() }; }`. Its counterpart is `lib/esm/utils/JSONParser.js` in the same package (line 83), with which the store reads every answer: an object with `__dt` becomes `new Date(object.__dt)`. The store knows no shapes, so there a day is a moment too; the `datatype` of the field makes it a day. A server that writes a date with a plain `JSON.stringify` gives the ISO text alone; read that as well (`results.lenient`).
+**Dates.** The JSON of the data server has `{"__dt": "<ISO text>"}` for a date, not a text. (`JSONWriter` and `JSONParser` of `@_linked/server-utils` write and read it.) Core's store knows no shapes, so there a day is a moment too; the `datatype` of the field makes it a day. A server that writes a date with a plain `JSON.stringify` gives the ISO text alone; read that as well (`results.lenient`).
 
 ### What a library does with a wrong answer
 
@@ -885,7 +1000,17 @@ A library has a registry of stores: a default one, and stores for certain shapes
 
    The store without a clear answer is rolled back too, which proves nothing. After `unknown` a rollback does nothing; a query and a commit are refused, and the message says that the outcome is not known. (`routing.transactions/commit-*`, `/block-unknown`)
 6. A store that cannot roll back is reported, not thrown.
-7. A store without `transactions` runs the queries at once, without `txId`: warn, once for each store. What it wrote stays. So a transaction that ends without a commit, by a rollback, a failed query, a failed commit or a function that throws, is `failed` and not `rolledBack`. When no write had succeeded there, only reads or a first write that was refused, it is `rolledBack`. When a write there got no clear answer, it is `unknown`, for it may have been kept, and `failed` when another write was kept for certain. A library that reports writes to its caller reports that one once, as unknown and without a result. The stores with transactions are rolled back in either case, and the rollback itself succeeds. (`routing.transactions/unsupported*`, `/mixed-*`) Warn also when a transaction reaches a second store, for the stores together are not atomic.
+7. A store without `transactions` runs the queries at once, without `txId`, and what it wrote stays. So when a transaction ends without a commit, by a rollback, a failed query, a failed commit or a function that throws, its state depends on the writes there:
+
+   | Writes in stores without transactions | State |
+   | --- | --- |
+   | one was kept for certain, whatever else | `failed` |
+   | one got no clear answer, none was kept for certain | `unknown` |
+   | none, or all were refused | `rolledBack` |
+
+   The stores with transactions are rolled back in every case, and the rollback itself succeeds. A library that reports writes to its caller reports an unclear one once, as unknown and without a result. (`routing.transactions/unsupported*`, `/mixed-*`)
+
+   Warn once for each such store, and also when a transaction reaches a second store, for the stores together are not atomic.
 8. Without a shape a query needs exactly one store. A read of nobody needs none and reaches none (`/nobody`).
 9. A function to run in a transaction: commit when it returns, roll back when it throws. When it returns although a query failed, raise that; when it ended the transaction itself, do nothing.
 
@@ -893,7 +1018,9 @@ The routes of shapes to graphs within a store (`{graph: …}` in core) are not c
 
 ## 28. The store of a data server
 
-What the coming `RemoteDataset` sends and makes of each answer (`store.*`; `store.json` names the exact file). A library with a store like it works with every server of `@_linked/server`.
+What the store `RemoteDataset` of `@_linked/server` sends, and makes of each answer (`store.*`).
+
+**It is recorded from a build that has no release yet**: the open pull request `store.json` names (`"released": false`), with the commit and the hash of the file. The `RemoteDataset` of `@_linked/server` 4.0.2 and before is another one: it does not fill in query contexts, lists less in `supports` and gives no flag for an unknown outcome. This section can still change with that pull request; the server's side of it, the table at the end, is as released.
 
 **The request.** `POST {url}/call/@_linked/server/<method>` with the body `{"args":[…]}` in UTF-8, `Content-Type: application/json` and `Accept: application/json`. With a token also `Authorization: Bearer <token>`.
 
@@ -915,9 +1042,16 @@ What the coming `RemoteDataset` sends and makes of each answer (`store.*`; `stor
   - a 2xx that is empty or no JSON.
 
   **A 501 is a refusal**, whatever its body: the method is not there, so nothing was done (the last step of `store.transactions/commit-page`, `/write-page` and `/graph-page`).
-- **A caller must be able to tell such a write by code**: a public flag on the error, or a type of its own, that a program can test, and not by documentation or message alone. A commit and a function that runs in a transaction give it as well, also when they wrap the error. Every other failed write must not have it. The cases state it for each write and commit that fails: `outcomeUnknown`, `true` or `false`; in a transaction, `unknown` and `rolledBack` are the states that go with it. Never call such a write undone. **Which errors of a transaction have it**: that of a commit without a clear answer, and that of such a write in a store without transactions or outside the transaction. Not one of a begin, a read or a write that got lost in a store with transactions, for all was rolled back. A function that runs in a transaction gives the flag with whatever error it ends, its own included, when the transaction may have kept something. (`routing.transactions/*unknown*`, `/unsupported-block-throws`)
+- **A caller must be able to tell such a write by code**: by a public flag on the error, or a type of its own, that a program can test; not by documentation or message alone. Never call such a write undone.
+  - The cases state it for each write and commit that fails: `outcomeUnknown`, `true` or `false`. Every other failed write must not have the flag.
+  - In a transaction these errors have it: that of a commit without a clear answer, and that of such a write in a store without transactions or outside the transaction, also when another error wraps them.
+  - An error of a begin, a read or a write that got lost in a store **with** transactions does not: all of it was rolled back.
+  - A function that runs in a transaction gives the flag with whatever error it ends, its own included, when the transaction may have kept something. (`routing.transactions/*unknown*`, `/unsupported-block-throws`)
 - **A redirect is not followed**: the token belongs to this server and to no other. A 3xx is an ordinary error.
-- **`supports`** is always `ask`, `groupBy`, `min` and `max`, also before `init`, and `transactions` once a `ping` listed them; nothing else is taken from that list. So a select with `sharedAs` and a query of an extension are refused before they are sent, also when the store behind the server could answer them; that is so in the recorded build and open. So grouped selects and `min`/`max` are sent (`store.features`). The server checks each against the store it routes the query to, and refuses what that one lacks with 501 and the code `unsupported-query-feature` (`store.features/unsupported`). Triples and terms are refused without a request. The graph names `graphs.allOntologies` and `.allShapes` are sent as they are; the store of `@_linked/server` may expand them itself from the graph registry, which is an optimisation.
+- **`supports`** is always `ask`, `groupBy`, `min` and `max`, also before `init`, and `transactions` once a `ping` listed them; nothing else is taken from that list.
+  - So grouped selects, `min` and `max` are sent (`store.features`). The server checks them against the store it routes the query to, and refuses what that one lacks with 501 and the code `unsupported-query-feature` (`store.features/unsupported`).
+  - Triples, terms, a delete without a shape, a select with `sharedAs` and a query of an extension are refused without a request, also when the store behind the server could answer them. For the last two that may change.
+- **The graph names** `graphs.allOntologies` and `.allShapes` are sent as they are. (The store of `@_linked/server` may expand them itself.)
 - **Query contexts are filled in when a query is sent** (`store.contexts`): the server refuses `{"@ctx"}` with 400, since a context of its own is not that of the caller. `subject`, `targetId` and the members of `subjects` and `ids` become the IRI as text, every other place `{"@id":"<iri>"}`. The value is that of the moment of sending, in the scope of the caller (the running request or task), also for a query made earlier.
   - Without a value nothing is sent. A read then gives what core gives for a context that is not ready: `null` for a select, grouped or not (an empty list is allowed for a list, section 15); for a count and an ask of that node itself, `0` and `false`, which the query answers in the caller before any store sees it (`store.contexts/unset-count`); the unresolved-context error for a count and an ask with it in the condition. A write fails with that error. It leaves a transaction open.
   - In `{remove}` and `.forAll` core refuses a context without a value when it serializes (section 15). Should your envelope still hold a `null` among `@remove` or `subjects`, treat it as such a context: sent on, the removal would do nothing and look done.
@@ -932,7 +1066,7 @@ What the coming `RemoteDataset` sends and makes of each answer (`store.*`; `stor
 | none (no connection, cut off, also within the headers) | unreachable, status 0 |
 | one that breaks off in its body, whatever its status | unreachable, status 0 (`store.answers/cut-off`) |
 | 2xx with JSON, whatever its `Content-Type` | the value, with each `{"__dt"}` in it as a date (section 26); `null` is a value |
-| 2xx, empty, 204 included | an error: only `null` is no match (`store.answers/empty`). After a write or a commit the outcome is unknown (section 27) |
+| 2xx, empty, 204 included | an error: only `null` is no match (`store.answers/empty`). After a write or a commit the outcome is unknown (above) |
 | 2xx, no JSON | an error |
 | `ping` with 2xx and no JSON, or empty | unreachable |
 | 401 or 403 | unauthorized |
@@ -1036,7 +1170,7 @@ When a create answers `graph-exists`, send a replace; when that answers `graph-n
 1. Read the `OntologyGraph` records with `modified`, and remove trials of `@_linked/inference-probe` older than five minutes.
 2. Create two graphs under `{data root}/graph/import/` with names that contain a random token: the data in one, a subclass in the other.
 3. Ask for the instance of that subclass. Only when it is not found, add another subclass in the default graph, with an update of the shape `ClassAxioms`, and ask for the instance of that one. Both asks read the graph with the instances.
-4. Remove everything again, also after a failure. When the update itself was refused, there is nothing to take back from the default graph, so remove the two graphs; core leaves them behind (finding 110).
+4. Remove everything again, also after a failure. When the update itself was refused, there is nothing to take back from the default graph, so remove the two graphs. (Core leaves them behind.)
 
 The outcome changes no write, only whether there is a warning. In the cases the token stands as `{token}`: put any lowercase letters and digits there, the same throughout one run. A library may leave the trial out as an option, but not by default.
 
@@ -1075,49 +1209,3 @@ The registry holds one shape for an IRI. A host that serves several projects, or
 - **Routing** looks up the store in the catalog and calls it outside. A catalog holds data and no classes, so the store is found by IRI: the one the shape's IRI was given, registered or not, else that of the nearest shape it extends, a parent the catalog does not hold included, else the default (`catalogs.routing`).
 
 How a catalog is chosen is up to the language: a scope, an argument, or a method of the catalog that starts a query. A scope must belong to the running thread **and** the running asynchronous task: a catalog that shows up in another request reads the wrong project's data. Core's scope is synchronous for that reason: what follows a wait is outside. Passing the catalog as a value is safest.
-
-## 34. Versions of the wire
-
-`v` is `<major>.<minor>`. A minor version adds forms; a major one may change what a form means.
-
-- **A writer** gives every envelope the version it is built for, `"1.11"`, whatever the query uses. A query that needs only what 1.10 had differs from what a 1.10 writer gave in `v` alone.
-- **A reader** takes every envelope with its own major version, older and newer, and one without `v`. It refuses another major. It does not refuse a newer minor version for its number: it refuses the forms in it that it does not know. What it writes again has its own version. (`catalogs.decode/version`, `/other-major`)
-- **`requires` protects where an old reader would drop something in silence**: a name in it that a reader does not know is refused (`catalogs.decode/requires`).
-
-So a reader of 1.11 takes everything a writer of 1.10 gives, and it means the same. The other way round, a reader of 1.10 given an envelope of 1.11:
-
-| Form | A reader of 1.10 |
-| --- | --- |
-| `^.name`, `match(Shape)` | refuses: an unknown property |
-| `sharedAs`, a function of an extension in a select | refuses: an unknown name in `requires` |
-| a function of an extension in a count, an ask or a write | does not look at `requires` there; its store refuses to run the function |
-| `"subjects":[]` with `nullSubject` | reads it as nobody; a select answers `null` and not `[]` |
-| `{"@value","@type"}` in the data of a write | refuses |
-| `{"@value","@type"}` in a condition or as an argument | **reads it and compares with a text that is not the value**: no row, or with `!=` every row |
-
-Upgrade the servers that read before, or together with, the code that writes.
-
-| Version | Added |
-| --- | --- |
-| 1.11 | paths of the nodes around (3), `match` (3), `sharedAs` (8), literals with a datatype (4), functions of extensions (35) |
-| 1.10 | the terms read has a kind of its own, `triples_terms` |
-
-## 35. Query extensions
-
-A package can add functions, aggregates and value types to the query language, `geo` for example. A library needs three things: a place to register an extension, the array form of its calls, and its name in `requires` and `supports`. The cases use the extension `span`, in [`extension.json`](extension.json): whole numbers from one to another, `"1..5"`. Register it in the tests of your library with these methods, on a property of its datatype:
-
-| Method | JSON |
-| --- | --- |
-| `measure()` | `["span.measure",x]` |
-| `widen(by)` | `["span.widen",x,by]` |
-| `overlaps(other)` | `["span.overlaps",x,other]` |
-| `equals(other)` | `["span.same",x,other]`: an extension may replace a method of core |
-| `hull()` | `["span.hull",x]`, an aggregate; the only one a set has |
-
-- **An extension** has a name, functions and aggregates with their IRIs, and datatypes. A function may have IRIs that a store gets after the arguments of the query (`trailing`, a unit); like the IRIs of the functions they never show on the wire.
-- **A name** is a lower-case letter, then letters and digits, and not the name of a feature of core (section 27). A function starts with a letter of any case. No function and aggregate share a name, every IRI is absolute, and a datatype belongs to one extension. Registering a name again replaces the extension. (`extensions.register`)
-- **A call** is an expression like any other: a field, a condition, an argument, a sort key, a value of an update. The result has the methods of its type, so `measure()` those of a number. (`extensions.calls`)
-- **`requires`** names the extension wherever it is called: in a select, a count, an ask, an update, an upsert and a delete (section 7). A value of the datatype alone is a literal (section 4) and needs nothing (`/value-only`, `/create`).
-- **A store** is sent such a query only when it lists the name in `supports` (section 27).
-- **A reader** refuses a function whose extension it does not have, or that the extension does not have (`catalogs.decode/unknown-extension`).
-- **A value type** makes a value of the text of a literal. When it cannot, the literal is read as one of an unknown datatype; one malformed value does not fail a read.

@@ -293,6 +293,8 @@ async function readBody(request) {
 }
 
 async function answer(store, token, request) {
+  // Only a browser sends it. A page of any site can reach this address, also without the token a test may leave out.
+  if (request.headers.origin !== undefined) throw new Refusal(403, 'This server is for tests, not for a browser');
   if (token && request.headers.authorization !== `Bearer ${token}`) throw new Refusal(401, 'Authentication required');
   if (request.method === 'POST' && request.url === '/reset') return store.reset();
   const method = request.url.startsWith(PATH) ? request.url.slice(PATH.length) : undefined;

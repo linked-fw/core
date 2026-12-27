@@ -15,7 +15,6 @@
       "ts": "(Person.update({hobby: 'Chess'}) as any).forAll([entity('p1')])",
       "error": {
         "name": "Error",
-        "message": "forAll() takes no argument: it reaches every instance. To update some, use .for(id) for each, or .where((p) => p.equals({id: a}).or(p.equals({id: b}))).",
         "when": "build"
       }
     },
@@ -25,7 +24,6 @@
       "ts": "(Person.update({hobby: 'Chess'}) as any).forAll([])",
       "error": {
         "name": "Error",
-        "message": "forAll() takes no argument: it reaches every instance. To update some, use .for(id) for each, or .where((p) => p.equals({id: a}).or(p.equals({id: b}))).",
         "when": "build"
       }
     },
@@ -78,7 +76,6 @@
       "ts": "Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).for(entity('p1'))",
       "error": {
         "name": "Error",
-        "message": ".for(id) cannot follow .where() on this update: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
         "when": "build"
       }
     },
@@ -88,7 +85,6 @@
       "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).where((p) => p.name.equals('Moa'))",
       "error": {
         "name": "Error",
-        "message": ".where() cannot follow .for(id) on this update: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
         "when": "build"
       }
     },
@@ -98,7 +94,6 @@
       "ts": "Person.update({hobby: 'Chess'}).where((p) => p.name.equals('Moa')).forAll()",
       "error": {
         "name": "Error",
-        "message": ".forAll() cannot follow .where() on this update: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
         "when": "build"
       }
     },

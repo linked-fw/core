@@ -6,13 +6,18 @@ import {ALL_QUERY_FEATURES} from '../queries/queryFeatures';
 import {WIRE_VERSION} from '../queries/wireVersion';
 import {
   CONTRACT_DIR,
+  CONTRACT_REVISION,
+  CONTRACT_VERSION,
   contractFilesOnDisk,
   digestOf,
   generateContract,
   type GeneratedContract,
   readContractFile,
+  readReleases,
+  RELEASES,
   unknownFilesOnDisk,
   writeContract,
+  writeReadable,
 } from '../test-helpers/wire-contract/generate';
 import {allBuiltInShapes} from '../test-helpers/wire-contract/shapesLayer';
 import {builtInShapeIris} from '../utils/ShapeCatalog';
@@ -24,24 +29,64 @@ import {numbered} from '../test-helpers/wire-contract/turtleReader';
  * `translations/contract/` is what the libraries in other languages build against. It is generated
  * from core: this test generates it again and fails when the files on disk differ, so a change of
  * the JSON shows as a change of the contract. `npm run contract:update` writes the files instead.
+ * AGENTS.md, "The wire contract", says what to do when it fails.
  */
 const UPDATE = process.env.UPDATE_WIRE_CONTRACT === '1';
-const STALE = 'translations/contract is out of date: run `npm run contract:update` and commit the result.';
+const CHANGE = 'If it is, change the contract as AGENTS.md says ("The wire contract"); if not, fix core.';
+
+/** The ids of the cases of one file that differ, or are only on one side. */
+function changedCases(path: string, before: string | undefined, now: string): string[] {
+  const casesOf = (content: string | undefined) =>
+    new Map<string, string>(content === undefined ? [] : JSON.parse(content).cases.map((one: {id: string}) => [one.id, JSON.stringify(one)]));
+  if (!path.startsWith('cases/')) return [];
+  try {
+    const [old, current] = [casesOf(before), casesOf(now)];
+    return [...new Set([...old.keys(), ...current.keys()])].filter((id) => old.get(id) !== current.get(id));
+  } catch {
+    // In conflict after a merge.
+    return [];
+  }
+}
+
+const fail = (...lines: string[]): never => {
+  throw new Error(lines.join('\n'));
+};
 
 let contract: GeneratedContract;
 beforeAll(async () => {
   contract = await generateContract();
-  if (UPDATE) writeContract(contract);
+  if (UPDATE && contract.failures.length === 0) writeContract(contract);
   // Every case at once can take longer than the default on a busy machine.
 }, 60_000);
 
 describe('the wire contract', () => {
+  test('has cases that do what they say', () => {
+    if (contract.failures.length === 0) return;
+    fail(
+      `${contract.failures.length} case(s) of the wire contract no longer do what they say${UPDATE ? ', so no file was written' : ''}:`,
+      ...contract.failures.map(({id, path, message}) => `  ${id} (${path}): ${message}`),
+      `Is this change of core intended? ${CHANGE}`,
+      'There, the case itself changes first: `refused` for what core refuses, `wire` for what it writes.',
+      'A case about another one ("has no query …") follows from the first failure.',
+    );
+  });
+
   test('is what core writes today', () => {
     const stale = [...contract.files].flatMap(([path, content]) => {
       const current = existsSync(join(CONTRACT_DIR, path)) ? readContractFile(path) : undefined;
       return current === content ? [] : [path];
     });
-    if (stale.length > 0) throw new Error(`${STALE}\nChanged: ${stale.join(', ')}`);
+    if (stale.length > 0) {
+      const cases = stale.flatMap((path) =>
+        changedCases(path, existsSync(join(CONTRACT_DIR, path)) ? readContractFile(path) : undefined, contract.files.get(path)),
+      );
+      fail(
+        'Core no longer writes what translations/contract says, which libraries in other languages build on.',
+        `Changed: ${stale.join(', ')}`,
+        ...(cases.length > 0 ? [`Cases: ${cases.slice(0, 20).join(', ')}${cases.length > 20 ? ` and ${cases.length - 20} more` : ''}`] : []),
+        `Is every one of these changes intended? ${CHANGE}`,
+      );
+    }
     const unknown = unknownFilesOnDisk(contract);
     if (unknown.length > 0) throw new Error(`Not files of the contract, yet they change its digest; remove or rename them: ${unknown.join(', ')}`);
   });
@@ -54,9 +99,55 @@ describe('the wire contract', () => {
     expect(version.digest).toBe(digestOf(contractFilesOnDisk()));
   });
 
+  test('keeps every released version as it was', () => {
+    const {digest} = JSON.parse(readContractFile('version.json'));
+    const releases = readReleases();
+    const versions = releases.map(({contractVersion}) => contractVersion);
+    expect(new Set(versions).size).toBe(versions.length);
+    const listed = releases.find(({contractVersion}) => contractVersion === CONTRACT_VERSION);
+    if (!listed) fail(`${RELEASES} does not list ${CONTRACT_VERSION}. \`npm run contract:update\` adds it.`);
+    if (listed.digest !== digest) {
+      fail(
+        `The contract changed, but it is still called ${CONTRACT_VERSION}, which ${RELEASES} lists with another digest.`,
+        `Is ${CONTRACT_VERSION} on main? Then libraries may have pinned it: set CONTRACT_REVISION in src/test-helpers/wire-contract/generate.ts to ${CONTRACT_REVISION + 1}, and leave its line as it is.`,
+        'Is it new on this branch? Then remove its line.',
+        'Then run `npm run contract:update`, which adds the line of the version you have.',
+      );
+    }
+  });
+
+  test('has the cases for reading, when asked', () => {
+    if (process.env.WRITE_CONTRACT_CASES === '1') writeReadable(contract);
+    expect([...contract.readable().keys()]).toEqual(['CASES.md', 'CASES-SHAPES.md']);
+  });
+
+  test('names only cases that exist in its texts', () => {
+    const features = new Set(JSON.parse(contract.files.get('features.json')).features.map(({id}: {id: string}) => id));
+    const wrong = ['SPEC.md', 'README.md', 'UPGRADE-1.11.md'].flatMap((path) =>
+      readContractFile(path).split('\n').flatMap((line, i) => {
+        // `/other` after `feature/case` is a case of the same feature.
+        let feature: string | undefined;
+        return [...line.matchAll(/`([\w.-]*)(\/[\w*-]+)?`/g)].flatMap(([text, name, id]) => {
+          if (name && !features.has(name)) return [];
+          feature = name || feature;
+          if (!id || !feature) return [];
+          const wanted = new RegExp(`^${`${feature}${id}`.replaceAll('.', '\\.').replaceAll('*', '.*')}$`);
+          return contract.ids.some((one) => wanted.test(one)) ? [] : [`${path}:${i + 1} ${text}`];
+        });
+      }),
+    );
+    if (wrong.length > 0) fail('These cases do not exist (any more); correct the text:', ...wrong.map((one) => `  ${one}`));
+  });
+
   test('has a case, or a reason, for every public member of the DSL', () => {
     const uncovered = contract.coverage.filter(({cases, without}) => !without && cases.length === 0);
-    expect(uncovered.map(({surface, member}) => `${surface}: ${member}`)).toEqual([]);
+    if (uncovered.length > 0) {
+      fail(
+        'No case of the wire contract uses these members of the DSL, so the other languages do not learn of them:',
+        ...uncovered.map(({surface, member}) => `  ${surface}: ${member}`),
+        'Add a case for each in src/test-helpers/wire-contract/cases/, or the reason why it needs none in surface.ts beside it. See AGENTS.md, "The wire contract".',
+      );
+    }
   });
 
   test('names every case once, and every feature has a case or a shape', () => {
@@ -199,7 +290,13 @@ describe('the wire contract', () => {
     const written = new Set([...assigned, ...generated]);
     expect(written.size).toBeGreaterThan(40);
     const canonical = contract.shapeResults.filter(({id}) => id.startsWith('shape-hash.shapes/')).map((c) => c.canonical).join('\n');
-    expect([...written].filter((key) => !canonical.includes(`"${key}":`))).toEqual([]);
+    const without = [...written].filter((key) => !canonical.includes(`"${key}":`));
+    if (without.length > 0) {
+      fail(
+        `A shape sync writes these keys, but no hash of the wire contract has them: ${without.join(', ')}.`,
+        'Set them on a shape of src/test-helpers/wire-contract/moreShapes.ts (`Extended` for what no decorator sets): each shape there has a case with its hash. See AGENTS.md, "The wire contract".',
+      );
+    }
   });
 
   test('uses every feature a query can require', () => {

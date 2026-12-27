@@ -50,6 +50,43 @@
       "kind": "select",
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.friends.equals(entity('p2')))",
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend.friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p2\"}}}}"
+    },
+    {
+      "id": "where.implicit-some/through-set",
+      "title": "a path through a set is a set, though its last property has one value",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.bestFriend.equals(entity('p3')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.bestFriend.some\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}}"
+    },
+    {
+      "id": "where.implicit-some/through-set-further",
+      "title": "also when more such properties follow",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.bestFriend.firstPet.equals(entity('d1')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.bestFriend.firstPet.some\":{\"\":{\"@id\":\"linked://tmp/entities/d1\"}}}}"
+    },
+    {
+      "id": "where.implicit-some/through-set-some",
+      "title": "so it has quantifiers",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => (p.friends.bestFriend as any).some((f: any) => f.name.equals('Jinx')))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.bestFriend.some\":{\"name\":\"Jinx\"}}}"
+    },
+    {
+      "id": "where.implicit-some/in-quantifier",
+      "title": "inside a quantifier the member is one node, and so is its property",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.some((f) => f.bestFriend.equals(entity('p3'))))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}}"
+    },
+    {
+      "id": "where.implicit-some/through-set-one-of",
+      "title": "and not the methods of one node",
+      "ts": "Person.select((p) => p.name).where((p) => p.friends.bestFriend.oneOf([entity('p3')]))",
+      "error": {
+        "name": "Error",
+        "when": "serialize"
+      }
     }
   ]
 }

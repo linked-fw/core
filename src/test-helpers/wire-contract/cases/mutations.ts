@@ -31,7 +31,7 @@ export const mutationFeatures = [
     wire('with-prefixed-id', 'so is the id of `.withId`', () => CreateBuilder.from(Person).set({name: 'Moa'}).withId('ex:moa')),
     wire('undefined', 'an undefined value is an unset marker', () => Person.create({name: 'Moa', hobby: undefined})),
     wire('null', 'so is null', () => Person.create({name: 'Moa', hobby: null})),
-    wire('expression', 'a computed value', () => Person.create({name: 'Moa', birthDate: Expr.now() as any})),
+    wire('expression', 'a computed value is written, though no store runs it', () => Person.create({name: 'Moa', birthDate: Expr.now() as any}), 'A store refuses to run it: only an update has a stored value to compute from.'),
     wire('inherited', 'inherited properties', () => Employee.create({name: 'Moa', department: 'Sales'})),
     wire('constrained', 'a shape with many constraints', () =>
       Article.create({
@@ -108,6 +108,7 @@ export const mutationFeatures = [
     refused('add', 'a list is replaced, never added to', () => Article.update({keywords: {add: ['a']} as any}).for(entity('a1'))),
     refused('node-in-literals', 'a node in a list of literals', () => Article.update({keywords: [entity('p1')] as any}).for(entity('a1'))),
     refused('literal-in-nodes', 'a literal in a list of nodes', () => Article.update({contributors: ['p1'] as any}).for(entity('a1'))),
+    wire('any-literal', 'members are literals or nodes, as the list says; nothing else about them is checked', () => Article.update({keywords: ['', 5, true] as any}).for(entity('a1'))),
     wire('date-member', 'dates too', () => Article.update({references: [new Date('2020-01-01')] as any}).for(entity('a1'))),
   ]),
 
@@ -169,6 +170,7 @@ export const mutationFeatures = [
       Person.update((p) => ({name: p.bestFriend.name.ucase(), hobby: p.bestFriend.hobby.lcase()})).for(entity('p1')),
     ),
     wire('now', '`Expr.now()` needs no callback', () => Person.update({birthDate: Expr.now() as any}).for(entity('p1'))),
+    refused('property', 'a property as it is', () => Person.update((p) => ({hobby: p.name as any})).for(entity('p1')), 'Its text, `p.name.str()`, is a computed value.'),
     wire('if-then', 'a conditional', () =>
       Metric.update((m) => ({count: Expr.ifThen(m.count.gt(10), 10, m.count.plus(1))})).for(entity('m1')),
     ),
@@ -208,6 +210,7 @@ export const mutationFeatures = [
     wire('nested', 'with nested nodes', () => Person.upsert({name: 'Moa', bestFriend: {name: 'Jinx'}}).for(entity('p1'))),
     wire('set-change', 'with a set change', () => Person.upsert({friends: {add: [entity('p2')]}}).for(entity('p1'))),
     wire('builder', 'on the builder', () => UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('ex:p1')),
+    wire('expression', 'a computed value is written, though no store runs it', () => Person.upsert({name: 'Moa', birthDate: Expr.now() as any}).for(entity('p1')), 'A store refuses to run it: only an update has a stored value to compute from.'),
     refused('no-target', 'without a target', () => Person.upsert({name: 'Moa'})),
     refused('for-all', 'on every instance', () => Person.upsert({name: 'Moa'}).forAll()),
     refused('where', 'on those that match', () => Person.upsert({name: 'Moa'}).where((p) => p.name.equals('Moa'))),

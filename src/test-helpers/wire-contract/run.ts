@@ -8,6 +8,7 @@ import {ALL_QUERY_FEATURES} from '../../queries/queryFeatures';
 import {readKindOf} from '../../queries/readQuery';
 import {parseTriplesQuery, parseTriplesTermsQuery} from '../../queries/triplesQuery';
 import type {CaseDefinition} from './define';
+import {type KeptError, keptError} from './errors';
 
 /** The context names the cases set; cleared after each case. */
 const CONTEXT_NAMES = ['user'];
@@ -20,9 +21,11 @@ export interface CaseResult {
   wire?: string;
   /** What decoding and encoding again gives, when that is not `wire`. */
   reencoded?: string;
-  /** Why core cannot read its own output back. */
-  undecodable?: string;
-  error?: {name: string; message: string; when: 'build' | 'serialize' | 'send'};
+  /** Core cannot read its own output back. */
+  undecodable?: true;
+  error?: KeptError & {when: 'build' | 'serialize' | 'send'};
+  /** Core's message, for `CASES.md` only. */
+  reason?: string;
   note?: string;
   /** A library may leave the case out. */
   untyped?: true;
@@ -72,13 +75,11 @@ export function installRecorder(): void {
   });
 }
 
-const describeError = (error: unknown, when: CaseResult['error']['when']): CaseResult['error'] => {
-  const {name, message} = error as Error;
-  return {name, message, when};
-};
+/** Errors of a mistake in a case or in core, not of a refusal. */
+const MISTAKES = [TypeError, ReferenceError, RangeError, SyntaxError];
 
 /** Run what a case holds; the stage tells where a refusal came from. */
-async function evaluate(definition: CaseDefinition): Promise<{wire?: string; error?: CaseResult['error']}> {
+async function evaluate(definition: CaseDefinition): Promise<{wire?: string; error?: CaseResult['error']; reason?: string}> {
   let when: CaseResult['error']['when'] = 'build';
   sentEnvelopes = [];
   try {
@@ -97,26 +98,28 @@ async function evaluate(definition: CaseDefinition): Promise<{wire?: string; err
     if (sentEnvelopes.length > 1) throw new Error(`The call sent ${sentEnvelopes.length} queries, not one.`);
     return {wire: sentEnvelopes.length === 0 ? undefined : JSON.stringify(sentEnvelopes[0])};
   } catch (error) {
-    return {error: describeError(error, when)};
+    if (MISTAKES.some((mistake) => error instanceof mistake)) throw error;
+    return {error: {...keptError(error), when}, reason: (error as Error).message};
   }
 }
 
 export async function runCase(id: string, definition: CaseDefinition, ts: string): Promise<CaseResult> {
   if (ts === undefined) throw new Error(`The source of the case ${id} was not found.`);
   try {
-    const {wire, error} = await evaluate(definition);
+    const {wire, error, reason} = await evaluate(definition);
     if (definition.mode === 'refused') {
-      if (!error) throw new Error(`${id} should be refused, but core wrote ${wire}`);
-      return {id, title: definition.title, ts, error, ...(definition.note && {note: definition.note})};
+      if (!error) throw new Error(`the case says \`refused\`, but core wrote ${wire ?? 'nothing'}`);
+      return {id, title: definition.title, ts, error, reason, ...(definition.note && {note: definition.note})};
     }
-    if (error) throw new Error(`${id} was refused (${error.when}): ${error.message}`);
-    if (wire === undefined) throw new Error(`${id} sent nothing.`);
+    if (error) throw new Error(`the case says \`${definition.mode}\`, but core refused it (${error.when}): ${reason}`);
+    if (wire === undefined) throw new Error('the call sent nothing');
     const result: CaseResult = {id, title: definition.title, kind: kindOf(JSON.parse(wire)), ts, wire};
     try {
       const again = reencode(wire);
       if (again !== wire) result.reencoded = again;
     } catch (error) {
-      result.undecodable = (error as Error).message;
+      result.undecodable = true;
+      result.reason = (error as Error).message;
     }
     if (definition.note) result.note = definition.note;
     if (definition.untyped) result.untyped = true;

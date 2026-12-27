@@ -17,6 +17,7 @@ import {type GraphTargetOptions, setGraphTargets} from '../../utils/graphTargets
 import {LinkedStorage} from '../../utils/LinkedStorage';
 import {type OntologyRegistration, setOntologyRegistration} from '../../utils/Package';
 import {sharedState} from '../../utils/sharedState';
+import {givenTexts, type KeptError, keptError, MESSAGE} from './errors';
 import {withRegistered} from './shapesLayer';
 
 /** An ontology of a package. `files` are the paths as registered, with their text; without data it is `undefined`. */
@@ -89,8 +90,9 @@ export interface GraphSyncCaseResult {
     options: object;
     exchanges: SyncMessage[];
     result?: unknown;
-    error?: {message: string};
-    warnings?: string[];
+    error?: KeptError;
+    /** How many warnings core gave. */
+    warnings?: number;
   }[];
   [key: string]: unknown;
 }
@@ -181,11 +183,15 @@ function syncOf({sync, routed}: GraphSyncCaseDefinition, store: IDataset): (opti
   return sync === 'ontologies' ? (options) => syncOntologies(store, options) : (options) => syncShapeGraphs(store, options);
 }
 
+/** The result of a sync, without core's words for what failed. */
+const withoutMessages = (result: any): unknown =>
+  Array.isArray(result?.failed) ? {...result, failed: result.failed.map((failure: object) => ({...failure, error: MESSAGE}))} : result;
+
 /** Changes the process's router: install the recorder again afterwards. */
 export async function runGraphSyncCase(id: string, definition: GraphSyncCaseDefinition): Promise<GraphSyncCaseResult> {
   const {title, sync, routed, ontologies = [], registered = [], targets, stores: given, runs = [{}], note} = definition;
   let exchanges: SyncMessage[] = [];
-  let warnings: string[] = [];
+  let warnings = 0;
   const receive = (message: SyncMessage): SyncMessage => {
     // One store needs no name.
     const kept = {...message, ...(!routed && {store: undefined})};
@@ -197,7 +203,7 @@ export async function runGraphSyncCase(id: string, definition: GraphSyncCaseDefi
   );
   const {warn} = console;
   console.warn = (text: unknown) => {
-    if (OWN_WARNINGS.test(String(text))) warnings.push(withoutToken(String(text)));
+    if (OWN_WARNINGS.test(String(text))) warnings++;
   };
   const {DATA_ROOT} = process.env;
   delete process.env.DATA_ROOT;
@@ -214,14 +220,14 @@ export async function runGraphSyncCase(id: string, definition: GraphSyncCaseDefi
         const results: GraphSyncCaseResult['runs'] = [];
         for (const options of runs) {
           exchanges = [];
-          warnings = [];
-          let outcome: {result?: unknown; error?: {message: string}};
+          warnings = 0;
+          let outcome: {result?: unknown; error?: KeptError};
           try {
-            outcome = {result: await run(options)};
+            outcome = {result: withoutMessages(await run(options))};
           } catch (error) {
-            outcome = {error: {message: (error as Error).message}};
+            outcome = {error: keptError(error, givenTexts(given))};
           }
-          results.push({options, exchanges, ...outcome, ...(warnings.length > 0 && {warnings})});
+          results.push({options, exchanges, ...outcome, ...(warnings > 0 && {warnings})});
         }
         return {
           id,

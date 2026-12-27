@@ -155,8 +155,7 @@
           "query": "select.fields/literal",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+            "name": "Error"
           }
         },
         {
@@ -164,8 +163,7 @@
           "query": "ask/by-id",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+            "name": "Error"
           }
         },
         {
@@ -173,8 +171,7 @@
           "query": "create/with-id",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "No create handler configured on the query dataset."
+            "name": "Error"
           }
         },
         {
@@ -182,8 +179,7 @@
           "query": "ask/shapeless",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+            "name": "Error"
           }
         },
         {
@@ -191,8 +187,7 @@
           "query": "delete.shapeless/one",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+            "name": "Error"
           }
         }
       ]
@@ -328,8 +323,7 @@
           "query": "select.fields/literal",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "No query dataset configured. Call LinkedStorage.setDefaultDataset()."
+            "name": "Error"
           }
         }
       ]

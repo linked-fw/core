@@ -64,7 +64,6 @@
       "ts": "(Person as any).deleteAll([entity('p1')])",
       "error": {
         "name": "Error",
-        "message": "deleteAll() takes no argument: it reaches every instance. To delete some, use .delete(ids).",
         "when": "build"
       }
     },
@@ -74,7 +73,6 @@
       "ts": "(DeleteBuilder.from(Person) as any).all([])",
       "error": {
         "name": "Error",
-        "message": "all() takes no argument: it reaches every instance. To delete some, use .delete(ids).",
         "when": "build"
       }
     },
@@ -112,7 +110,6 @@
       "ts": "Person.delete([])",
       "error": {
         "name": "Error",
-        "message": "DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON().",
         "when": "serialize"
       }
     },
@@ -122,7 +119,6 @@
       "ts": "DeleteBuilder.from(Person)",
       "error": {
         "name": "Error",
-        "message": "DeleteBuilder requires at least one ID, .all(), or .where() before .toJSON().",
         "when": "serialize"
       }
     },
@@ -132,7 +128,6 @@
       "ts": "Person.delete(entity('p1')).into('urn:graph:a')",
       "error": {
         "name": "Error",
-        "message": "DeleteBuilder.toJSON(): this mutation names its graph with .into(<urn:graph:a>), which DSL-JSON never carries (the receiving store picks the graph from its routing). Run it on a server-side store, or leave out .into().",
         "when": "serialize"
       }
     },
@@ -156,7 +151,6 @@
       "ts": "DeleteBuilder.from(Person, [entity('p1')]).where((p) => p.name.equals('Moa'))",
       "error": {
         "name": "Error",
-        "message": ".where() cannot follow ids on this delete: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
         "when": "build"
       }
     },
@@ -166,7 +160,6 @@
       "ts": "DeleteBuilder.from(Person).where((p) => p.name.equals('Moa')).all()",
       "error": {
         "name": "Error",
-        "message": ".all() cannot follow .where() on this delete: a target and a filter do not combine on a write. To change a node only if a condition holds, name it in the condition: `.where((p) => p.equals({id}).and(…))`.",
         "when": "build"
       }
     }

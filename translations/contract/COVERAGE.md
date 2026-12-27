@@ -14,12 +14,12 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `nodeShape` | none: internal to core |
 | `uri` | none: internal to core |
 | `registerByType` | none: internal to core |
-| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 742 more |
+| `select` | `select.fields/none`, `select.fields/literal`, `select.fields/literal-array` and 753 more |
 | `selectAll` | `select.all/shape`, `select.all/subclass`, `select.all/three-levels` and 1 more |
 | `exists` | `ask/by-id`, `ask/by-string`, `ask/shapeless` |
 | `count` | `count/shape` |
 | `update` | `where.outer/update`, `context/update-target-then-changed`, `context/update-target-then-set` and 61 more |
-| `upsert` | `context/upsert-target-then-changed`, `context/upsert-target`, `upsert/one` and 2 more |
+| `upsert` | `context/upsert-target-then-changed`, `context/upsert-target`, `upsert/one` and 3 more |
 | `create` | `context/create-value`, `create/literals`, `create/order` and 22 more |
 | `delete` | `context/delete-set`, `context/delete`, `delete/one` and 7 more |
 | `deleteAll` | `delete/all` |
@@ -35,9 +35,9 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `from` | `select.fields/root-shape-properties`, `select.all/builder`, `select.type/label` and 19 more |
 | `select` | `select.fields/root-shape-properties`, `select.type/label`, `select.preload/builder` and 6 more |
 | `selectAll` | `select.all/builder` |
-| `where` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.class-relation/equals` and 304 more |
-| `minus` | `select.minus/shape`, `select.minus/condition`, `select.minus/condition-and` and 20 more |
-| `orderBy` | `select.class-relation/sort`, `select.match/sort`, `select.type/sort` and 23 more |
+| `where` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.class-relation/equals` and 309 more |
+| `minus` | `select.minus/shape`, `select.minus/condition`, `select.minus/condition-and` and 23 more |
+| `orderBy` | `select.class-relation/sort`, `select.match/sort`, `select.type/sort` and 24 more |
 | `sortBy` | `select.sort/old-name` |
 | `limit` | `select.target/for-after-limit`, `select.target/one-after-limit`, `select.target/limit-after-one` and 10 more |
 | `offset` | `select.paging/offset`, `select.paging/both`, `select.paging/zero` and 4 more |
@@ -51,7 +51,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `one` | `select.target/none-first`, `select.target/several-after-first`, `select.target/several-first` and 8 more |
 | `exists` | `ask/context-where`, `ask/where`, `ask/projection-dropped` and 4 more |
 | `count` | `where.outer/count`, `count/where`, `count/projection-dropped` and 4 more |
-| `toCount` | `count/to-count`, `count/context`, `count/context-where` and 7 more |
+| `toCount` | `select.shared-nodes/count-one`, `count/to-count`, `count/context` and 8 more |
 | `preload` | `select.preload/builder`, `select.preload/builder-two`, `select.preload/builder-alone` |
 | `fields` | none: reads the query back, no JSON of its own |
 | `toJSON` | none: writes the `wire` of every case |
@@ -161,7 +161,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `from` | `update/builder` |
 | `upsertFrom` | `upsert/builder` |
 | `fromJSON` | none: decodes; every case is decoded and encoded again |
-| `for` | `update/one`, `update/string-id`, `update/prefixed-id` and 40 more |
+| `for` | `update/one`, `update/string-id`, `update/prefixed-id` and 41 more |
 | `forAll` | `update.expression/for-all`, `update.bulk/all`, `update.bulk/all-after-one` and 1 more |
 | `where` | `update.expression/where`, `update.bulk/where`, `update.bulk/where-and` and 5 more |
 | `set` | `update/builder`, `upsert/builder` |
@@ -296,8 +296,8 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `id` | none: the id of a context node, written as `@ctx` (see `context`) |
 | `create` | none: internal to core |
 | `as` | `select.class-relation/path-single`, `select.shared-nodes/relations`, `select.shared-nodes/subselect` and 17 more |
-| `equals` | `select.inline-filter/member-itself`, `select.match/subselect`, `select.match/unnamed` and 31 more |
-| `$type` | `select.type/subject`, `select.type/named`, `select.type/nested` and 11 more |
+| `equals` | `select.inline-filter/member-itself`, `select.match/subselect`, `select.match/unnamed` and 34 more |
+| `$type` | `select.type/subject`, `select.type/named`, `select.type/nested` and 12 more |
 | `str` | `where.terms/string-of-node`, `where.terms/string-of-relation`, `expr.type/str-node` |
 | `isIri` | `where.quantifier-nesting/three`, `where.quantifier-logic/chain-mixed`, `where.quantifier-logic/and-chain` and 6 more |
 | `isBlank` | `where.quantifier-logic/and-quantifier`, `where.terms/subject-blank`, `where.terms/relation-blank` and 1 more |
@@ -327,7 +327,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 | `where` | `select.subselect/twice-filtered`, `select.class-relation/filter`, `select.all/filtered` and 52 more |
 | `select` | `select.subselect/one`, `select.subselect/list`, `select.subselect/object` and 55 more |
 | `selectAll` | `select.all/relation-set`, `select.all/cast`, `select.all/filtered` |
-| `some` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.inline-filter/quantifier` and 87 more |
+| `some` | `select.class-relation/quantifier`, `select.class-relation/nested-quantifier`, `select.inline-filter/quantifier` and 88 more |
 | `every` | `select.class-relation/nested-quantifier`, `where.quantifiers/every`, `where.quantifiers/every-or` and 20 more |
 | `none` | `select.type/where-none`, `where.quantifiers/none`, `where.quantifiers/none-not` and 18 more |
 
@@ -335,7 +335,7 @@ Generated from core by `npm run contract:update`; do not edit. Every public memb
 
 | Member | Cases |
 | --- | --- |
-| `as` | `select.shared-nodes/texts`, `select.shared-nodes/matches`, `select.shared-nodes/through-set` and 8 more |
+| `as` | `select.shared-nodes/texts`, `select.shared-nodes/matches`, `select.shared-nodes/through-set` and 9 more |
 | `equals` | `select.subselect/twice-filtered`, `select.class-relation/filter`, `select.class-relation/quantifier` and 181 more |
 | `oneOf` | `select.combinations/report`, `where.one-of/strings`, `where.one-of/numbers` and 7 more |
 | `notOneOf` | `where.one-of/not-strings`, `where.size/not-one-of`, `expr.compare/not-one-of` |

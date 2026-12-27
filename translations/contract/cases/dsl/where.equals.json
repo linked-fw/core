@@ -156,7 +156,6 @@
       "ts": "Person.select((p) => p.name).where((p) => p.bestFriend.equals('p3' as never))",
       "error": {
         "name": "Error",
-        "message": "Invalid value for .equals(). \"p3\"",
         "when": "serialize"
       }
     }

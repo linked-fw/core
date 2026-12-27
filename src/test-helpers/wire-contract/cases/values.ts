@@ -54,6 +54,9 @@ export const valueFeatures = [
     wire('fields', 'read', () => Booking.select((b) => [b.name, b.code])),
     wire('update', 'in an update', () => Booking.update({code: new TypedLiteral('A-1', CODE)} as any).for(entity('b1'))),
     wire('list', 'in a list property', () => Article.update({keywords: [new TypedLiteral('A-1', CODE), 'b']} as any).for(entity('a1'))),
+    wire('other-datatype-compared', 'in a condition the datatype of the property is not looked at', () =>
+      Article.select((a) => a.title).where((a) => a.title.equals(new TypedLiteral('A-1', CODE) as any)),
+    ),
     refused('no-datatype', 'a literal without a datatype', () => Booking.select((b) => b.name).where((b) => b.code.equals(new TypedLiteral('A-1', '')))),
     refused('other-datatype', 'a value of another datatype than the property states', () =>
       Article.update({title: new TypedLiteral('A-1', CODE)} as any).for(entity('a1')),

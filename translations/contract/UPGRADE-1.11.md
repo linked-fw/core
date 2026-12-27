@@ -1,8 +1,8 @@
-# From contract 1.10.8 to 1.11
+# From contract 1.10.8 to 1.11.1
 
-For the author of a library that passes contract 1.10.8. The steps are in the order of work: each builds on those before it and can be committed alone. For each: what core offers, the JSON, the cases, and what goes wrong easily. SPEC has the full rule; its section is in brackets. The spelling in your language is yours, the JSON is not.
+For the author of a library that passes the draft 1.10.8. Neither 1.10.9 nor 1.11.0 was released; both are included. The steps are in the order of work: each builds on those before it and can be committed alone. For each: what core offers, the JSON, the cases, and what goes wrong easily. SPEC has the full rule; its section is in brackets. The spelling in your language is yours, the JSON is not.
 
-The JSON of a query that could be written before differs in `v` alone, with one exception: `.forAll([])` (step 2). 251 cases are new, 48 changed (20 of them in a mark only), none is gone.
+The JSON of a query that could be written before differs in `v` alone, with one exception: `.forAll([])` (step 2). 269 cases are new and none is gone. Beside the form of errors (step 1), 45 changed, 23 of them in a mark, title or note only.
 
 | Step | New cases | What it needs |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ The JSON of a query that could be written before differs in `v` alone, with one 
 | [10 Query extensions](#10-query-extensions) | 30 | 8 |
 | [11 Transactions and unknown outcomes](#11-transactions-and-unknown-outcomes) | 14 | |
 | [12 Only if your library reads JSON](#12-only-if-your-library-reads-json) | 12 | |
+| [13 What had no case before](#13-what-had-no-case-before) | 18 | |
 
 ## 1. Fixtures, `v` and the suite
 
@@ -25,6 +26,8 @@ The JSON of a query that could be written before differs in `v` alone, with one 
 - New shapes to declare for the tests, in `shapes.json`: `Booking`. In `shapes-layer.json`: `Dormant` and `Awake`, registered by their own cases only, like `Sealed`.
 - `Booking` has properties with the datatypes `https://example.org/field/span` and `…/code`, which no library knows. Declaring them must work before step 8.
 - `extension.json` is new, for step 10.
+- **Core's messages are gone from the cases**, as they never had to match. An `error` has `name`, and `when` or the other fields as before; a `message` only when the case itself gives that text, as the failure of a store. `messageStart` is gone, `rejects` and `undecodable` are `true`, `warnings` is a number, and in `routing` a `cause` is an object like an `error`. A suite that checks for the presence of `message`, or of texts in `warnings`, must look at the key itself.
+- `store.json` has `released: false` and a pull request in place of a version. `version.json` has `coreVersion`, to read only. `CASES.md` and `CASES-SHAPES.md` are not in the folder any more.
 - **The mark `library` is gone** from the layers `routing` and `store`, since core follows those rules now. In `routing`, `state` is the state in your library too. In `store`, each write and commit that fails has `outcomeUnknown`, `true` or `false`: your flag for an unknown outcome. For a commit that is refused or lost in a transaction of its own, `false` means the state `rolledBack` and `true` the state `unknown`. A suite that looks for `library` finds nothing and passes without testing: remove it.
 - In `routing`, an answer that `fails` may have `outcomeUnknown: true`: let your test store raise an error that carries your flag.
 - Other cases with a new outcome: `select.target/several-none`, `/none-after-one`, `routing.shapes/nobody` (step 2); `results.labels/subselect`, `/filtered` (step 4). In `routing.transactions/unsupported`, `/unsupported-fails`, `/unsupported-block`, `/mixed-rollback` and `/mixed-commit-fails` only the place of `failed` changed, from `library` to `state`. `store.transactions/commit-page` and `/write-page` end with a 501 (step 11). The rest are notes and messages.
@@ -267,9 +270,27 @@ An update that computes a value (`{score: m.score.plus(m.bonus)}`) keeps the old
 
 `catalogs.decode` (13, 34): take any `1.x` and a missing `v`, refuse another major (`/version`, `/other-major`); an unknown name in `requires` (`/requires`); an extension that is not there (`/unknown-extension`); a `^` that leaves the query (`/outer-path`); an unknown or ambiguous `match(…)`; a malformed literal. An empty `subjects` is nobody, also without `nullSubject` (`/empty-subjects`). On an update, upsert or delete `subjects` is refused in every mode, also `[]` and `null` (`/write-subjects`): ignored, it would write to everyone. A relation is no condition (`/not-a-condition`).
 
+## 13. What had no case before
+
+None of this is new in core. Look whether your library does it:
+
+| What | Case |
+| --- | --- |
+| **A path through a set is a set** (3): `p.friends.bestFriend.equals(x)` is `{"friends.bestFriend.some":{"":{"@id":…}}}`, not `{"friends.bestFriend":…}` | `where.implicit-some/through-set`, `/through-set-further`, `/through-set-some`, `/through-set-one-of`, `/in-quantifier`, `results.conditions/through-set` |
+| A list (`list: true`) has a value, sorts and stands in `minus` (5) | `where.existence/list-defined`, `select.sort/list`, `select.minus/list` |
+| `$type` in `minus`, and a property of a type (3, 10) | `select.minus/type`, `select.type/property` |
+| `min` and `max` in `minus` write no `requires` (7) | `select.minus/aggregate` |
+| A shared name only one path has is dropped by a count (8) | `select.shared-nodes/count-one` |
+| A property as it is, as the value of an update, is refused; a reader takes it (13) | `update.expression/property`, `catalogs.decode/property-value` |
+| A computed value in an upsert is written, and no store runs it, as in a create (13) | `upsert/expression` |
+| In a condition the datatype of a literal is not compared with that of the property (4) | `values.typed-literals/other-datatype-compared` |
+| The members of a list are checked by their kind only (13) | `mutation.lists/any-literal` |
+
+Read SPEC 19 again as well: "Mistakes of core, not to copy" is new. NaN and infinity, a list given to `for`, an id that is no text, and `ifThen` with something that is no condition are to be refused.
+
 ## Done when
 
-- The digest of the folder is the one in `version.json`, and `contract.lock.json` has it with `1.11.0`.
+- The digest of the folder is the one in `version.json`, and `contract.lock.json` has it with `1.11.1`.
 - Every case of the layers you implement runs or is in a list with a reason. No list still has a case that is written now (step 1).
 - No code of the suite reads `library` in `store` or `routing`.
 - The release notes name what breaks: `.forAll([])`, the result key of a named sub-select, the refused overrides, a refused list on a write to everyone, and that a server has to be upgraded before its clients (34).

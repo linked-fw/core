@@ -26,7 +26,7 @@
           "options": {},
           "exchanges": [],
           "error": {
-            "message": "[syncOntologies] ontologyGraph is 'package', but the store Store has no graph queries (IDataset.graphQuery, which SparqlDataset has), so it cannot hold ontology graphs. Use a store with graph queries, or ontologyGraph 'default'."
+            "name": "Error"
           }
         }
       ]
@@ -95,7 +95,7 @@
             }
           ],
           "error": {
-            "message": "[syncOntologies] ontologyGraph is 'package', but the store Store has no graph queries (IDataset.graphQuery, which SparqlDataset has), so it cannot hold ontology graphs. Use a store with graph queries, or ontologyGraph 'default'."
+            "name": "Error"
           }
         }
       ]
@@ -167,7 +167,7 @@
             }
           ],
           "error": {
-            "message": "[syncOntologies] ontologyGraph is <https://example.org/graph/ontology>, but the store Store has no graph queries (IDataset.graphQuery, which SparqlDataset has), so it cannot hold ontology graphs. Use a store with graph queries, or ontologyGraph 'default'."
+            "name": "Error"
           }
         }
       ]
@@ -236,9 +236,7 @@
             "pruned": [],
             "target": "package"
           },
-          "warnings": [
-            "[linked] Could not read the ontology data of @example/lost (lost, ../data/lost.ttl); the package is skipped: no such file"
-          ]
+          "warnings": 1
         }
       ]
     },
@@ -305,9 +303,7 @@
             "pruned": [],
             "target": "package"
           },
-          "warnings": [
-            "[linked] The ontology data of @example/wrong does not parse; the package is skipped: [linked] Could not parse ontology data wrong: ../data/wrong.ttl: Unexpected \"birds\" on line 1."
-          ]
+          "warnings": 1
         }
       ]
     },
@@ -347,7 +343,7 @@
             }
           ],
           "error": {
-            "message": "Error while executing query: Error: out of order.\n\nQuery related to this error: {\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/OntologyGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}"
+            "name": "Error"
           }
         }
       ]
@@ -480,6 +476,7 @@
             }
           ],
           "error": {
+            "name": "Error",
             "message": "out of order"
           }
         }

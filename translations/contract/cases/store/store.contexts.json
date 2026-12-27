@@ -647,8 +647,7 @@
             "max"
           ],
           "error": {
-            "name": "UnresolvedContextError",
-            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+            "name": "UnresolvedContextError"
           }
         }
       ]
@@ -672,8 +671,7 @@
             "max"
           ],
           "error": {
-            "name": "UnresolvedContextError",
-            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+            "name": "UnresolvedContextError"
           }
         }
       ]
@@ -719,8 +717,7 @@
             "max"
           ],
           "error": {
-            "name": "UnresolvedContextError",
-            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+            "name": "UnresolvedContextError"
           },
           "outcomeUnknown": false
         }
@@ -745,8 +742,7 @@
             "max"
           ],
           "error": {
-            "name": "UnresolvedContextError",
-            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+            "name": "UnresolvedContextError"
           },
           "outcomeUnknown": false
         }
@@ -771,8 +767,7 @@
             "max"
           ],
           "error": {
-            "name": "UnresolvedContextError",
-            "message": "Query context \"user\" is not set and could not be resolved at lowering time."
+            "name": "UnresolvedContextError"
           },
           "outcomeUnknown": false
         }
@@ -799,8 +794,7 @@
             "max"
           ],
           "error": {
-            "name": "Error",
-            "message": "RemoteDataset: this query reads \"name\" of the query context \"user\", which the data server cannot do: its contexts are its own. Read the value first and use it in the query."
+            "name": "Error"
           }
         }
       ]
@@ -824,8 +818,7 @@
             "max"
           ],
           "error": {
-            "name": "Error",
-            "message": "RemoteDataset: this query reads \"name\" of the query context \"user\", which the data server cannot do: its contexts are its own. Read the value first and use it in the query."
+            "name": "Error"
           }
         }
       ]

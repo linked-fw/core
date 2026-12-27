@@ -27,7 +27,7 @@
           "options": {},
           "exchanges": [],
           "error": {
-            "message": "[syncOntologies] ontologyGraph is 'default', but the store Store cannot replace default-graph terms (IDataset.replaceDefaultGraphTerms, which SparqlDataset has). Use 'package' or a shared graph IRI for this store."
+            "name": "Error"
           }
         }
       ],

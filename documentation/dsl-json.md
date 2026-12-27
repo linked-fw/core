@@ -1,24 +1,22 @@
 # DSL-JSON — the Linked query wire format
 
-DSL-JSON is the **canonical, standardized representation of a Linked query**. It is the
+> **An introduction, not the specification.** The exact format is the wire contract:
+> [`translations/contract/SPEC.md`](../translations/contract/SPEC.md) has every rule and key order,
+> `translations/contract/cases/` more than two thousand cases, and
+> `translations/contract/schema/dsl-json.schema.json` a schema. They are generated from core or tested
+> against it, and where this page says something else, they are right. Build a reader, a writer or a
+> library in another language on them. Whoever changes the format in core changes the contract with it:
+> `AGENTS.md`, "The wire contract".
+
+DSL-JSON is the representation of a Linked query as plain data. It is the
 format queries take when they cross a boundary — process to process, service to service,
 or JavaScript to any other language. If you are building an endpoint, a cache, a router, a
 non-JS backend, or anything that needs to send, store, or inspect a Linked query, this is
 the structure you target.
 
-> **Status.** This document specifies the compact, DSL-shaped wire format
-> (`v:"1.0"`) — and the JavaScript serializer emits it: where-clauses, mutation values,
-> path-keyed **mutation node data** (`__id`/`__shape`), projections (incl. computed/scoped/casts),
-> and the select envelope (`sortBy` ordered array, `one`). Remaining edges are tracked in
-> docs/backlog/002 (`preload`, cross-shape context property). See report 019 for the
-> implementation record. Membership (`oneOf`/`notOneOf` → SPARQL `IN`/`NOT IN`) against an
-> explicit list is supported; membership against a *subquery* is future work (plan 003, Rung 2).
->
-> **Examples are tested.** The JSON examples in this document are mirrored as executable
-> fixtures in `src/tests/dsl-json-spec-fixtures.ts` and driven through `fromJSON → lower →
-> SPARQL` by `src/tests/dsl-json-spec.test.ts`. That fixtures file is the source of truth:
-> when you change an example here, update the fixture (and vice-versa) so the two cannot
-> silently drift. (A generator + CI check to automate this is a future improvement.)
+The wire version is **1.11**. An example here with an older `v` shows a form that version already had;
+core writes `"1.11"` in every envelope. Most examples are also run by
+`src/tests/dsl-json-spec.test.ts`; change its fixtures with them.
 
 A Linked query exists in three tiers:
 
@@ -46,7 +44,7 @@ await rebuilt.exec();                  // run it on whatever dataset is configur
 Every envelope carries a wire-format version under `v`:
 
 ```json
-{ "v": "1.0", ... }
+{ "v": "1.11", ... }
 ```
 
 `fromJSON` checks it with `assertWireVersion`: a mismatched **major** is rejected; a missing
@@ -99,11 +97,12 @@ holding an aggregate (`[">", ["count", …], 2]`) holds or fails per subject. A 
 answers envelopes itself must sort, filter and page the same way.
 
 `fromJSON(json)` routes on `op` (and throws on an unrecognized `op` rather than silently
-treating it as a select). Only `v` and `shape` are always present; everything else is optional.
+treating it as a select). It ignores a member it does not know, so a misspelled filter is lost without
+a word: check an envelope you did not write yourself against the schema. Only `v` and `shape` are always present; everything else is optional.
 
 ```jsonc
 {
-  "v": "1.0",
+  "v": "1.11",
   "shape": "https://linked.cm/shape/core/Person",  // target shape IRI — the routing key
   "fields": [ "name", "hobby" ],                    // projection (see Projection)
   "where":  { "name": "Alice" },                    // filter (see Conditions)
@@ -112,7 +111,7 @@ treating it as a select). Only `v` and `shape` are always present; everything el
   "subject": "https://ex.org/p1",                   // .for(id) — id, {@ctx}, or omitted
   "subjects": ["https://ex.org/p1"],                // .forAll([...]); .forAll([]) is [] with "nullSubject": nobody
   "one": true,                                      // .one()
-  "minus": [ { "shape": "Employee" } ],             // .minus(...)
+  "minusEntries": [ { "shapeId": "https://linked.cm/shape/core/Employee" } ],  // .minus(Employee)
   "nullSubject": true                               // .for(null), .forAll([]) — resolves to no results
 }
 ```
@@ -160,8 +159,8 @@ a hobby for `{"not": {"hobby": "Chess"}}`, and `every` fails for a member withou
 ## Paths
 
 A **path** is a dotted string of property labels: `"name"`, `"bestFriend.name"`,
-`"friends.friends.name"`. A path segment may end in a no-arg call: `"name.strlen()"`,
-`"friends.size()"`.
+`"friends.friends.name"`. It holds no calls: `name.strlen()` is a computed value,
+`["STRLEN", {"@path": "name"}]`.
 
 A path is written **bare** wherever its slot can only be a path:
 
@@ -251,13 +250,14 @@ of exactly three shapes — a **string** leaf path, a **relation-keyed** object,
 { "pets.as(Dog)": ["guardDogLevel"] }    // .as(Dog) type narrowing rides inline in the key
 { "name": { "as": "displayName" } }      // a leaf with options (alias only, no sub-fields)
 { "as": "isBestie",                      // a COMPUTED field — no single underlying property
-  "value": { "bestFriend": { "@id": "…/p3" } } }  // value is an expression (see Values)
+  "value": ["=", { "@path": "bestFriend" }, { "@id": "…/p3" }] }  // value is an expression (see Values)
 ```
 
 Rule of thumb: **aliasing/optioning a real path** is relation-keyed (`{ "<path>": { "as": … } }`);
-a **computed expression** uses `{ "as": …, "value": <expr> }`. An aggregate or function without
-an alias projects under its dotted call string as the key (`"friends.size()"`) — alias it for a
-clean result key.
+a **computed expression** uses `{ "as": …, "value": <expr> }`. A count of a relation is
+`{ "friends": { "aggregation": "count" } }`. The DSL writes the name of a field as `customKey`, which
+gives a sub-select and a computed value their key too. Name every computed field: without a name it
+answers as `expr`, and two of them are refused.
 
 `sharedAs` names the node a field ends at: fields with one name, at any depth of the select, end at
 the same node (`.as('hobby')` in the DSL; `as` is the result key). Such a query has
@@ -290,8 +290,7 @@ values say what to test.
 Comparison keys use **symbols** (`=`, `!=`, `>`, `>=`, `<`, `<=`) — or the word aliases
 `equals`/`notEquals`/`gt`/`gte`/`lt`/`lte`. **Membership** uses `oneOf`/`notOneOf` with an array
 (literals for a literal property, `{@id}` refs for an object property); an empty `oneOf` matches
-nothing, an empty `notOneOf` matches everything. Everything else without a symbol uses its
-**method name** (quantifiers, functions, shape methods).
+nothing, an empty `notOneOf` matches everything. Quantifiers end the path (`friends.some`, below).
 
 **Combinators** are reserved keys:
 
@@ -325,27 +324,18 @@ A quantifier's condition may itself be a quantifier on the member's paths (an EX
 EXISTS; version 1.7). `every` of a quantifier is written as `none` of its negation, which holds for
 the same subjects.
 
-**Functions / aggregates in the key** (no-arg, trailing the path):
+**Functions and counts** are no keys: a condition on one is an S-expr (next section).
 
 ```jsonc
-{ "name.strlen()": { ">": 5 } }
-{ "friends.size()": { ">=": 2 } }
-```
-
-**List membership** (`in` / `nin`) takes a wrapped list — a bare array would be ambiguous with an
-S-expr:
-
-```jsonc
-{ "status": { "in":  { "@list": ["draft", "sent"] } } }
-{ "status": { "nin": { "@list": ["archived"] } } }
+[">",  ["STRLEN", { "@path": "name" }], 5]
+[">=", ["count", { "@path": "friends" }], 2]
 ```
 
 A condition **value** is: a bare scalar (literal), a recognized value-object (`{@id}`, `{@ctx}`),
-an **operator/method map** (`{ ">": 18 }`), a **`{@list}`** (only as an `in`/`nin` operand), or an
+an **operator map** (`{ ">": 18 }`, or `oneOf`/`notOneOf` with an array), or an
 **S-expr array** (a computed expression — next section). A value-object with a tagged value-key
-(`@id`, `@ctx`, `@path`) is an implicit-equals **target**; an object of operator/method keys is the
-operation to apply. **A bare array as an operator/method value is illegal** — lists are `{@list}`,
-expressions are head-symbol arrays.
+(`@id`, `@ctx`, `@path`) is an implicit-equals **target**; an object of operator keys is the
+operation to apply. Apart from the members of `oneOf`/`notOneOf`, an array is always an expression.
 
 The elements of an `and`/`or` list may each be a path-keyed object **or** an S-expr array (an
 S-expr evaluates to a boolean and is a valid condition). A boolean property that is itself the
@@ -361,11 +351,11 @@ nullary functions — is an **array headed by an operator symbol or function nam
 following. The array shape never collides with the path-keyed object tier.
 
 ```jsonc
-["now"]                                   // Expr.now()  (nullary function)
-["strlen", {"@path":"name"}]              // strlen(name)
+["NOW"]                                   // Expr.now()  (nullary function)
+["STRLEN", {"@path":"name"}]              // strlen(name)
 ["+", {"@path":"count"}, 1]               // count + 1
-["<", ["+", ["strlen", {"@path":"name"}], 10], 100]  // strlen(name) + 10 < 100
-{ "birthDate": { "<": ["now"] } }         // an S-expr as a condition value
+["<", ["+", ["STRLEN", {"@path":"name"}], 10], 100]  // strlen(name) + 10 < 100
+{ "birthDate": { "<": ["NOW"] } }         // an S-expr as a condition value
 ```
 
 **Operands** are: a bare scalar (**literal**), `{ "@path": "…" }` (a **property**), a nested
@@ -417,12 +407,12 @@ structural keys `__id` / `__shape` (below), which stay `__`-prefixed, not `@`-pr
 
 Because a mutation field is written `{ propBeingSet: value }`, the **key is the property being
 written**, so a computed value must be a **self-contained expression** with its own explicit
-receiver. Use a literal, `{@path}`, or an S-expr — **not** the path-keyed condition form:
+receiver. Use a literal or an S-expr — **not** the path-keyed condition form:
 
 ```jsonc
 { "guardDogLevel": ["+", {"@path":"guardDogLevel"}, 1] }  // count = count + 1
-{ "hobby":        { "@path": "bestFriend.name.ucase()" } } // pure-path value
-{ "birthDate":    ["now"] }                               // Expr.now()
+{ "hobby":        ["UCASE", {"@path":"bestFriend.name"}] } // p.bestFriend.name.ucase()
+{ "birthDate":    ["NOW"] }                               // Expr.now()
 ```
 
 ## Context references (`{@ctx}`)
@@ -454,30 +444,13 @@ Resolution at lowering:
 `subjects` and `@remove` hold plain ids: a context there is written as the id it has, and an unset
 one is an `UnresolvedContextError` when the query is serialized.
 
-## Calls (shape methods)
-
-Pure, value-producing shape methods (computed getters / helpers) are usable in conditions,
-projections, and values. A **no-arg** call rides in the path (`"fullName()"`,
-`"name.strlen()"`). A call **with arguments** uses the explicit node:
-
-```jsonc
-{ "fullName()": "Alice Smith" }                          // no-arg, in the key
-{ "as": "len", "value": { "@path": "name.strlen()" } }   // no-arg, as a value
-{ "call": "distanceTo", "args": [ { "@id": "…/office" } ] }  // with args
-```
-
-Only **value-producing** methods are legal in these positions. **Side-effecting** methods
-(actions / commands like `sendEmail`) are **not** valid in a filter or value; they are reserved
-for a future top-level action envelope (`{ "op": "call", … }`) that reuses the same call node.
-Position — not syntax — decides intent.
-
 ## Mutations
 
 ### Create
 
 ```json
 {
-  "v": "1.0", "op": "create", "shape": "https://linked.cm/shape/core/Person",
+  "v": "1.11", "op": "create", "shape": "https://linked.cm/shape/core/Person",
   "data": {
     "name": "Alice",
     "hobby": "Chess",
@@ -496,7 +469,7 @@ predefined id (and `__shape` records a concrete subclass — see mutation node d
 
 ```json
 {
-  "v": "1.0", "op": "update", "shape": "…/Person",
+  "v": "1.11", "op": "update", "shape": "…/Person",
   "mode": "for", "targetId": "https://ex.org/p1",
   "data": { "hobby": "Go", "guardDogLevel": ["+", {"@path":"guardDogLevel"}, 1] }
 }
@@ -532,7 +505,7 @@ Create the node if absent, replace the named properties if present — one reque
 
 ```json
 {
-  "v": "1.0", "op": "upsert", "shape": "…/Person",
+  "v": "1.11", "op": "upsert", "shape": "…/Person",
   "mode": "for", "targetId": "https://ex.org/p1",
   "data": { "hobby": "Go" }
 }
@@ -562,10 +535,10 @@ the unknown-op guard instead and throws.
 ### Delete
 
 ```jsonc
-{ "v":"1.0", "op":"delete", "shape":"…", "mode":"ids",
+{ "v":"1.11", "op":"delete", "shape":"…", "mode":"ids",
   "ids": [ "https://ex.org/p1", { "@ctx": "user" } ] }   // ids and/or {@ctx}
-{ "v":"1.0", "op":"delete", "shape":"…", "mode":"all" }
-{ "v":"1.0", "op":"delete", "shape":"…", "mode":"where", "where": { "hobby": "Chess" } }
+{ "v":"1.11", "op":"delete", "shape":"…", "mode":"all" }
+{ "v":"1.11", "op":"delete", "shape":"…", "mode":"where", "where": { "hobby": "Chess" } }
 ```
 
 A delete by ids may carry `"keepIncoming": true`. It deletes only each id's own description (its
@@ -581,7 +554,7 @@ to `fromJSON`, `DeleteBuilder.fromJSON` or `lowerMutationJSON`, and a delete tha
 is then refused; without the option the flag is accepted.
 
 ```jsonc
-{ "v":"1.0", "op":"delete", "shape":"…", "mode":"ids", "ids": [ "https://ex.org/shape" ],
+{ "v":"1.11", "op":"delete", "shape":"…", "mode":"ids", "ids": [ "https://ex.org/shape" ],
   "keepIncoming": true }
 ```
 
@@ -664,8 +637,8 @@ refuses a property whose label starts with `$`. `$`-prefixed names and `and`/`or
 other reserved names warn.
 
 The remaining reserved keys are the **structural / grammar** words, not value-tags: `and`, `or`,
-`not`, `as`, `value`, `where`, `fields`, `cast`, `one`, `call`, `args`, `some`, `every`, `none`,
-`minus`, `sortBy`, `subject`, `subjects`, `op`, `shape`, `data`, `mode`, `targetId`, `ids`, `keepIncoming`, `v`,
+`not`, `as`, `value`, `where`, `fields`, `one`, `some`, `every`, `none`,
+`minusEntries`, `sortBy`, `subject`, `subjects`, `op`, `shape`, `data`, `mode`, `targetId`, `ids`, `keepIncoming`, `v`,
 and the operator symbols.
 
 **Key** position (a condition key) has no wrapper, so a property labelled after one of the three
@@ -694,12 +667,13 @@ properties as `label — literal(datatype) | relation(→ Target) [set]`).
 A ready, copy-paste system prompt (the condensed algebra + all caveats, minus the shapes) lives at
 **[dsl-json-llm-prompt.md](./dsl-json-llm-prompt.md)** — paste it, append your shapes, and the model
 emits a single DSL-JSON object. Validate the output with `fromJSON(json)` before executing; the
-receiver rejects unknown shapes/labels, unknown `op`, and bad wire versions, so generation mistakes
-fail loud.
+receiver rejects unknown shapes/labels, unknown `op`, and bad wire versions. It ignores unknown members and keeps
+unknown functions, so check the output against `translations/contract/schema/dsl-json.schema.json` as well.
 
 ## Implementing DSL-JSON in another language
 
-DSL-JSON is plain data — a non-JS service can read and write it directly. To **execute** a query
+Start from the wire contract, [`translations/contract`](../translations/contract/README.md). DSL-JSON is
+plain data — a non-JS service can read and write it directly. To **execute** a query
 it needs the registered shapes (to resolve labels → predicates and recover cardinality) and a
 translation to its own query language. The JavaScript core ships one such translation (to SPARQL,
 via the IR — see [intermediate-representation.md](./intermediate-representation.md)); another

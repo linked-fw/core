@@ -112,8 +112,7 @@
             }
           ],
           "error": {
-            "name": "Error",
-            "message": "An ask must be answered with a boolean; got number. An ask query will not coerce a non-boolean into an answer — a truthy value would silently read as \"exists\"."
+            "name": "Error"
           }
         },
         {
@@ -128,8 +127,7 @@
             }
           ],
           "error": {
-            "name": "Error",
-            "message": "An ask must be answered with a boolean; got null. An ask query will not coerce a non-boolean into an answer — a truthy value would silently read as \"exists\"."
+            "name": "Error"
           }
         },
         {
@@ -144,8 +142,7 @@
             }
           ],
           "error": {
-            "name": "Error",
-            "message": "An ask must be answered with a boolean; got string. An ask query will not coerce a non-boolean into an answer — a truthy value would silently read as \"exists\"."
+            "name": "Error"
           }
         },
         {
@@ -160,8 +157,7 @@
             }
           ],
           "error": {
-            "name": "Error",
-            "message": "An ask must be answered with a boolean; got object. An ask query will not coerce a non-boolean into an answer — a truthy value would silently read as \"exists\"."
+            "name": "Error"
           }
         }
       ]

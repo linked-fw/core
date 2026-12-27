@@ -8,7 +8,6 @@
       "ts": "class BadListShape extends Shape {\n  @objectProperty({path: field('x1'), list: true, shape: Person})\n  get items(): any {\n    return null;\n  }\n}\nlinkedShape(BadListShape);",
       "error": {
         "name": "Error",
-        "message": "The list property \"items\" cannot also declare `shape`: its value is one rdf:List it owns, and its members are literals or {id} references.",
         "when": "build"
       }
     },
@@ -18,7 +17,6 @@
       "ts": "class BadListDatatype extends Shape {\n  @literalProperty({path: field('x2'), list: true, datatype: xsd.string})\n  get items(): any {\n    return null;\n  }\n}\nlinkedShape(BadListDatatype);",
       "error": {
         "name": "Error",
-        "message": "The list property \"items\" cannot also declare `datatype`: its value is one rdf:List it owns, and its members are literals or {id} references.",
         "when": "build"
       }
     },
@@ -28,7 +26,6 @@
       "ts": "class BadListMaxCount extends Shape {\n  @literalProperty({path: field('x3'), list: true, maxCount: 3})\n  get items(): any {\n    return null;\n  }\n}\nlinkedShape(BadListMaxCount);",
       "error": {
         "name": "Error",
-        "message": "The list property \"items\" cannot also declare `maxCount`: its value is one rdf:List it owns, and its members are literals or {id} references.",
         "when": "build"
       }
     },
@@ -38,7 +35,6 @@
       "ts": "class BadListNodeKind extends Shape {\n  @linkedProperty({path: field('x4'), list: true, nodeKind: shacl.IRI})\n  get items(): any {\n    return null;\n  }\n}\nlinkedShape(BadListNodeKind);",
       "error": {
         "name": "Error",
-        "message": "The list property \"items\" cannot also declare `nodeKind`: its value is one rdf:List it owns, and its members are literals or {id} references.",
         "when": "build"
       }
     }

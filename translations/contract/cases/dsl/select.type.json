@@ -92,6 +92,13 @@
       "kind": "select",
       "ts": "Person.select((p) => p.name).orderBy((p) => p.bestFriend.$type())",
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"bestFriend.$type\":\"ASC\"}]}"
+    },
+    {
+      "id": "select.type/property",
+      "title": "a property of a type: a type is a node of the root shape",
+      "kind": "select",
+      "ts": "Person.select((p) => [p.name, (p.$type() as any).label])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\",\"$type.label\"]}"
     }
   ]
 }

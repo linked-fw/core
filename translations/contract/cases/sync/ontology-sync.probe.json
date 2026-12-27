@@ -107,9 +107,7 @@
             "pruned": [],
             "target": "package"
           },
-          "warnings": [
-            "[syncOntologies] The store does not infer rdf:type from the graphs the registry marks feedsHierarchy (the probe answered 'default-graph'): a class-scoped read misses the instances of subclasses. See \"Store requirements\" in @_linked/core's README."
-          ]
+          "warnings": 1
         }
       ]
     },
@@ -218,9 +216,7 @@
             "pruned": [],
             "target": "package"
           },
-          "warnings": [
-            "[syncOntologies] The store does not infer rdf:type from the graphs the registry marks feedsHierarchy (the probe answered 'none'): a class-scoped read misses the instances of subclasses. See \"Store requirements\" in @_linked/core's README."
-          ]
+          "warnings": 1
         }
       ]
     },
@@ -554,9 +550,7 @@
             "pruned": [],
             "target": "package"
           },
-          "warnings": [
-            "[syncOntologies] Could not measure which class hierarchy the store infers from (out of order); the ontology data is written into package graphs only, so a class-scoped read misses the instances of subclasses unless the store infers from those graphs. See \"Store requirements\" in @_linked/core's README."
-          ]
+          "warnings": 1
         }
       ]
     }

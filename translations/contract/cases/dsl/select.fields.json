@@ -99,7 +99,7 @@
       "kind": "select",
       "ts": "Person.select((p) => [p, p.name])",
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"\",\"name\"]}",
-      "undecodable": "Property '' not found on shape 'Person' while resolving path ''"
+      "undecodable": true
     },
     {
       "id": "select.fields/every-datatype",

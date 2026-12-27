@@ -43,7 +43,6 @@
       "ts": "FieldSet.all(Person, {depth: 0})",
       "error": {
         "name": "Error",
-        "message": "FieldSet.all() requires depth >= 1. Use a node reference ({id}) for depth 0.",
         "when": "build"
       }
     }

@@ -1,1 +1,12 @@
 * text eol=lf
+# Written by `npm run contract:update`. `version.json` is too, but worth a look in a review.
+cases/** linguist-generated=true
+features.json linguist-generated=true
+ontologies.json linguist-generated=true
+results-data.json linguist-generated=true
+shapes.json linguist-generated=true
+shapes-layer.json linguist-generated=true
+extension.json linguist-generated=true
+store.json linguist-generated=true
+data/** linguist-generated=true
+COVERAGE.md linguist-generated=true

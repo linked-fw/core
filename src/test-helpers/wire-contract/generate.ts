@@ -50,7 +50,12 @@ import {runTurtleCase} from './turtleReader';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 0;
+export const CONTRACT_REVISION = 1;
+export const CONTRACT_VERSION = `${WIRE_VERSION}.${CONTRACT_REVISION}`;
+
+/** Every contract that was on `main`, with its digest, and the one this branch brings. Only ever added to. */
+export const RELEASES = 'src/test-helpers/wire-contract/releases.json';
+export const readReleases = (): {contractVersion: string; digest: string}[] => JSON.parse(readFileSync(RELEASES, 'utf8'));
 
 export const CONTRACT_DIR = 'translations/contract';
 const SOURCE_DIR = 'src/test-helpers/wire-contract';
@@ -84,12 +89,12 @@ const metadata = (value: object) =>
       .map(([key, v]) => [key, v instanceof Date ? {'@date': v.toISOString()} : v]),
   );
 
+/** The fixtures belong to all tests of core, so a comment there says nothing of the contract. */
 const classSources = () =>
-  new Map(
-    ['src/test-helpers/query-fixtures.ts', `${SOURCE_DIR}/shapes.ts`, `${SOURCE_DIR}/moreShapes.ts`].flatMap((path) => [
-      ...readClassSources(path),
-    ]),
-  );
+  new Map([
+    ...readClassSources('src/test-helpers/query-fixtures.ts', {comments: false}),
+    ...[`${SOURCE_DIR}/shapes.ts`, `${SOURCE_DIR}/moreShapes.ts`].flatMap((path) => [...readClassSources(path, {comments: true})]),
+  ]);
 
 /** One shape: its metadata, the labels `selectAll` writes, and its declaration unless core ships it. */
 function describeShape(cls: unknown, sources?: Map<string, string>): unknown {
@@ -155,9 +160,9 @@ const code = (language: string, text: string): string => `\`\`\`${language}\n${t
 function caseMarkdown(result: CaseResult): string {
   const parts = [`#### \`${result.id}\``, result.title[0].toUpperCase() + result.title.slice(1) + '.', code('ts', result.ts)];
   if (result.wire !== undefined) parts.push(code('json', JSON.stringify(JSON.parse(result.wire), null, 2)));
-  if (result.error) parts.push(`Refused (${result.error.when}): ${code('text', result.error.message).replace(/^/, '\n\n')}`);
+  if (result.error) parts.push(`Refused (${result.error.when}): ${code('text', result.reason).replace(/^/, '\n\n')}`);
   if (result.reencoded) parts.push(`Decoded and encoded again, core writes ${'`'}${result.reencoded}${'`'}.`);
-  if (result.undecodable) parts.push(`Core cannot decode this itself: ${result.undecodable}`);
+  if (result.undecodable) parts.push(`Core cannot decode this itself: ${result.reason}`);
   if (result.note) parts.push(result.note);
   return parts.join('\n\n');
 }
@@ -179,10 +184,10 @@ function layerCaseMarkdown(result: LayerResult): string {
   if (result.plan?.length) parts.push('Planning sends:', ...result.plan.map(exchangeMarkdown));
   result.tasks?.forEach(({exchanges, rejects}, i) => {
     parts.push(`Task ${i + 1} sends${exchanges.length ? ':' : ' nothing.'}`, ...exchanges.map(exchangeMarkdown));
-    if (rejects) parts.push(`Task ${i + 1} fails: ${rejects}`);
+    if (rejects) parts.push(`Task ${i + 1} fails.`);
   });
   if (result.tasks?.length === 0) parts.push('No tasks.');
-  if (result.error) parts.push(`Refused:\n\n${code('text', result.error.message)}`);
+  if (result.error) parts.push(`Refused:\n\n${code('text', result.reason)}`);
   if (result.note) parts.push(result.note);
   return parts.join('\n\n');
 }
@@ -197,7 +202,7 @@ function casesMarkdown<Result>(title: string, features: GeneratedFeature<Result>
   const anchor = (id: string) => id.replace(/\./g, '');
   return [
     title,
-    `Generated from core by \`npm run contract:update\`; do not edit. ${total} cases. The JSON is indented here for reading; the exact bytes are the \`wire\` strings of \`cases/\`.`,
+    `Generated from core by \`npm run contract:cases\`, and not in git. ${total} cases. The JSON is indented here for reading; the exact bytes are the \`wire\` strings of \`cases/\`.`,
     features.map(({feature, results}) => `- [\`${feature.id}\`](#${anchor(feature.id)}) ${feature.title} (${results.length})`).join('\n'),
     ...features.flatMap(({feature, results}) => [
       `## ${feature.id}`,
@@ -208,9 +213,21 @@ function casesMarkdown<Result>(title: string, features: GeneratedFeature<Result>
   ].join('\n\n') + '\n';
 }
 
+/** A case that does not do what its definition says. */
+export interface CaseFailure {
+  id: string;
+  /** Where the case is written. */
+  path: string;
+  message: string;
+}
+
 export interface GeneratedContract {
   /** Path under `translations/contract/` → content, without the hand-written files. */
   files: Map<string, string>;
+  /** The cases for reading: `CASES.md`, `CASES-SHAPES.md`. Not in git. */
+  readable: () => Map<string, string>;
+  /** While there are any, the files are not to be written: those cases are missing. */
+  failures: CaseFailure[];
   results: CaseResult[];
   /** The results of the `shapes` layer. */
   shapeResults: LayerResult[];
@@ -225,20 +242,46 @@ const readBytes = (path: string): Buffer => readFileSync(join(CONTRACT_DIR, path
 export const readContractFile = (path: string): string => readBytes(path).toString('utf8');
 
 /** The hand-written files that count for the digest. */
-const HAND_WRITTEN = ['schema/dsl-json.schema.json', 'server/server.mjs'];
+const HAND_WRITTEN = ['server/server.mjs'];
+const SCHEMA = 'schema/dsl-json.schema.json';
+
+/** The hand-written schema, with the wire version of core in it. */
+function schemaDocument(): string {
+  const schema = JSON.parse(readContractFile(SCHEMA));
+  schema.$id = `https://linked.cm/schema/dsl-json-${WIRE_VERSION}.json`;
+  schema.title = `DSL-JSON ${WIRE_VERSION}`;
+  schema.$defs.version.const = WIRE_VERSION;
+  return jsonFile(schema);
+}
+
+/** The version of core the files were last written from; it stays while they do, so that a release of core changes nothing here. */
+function coreVersionOf(digest: string): string {
+  try {
+    const written = JSON.parse(readContractFile('version.json'));
+    if (written.digest === digest && written.coreVersion) return written.coreVersion;
+  } catch {
+    // Not there yet, or in conflict after a merge.
+  }
+  return JSON.parse(readFileSync('package.json', 'utf8')).version;
+}
 
 async function runFeatures<Feature extends {id: string; title: string; cases: {id: string}[]}, Result>(
-  caseFiles: {features: Feature[]; sources: () => Map<string, string>}[],
+  failures: CaseFailure[],
+  caseFiles: {path: string; features: Feature[]; sources: () => Map<string, string>}[],
   run: (id: string, definition: Feature['cases'][number], source: string) => Promise<Result>,
 ): Promise<{feature: Feature; results: Result[]}[]> {
   const out: {feature: Feature; results: Result[]}[] = [];
-  for (const {features, sources: readSources} of caseFiles) {
+  for (const {path, features, sources: readSources} of caseFiles) {
     const sources = readSources();
     for (const feature of features) {
       const results: Result[] = [];
       for (const definition of feature.cases) {
         const id = `${feature.id}/${definition.id}`;
-        results.push(await run(id, definition, sources.get(id)));
+        try {
+          results.push(await run(id, definition, sources.get(id)));
+        } catch (error) {
+          failures.push({id, path, message: String((error as Error)?.message ?? error)});
+        }
       }
       out.push({feature, results});
     }
@@ -247,20 +290,23 @@ async function runFeatures<Feature extends {id: string; title: string; cases: {i
 }
 
 /** Features whose cases are data: there is no source text to show. */
-const dataFiles = <Case extends {id: string}>(features: DataFeature<Case>[]) => [{features, sources: () => new Map<string, string>()}];
+const dataFiles = <Case extends {id: string}>(name: string, features: DataFeature<Case>[]) => [
+  {path: `${SOURCE_DIR}/cases/${name}`, features, sources: () => new Map<string, string>()},
+];
 
 export async function generateContract(): Promise<GeneratedContract> {
   installRecorder();
   // The fixture has the IRI of core's own `PathNode`; whichever module loads last holds it.
   addNodeShapeToShapeClass(PathNode.shape, PathNode);
   const files = new Map<string, string>();
+  const failures: CaseFailure[] = [];
   // Before the cases run: a refused declaration may leave its shape registered.
   files.set('shapes.json', jsonFile(shapesDocument()));
 
   files.set('shapes-layer.json', jsonFile(shapesLayerDocument()));
 
-  const dsl = await runFeatures(dslCaseFiles, runCase);
-  const shapes = await runFeatures<LayerFeature, LayerResult>(shapesCaseFiles, runLayerCase);
+  const dsl = await runFeatures(failures, dslCaseFiles, runCase);
+  const shapes = await runFeatures<LayerFeature, LayerResult>(failures, shapesCaseFiles, runLayerCase);
   const corpus = corpusOf(dsl.flatMap((entry) => entry.results));
   const refusals = refusalsOf(dsl);
   const seed = seedQueries();
@@ -272,14 +318,14 @@ export async function generateContract(): Promise<GeneratedContract> {
   const generated: Record<Layer, GeneratedFeature<{id: string}>[]> = {
     dsl,
     shapes,
-    ontologies: await runFeatures(dataFiles(ontologyFeatures), runOntologyCase),
-    results: await runFeatures(dataFiles(resultFeatures), (id, definition) => runResultCase(id, definition, corpus, seed)),
-    store: await runFeatures(dataFiles(storeFeatures), (id, definition) => runStoreCase(id, definition, corpus)),
-    routing: await runFeatures(dataFiles(routingFeatures), (id, definition) => runRoutingCase(id, definition, corpus, refusals)),
-    config: await runFeatures(dataFiles(configFeatures), runConfigCase),
-    turtle: await runFeatures(dataFiles(turtleFeatures), runTurtleCase),
-    sync: await runFeatures(dataFiles(graphSyncFeatures()), runGraphSyncCase),
-    catalogs: await runFeatures(dataFiles(catalogFeatures), runCatalogCase),
+    ontologies: await runFeatures(failures, dataFiles('ontologies.ts', ontologyFeatures), runOntologyCase),
+    results: await runFeatures(failures, dataFiles('results.ts', resultFeatures), (id, definition) => runResultCase(id, definition, corpus, seed)),
+    store: await runFeatures(failures, dataFiles('store.ts', storeFeatures), (id, definition) => runStoreCase(id, definition, corpus)),
+    routing: await runFeatures(failures, dataFiles('routing.ts', routingFeatures), (id, definition) => runRoutingCase(id, definition, corpus, refusals)),
+    config: await runFeatures(failures, dataFiles('config.ts', configFeatures), runConfigCase),
+    turtle: await runFeatures(failures, dataFiles('turtleReader.ts', turtleFeatures), runTurtleCase),
+    sync: await runFeatures(failures, dataFiles('graphSync.ts', graphSyncFeatures()), runGraphSyncCase),
+    catalogs: await runFeatures(failures, dataFiles('catalogs.ts', catalogFeatures), runCatalogCase),
   };
   // The cases of the router, the syncs and the catalogs take the place of the recorder.
   installRecorder();
@@ -290,7 +336,7 @@ export async function generateContract(): Promise<GeneratedContract> {
       if (seen.has(path)) throw new Error(`The wire contract has two features named ${feature.id} in the layer ${layer}.`);
       seen.add(path);
       if (results.length === 0) continue;
-      files.set(path, jsonFile({feature: feature.id, title: feature.title, cases: results}));
+      files.set(path, jsonFile({feature: feature.id, title: feature.title, cases: results.map(({reason: _, ...result}: {id: string; reason?: string}) => result)}));
     }
   }
   files.set(
@@ -311,20 +357,18 @@ export async function generateContract(): Promise<GeneratedContract> {
   const results = dsl.flatMap((entry) => entry.results);
   const shapeResults = shapes.flatMap((entry) => entry.results);
   const coverage = coverageOf([...results, ...shapeResults]);
-  files.set('CASES.md', casesMarkdown('# Cases', dsl, caseMarkdown));
-  files.set('CASES-SHAPES.md', casesMarkdown('# Cases of the `shapes` layer', shapes, layerCaseMarkdown));
   files.set('COVERAGE.md', coverageMarkdown(coverage));
-  files.set(
-    'version.json',
-    jsonFile({
-      wireVersion: WIRE_VERSION,
-      contractVersion: `${WIRE_VERSION}.${CONTRACT_REVISION}`,
-      digest: digestOf(new Map<string, string | Buffer>([...files, ...HAND_WRITTEN.map((path) => [path, readBytes(path)] as const)])),
-    }),
-  );
+  files.set(SCHEMA, schemaDocument());
+  const digest = digestOf(new Map<string, string | Buffer>([...files, ...HAND_WRITTEN.map((path) => [path, readBytes(path)] as const)]));
+  files.set('version.json', jsonFile({wireVersion: WIRE_VERSION, contractVersion: CONTRACT_VERSION, digest, coreVersion: coreVersionOf(digest)}));
+  const readable = () =>
+    new Map([
+      ['CASES.md', casesMarkdown('# Cases', dsl, caseMarkdown)],
+      ['CASES-SHAPES.md', casesMarkdown('# Cases of the `shapes` layer', shapes, layerCaseMarkdown)],
+    ]);
   const ids = LAYERS.flatMap((layer) => generated[layer].flatMap((entry) => entry.results.map(({id}) => id)));
   const storeResults = generated.store.flatMap((entry) => entry.results) as unknown as StoreCaseResult[];
-  return {files, results, shapeResults, storeResults, ids, coverage};
+  return {files, readable, failures, results, shapeResults, storeResults, ids, coverage};
 }
 
 /** Every file under `translations/contract/` with its content, as a library hashes them. */
@@ -351,15 +395,36 @@ function caseFilePath(layer: string, id: string): string {
 /** The case files of the contract on disk, by its own list of features; a list this generator did not write is refused. */
 function listedCaseFiles(): string[] {
   if (!existsSync(join(CONTRACT_DIR, 'features.json'))) return [];
-  const {features} = JSON.parse(readContractFile('features.json')) as {features: {id: string; layer: string; cases: string[]}[]};
+  let features: {id: string; layer: string; cases: string[]}[];
+  try {
+    ({features} = JSON.parse(readContractFile('features.json')));
+  } catch {
+    // In conflict after a merge. A case file nobody writes any more is then named by the test.
+    return [];
+  }
   return features.filter(({cases}) => cases.length > 0).map(({id, layer}) => caseFilePath(layer, id));
 }
 
-/** Write what is generated, and remove the case files of features that are gone. */
-export function writeContract({files}: GeneratedContract): void {
-  for (const path of listedCaseFiles()) if (!files.has(path)) rmSync(join(CONTRACT_DIR, path), {force: true});
+const write = (files: Map<string, string>): void => {
   for (const [path, content] of files) {
     mkdirSync(dirname(join(CONTRACT_DIR, path)), {recursive: true});
     writeFileSync(join(CONTRACT_DIR, path), content);
   }
+};
+
+/** Write the cases for reading. */
+export const writeReadable = ({readable}: GeneratedContract): void => write(readable());
+
+/**
+ * Write what is generated, remove the case files of features that are gone, and list the version
+ * as released when it is new. A listed one is never changed here.
+ */
+export function writeContract({files}: GeneratedContract): void {
+  for (const path of listedCaseFiles()) if (!files.has(path)) rmSync(join(CONTRACT_DIR, path), {force: true});
+  write(files);
+  const {digest} = JSON.parse(files.get('version.json'));
+  const releases = readReleases();
+  if (releases.some(({contractVersion}) => contractVersion === CONTRACT_VERSION)) return;
+  const lines = [...releases, {contractVersion: CONTRACT_VERSION, digest}].map((release) => `  ${JSON.stringify(release)}`);
+  writeFileSync(RELEASES, `[\n${lines.join(',\n')}\n]\n`);
 }

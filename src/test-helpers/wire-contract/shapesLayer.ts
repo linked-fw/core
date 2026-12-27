@@ -19,6 +19,7 @@ import {buildNodeShapeData, SHAPE_HASH_VERSION, shapeSyncHash} from '../../shape
 import {addNodeShapeToShapeClass, getAllNodeShapes, getAllShapeClasses, registerNodeShape} from '../../utils/ShapeClass';
 import {Dog, Employee, Metric, Person, Pet} from '../query-fixtures';
 import {unusedDatasetMethods} from '../test-utils';
+import {type KeptError, keptError} from './errors';
 import {moreShapes} from './moreShapes';
 import {Booking, contractShapes, Notice} from './shapes';
 
@@ -170,8 +171,10 @@ export interface LayerResult {
   hash?: string;
   registered?: string[];
   plan?: Exchange[];
-  tasks?: {exchanges: Exchange[]; rejects?: string}[];
-  error?: {name: string; message: string};
+  tasks?: {exchanges: Exchange[]; rejects?: true}[];
+  error?: KeptError;
+  /** Core's message, for `CASES-SHAPES.md` only. */
+  reason?: string;
   note?: string;
 }
 
@@ -224,10 +227,7 @@ function plain(value: unknown): unknown {
   return value;
 }
 
-const describeError = (error: unknown): LayerResult['error'] => {
-  const {name, message} = error as Error;
-  return {name, message};
-};
+const refusal = (error: unknown): Partial<LayerResult> => ({error: keptError(error), reason: (error as Error).message});
 
 const STORE_FAILURE = 'The store is unavailable.';
 
@@ -274,7 +274,7 @@ async function runSync(definition: LayerCase): Promise<Partial<LayerResult>> {
     const built = await definition.run(dataset);
     planned = (typeof built === 'function' ? [built] : built) as (() => Promise<void>)[];
   } catch (error) {
-    return {plan, error: describeError(error)};
+    return {plan, ...refusal(error)};
   }
   const tasks: LayerResult['tasks'] = [];
   for (const run of planned) {
@@ -283,8 +283,8 @@ async function runSync(definition: LayerCase): Promise<Partial<LayerResult>> {
     tasks.push(task);
     try {
       await run();
-    } catch (error) {
-      task.rejects = (error as Error).message;
+    } catch {
+      task.rejects = true;
     }
   }
   return {plan, tasks};
@@ -304,9 +304,9 @@ async function evaluate(definition: LayerCase): Promise<Partial<LayerResult>> {
       try {
         await definition.run();
       } catch (error) {
-        return {error: describeError(error)};
+        return refusal(error);
       }
-      throw new Error(`${definition.id} should be refused.`);
+      throw new Error('the case says `fails`, but core did not refuse it');
     }
   }
 }

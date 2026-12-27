@@ -879,7 +879,7 @@
           "do": "register",
           "shape": "https://example.org/catalog/shape/New",
           "error": {
-            "message": "Cannot register shapes while a ShapeCatalog is active. Register outside withShapeCatalog, or build a new catalog with ShapeCatalog.from()."
+            "name": "Error"
           }
         }
       ]

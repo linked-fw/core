@@ -85,7 +85,6 @@
       "ts": "Article.update({mainTopic: {name: 'Birds'} as any}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Cannot validate the value of 'mainTopic' of 'https://linked.cm/shape/field-notes/Article': the property declares no shape for its values. Add a 'shape' to its @objectProperty decorator, or give the value a 'shape' key.",
         "when": "serialize"
       }
     },
@@ -95,7 +94,6 @@
       "ts": "Person.create({name: 'Moa', firstPet: {shape: Metric, count: 1} as any})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Invalid property key: count. The shape Pet does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator.",
         "when": "serialize"
       }
     },
@@ -105,7 +103,6 @@
       "ts": "Person.create({bestFriend: {nope: 1} as any})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Invalid property key: nope. The shape Person does not have a registered property with this name. Make sure the get/set method exists, and that it uses a @objectProperty or @literalProperty decorator.",
         "when": "serialize"
       }
     },
@@ -115,7 +112,6 @@
       "ts": "Person.create({friends: [[entity('p2')]] as any})",
       "error": {
         "name": "Error",
-        "message": "Nested arrays are not allowed as values of keys",
         "when": "serialize"
       }
     }

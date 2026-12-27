@@ -181,7 +181,6 @@
       "ts": "DraftGraph.delete('d').exec()",
       "error": {
         "name": "Error",
-        "message": "A graph name must be an absolute IRI; got \"d\".",
         "when": "send"
       }
     },
@@ -191,7 +190,6 @@
       "ts": "DraftGraph.delete(graphs.default).exec()",
       "error": {
         "name": "GraphQueryError",
-        "message": "<https://linked.cm/pkg/core/graph/default> is a portable graph name; it can be read, never written.",
         "when": "send"
       }
     },
@@ -201,7 +199,6 @@
       "ts": "NamedGraph.update(graphs.registry).set({}).exec()",
       "error": {
         "name": "GraphQueryError",
-        "message": "The graph registry <https://linked.cm/pkg/core/graph/registry> is written only as part of a graph query on another graph.",
         "when": "send"
       }
     },
@@ -211,7 +208,6 @@
       "ts": "(DraftGraph as any).upsert({})",
       "error": {
         "name": "Error",
-        "message": "A graph record changes through graph queries: use create(), update() or delete().",
         "when": "build"
       }
     },
@@ -221,7 +217,6 @@
       "ts": "(DraftGraph as any).deleteAll()",
       "error": {
         "name": "Error",
-        "message": "A graph record changes through graph queries: use delete(iri) per graph.",
         "when": "build"
       }
     },
@@ -231,7 +226,6 @@
       "ts": "(DraftGraph as any).deleteWhere(() => null)",
       "error": {
         "name": "Error",
-        "message": "A graph record changes through graph queries: use delete(iri) per graph.",
         "when": "build"
       }
     }

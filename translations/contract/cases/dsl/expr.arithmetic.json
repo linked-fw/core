@@ -113,7 +113,6 @@
       "ts": "Metric.select((m) => ({x: m.count.power(0)}))",
       "error": {
         "name": "Error",
-        "message": "power() exponent must be a positive integer, got 0",
         "when": "serialize"
       }
     },
@@ -123,7 +122,6 @@
       "ts": "Metric.select((m) => ({x: m.count.power(1.5)}))",
       "error": {
         "name": "Error",
-        "message": "power() exponent must be a positive integer, got 1.5",
         "when": "serialize"
       }
     },
@@ -133,7 +131,6 @@
       "ts": "Metric.select((m) => ({x: m.count.power(21)}))",
       "error": {
         "name": "Error",
-        "message": "power() exponent must be ≤ 20 to avoid query bloat, got 21",
         "when": "serialize"
       }
     }

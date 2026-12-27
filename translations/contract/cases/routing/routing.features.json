@@ -28,8 +28,7 @@
           "query": "group-by/count",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'groupBy', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         },
         {
@@ -84,8 +83,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'min', 'max', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         },
         {
@@ -94,8 +92,7 @@
           "to": "b",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'max', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         },
         {
@@ -118,8 +115,7 @@
           "to": "b",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'max', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         }
       ]
@@ -222,8 +218,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'sharedNodes', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         },
         {
@@ -246,8 +241,7 @@
           "to": "b",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'min', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         }
       ]
@@ -291,8 +285,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+            "name": "Error"
           }
         },
         {
@@ -301,8 +294,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+            "name": "Error"
           }
         },
         {
@@ -311,8 +303,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+            "name": "Error"
           }
         },
         {
@@ -321,8 +312,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+            "name": "Error"
           }
         },
         {
@@ -331,8 +321,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses the extension 'span', which the dataset it was sent to does not declare in `supports`. If its store has the functions of 'span', add the name to the dataset: `supports = [...ALL_QUERY_FEATURES, 'span']`."
+            "name": "Error"
           }
         },
         {
@@ -467,8 +456,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'groupBy', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         }
       ]
@@ -578,8 +566,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "The dataset this triples read was sent to does not declare 'triples' in `supports`, so a triples read (a graph, node or predicate read) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+            "name": "Error"
           }
         },
         {
@@ -602,8 +589,7 @@
           "to": "b",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'triplesPattern', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         },
         {
@@ -612,8 +598,7 @@
           "to": "b",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "The dataset this terms read was sent to does not declare 'triplesTerms' in `supports`, so a terms read (TriplesBuilder.whichExist()) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+            "name": "Error"
           }
         }
       ]
@@ -658,8 +643,7 @@
           "query": "triples/node",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "The dataset this triples read was sent to does not declare 'triples' in `supports`, so a triples read (a graph, node or predicate read) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+            "name": "Error"
           }
         },
         {
@@ -667,8 +651,7 @@
           "query": "triples.terms/objects",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "The dataset this terms read was sent to does not declare 'triplesTerms' in `supports`, so a terms read (TriplesBuilder.whichExist()) cannot be answered. SparqlDataset answers it; a router forwards it to the dataset that holds the data."
+            "name": "Error"
           }
         }
       ]

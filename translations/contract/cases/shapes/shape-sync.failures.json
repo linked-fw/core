@@ -7,8 +7,7 @@
       "title": "an IRI no shape has",
       "ts": "syncShape('https://linked.cm/shape/field-notes/Nothing')",
       "error": {
-        "name": "Error",
-        "message": "syncShape: no registered shape for IRI https://linked.cm/shape/field-notes/Nothing"
+        "name": "Error"
       }
     },
     {
@@ -16,8 +15,7 @@
       "title": "a class that is not registered",
       "ts": "syncShape(class Unregistered {} as never)",
       "error": {
-        "name": "Error",
-        "message": "syncShape: shape class has no static .shape"
+        "name": "Error"
       }
     },
     {
@@ -25,8 +23,7 @@
       "title": "a shape of core's package",
       "ts": "syncShape(Person)",
       "error": {
-        "name": "Error",
-        "message": "syncShape: refusing to sync framework/meta shape https://linked.cm/shape/core/Person"
+        "name": "Error"
       }
     },
     {
@@ -34,8 +31,7 @@
       "title": "a built-in shape",
       "ts": "syncShape(Shape)",
       "error": {
-        "name": "Error",
-        "message": "syncShape: refusing to sync framework/meta shape https://linked.cm/shape/core/Shape"
+        "name": "Error"
       }
     },
     {
@@ -47,8 +43,7 @@
         "Section.subsections.singleOwner"
       ],
       "error": {
-        "name": "Error",
-        "message": "Shape IRI https://linked.cm/shape/field-notes/Section.subsections.singleOwner collides with a generated single-owner shape"
+        "name": "Error"
       }
     },
     {
@@ -61,8 +56,7 @@
       ],
       "plan": [],
       "error": {
-        "name": "Error",
-        "message": "Shape IRI https://linked.cm/shape/field-notes/Section.subsections.singleOwner collides with a generated single-owner shape"
+        "name": "Error"
       }
     },
     {
@@ -97,7 +91,7 @@
               "answer": []
             }
           ],
-          "rejects": "The shape https://linked.cm/shape/field-notes/Route cannot be stored: negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation."
+          "rejects": true
         }
       ]
     },
@@ -116,8 +110,7 @@
         }
       ],
       "error": {
-        "name": "Error",
-        "message": "The shape https://linked.cm/shape/field-notes/Route cannot be stored: negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation."
+        "name": "Error"
       }
     },
     {
@@ -261,7 +254,7 @@
         },
         {
           "exchanges": [],
-          "rejects": "The shape https://linked.cm/shape/field-notes/Route cannot be stored: negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation."
+          "rejects": true
         }
       ]
     },
@@ -297,7 +290,7 @@
               "fails": "The store is unavailable."
             }
           ],
-          "rejects": "Error while executing query: Error: The store is unavailable..\n\nQuery related to this error: {\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}"
+          "rejects": true
         }
       ]
     },
@@ -315,8 +308,7 @@
         }
       ],
       "error": {
-        "name": "Error",
-        "message": "Error while executing query: Error: The store is unavailable..\n\nQuery related to this error: {\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/core/Shape\",\"https://linked.cm/shape/core/NodeShape\",\"https://linked.cm/shape/core/PropertyShape\",\"https://linked.cm/shape/core/List\",\"https://linked.cm/shape/core/PathNode\",\"https://linked.cm/shape/core/PathList\",\"https://linked.cm/shape/core/PropertyGroup\",\"https://linked.cm/shape/core/OntologySync\",\"https://linked.cm/shape/core/NamedGraph\",\"https://linked.cm/shape/core/OntologyGraph\",\"https://linked.cm/shape/core/ShapesGraph\",\"https://linked.cm/shape/core/ComponentsGraph\",\"https://linked.cm/shape/core/DraftGraph\",\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}"
+        "name": "Error"
       }
     },
     {
@@ -355,7 +347,7 @@
               "fails": "The store is unavailable."
             }
           ],
-          "rejects": "The store is unavailable."
+          "rejects": true
         }
       ]
     },
@@ -398,7 +390,7 @@
               "fails": "The store is unavailable."
             }
           ],
-          "rejects": "The store is unavailable."
+          "rejects": true
         }
       ]
     },
@@ -478,7 +470,7 @@
               "fails": "The store is unavailable."
             }
           ],
-          "rejects": "The store is unavailable."
+          "rejects": true
         },
         {
           "exchanges": [

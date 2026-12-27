@@ -148,7 +148,6 @@
       "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where((p) => p.name.equals(user.bestFriend.name));",
       "error": {
         "name": "Error",
-        "message": "`getQueryContext('user').bestFriend.name` is a path of 2 steps, and a query can read a query context's own properties only. Set a context of its own for the node in between.",
         "when": "serialize"
       }
     },
@@ -305,7 +304,6 @@
       "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).orderBy(() => user.name);",
       "error": {
         "name": "Error",
-        "message": "`getQueryContext('user').name` starts at a query context, and this place holds a path of the queried node only. Use it as a value in a condition, or select it as a field of its own.",
         "when": "serialize"
       }
     },
@@ -322,7 +320,6 @@
       "ts": "setQueryContext('user', entity('p3'), Person);\nconst user = getQueryContext<Person>('user');\nreturn Person.select((p) => p.name).where(() => user.friends.some((f) => f.name.equals('Moa')));",
       "error": {
         "name": "Error",
-        "message": "`getQueryContext('user').friends` starts at a query context, and this place holds a path of the queried node only. Use it as a value in a condition, or select it as a field of its own.",
         "when": "serialize"
       }
     },
@@ -332,7 +329,6 @@
       "ts": "Person.select((p) => p.name).forAll([getQueryContext('user'), entity('p1')])",
       "error": {
         "name": "UnresolvedContextError",
-        "message": "Query context \"user\" is not set and could not be resolved at lowering time.",
         "when": "serialize"
       }
     },
@@ -342,7 +338,6 @@
       "ts": "Person.update({friends: {remove: [getQueryContext<Person>('user') as any]}}).for(entity('p1'))",
       "error": {
         "name": "UnresolvedContextError",
-        "message": "Query context \"user\" is not set and could not be resolved at lowering time.",
         "when": "serialize"
       }
     }

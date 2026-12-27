@@ -387,8 +387,7 @@
             }
           ],
           "error": {
-            "name": "Error",
-            "message": "This dataset does not declare 'ask' in `supports`, and a shapeless ask (\"does a node with this IRI exist at all\") has no shape to select by. Answer asks on the dataset (and declare it), or ask through a shape."
+            "name": "Error"
           }
         },
         {
@@ -584,8 +583,7 @@
           "query": "delete.shapeless/one",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "A shapeless delete (Shape.delete(ids)) deletes in every graph of one dataset; LinkedStorage knows 2, so it sends it to none. Name the dataset: Shape.delete(ids).exec(dataset)."
+            "name": "Error"
           }
         }
       ]
@@ -690,8 +688,7 @@
           "query": "delete.shapeless/one",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'shapelessDelete', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         },
         {
@@ -700,8 +697,7 @@
           "to": "a",
           "sent": [],
           "error": {
-            "name": "Error",
-            "message": "This query uses 'shapelessDelete', which the dataset it was sent to does not declare in `supports`. It is refused rather than sent: a store that does not know the feature would answer without it (ungrouped rows, no aggregate), and the answer would look real. Send it to a dataset that supports it (SparqlDataset does), or declare `supports` on the dataset once it implements the feature."
+            "name": "Error"
           }
         }
       ]

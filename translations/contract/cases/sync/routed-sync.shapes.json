@@ -703,9 +703,7 @@
             ],
             "failed": []
           },
-          "warnings": [
-            "[sync] Routing no longer sends these shape graphs to the dataset that holds them, and the sync drops such graphs only in the default dataset: <https://linked.cm/pkg/field-notes/graph/shapes> (@example/Field_Notes) in Store \"b\". Drop them by hand once no other app reads them there."
-          ]
+          "warnings": 1
         }
       ]
     },
@@ -975,7 +973,7 @@
             "failed": [
               {
                 "dataset": "Store \"a\"",
-                "error": "negatedPropertySet cannot be serialized to SHACL sh:path — no SHACL representation."
+                "error": "{message}"
               }
             ]
           }
@@ -1090,7 +1088,7 @@
             "failed": [
               {
                 "dataset": "Store \"a\"",
-                "error": "Error while executing query: Error: out of order.\n\nQuery related to this error: {\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}"
+                "error": "{message}"
               }
             ]
           }

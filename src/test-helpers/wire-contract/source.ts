@@ -149,9 +149,30 @@ export function readFunctions(path: string): string[] {
   return [...new Set(names)];
 }
 
+/** The file without its comments, and without the lines they leave empty. */
+function withoutComments(file: ts.SourceFile): ts.SourceFile {
+  const {text} = file;
+  const comments = new Map<number, number>();
+  const visit = (node: ts.Node): void => {
+    for (const {pos, end} of ts.getLeadingCommentRanges(text, node.pos) ?? []) comments.set(pos, end);
+    for (const {pos, end} of ts.getTrailingCommentRanges(text, node.end) ?? []) comments.set(pos, end);
+    node.getChildren(file).forEach(visit);
+  };
+  visit(file);
+  let out = '';
+  let from = 0;
+  for (const [pos, end] of [...comments].sort(([a], [b]) => a - b)) {
+    if (pos < from) continue;
+    out += text.slice(from, pos).replace(/[ \t]+$/, '');
+    from = end;
+    if (out.endsWith('\n') && text[from] === '\n') from++;
+  }
+  return ts.createSourceFile(file.fileName, out + text.slice(from), ts.ScriptTarget.ES2022, true);
+}
+
 /** `<class name>` → the class's source text with its decorators, for the classes of one file. */
-export function readClassSources(path: string): Map<string, string> {
-  const file = parse(path);
+export function readClassSources(path: string, {comments}: {comments: boolean}): Map<string, string> {
+  const file = comments ? parse(path) : withoutComments(parse(path));
   const out = new Map<string, string>();
   for (const node of file.statements) {
     if (ts.isClassDeclaration(node) && node.name) out.set(node.name.text, dedent(file, node.getStart(file), node.getEnd()));

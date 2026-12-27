@@ -39,7 +39,7 @@ The file of `--shapes` has the form core's `toWire` (`@_linked/core/shapes/nodeS
 }]
 ```
 
-The first line it prints is its address, `http://127.0.0.1:<port>`: that is the `url` of a store. It listens on this machine only. It knows the shapes of `../shapes.json`, as data, and loads the prefixes there. (The fixture `PathNode` is not among them: it has the IRI of a shape of core, which keeps its own.)
+The first line it prints is its address, `http://127.0.0.1:<port>`: that is the `url` of a store. It listens on this machine only, and refuses a request with an `Origin` header (403), so that no web page can use it. It knows the shapes of `../shapes.json`, as data, and loads the prefixes there. (The fixture `PathNode` is not among them: it has the IRI of a shape of core, which keeps its own.)
 
 `POST /reset` (with the token) ends all transactions and brings back the data it started with. It is not part of the protocol; call it before each test that writes, or start a server for each.
 
@@ -49,7 +49,7 @@ From JavaScript, `createReferenceServer({token, seed, store, shapes, data})` (th
 
 `ping`, `readQuery`, `createQuery`, `updateQuery`, `deleteQuery`, `graphQuery`, and with `--store memory` `beginTransaction`, `commit` and `rollback`. The cases of the layer `results`, all but the made up ones, get the same answer from it (`"reference": true`), but for the order of rows and values that nobody sorted, and of the keys.
 
-It runs every query of the layer `dsl` but those core cannot turn into SPARQL; `src/tests/wire-contract-server.test.ts` in core lists them. The largest group is `limit` in a sub-select of several subjects. Such a query is answered with 500 and core's message.
+It runs every query of the layer `dsl` but those core cannot turn into SPARQL. The largest group is `limit` in a sub-select of several subjects; others are a computed value in a create or upsert, and two computed fields without a name. Such a query is answered with 500 and core's message.
 
 An instance of a class is found through the classes above it, as in the stores core expects: after each write a node gets the classes that `rdfs:subClassOf` puts above its own, in the graph that holds the node. They stay when the statement about the class goes. Shapes say nothing of classes here, so put `rdfs:subClassOf` in `--data`. The trial of an ontology sync (SPEC section 31) works too, with its updates of the shape `ClassAxioms`; since the hierarchy of every graph counts here, its first question is already answered yes.
 

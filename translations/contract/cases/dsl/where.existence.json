@@ -10,6 +10,13 @@
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":[\"BOUND\",{\"@path\":\"hobby\"}]}"
     },
     {
+      "id": "where.existence/list-defined",
+      "title": "an ordered list has a value",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).where((a) => (a.keywords as any).isDefined())",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"where\":[\"BOUND\",{\"@path\":\"keywords\"}]}"
+    },
+    {
       "id": "where.existence/not-defined",
       "title": "a literal has none",
       "kind": "select",

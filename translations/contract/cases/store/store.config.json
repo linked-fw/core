@@ -146,7 +146,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot ping",
             "url": "",
             "status": 0
           }
@@ -163,7 +162,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot readQuery",
             "url": "",
             "status": 0
           }
@@ -180,7 +178,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot createQuery",
             "url": "",
             "status": 0
           },
@@ -197,7 +194,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot beginTransaction",
             "url": "",
             "status": 0
           }
@@ -222,7 +218,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "message": "RemoteDataset: no data server url is set (the configured url is empty); cannot ping",
             "url": "",
             "status": 0
           }

@@ -85,7 +85,6 @@
       "ts": "TriplesBuilder.withPredicate([field('a')]).toTriplesTermsQuery()",
       "error": {
         "name": "Error",
-        "message": "Invalid triples query: a predicate read needs graphs (.from(graphs)): it names the graphs it reads.",
         "when": "build"
       }
     },
@@ -109,7 +108,6 @@
       "ts": "TriplesBuilder.toNode([field('A')]).withPredicate([field('b')])",
       "error": {
         "name": "Error",
-        "message": "Invalid triples query: objects and predicates are both lists; a terms read lists the terms of one position.",
         "when": "build"
       }
     },
@@ -119,7 +117,6 @@
       "ts": "TriplesBuilder.toNode([field('A')]).from('urn:graph:a').exec()",
       "error": {
         "name": "Error",
-        "message": "A terms read (toNode([…]) or withPredicate([…])) answers which of its terms occur, not triples: send it with whichExist(). To read triples, name one term.",
         "when": "send"
       }
     },
@@ -129,7 +126,6 @@
       "ts": "TriplesBuilder.toNode(field('A')).from('urn:graph:a').whichExist()",
       "error": {
         "name": "Error",
-        "message": "whichExist() answers which terms of a list occur; build the read with a list: toNode([{id}, …]) or withPredicate([{id}, …]). For one term, use exists().",
         "when": "send"
       }
     }

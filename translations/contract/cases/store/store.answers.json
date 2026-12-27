@@ -74,7 +74,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with an empty body",
             "url": "{base}",
             "status": 200
           }
@@ -107,7 +106,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with an empty body",
             "url": "{base}",
             "status": 200
           }
@@ -139,7 +137,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered updateQuery with an empty body",
             "url": "{base}",
             "status": 204
           },
@@ -186,7 +183,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with a body that is not JSON",
             "url": "{base}",
             "status": 200
           }
@@ -307,7 +303,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 400: Invalid query",
             "url": "{base}",
             "status": 400,
             "detail": "Invalid query"
@@ -350,7 +345,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 409 (transaction-unknown): The transaction is gone",
             "url": "{base}",
             "status": 409,
             "code": "transaction-unknown",
@@ -397,7 +391,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 500: Oops",
             "url": "{base}",
             "status": 500
           }
@@ -439,7 +432,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 500: Internal Server Error",
             "url": "{base}",
             "status": 500
           }
@@ -481,7 +473,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 400: Bad Request",
             "url": "{base}",
             "status": 400
           }
@@ -514,7 +505,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 400: no",
             "url": "{base}",
             "status": 400
           }
@@ -556,7 +546,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnauthorizedError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 401: no token",
             "url": "{base}",
             "status": 401,
             "detail": "no token"
@@ -590,7 +579,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnauthorizedError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 403 (read-only): read only",
             "url": "{base}",
             "status": 403,
             "code": "read-only",
@@ -635,7 +623,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnauthorizedError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 403: Query not permitted: the server assigns the ids of new nodes",
             "url": "{base}",
             "status": 403,
             "detail": "Query not permitted: the server assigns the ids of new nodes"
@@ -670,7 +657,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnauthorizedError",
-            "message": "RemoteDataset: the data server at {base} answered createQuery with 403: Query not permitted: the server assigns the ids of new nodes",
             "url": "{base}",
             "status": 403,
             "detail": "Query not permitted: the server assigns the ids of new nodes"
@@ -717,7 +703,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 404: Not Found",
             "url": "{base}",
             "status": 404
           }
@@ -750,7 +735,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 503: busy",
             "url": "{base}",
             "status": 503,
             "detail": "busy"
@@ -798,7 +782,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 302: Found",
             "url": "{base}",
             "status": 302
           }
@@ -842,7 +825,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "message": "RemoteDataset: the data server at {base} answered ping with 307: Temporary Redirect",
             "url": "{base}",
             "status": 307
           }
@@ -881,7 +863,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
             "url": "{base}",
             "status": 0
           },
@@ -955,7 +936,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
             "url": "{base}",
             "status": 0
           },
@@ -1020,7 +1000,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: cannot reach the data server at {base} (readQuery)",
             "url": "{base}",
             "status": 0
           }
@@ -1060,7 +1039,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: cannot reach the data server at {base} (readQuery)",
             "url": "{base}",
             "status": 0
           }
@@ -1090,7 +1068,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: cannot reach the data server at {base} (createQuery)",
             "url": "{base}",
             "status": 0
           },
@@ -1134,7 +1111,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: the answer of the data server at {base} broke off (readQuery)",
             "url": "{base}",
             "status": 0
           }
@@ -1168,7 +1144,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: the answer of the data server at {base} broke off (createQuery)",
             "url": "{base}",
             "status": 0
           },
@@ -1212,7 +1187,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: the answer of the data server at {base} broke off (readQuery)",
             "url": "{base}",
             "status": 0
           }
@@ -1254,7 +1228,6 @@
           ],
           "error": {
             "name": "RemoteDatasetUnreachableError",
-            "messageStart": "RemoteDataset: the answer of the data server at {base} broke off (ping)",
             "url": "{base}",
             "status": 0
           }

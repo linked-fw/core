@@ -8,13 +8,15 @@ import {isOutcomeUnknown} from '../../utils/outcomeUnknown';
 import {assertQuerySupported} from '../../queries/queryDispatch';
 import {Person} from '../query-fixtures';
 import {type Corpus, decode, methodOf, wireOf} from './decode';
+import {keptError} from './errors';
 import {given} from './results';
 
 const PUBLISHED = 'src/test-helpers/wire-contract/published/';
-/** The store the cases record: the build of `commit`, which has no release yet. `published/README.md` says how to take another. */
+/** The store the cases record: a build of a pull request, not a release. `published/README.md` says how to take another. */
 export const STORE_SOURCE = {
   package: '@_linked/server',
-  version: '4.0.2',
+  released: false,
+  pullRequest: 'https://github.com/linked-fw/server/pull/246',
   commit: 'f570a573606b1e848db659998efbb528458c388f',
   file: 'lib/esm/shapes/quadstores/RemoteDataset.js',
   sha256: '7baeb78b3acbac9514dfe3a5e1a10713e74d0be2d2de14a7013357deedfa12ed',
@@ -168,11 +170,8 @@ function installUserToken(userToken: UserToken | undefined): () => void {
 
 const describeError = (error: any): Record<string, unknown> => {
   const fields = ['url', 'status', 'code', 'detail', 'graph'].filter((key) => error[key] !== undefined).map((key) => [key, error[key]]);
-  // Without a whole answer, the end of the message is what the runtime calls the failure.
-  const [, start] = /^(RemoteDataset: (?:cannot reach the data server at .*|the answer of the data server at .* broke off) \(\w+\)): /.exec(error.message) ?? [];
   return {
-    name: error.name,
-    ...(start ? {messageStart: start} : {message: error.message}),
+    ...keptError(error),
     ...Object.fromEntries(fields),
     ...(error.cause instanceof Error && {cause: {name: error.cause.name, status: (error.cause as {status?: number}).status}}),
   };

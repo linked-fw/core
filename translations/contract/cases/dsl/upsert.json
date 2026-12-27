@@ -31,12 +31,19 @@
       "wire": "{\"v\":\"1.11\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"https://data.example.org/p1\"}"
     },
     {
+      "id": "upsert/expression",
+      "title": "a computed value is written, though no store runs it",
+      "kind": "upsert",
+      "ts": "Person.upsert({name: 'Moa', birthDate: Expr.now() as any}).for(entity('p1'))",
+      "wire": "{\"v\":\"1.11\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\",\"birthDate\":[\"NOW\"]},\"targetId\":\"linked://tmp/entities/p1\"}",
+      "note": "A store refuses to run it: only an update has a stored value to compute from."
+    },
+    {
       "id": "upsert/no-target",
       "title": "without a target",
       "ts": "Person.upsert({name: 'Moa'})",
       "error": {
         "name": "Error",
-        "message": "UpdateBuilder requires .for(id), .forAll(), or .where() before .toJSON().",
         "when": "serialize"
       }
     },
@@ -46,7 +53,6 @@
       "ts": "Person.upsert({name: 'Moa'}).forAll()",
       "error": {
         "name": "Error",
-        "message": "upsert does not support .forAll() — an upsert targets one known id, so use .for(id). (.forAll() selects existing nodes, which is what update does.)",
         "when": "build"
       }
     },
@@ -56,7 +62,6 @@
       "ts": "Person.upsert({name: 'Moa'}).where((p) => p.name.equals('Moa'))",
       "error": {
         "name": "Error",
-        "message": "upsert does not support .where() — an upsert targets one known id, so use .for(id). (.where() selects existing nodes, which is what update does.)",
         "when": "build"
       }
     },
@@ -66,7 +71,6 @@
       "ts": "Person.upsert({id: 'https://data.example.org/p1', name: 'Moa'} as any).for(entity('p1'))",
       "error": {
         "name": "Error",
-        "message": "You cannot use id in the top level of an update object",
         "when": "serialize"
       }
     }

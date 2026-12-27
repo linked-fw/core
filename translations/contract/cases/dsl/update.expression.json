@@ -38,6 +38,16 @@
       "wire": "{\"v\":\"1.11\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"birthDate\":[\"NOW\"]},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
+      "id": "update.expression/property",
+      "title": "a property as it is",
+      "ts": "Person.update((p) => ({hobby: p.name as any})).for(entity('p1'))",
+      "error": {
+        "name": "ShapeValidationError",
+        "when": "serialize"
+      },
+      "note": "Its text, `p.name.str()`, is a computed value."
+    },
+    {
       "id": "update.expression/if-then",
       "title": "a conditional",
       "kind": "update",

@@ -141,7 +141,6 @@
       "ts": "Person.select((p) => p.name).where((p) => p.name.matches('a', 'g'))",
       "error": {
         "name": "Error",
-        "message": "Unsupported regex flag \"g\". Only \"i\", \"m\", \"s\" are supported.",
         "when": "serialize"
       }
     },
@@ -151,7 +150,6 @@
       "ts": "Person.select((p) => ({x: p.name.replace('a', 'b', 'x')}))",
       "error": {
         "name": "Error",
-        "message": "Unsupported regex flag \"x\". Only \"i\", \"m\", \"s\" are supported.",
         "when": "serialize"
       }
     }

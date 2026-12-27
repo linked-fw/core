@@ -162,7 +162,6 @@
       "ts": "let other: any;\nPerson.select((p) => p.name).where((p) => {\n  other = p;\n  return p.name.equals('Moa');\n}).toJSON();\nreturn Person.select((p) => p.name).where((p) => p.friends.some((f) => f.name.equals(other.name)));",
       "error": {
         "name": "Error",
-        "message": "A path of another query is used in this one: its callback has already returned. Use the parameters of this query and of the callbacks around it.",
         "when": "serialize"
       }
     }

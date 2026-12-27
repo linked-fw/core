@@ -85,7 +85,6 @@
       "ts": "TriplesBuilder.forNode({id: 'p1'})",
       "error": {
         "name": "Error",
-        "message": "Invalid triples query: subject must be an absolute IRI; got \"p1\".",
         "when": "build"
       }
     },
@@ -95,7 +94,6 @@
       "ts": "TriplesBuilder.forNode(entity('p1')).limit(0)",
       "error": {
         "name": "Error",
-        "message": "Invalid triples query: limit must be a positive integer; got 0.",
         "when": "build"
       }
     },
@@ -105,7 +103,6 @@
       "ts": "TriplesBuilder.forNode(entity('p1')).limit(1.5)",
       "error": {
         "name": "Error",
-        "message": "Invalid triples query: limit must be a positive integer; got 1.5.",
         "when": "build"
       }
     },
@@ -115,7 +112,6 @@
       "ts": "TriplesBuilder.withPredicate(field('tag')).exec()",
       "error": {
         "name": "Error",
-        "message": "Invalid triples query: a predicate read needs graphs (.from(graphs)): it names the graphs it reads.",
         "when": "send"
       }
     },
@@ -125,7 +121,6 @@
       "ts": "DraftGraph.readContent('urn:graph:draft').from('urn:graph:a')",
       "error": {
         "name": "Error",
-        "message": "A graph read names its graph (readContent(graph)); .from() is for a node or predicate read.",
         "when": "build"
       }
     },
@@ -135,7 +130,6 @@
       "ts": "TriplesBuilder.forNode(entity('p1')).from([])",
       "error": {
         "name": "Error",
-        "message": ".from() takes a graph name or a non-empty list of graph names; got [].",
         "when": "build"
       }
     }

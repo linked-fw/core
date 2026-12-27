@@ -148,7 +148,6 @@
       "ts": "Person.update({hobby: 'Chess'})",
       "error": {
         "name": "Error",
-        "message": "UpdateBuilder requires .for(id), .forAll(), or .where() before .toJSON().",
         "when": "serialize"
       }
     },
@@ -158,7 +157,6 @@
       "ts": "UpdateBuilder.from(Person).for(entity('p1'))",
       "error": {
         "name": "Error",
-        "message": "UpdateBuilder requires .set(data) before .toJSON().",
         "when": "serialize"
       }
     },
@@ -168,7 +166,6 @@
       "ts": "Person.update({id: 'https://data.example.org/p1', hobby: 'Chess'} as any).for(entity('p1'))",
       "error": {
         "name": "Error",
-        "message": "You cannot use id in the top level of an update object",
         "when": "serialize"
       }
     },
@@ -185,7 +182,6 @@
       "ts": "Person.update({hobby: 'Chess'}).for('nope:p1')",
       "error": {
         "name": "UnknownPrefixError",
-        "message": "Unknown prefix \"nope\" in \"nope:p1\": the prefix map in use has no \"nope\". Add it to the app's prefix map (linked.app.json \"prefixes\"), pass the map that has it, or write the full IRI.",
         "when": "build"
       }
     },
@@ -195,7 +191,6 @@
       "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).into('urn:graph:a')",
       "error": {
         "name": "Error",
-        "message": "UpdateBuilder.toJSON(): this mutation names its graph with .into(<urn:graph:a>), which DSL-JSON never carries (the receiving store picks the graph from its routing). Run it on a server-side store, or leave out .into().",
         "when": "serialize"
       }
     }

@@ -255,7 +255,6 @@
       "ts": "Person.select((p) => p.name).for('nope:p1')",
       "error": {
         "name": "UnknownPrefixError",
-        "message": "Unknown prefix \"nope\" in \"nope:p1\": the prefix map in use has no \"nope\". Add it to the app's prefix map (linked.app.json \"prefixes\"), pass the map that has it, or write the full IRI.",
         "when": "build"
       }
     },
@@ -265,7 +264,6 @@
       "ts": "Person.select((p) => p.name).for('p1')",
       "error": {
         "name": "UnknownPrefixError",
-        "message": "Unknown prefix \"p1\" in \"p1\": the prefix map in use has no \"p1\". Add it to the app's prefix map (linked.app.json \"prefixes\"), pass the map that has it, or write the full IRI.",
         "when": "build"
       }
     }

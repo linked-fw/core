@@ -108,12 +108,18 @@
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"hobby\":\"Go\"}}"
     },
     {
+      "id": "select.shared-nodes/count-one",
+      "title": "a name only one path has compares nothing, so a count drops it",
+      "kind": "count",
+      "ts": "Person.select((p) => [p.name, p.hobby.as('hobby')]).toCount()",
+      "wire": "{\"v\":\"1.11\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}"
+    },
+    {
       "id": "select.shared-nodes/onwards",
       "title": "a path that goes on from the named end",
       "ts": "Person.select((p) => [(p.friends.as('mate') as any).name, p.bestFriend.as('mate')])",
       "error": {
         "name": "Error",
-        "message": ".as('mate') names the end of a path, and this field goes on from it. Select the named path itself, with .select() for its fields: `p.friends.as('x').select((f) => f.name)`.",
         "when": "serialize"
       }
     },
@@ -123,7 +129,6 @@
       "ts": "Person.select((p) => [(p as any).as('me'), p.name])",
       "error": {
         "name": "Error",
-        "message": ".as('me') names the end of a path; the subject of the query has none.",
         "when": "serialize"
       }
     },
@@ -133,7 +138,6 @@
       "ts": "Person.select((p) => [p.hobby.as('')])",
       "error": {
         "name": "Error",
-        "message": ".as('…') needs a name: the paths of a select named alike end at the same node.",
         "when": "serialize"
       }
     },
@@ -143,7 +147,6 @@
       "ts": "Person.select((p) => [p.hobby, p.hobby.matches(p.bestFriend.hobby as any)])",
       "error": {
         "name": "Error",
-        "message": ".matches(path) needs a named path: `const hobby = p.bestFriend.hobby.as('hobby')`, then `p.hobbies.matches(hobby)`.",
         "when": "serialize"
       }
     },
@@ -153,7 +156,6 @@
       "ts": "Person.select((p) => [p.hobby.as('hobby'), p.bestFriend.hobby.as('hobby')]).count()",
       "error": {
         "name": "Error",
-        "message": "This select has paths that end at one node (.as('hobby')), which a count or an existence test cannot hold. Compare them in its `.where(…)` instead.",
         "when": "send"
       }
     },
@@ -163,7 +165,6 @@
       "ts": "Person.select((p) => [p.hobby.as('hobby'), p.bestFriend.hobby.as('hobby')]).exists()",
       "error": {
         "name": "Error",
-        "message": "This select has paths that end at one node (.as('hobby')), which a count or an existence test cannot hold. Compare them in its `.where(…)` instead.",
         "when": "send"
       }
     }

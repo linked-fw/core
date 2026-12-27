@@ -15,7 +15,7 @@
       "kind": "select",
       "ts": "Article.select((a) => [(a.topics as any).label, (a.mainTopic as any).label])",
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"topics.label\",\"mainTopic.label\"]}",
-      "undecodable": "Property 'topics' on shape 'Article' has no valueShape; cannot traverse further in path 'topics.label'"
+      "undecodable": true
     },
     {
       "id": "select.class-relation/path",
@@ -86,7 +86,6 @@
       "ts": "Article.select((a) => a.topics.name)",
       "error": {
         "name": "Error",
-        "message": "shape.name is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty).",
         "when": "serialize"
       }
     }

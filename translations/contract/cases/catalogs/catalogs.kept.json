@@ -753,7 +753,7 @@
             "done"
           ],
           "error": {
-            "message": "Task.done is accessed in a query, but it does not have a @linkedProperty decorator. Queries can only access decorated get/set methods (@objectProperty / @literalProperty)."
+            "name": "Error"
           }
         },
         {

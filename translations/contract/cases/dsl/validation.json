@@ -8,7 +8,6 @@
       "ts": "Section.create({position: 1})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'heading' requires at least 1 value(s), but none were provided.",
         "when": "serialize"
       }
     },
@@ -18,7 +17,6 @@
       "ts": "Article.create({code: 'NL-1', title: 'x', sections: [{position: 1}]})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'heading' requires at least 1 value(s), but none were provided.",
         "when": "serialize"
       }
     },
@@ -28,7 +26,6 @@
       "ts": "let person: any = {isRealPerson: 'true'};\nfor (let level = 0; level < 11; level++) person = {bestFriend: person};\nreturn Person.create(person);",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'isRealPerson' expects xsd:boolean (a boolean), but was given a string.",
         "when": "serialize"
       }
     },
@@ -38,7 +35,6 @@
       "ts": "Section.update({heading: null}).for(entity('s1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'heading' requires at least 1 value(s) and cannot be cleared.",
         "when": "serialize"
       }
     },
@@ -55,7 +51,6 @@
       "ts": "Person.create({name: ['a', 'b'] as any})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'name' allows at most 1 value(s), but 2 were provided.",
         "when": "serialize"
       }
     },
@@ -65,7 +60,6 @@
       "ts": "PressReleaseShape.update({legacyId: 'x'}).for(entity('r1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'legacyId' allows at most 0 value(s), but 1 were provided.",
         "when": "serialize"
       }
     },
@@ -75,7 +69,6 @@
       "ts": "PressReleaseShape.update(() => ({legacyId: Expr.now()})).for(entity('r1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'legacyId' allows at most 0 value(s), but 1 were provided.",
         "when": "serialize"
       }
     },
@@ -85,7 +78,6 @@
       "ts": "PressReleaseShape.update({legacyId: getQueryContext('user') as any}).for(entity('r1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'legacyId' allows at most 0 value(s), but 1 were provided.",
         "when": "serialize"
       }
     },
@@ -95,7 +87,6 @@
       "ts": "Person.create({bestFriend: 'Moa' as any})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'bestFriend' is a relation (object) property but was given a literal (string). Provide a {id} reference or a nested object.",
         "when": "serialize"
       }
     },
@@ -105,7 +96,6 @@
       "ts": "Person.create({name: entity('p1') as any})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'name' is a literal property but was given a node/object value.",
         "when": "serialize"
       }
     },
@@ -115,7 +105,6 @@
       "ts": "Metric.create({count: '1' as any})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'count' expects xsd:integer (a whole number), but was given a string.",
         "when": "serialize"
       }
     },
@@ -125,7 +114,6 @@
       "ts": "Metric.create({count: 1.5})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'count' expects xsd:integer (a whole number), but was given a decimal number.",
         "when": "serialize"
       }
     },
@@ -135,7 +123,6 @@
       "ts": "Metric.create({views: 1.5})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'views' expects xsd:long (a whole number), but was given a decimal number.",
         "when": "serialize"
       }
     },
@@ -145,7 +132,6 @@
       "ts": "Person.create({birthDate: '2020-01-01' as any})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'birthDate' expects xsd:dateTime (a Date), but was given a string.",
         "when": "serialize"
       }
     },
@@ -155,7 +141,6 @@
       "ts": "Person.create({isRealPerson: 'true' as any})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'isRealPerson' expects xsd:boolean (a boolean), but was given a string.",
         "when": "serialize"
       }
     },
@@ -165,7 +150,6 @@
       "ts": "Article.update({title: 1 as any}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'title' expects xsd:string (a string), but was given a whole number.",
         "when": "serialize"
       }
     },
@@ -175,7 +159,6 @@
       "ts": "Metric.create({score: NaN})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'score' expects xsd:decimal (a number), but was given a decimal number.",
         "when": "serialize"
       }
     },
@@ -185,7 +168,6 @@
       "ts": "Metric.create({rating: Infinity})",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'rating' expects xsd:double (a number), but was given a decimal number.",
         "when": "serialize"
       }
     },
@@ -195,7 +177,6 @@
       "ts": "Article.update({embargo: '25:00:00'}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'embargo' expects xsd:time (a time string like \"14:30:00\", \"14:30:00.250\" or \"14:30:00Z\"), but was given a string.",
         "when": "serialize"
       }
     },
@@ -205,7 +186,6 @@
       "ts": "Article.update({rating: -1}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'rating' must be at least 0, but was given -1.",
         "when": "serialize"
       }
     },
@@ -215,7 +195,6 @@
       "ts": "Article.update({rating: 5.1}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'rating' must be at most 5, but was given 5.1.",
         "when": "serialize"
       }
     },
@@ -225,7 +204,6 @@
       "ts": "Article.update({wordCount: 0}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'wordCount' must be greater than 0, but was given 0.",
         "when": "serialize"
       }
     },
@@ -235,7 +213,6 @@
       "ts": "Article.update({wordCount: 1000000}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'wordCount' must be less than 1000000, but was given 1000000.",
         "when": "serialize"
       }
     },
@@ -245,7 +222,6 @@
       "ts": "Article.update({title: ''}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'title' must be at least 1 character(s), but was given 0.",
         "when": "serialize"
       }
     },
@@ -255,7 +231,6 @@
       "ts": "PressReleaseShape.update({title: 'x'.repeat(81)}).for(entity('r1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'title' must be at most 80 character(s), but was given 81.",
         "when": "serialize"
       }
     },
@@ -265,7 +240,6 @@
       "ts": "Entry.update({code: 'NL12'}).for(entity('e1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'code' must match /^[a-z]{2}-\\d+$/i, but was given \"NL12\".",
         "when": "serialize"
       }
     },
@@ -275,7 +249,6 @@
       "ts": "Article.update({status: 'lost'}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'status' must be one of [\"draft\", \"published\", \"archived\"].",
         "when": "serialize"
       }
     },
@@ -285,7 +258,6 @@
       "ts": "Article.update({license: field('GPL') as any}).for(entity('a1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'license' must be one of [https://example.org/field/CC0, https://example.org/field/CC-BY].",
         "when": "serialize"
       }
     },
@@ -295,7 +267,6 @@
       "ts": "Person.update({nickNames: {add: [entity('p1')]} as any}).for(entity('p1'))",
       "error": {
         "name": "ShapeValidationError",
-        "message": "Property 'nickNames' is a literal property but was given a node/object value.",
         "when": "serialize"
       }
     },

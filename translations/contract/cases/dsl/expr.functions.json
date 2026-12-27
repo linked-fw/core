@@ -120,7 +120,6 @@
       "ts": "Person.select((p) => ({x: Expr.concat(p.name.str())}))",
       "error": {
         "name": "Error",
-        "message": "Expr.concat() requires at least 2 arguments",
         "when": "serialize"
       }
     },
@@ -130,7 +129,6 @@
       "ts": "Person.select((p) => ({x: Expr.firstDefined(p.name.str())}))",
       "error": {
         "name": "Error",
-        "message": "Expr.firstDefined() requires at least 2 arguments",
         "when": "serialize"
       }
     }

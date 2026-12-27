@@ -17,7 +17,7 @@ export type Refusals = ReadonlyMap<string, () => unknown>;
 export function refusalsOf(features: readonly {feature: {cases: readonly CaseDefinition[]}; results: readonly CaseResult[]}[]): Refusals {
   return new Map(
     features.flatMap(({feature, results}) =>
-      results.flatMap(({id, error}, index) => (error?.when === 'serialize' ? [[id, feature.cases[index].run] as const] : [])),
+      results.flatMap(({id, error}) => (error?.when === 'serialize' ? [[id, feature.cases.find((one) => id.endsWith(`/${one.id}`)).run] as const] : [])),
     ),
   );
 }

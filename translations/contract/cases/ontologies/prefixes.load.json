@@ -89,7 +89,7 @@
         "old": "https://old.example.org/"
       },
       "error": {
-        "message": "Prefix.load: \"1x\" is not a valid prefix (SPARQL/Turtle PN_PREFIX)."
+        "name": "Error"
       }
     },
     {
@@ -101,7 +101,7 @@
       "calls": [],
       "loaded": {},
       "error": {
-        "message": "Prefix.load: \"_a\" is not a valid prefix (SPARQL/Turtle PN_PREFIX)."
+        "name": "Error"
       }
     },
     {
@@ -113,7 +113,7 @@
       "calls": [],
       "loaded": {},
       "error": {
-        "message": "Prefix.load: \"a.\" is not a valid prefix (SPARQL/Turtle PN_PREFIX)."
+        "name": "Error"
       }
     },
     {
@@ -125,7 +125,7 @@
       "calls": [],
       "loaded": {},
       "error": {
-        "message": "Prefix.load: the namespace of \"ex\" must be a non-empty IRI string."
+        "name": "Error"
       }
     },
     {
@@ -138,7 +138,7 @@
       "untyped": true,
       "loaded": {},
       "error": {
-        "message": "Prefix.load: the namespace of \"ex\" must be a non-empty IRI string."
+        "name": "Error"
       }
     }
   ]

@@ -13,6 +13,7 @@ import * as shacl from '../../ontologies/shacl';
 import * as xsd from '../../ontologies/xsd';
 import {getRegisteredOntologies, linkedPackage, type OntologyDeclaration, suggestedPrefixes} from '../../utils/Package';
 import {Prefix, type PrefixMap, UnknownPrefixError} from '../../utils/Prefix';
+import {type KeptError, keptError} from './errors';
 
 const DIRECTORY = 'src/ontologies';
 /** `index.ts` registers, `graphs.ts` holds graph names. */
@@ -96,12 +97,12 @@ function named(localNames: string[]): object {
 }
 
 function registered(calls: {package: string; ontologies: unknown; withoutBase?: true}[]): object {
-  let error: {message: string; call: number} | undefined;
+  let error: (KeptError & {call: number}) | undefined;
   for (const [i, {package: name, ontologies, withoutBase}] of calls.entries()) {
     try {
       linkedPackage(name).registerOntologies(ontologies as OntologyDeclaration[], withoutBase ? undefined : import.meta.url);
-    } catch ({message}) {
-      error = {message, call: i};
+    } catch (refusal) {
+      error = {...keptError(refusal), call: i};
       break;
     }
   }
@@ -123,11 +124,11 @@ function prefixed({prefixes, before, calls}: {prefixes: Record<string, unknown>;
   const inUse = Prefix.toMap();
   try {
     Prefix.load(before ?? {});
-    let error: {message: string} | undefined;
+    let error: KeptError | undefined;
     try {
       Prefix.load(prefixes as PrefixMap);
-    } catch ({message}) {
-      error = {message};
+    } catch (refusal) {
+      error = keptError(refusal);
     }
     return {
       loaded: Prefix.toMap(),

@@ -231,7 +231,6 @@
           "sent": [],
           "error": {
             "name": "GraphQueryError",
-            "message": "This dataset does not support graph queries (graph_drop on <urn:graph:d>): it has no graphQuery method",
             "code": "unsupported-query-kind"
           }
         }

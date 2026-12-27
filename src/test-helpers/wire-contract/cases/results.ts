@@ -144,6 +144,7 @@ export const resultFeatures: DataFeature<ResultCaseDefinition>[] = [
     result('not', 'a comparison with a missing value is false, so `not` holds', 'where.logic/not-and'),
     result('not-or', 'also around an `or`', 'where.logic/not-or'),
     result('several-not', 'of several values: `not` holds when none fits', 'where.logic/several-not'),
+    result('through-set', 'one node behind a set: one of them fits', 'where.implicit-some/through-set'),
     result('several-some-neq', 'another question: one value is another', 'where.logic/several-some-neq'),
     result('several-literals-not', 'the same for texts', 'where.logic/several-literals-not'),
     result('several-double-not', 'negated twice: one fits', 'where.logic/several-double-not'),

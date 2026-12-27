@@ -38,6 +38,13 @@
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"sortBy\":[{\"bestFriend\":\"ASC\"}]}"
     },
     {
+      "id": "select.sort/list",
+      "title": "by an ordered list",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).orderBy((a) => a.keywords as any)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"sortBy\":[{\"keywords\":\"ASC\"}]}"
+    },
+    {
       "id": "select.sort/subject",
       "title": "by the subject: the empty path",
       "kind": "select",
@@ -127,7 +134,6 @@
       "ts": "Person.select((p) => p.name).orderBy((p) => p.friends.size() as never)",
       "error": {
         "name": "Error",
-        "message": "orderBy() on a select sorts by property paths and expressions; it cannot sort by an aggregate (`.size()`, `.max()`, `Expr.count()`, …), which it would read as the path itself. Group the select and sort the groups: `Shape.select((s) => ({node: s, n: s.items.size()})).groupBy('node').orderBy('n', 'DESC')`.",
         "when": "serialize"
       }
     },
@@ -137,7 +143,6 @@
       "ts": "Person.select((p) => p.name).orderBy(() => 'name' as never)",
       "error": {
         "name": "Error",
-        "message": "orderBy(): the callback must return a property path, an expression (`p.name.strlen()`) or an array of them; it returned string.",
         "when": "serialize"
       }
     },
@@ -147,7 +152,6 @@
       "ts": "Person.select((p) => p.name).orderBy(() => undefined as never)",
       "error": {
         "name": "Error",
-        "message": "orderBy(): the callback must return a property path, an expression (`p.name.strlen()`) or an array of them; it returned undefined.",
         "when": "serialize"
       }
     }

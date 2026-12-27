@@ -73,6 +73,27 @@
       "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.friends\"]]}]}"
     },
     {
+      "id": "select.minus/type",
+      "title": "those that have a type: the property shape of the root",
+      "kind": "select",
+      "ts": "Person.select((p) => p.name).minus((p) => [p.friends.$type()])",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/core/Person.friends\",\"https://linked.cm/shape/core/Shape.$type\"]]}]}"
+    },
+    {
+      "id": "select.minus/list",
+      "title": "those that have an ordered list",
+      "kind": "select",
+      "ts": "Article.select((a) => a.title).minus((a) => a.keywords)",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/field-notes/Article\",\"fields\":[\"title\"],\"minusEntries\":[{\"propertyPaths\":[[\"https://linked.cm/shape/field-notes/Article.keywords\"]]}]}"
+    },
+    {
+      "id": "select.minus/aggregate",
+      "title": "`min` and `max` here are not in `requires`",
+      "kind": "select",
+      "ts": "Metric.select((m) => m.count).minus((m) => m.scores.max().gt(5))",
+      "wire": "{\"v\":\"1.11\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"count\"],\"minusEntries\":[{\"where\":[\">\",[\"max\",{\"@path\":\"scores\"}],5]}]}"
+    },
+    {
       "id": "select.minus/inherited",
       "title": "an inherited property keeps the IRI of the shape that declares it",
       "kind": "select",
@@ -92,7 +113,6 @@
       "ts": "Person.select((p) => p.name).minus((p) => p.friends.where((f) => f.hobby.equals('Go')))",
       "error": {
         "name": "Error",
-        "message": "The inline filter on \"friends\" cannot be used in minus(): it filters selected fields only. State the filter as a condition, such as `p.friends.some((m) => …)` on a relation.",
         "when": "serialize"
       }
     },

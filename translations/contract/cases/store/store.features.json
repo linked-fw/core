@@ -281,7 +281,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 501 (unsupported-query-feature): The store does not support groupBy.",
             "url": "{base}",
             "status": 501,
             "code": "unsupported-query-feature",
@@ -316,7 +315,6 @@
           ],
           "error": {
             "name": "RemoteDatasetError",
-            "message": "RemoteDataset: the data server at {base} answered readQuery with 501 (unsupported-query-feature): The store does not support max.",
             "url": "{base}",
             "status": 501,
             "code": "unsupported-query-feature",

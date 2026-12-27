@@ -78,7 +78,6 @@
       "ts": "Article.match((a) => a.title.equals('Dikes'))",
       "error": {
         "name": "Error",
-        "message": "Article.match() is a set inside another query's callback, as in `District.select((d) => ({shops: Shop.match((s) => s.location.within(d.boundary)).select((s) => s.name)}))`. On its own, use `.select()` and `.where()`.",
         "when": "build"
       }
     }

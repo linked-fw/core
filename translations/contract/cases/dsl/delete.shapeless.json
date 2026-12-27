@@ -29,7 +29,6 @@
       "ts": "Shape.delete([])",
       "error": {
         "name": "Error",
-        "message": "Shape.delete(ids) needs at least one id.",
         "when": "build"
       }
     },
@@ -39,7 +38,6 @@
       "ts": "Shape.delete(entity('p1')).where((p) => p.isIri())",
       "error": {
         "name": "Error",
-        "message": ".where() is not available on a shapeless delete (Shape.delete(ids)): it deletes by ids only.",
         "when": "build"
       }
     },
@@ -49,7 +47,6 @@
       "ts": "Shape.delete(entity('p1')).all()",
       "error": {
         "name": "Error",
-        "message": ".all() is not available on a shapeless delete (Shape.delete(ids)): it deletes by ids only.",
         "when": "build"
       }
     },
@@ -59,7 +56,6 @@
       "ts": "Shape.delete(entity('p1')).into('urn:graph:a')",
       "error": {
         "name": "Error",
-        "message": ".into() is not available on a shapeless delete (Shape.delete(ids)): it deletes by ids only.",
         "when": "build"
       }
     }

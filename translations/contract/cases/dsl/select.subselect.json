@@ -141,7 +141,6 @@
       "ts": "Person.select((p) => p.friends.select((f) => [f.name, p.bestFriend]))",
       "error": {
         "name": "Error",
-        "message": "A nested select cannot take 'bestFriend' of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.",
         "when": "serialize"
       }
     },
@@ -151,7 +150,6 @@
       "ts": "Person.select((p) => p.friends.select((f) => [f.name, p.nickNames]))",
       "error": {
         "name": "Error",
-        "message": "A nested select cannot take 'nickNames' of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.",
         "when": "serialize"
       }
     },
@@ -161,7 +159,6 @@
       "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, of: p})))",
       "error": {
         "name": "Error",
-        "message": "A nested select cannot take a relation of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.",
         "when": "serialize"
       }
     },
@@ -171,7 +168,6 @@
       "ts": "Person.select((p) => p.friends.select((f) => ({name: f.name, n: p.friends.size()})))",
       "error": {
         "name": "Error",
-        "message": "A nested select cannot take a relation of the select around it as a field. Select it there, next to the nested select; single-valued literals and expressions can be used here.",
         "when": "serialize"
       }
     },
