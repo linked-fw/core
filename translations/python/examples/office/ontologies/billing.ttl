@@ -1,0 +1,15 @@
+@prefix billing: <https://acme.example.org/ont/billing/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+billing:Invoice a owl:Class ; rdfs:label "Invoice" .
+billing:InvoiceLine a owl:Class ; rdfs:label "Line of an invoice" .
+
+billing:number a rdf:Property ; rdfs:label "number" ; rdfs:domain billing:Invoice .
+billing:status a rdf:Property ; rdfs:label "status" ; rdfs:domain billing:Invoice .
+billing:customer a rdf:Property ; rdfs:label "customer" ; rdfs:domain billing:Invoice .
+billing:line a rdf:Property ; rdfs:label "line" ; rdfs:range billing:InvoiceLine .
+billing:description a rdf:Property ; rdfs:label "description" ; rdfs:domain billing:InvoiceLine .
+billing:quantity a rdf:Property ; rdfs:label "quantity" ; rdfs:domain billing:InvoiceLine .
+billing:price a rdf:Property ; rdfs:label "price" ; rdfs:domain billing:InvoiceLine .
