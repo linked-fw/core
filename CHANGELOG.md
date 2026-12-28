@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.5.1
+
+### Patch Changes
+
+- [#465](https://github.com/linked-fw/core/pull/465) [`4b956a8`](https://github.com/linked-fw/core/commit/4b956a8eda71613f7cdb40c881b5a5fd247870b9) Thanks [@flyon](https://github.com/flyon)! - Security: every value of a query is checked before it is written into SPARQL. Upgrade servers that take queries from clients.
+  
+  - A sort direction is `ASC` or `DESC`. Anything else is refused, where a query is read, built and written.
+  - The SPARQL writer also checks operators, limits and offsets, language tags, property paths and the prefix map itself, so a query that did not come through a builder is held to the same rules.
+
+- [#465](https://github.com/linked-fw/core/pull/465) [`4b956a8`](https://github.com/linked-fw/core/commit/4b956a8eda71613f7cdb40c881b5a5fd247870b9) Thanks [@flyon](https://github.com/flyon)! - A write whose JSON has a member core does not know is refused. A misspelled filter was dropped before, and the write went to every instance. `.for()` with a list is refused too, on a select, an update and an upsert: use `.forAll([a, b])` to read several nodes.
+
 ## 5.5.0
 
 ### Minor Changes
