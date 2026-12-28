@@ -14,3 +14,15 @@ export function checkPageCount(name: 'limit' | 'offset', value: number | undefin
   }
   return value;
 }
+
+/**
+ * A sort direction, written in any case. Checked at runtime: the types do not hold for a query from
+ * the wire or from untyped code.
+ */
+export function checkDirection(direction: unknown): 'ASC' | 'DESC' {
+  const upper = typeof direction === 'string' ? direction.toUpperCase() : direction;
+  if (upper !== 'ASC' && upper !== 'DESC') {
+    throw new Error(`Invalid sort direction ${JSON.stringify(direction)}: 'ASC' or 'DESC'.`);
+  }
+  return upper;
+}

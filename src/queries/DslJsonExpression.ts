@@ -86,6 +86,7 @@ export type DslJsonCondition =
   | DslJsonSExpr
   | {[key: string]: DslJsonValue | DslJsonOpMap | DslJsonCondition | DslJsonCondition[]};
 
+const ARITHMETIC_OPS = new Set(['+', '-', '*', '/']);
 const COMPARISON_OPS = new Set<IRBinaryOperator>([
   '=',
   '!=',
@@ -322,7 +323,7 @@ function headToIR(head: string, args: IRExpression[]): IRExpression {
   if (head === 'in' || head === 'not-in') {
     return {kind: 'in_expr', negated: head === 'not-in', value: args[0], source: {list: args.slice(1)}};
   }
-  if (COMPARISON_OPS.has(head as IRBinaryOperator) || '+-*/'.includes(head)) {
+  if (COMPARISON_OPS.has(head as IRBinaryOperator) || ARITHMETIC_OPS.has(head)) {
     return {kind: 'binary_expr', operator: head as IRBinaryOperator, left: args[0], right: args[1]};
   }
   if (typeof head === 'string') assertExtensionCall(head);

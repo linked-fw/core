@@ -57,6 +57,15 @@
       }
     },
     {
+      "id": "upsert/for-list",
+      "title": "a list of targets",
+      "ts": "Person.upsert({name: 'Moa'}).for([entity('p1')] as any)",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
       "id": "upsert/where",
       "title": "on those that match",
       "ts": "Person.upsert({name: 'Moa'}).where((p) => p.name.equals('Moa'))",

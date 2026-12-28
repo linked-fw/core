@@ -138,6 +138,15 @@
       }
     },
     {
+      "id": "group-by.refusals/order-unknown-direction",
+      "title": "a direction that is neither `ASC` nor `DESC`",
+      "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').orderBy('n', 'DOWN' as never)",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
       "id": "group-by.refusals/having-unknown",
       "title": "`having` on an unknown field",
       "ts": "Person.select((p) => ({hobby: p.hobby, n: Expr.count()})).groupBy('hobby').having('nope' as never, (n: any) => n.gt(1))",

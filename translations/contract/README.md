@@ -42,7 +42,7 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 ## Version and digest
 
 ```json
-{"wireVersion": "1.12", "contractVersion": "1.12.0", "digest": "…", "coreVersion": "5.4.0"}
+{"wireVersion": "1.12", "contractVersion": "1.12.1", "digest": "…", "coreVersion": "5.4.0"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released contract changes while the wire stays the same. One version never has two digests: core's tests hold every released pair ("Changing it", below). `digest` names the exact files:
@@ -82,6 +82,14 @@ Paths of a query context (SPEC 15). In the JSON of what could be written before,
 5. Only if your library reads JSON: `{"@id","@path"}`, and the refusals (`catalogs.decode/node-path`, `/node-path-malformed`, `/target-path`, `/empty-id`). An empty id is refused in every place.
 6. Only if it runs queries itself: two contexts with one node are that node (`context/path-same-node`), and a context node that is no instance of the shape its path starts at has no values.
 7. Only if it sends to a data server: SPEC 28 says what a path becomes, and when. The `store` cases still refuse it.
+
+### From 1.12.0 to 1.12.1
+
+The JSON of every query is the same. More is refused.
+
+1. A sort direction that is neither `ASC` nor `DESC`, when a query is built and when one is read (SPEC 9; `select.sort/unknown-direction`, `group-by.refusals/order-unknown-direction`).
+2. A list given to `for`, on a select, an update and an upsert (SPEC 7; `select.target/for-list`, `update/for-list`, `upsert/for-list`).
+3. Only if your library reads JSON: a member of a write's envelope that is not in the table of SPEC 13 (`catalogs.decode/unknown-members`).
 
 ## Using it from a language
 

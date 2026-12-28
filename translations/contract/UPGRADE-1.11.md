@@ -286,11 +286,11 @@ None of this is new in core. Look whether your library does it:
 | In a condition the datatype of a literal is not compared with that of the property (4) | `values.typed-literals/other-datatype-compared` |
 | The members of a list are checked by their kind only (13) | `mutation.lists/any-literal` |
 
-Read SPEC 19 again as well: "Mistakes of core, not to copy" is new. NaN and infinity, a list given to `for`, an id that is no text, and `ifThen` with something that is no condition are to be refused.
+Read SPEC 19 again as well: "Mistakes of core, not to copy" is new. NaN and infinity, an id that is no text, and `ifThen` with something that is no condition are to be refused.
 
 ## Done when
 
-- The digest of the folder is the one in `version.json`, and `contract.lock.json` has it with `1.11.1`.
+- The digest of the folder is the one in `version.json`, and `contract.lock.json` has it with the `contractVersion` there.
 - Every case of the layers you implement runs or is in a list with a reason. No list still has a case that is written now (step 1).
 - No code of the suite reads `library` in `store` or `routing`.
 - The release notes name what breaks: `.forAll([])`, the result key of a named sub-select, the refused overrides, a refused list on a write to everyone, and that a server has to be upgraded before its clients (34).

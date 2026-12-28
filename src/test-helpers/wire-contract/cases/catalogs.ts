@@ -172,6 +172,13 @@ export const catalogFeatures: DataFeature<CatalogCaseDefinition>[] = [
       {op: 'update', mode: 'for', data: {title: 'y'}, targetId: null},
       {op: 'upsert', mode: 'for', data: {title: 'y'}, targetId: null},
     ].map((write) => decode(null, {shape: TASK, ...write}, {with: 'main'})), {note: 'A `null` can be a filter that got lost.'}),
+    catalogs('unknown-members', 'a write with a member the reader does not know is refused', both, [
+      {op: 'delete', mode: 'all', filter: {title: 'x'}},
+      {op: 'delete', mode: 'ids', ids: [one], keepIncomming: true},
+      {op: 'update', mode: 'forAll', data: {title: 'y'}, wher: {title: 'x'}},
+      {op: 'upsert', mode: 'for', data: {title: 'y'}, targetId: one, limit: 1},
+      {op: 'create', data: {title: 'y'}, graph: 'urn:graph:a'},
+    ].map((write) => decode(null, {shape: TASK, ...write}, {with: 'main'})), {note: 'Dropped, a misspelled filter would leave a write to every instance.'}),
     catalogs('unknown-op', 'an operation that does not exist is no select', both, [decode(null, {op: 'remove', shape: TASK, mode: 'all'}, {with: 'main'})]),
     catalogs('context-path', 'a property of a query context as a value is that property, not the node', both, [
       decode(null, {op: 'update', shape: PERSON, mode: 'for', data: {name: {'@ctx': 'user', '@path': 'team'}}, targetId: one}, {with: 'main'}),

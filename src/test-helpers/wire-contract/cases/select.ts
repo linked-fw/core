@@ -442,6 +442,7 @@ export const selectFeatures = [
     wire('all-after-first', '`.forAll()` after `.one()` keeps its limit, also without ids', () => Person.select((p) => p.name).limit(5).one().forAll()),
     refused('unknown-prefix', 'a prefix nobody loaded', () => Person.select((p) => p.name).for('nope:p1')),
     refused('no-iri', 'a string that is no IRI', () => Person.select((p) => p.name).for('p1')),
+    refused('for-list', '`.for()` takes one node: a list has no id, and would read everyone', () => Person.select((p) => p.name).for([entity('p1'), entity('p2')] as any)),
   ]),
 
   feature('select.paging', 'Limit and offset', [
@@ -487,6 +488,7 @@ export const selectFeatures = [
     refused('aggregate', 'a count is no sort key', () => Person.select((p) => p.name).orderBy((p) => p.friends.size() as never)),
     refused('string', 'nor is a string', () => Person.select((p) => p.name).orderBy(() => 'name' as never)),
     refused('nothing', 'nor is nothing', () => Person.select((p) => p.name).orderBy(() => undefined as never)),
+    refused('unknown-direction', 'a direction that is neither `ASC` nor `DESC`', () => Person.select((p) => p.name).orderBy((p) => p.name, 'DOWN' as never)),
   ]),
 
   feature('select.minus', 'Leaving instances out (`minus`)', [
