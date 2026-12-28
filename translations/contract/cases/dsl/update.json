@@ -186,6 +186,15 @@
       }
     },
     {
+      "id": "update/for-list",
+      "title": "a list of targets: one update for each",
+      "ts": "Person.update({hobby: 'Chess'}).for([entity('p1'), entity('p2')] as any)",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
+    },
+    {
       "id": "update/into",
       "title": "a write into one graph has no JSON form",
       "ts": "Person.update({hobby: 'Chess'}).for(entity('p1')).into('urn:graph:a')",

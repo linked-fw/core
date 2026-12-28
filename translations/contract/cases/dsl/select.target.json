@@ -266,6 +266,15 @@
         "name": "UnknownPrefixError",
         "when": "build"
       }
+    },
+    {
+      "id": "select.target/for-list",
+      "title": "`.for()` takes one node: a list has no id, and would read everyone",
+      "ts": "Person.select((p) => p.name).for([entity('p1'), entity('p2')] as any)",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
     }
   ]
 }

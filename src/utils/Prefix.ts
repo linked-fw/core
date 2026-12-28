@@ -86,7 +86,7 @@ export class Prefix {
   static load(map: PrefixMap) {
     const entries = Object.entries(map ?? {});
     for (const [prefix, namespace] of entries) {
-      if (!PN_PREFIX.test(prefix)) {
+      if (!this.isValidPrefix(prefix)) {
         throw new Error(`Prefix.load: "${prefix}" is not a valid prefix (SPARQL/Turtle PN_PREFIX).`);
       }
       if (typeof namespace !== 'string' || namespace === '') {
@@ -186,6 +186,11 @@ export class Prefix {
   static isValidLocalName(local: string): boolean {
     if (local === '') return true;
     return /^[A-Za-z0-9_:](?:[A-Za-z0-9_:.-]*[A-Za-z0-9_:-])?$/.test(local);
+  }
+
+  /** Whether `prefix` can stand before the `:` of a prefixed name in SPARQL and Turtle. */
+  static isValidPrefix(prefix: string): boolean {
+    return PN_PREFIX.test(prefix);
   }
 
   static toPrefixedIfPossible(fullURI: string, map?: PrefixMap): string {

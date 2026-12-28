@@ -202,10 +202,24 @@ const TARGET_OF_MODE = {
   delete: {ids: 'ids', shapeless: 'ids', all: undefined, where: 'where'},
 } as const;
 
-/** Refuses an envelope of another operation than its reader makes: an update read as a delete would delete what it matches. */
+/** What the envelope of a write can hold. `subjects` is refused with a message of its own ({@link assertMutationTarget}). */
+const MUTATION_MEMBERS: ReadonlySet<string> = new Set([
+  'v', 'txId', 'op', 'requires', 'shape', 'mode', 'targetId', 'ids', 'where', 'data', 'keepIncoming', 'subjects',
+]);
+
+/**
+ * Refuses an envelope of another operation than its reader makes (an update read as a delete would
+ * delete what it matches), and one with a member no reader knows: dropped, a misspelled filter
+ * leaves a write to every instance.
+ */
 export function assertMutationOp(json: MutationJSON, ...ops: MutationJSON['op'][]): void {
   if (!ops.includes(json.op)) {
     throw new Error(`DSL-JSON with op ${JSON.stringify(json.op)} cannot be read as: ${ops.join(', ')}.`);
+  }
+  for (const [member, value] of Object.entries(json)) {
+    if (value !== undefined && !MUTATION_MEMBERS.has(member)) {
+      throw new Error(`${json.op} DSL-JSON: core does not know the member ${JSON.stringify(member)}.`);
+    }
   }
 }
 

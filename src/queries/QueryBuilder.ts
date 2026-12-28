@@ -39,7 +39,7 @@ import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {FieldSet, type FieldSetFieldJSON, type FieldSetEntry} from './FieldSet.js';
 import {isUnsetContext, PendingQueryContext} from './QueryContext.js';
 import {encodeContextRef, encodeNodeId, resolvedId, targetFromJSON, targetRef, type ContextRefJSON} from './ContextRef.js';
-import {checkPageCount} from './pageCount.js';
+import {checkDirection, checkPageCount} from './pageCount.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {
   serializeWherePath,
@@ -322,7 +322,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
    * the README, "Sorting, limiting, one".
    */
   orderBy<OR>(fn: QueryBuildFn<S, OR>, direction: 'ASC' | 'DESC' = 'ASC'): SelectBuilder<S, R, Result> {
-    return this.clone({sortByFn: fn as any, sortDirection: direction});
+    return this.clone({sortByFn: fn as any, sortDirection: checkDirection(direction)});
   }
 
   /**

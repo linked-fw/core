@@ -117,6 +117,45 @@ export function assertSafeCallName(name: string): void {
   }
 }
 
+/** The operators of a `binary_expr`, written between its operands as they are. */
+const SPARQL_BINARY_OPERATORS = new Set(['=', '!=', '<', '>', '<=', '>=', '+', '-', '*', '/']);
+
+/** Assert that a binary operator is one of SPARQL's before it is written into query text. */
+export function assertSafeOperator(op: string): void {
+  if (!SPARQL_BINARY_OPERATORS.has(op)) {
+    throw new Error(`Unsupported SPARQL operator: ${JSON.stringify(op)}.`);
+  }
+}
+
+/** `@tag` for a literal. Throws on what is no language tag (`LANGTAG`, with a base direction or not). */
+export function formatLanguage(tag: string): string {
+  if (typeof tag !== 'string' || !/^[A-Za-z]+(?:-[A-Za-z0-9]+)*(?:--(?:ltr|rtl))?$/.test(tag)) {
+    throw new Error(`Invalid language tag for SPARQL output: ${JSON.stringify(tag)}.`);
+  }
+  return `@${tag}`;
+}
+
+// The tokens of a property path as `pathExprToSparql` writes one: IRIs, prefixed names and operators,
+// with no space. A prefixed name ends where the next operator starts, so no `.` can end the triple.
+const PATH_TEXT =
+  /^(?:<[^\x00-\x20<>"{}|^`\\]*>|(?:[A-Za-z][A-Za-z0-9_.-]*)?:(?:[A-Za-z0-9_:.-]*[A-Za-z0-9_:-])?(?![A-Za-z0-9_:.-])|[/|^*+?!()])+$/;
+
+/** Assert that the text of a `path` term is a property path and nothing more. */
+export function assertSafePath(path: string): void {
+  if (typeof path !== 'string' || !PATH_TEXT.test(path)) {
+    throw new Error(`Invalid property path for SPARQL output: ${JSON.stringify(path)}.`);
+  }
+}
+
+/** `PREFIX p: <namespace>`. Throws when the prefix map holds a prefix or namespace that is none. */
+export function formatPrefix(prefix: string, namespace: string): string {
+  if (!Prefix.isValidPrefix(prefix)) {
+    throw new Error(`Invalid prefix for SPARQL output: ${JSON.stringify(prefix)}.`);
+  }
+  assertSafeIri(namespace);
+  return `PREFIX ${prefix}: <${namespace}>`;
+}
+
 /**
  * Format a URI for SPARQL output.
  * Returns prefixed form (e.g. `rdf:type`) if a prefix is registered AND the

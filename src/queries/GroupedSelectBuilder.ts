@@ -29,6 +29,7 @@ import type {
 import type {IRExpression} from './IntermediateRepresentation.js';
 import {containsAggregate} from './irExpressions.js';
 import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
+import {checkDirection} from './pageCount.js';
 import {answerForNobody} from './readQuery.js';
 import {notReady, runSelect} from './queryDispatch.js';
 import {
@@ -336,7 +337,7 @@ export class GroupedSelectBuilder<S extends Shape = Shape, Row = any>
     const names: string[] = Array.isArray(fields) ? [...fields] : [fields as string];
     if (names.length === 0) throw new Error('orderBy needs at least one field.');
     assertFieldNames(this.entries(), names, 'orderBy');
-    return this.clone({orderBy: names.map((key) => ({key, direction}))});
+    return this.clone({orderBy: names.map((key) => ({key, direction: checkDirection(direction)}))});
   }
 
   /** At most `n` groups. */

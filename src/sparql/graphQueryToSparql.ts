@@ -29,7 +29,7 @@ import {graphs} from '../ontologies/graphs.js';
 import {coreOntology} from '../ontologies/linked-core.js';
 import {sd} from '../ontologies/sd.js';
 import {xsd} from '../ontologies/xsd.js';
-import {assertSafeIri, escapeSparqlString} from './sparqlUtils.js';
+import {assertSafeIri, escapeSparqlString, formatLanguage} from './sparqlUtils.js';
 
 type N3Term = {termType: string; value: string; datatype?: N3Term; language?: string};
 type N3Quad = {subject: N3Term; predicate: N3Term; object: N3Term; graph: N3Term};
@@ -104,7 +104,7 @@ export async function graphContentToNTriples(
 function patternTerm(term: N3Term, variables: Map<string, string>): string {
   switch (term.termType) {
     case 'NamedNode':
-      return `<${term.value}>`;
+      return iri(term.value);
     case 'BlankNode': {
       let name = variables.get(term.value);
       if (!name) variables.set(term.value, (name = `?b${variables.size}`));
@@ -112,8 +112,8 @@ function patternTerm(term: N3Term, variables: Map<string, string>): string {
     }
     case 'Literal': {
       const text = `"${escapeSparqlString(term.value)}"`;
-      if (term.language) return `${text}@${term.language}`;
-      return term.datatype ? `${text}^^<${term.datatype.value}>` : text;
+      if (term.language) return `${text}${formatLanguage(term.language)}`;
+      return term.datatype ? `${text}^^${iri(term.datatype.value)}` : text;
     }
     default:
       throw new Error(`A graph patch cannot hold a ${term.termType} term.`);

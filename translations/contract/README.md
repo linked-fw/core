@@ -42,7 +42,7 @@ Each feature has a `layer`: the folder under `cases/`, and a field in `features.
 ## Version and digest
 
 ```json
-{"wireVersion": "1.12", "contractVersion": "1.12.0", "digest": "…", "coreVersion": "5.4.0"}
+{"wireVersion": "1.12", "contractVersion": "1.12.1", "digest": "…", "coreVersion": "5.4.0"}
 ```
 
 `wireVersion` is the `v` of the envelopes. `contractVersion` is that plus a revision, raised when a released contract changes while the wire stays the same. One version never has two digests: core's tests hold every released pair ("Changing it", below). `digest` names the exact files:
@@ -71,7 +71,7 @@ The layer `store` is not made from core but from `RemoteDataset` of `@_linked/se
 
 The first released version is 1.11.1: a contract counts as released once it is on core's `main`. For a library that was written against a draft (1.10.8), [`UPGRADE-1.11.md`](UPGRADE-1.11.md) is the way to that one.
 
-### From 1.12.0 to 1.13.0
+### From 1.12.1 to 1.13.0
 
 One rule for every query context: it is a reference until the query runs, and is filled in where its value is known (SPEC 15).
 
@@ -80,6 +80,14 @@ One rule for every query context: it is a reference until the query runs, and is
 3. A context can be given by a function, asked each time a query runs (`context/function`, `/function-path`). `null` is nobody, and such a query ends where that was said (`store.contexts/nobody*`).
 4. Only if your library reads JSON: take `{"@ctx"}` in those two places.
 5. Only if it sends to a data server: send a query whose context was never set as it is, once the server knows such names (SPEC 28).
+
+### From 1.12.0 to 1.12.1
+
+The JSON of every query is the same. More is refused.
+
+1. A sort direction that is neither `ASC` nor `DESC`, when a query is built and when one is read (SPEC 9; `select.sort/unknown-direction`, `group-by.refusals/order-unknown-direction`).
+2. A list given to `for`, on a select, an update and an upsert (SPEC 7; `select.target/for-list`, `update/for-list`, `upsert/for-list`).
+3. Only if your library reads JSON: a member of a write's envelope that is not in the table of SPEC 13 (`catalogs.decode/unknown-members`).
 
 ### From 1.11.1 to 1.12.0
 

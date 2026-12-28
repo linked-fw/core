@@ -9,6 +9,7 @@
 
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import {PropertyPath} from './PropertyPath.js';
+import {checkDirection} from './pageCount.js';
 import {inInnerScope, pathToStringWithCasts, walkPathWithCasts} from './castPaths.js';
 import {relationMemberShape} from './DslJsonExpression.js';
 import type {WherePath, SortByPath, SortKey} from './SelectQuery.js';
@@ -173,15 +174,6 @@ export function deserializeSortByPath(
     }
   }
   return {keys, directions};
-}
-
-/** A sort direction from the wire, any case (SPARQL reads `asc`/`desc` too). */
-function checkDirection(direction: unknown): SortDirection {
-  const upper = typeof direction === 'string' ? direction.toUpperCase() : direction;
-  if (upper !== 'ASC' && upper !== 'DESC') {
-    throw new Error(`Invalid sort direction ${JSON.stringify(direction)}: 'ASC' or 'DESC'.`);
-  }
-  return upper;
 }
 
 export function deserializeRawMinusEntry(

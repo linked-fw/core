@@ -144,6 +144,7 @@ export const mutationFeatures = [
       Person.update({bestFriend: {id: 'ex:p2'}, friends: {add: [{id: 'ex:p3'}], remove: [{id: 'ex:p4'}]}}).for({id: 'ex:p1'}),
     ),
     refused('unknown-prefix', 'an unknown prefix', () => Person.update({hobby: 'Chess'}).for('nope:p1')),
+    refused('for-list', 'a list of targets: one update for each', () => Person.update({hobby: 'Chess'}).for([entity('p1'), entity('p2')] as any)),
     refused('into', 'a write into one graph has no JSON form', () => Person.update({hobby: 'Chess'}).for(entity('p1')).into('urn:graph:a')),
   ]),
 
@@ -213,6 +214,7 @@ export const mutationFeatures = [
     wire('expression', 'a computed value is written, though no store runs it', () => Person.upsert({name: 'Moa', birthDate: Expr.now() as any}).for(entity('p1')), 'A store refuses to run it: only an update has a stored value to compute from.'),
     refused('no-target', 'without a target', () => Person.upsert({name: 'Moa'})),
     refused('for-all', 'on every instance', () => Person.upsert({name: 'Moa'}).forAll()),
+    refused('for-list', 'a list of targets', () => Person.upsert({name: 'Moa'}).for([entity('p1')] as any)),
     refused('where', 'on those that match', () => Person.upsert({name: 'Moa'}).where((p) => p.name.equals('Moa'))),
     refused('top-level-id', 'an id in the payload', () => Person.upsert({id: 'https://data.example.org/p1', name: 'Moa'} as any).for(entity('p1'))),
   ]),

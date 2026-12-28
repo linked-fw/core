@@ -16,7 +16,7 @@ import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {TO_EXPRESSION} from '../expressions/toExpression.js';
 import {isExpressionNode, ExpressionNode, toExpression} from '../expressions/ExpressionNode.js';
 import {encodeValueExpr, decodeValueExpr, type DslJsonValue} from './DslJsonExpression.js';
-import {checkPageCount} from './pageCount.js';
+import {checkDirection, checkPageCount} from './pageCount.js';
 import {
   serializeWherePath,
   deserializeWherePath,
@@ -557,6 +557,7 @@ export class FieldSet<R = any, Source = any> {
     if (catalog !== getActiveShapeCatalog()) {
       return withShapeCatalog(catalog, () => this.orderBy(paths, direction));
     }
+    direction = checkDirection(direction);
     const orderBy: FieldSetInnerOrderBy[] =
       typeof paths === 'function'
         ? this.orderByFromProxy(paths, direction)
@@ -803,7 +804,7 @@ export class FieldSet<R = any, Source = any> {
       entry.innerOrderBy = opts.orderBy.map((e) => {
         const label = Object.keys(e)[0];
         const ps = getQueryPropertyShape(nested, label);
-        return {propertyShapeId: ps?.id ?? label, direction: Object.values(e)[0]};
+        return {propertyShapeId: ps?.id ?? label, direction: checkDirection(Object.values(e)[0])};
       });
     }
     if (subFields) {

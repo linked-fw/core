@@ -154,6 +154,15 @@
         "name": "Error",
         "when": "serialize"
       }
+    },
+    {
+      "id": "select.sort/unknown-direction",
+      "title": "a direction that is neither `ASC` nor `DESC`",
+      "ts": "Person.select((p) => p.name).orderBy((p) => p.name, 'DOWN' as never)",
+      "error": {
+        "name": "Error",
+        "when": "build"
+      }
     }
   ]
 }

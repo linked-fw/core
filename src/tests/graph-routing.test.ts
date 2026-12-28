@@ -660,18 +660,16 @@ WHERE {
     expect(lastUpdate(store)).not.toContain('GRAPH');
   });
 
-  test('DSL-JSON never carries a write graph: toJSON refuses .into(); a received one is ignored and the receiver routes', async () => {
+  test('DSL-JSON never carries a write graph: toJSON refuses .into(); a received one is refused', () => {
     const intoRefused = /toJSON\(\): this mutation names its graph with \.into\(<https:\/\/acme\.example\/data\/graph\/panoramas>\)/;
     expect(() => GRAlbum.update({title: 'x'}).for({id: ALBUM}).into(G_PANORAMAS).toJSON()).toThrow(intoRefused);
     expect(() => GRAlbum.create({title: 'x'}).into(G_PANORAMAS).toJSON()).toThrow(intoRefused);
     expect(() => GRAlbum.delete({id: ALBUM}).into(G_PANORAMAS).toJSON()).toThrow(intoRefused);
     expect(() => JSON.stringify(GRAlbum.create({title: 'x'}).into(G_PANORAMAS))).toThrow(/CreateBuilder\.toJSON/);
     const json = GRAlbum.update({title: 'x'}).for({id: ALBUM}).toJSON();
-    const forged = {...json, graph: G_PANORAMAS, into: G_PANORAMAS};
-    const store = routedStore();
-    await (fromJSON(forged as never) as UpdateBuilder).exec(store);
-    expect(lastUpdate(store)).toContain(`WITH <${G_ALBUMS}>`);
-    expect(lastUpdate(store)).not.toContain(G_PANORAMAS);
+    for (const forged of [{...json, graph: G_PANORAMAS}, {...json, into: G_PANORAMAS}]) {
+      expect(() => fromJSON(forged as never)).toThrow(/does not know the member "(graph|into)"/);
+    }
   });
 });
 

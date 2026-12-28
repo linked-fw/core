@@ -98,8 +98,10 @@ holding an aggregate (`[">", ["count", …], 2]`) holds or fails per subject. A 
 answers envelopes itself must sort, filter and page the same way.
 
 `fromJSON(json)` routes on `op` (and throws on an unrecognized `op` rather than silently
-treating it as a select). It ignores a member it does not know, so a misspelled filter is lost without
-a word: check an envelope you did not write yourself against the schema. Only `v` and `shape` are always present; everything else is optional.
+treating it as a select). It refuses a member it does not know on a write. On a read it ignores
+one, so a misspelled filter is lost without a word: check an envelope you did not
+write yourself against the schema. Only `v` and `shape` are always present; everything else is
+optional.
 
 ```jsonc
 {

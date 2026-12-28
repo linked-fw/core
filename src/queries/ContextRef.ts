@@ -210,7 +210,7 @@ export function fillQueryContexts<J>(json: J, resolve: ResolveQueryContext = (na
 /**
  * A target of a query as a builder keeps it. A context stays one, also when it has a value: it is resolved
  * when the query runs. A path of one (`getQueryContext('user').bestFriend`) is refused: it has no id, and a
- * query whose target is lost reads or writes other nodes.
+ * query whose target is lost reads or writes other nodes. A list has no id either, and is refused.
  */
 export function targetRef(ref: NodeReferenceValue): NodeReferenceValue {
   const context = asContextRef(ref);
@@ -219,6 +219,9 @@ export function targetRef(ref: NodeReferenceValue): NodeReferenceValue {
   // A plain node can have a field named `property` too, beside its id.
   if (typeof id !== 'string' && property?.label !== undefined) {
     throw new Error(`"${property.label}" of a query context is no target: a query's target is an id or a query context itself.`);
+  }
+  if (ref && typeof ref === 'object' && Symbol.iterator in ref) {
+    throw new Error('A target is one node, not a list. Read several with .forAll([…]); update each on its own.');
   }
   return ref;
 }
