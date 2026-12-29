@@ -29,7 +29,7 @@ import {
 import type {IRExpression} from './IntermediateRepresentation.js';
 import {ExistsCondition, type ExpressionNode} from '../expressions/ExpressionNode.js';
 import {answerForNobody} from './readQuery.js';
-import {getQueryDispatch, assertQuerySupported, resolveRead} from './queryDispatch.js';
+import {notReady, runSelect} from './queryDispatch.js';
 import {AskBuilder} from './AskBuilder.js';
 import {CountBuilder} from './CountBuilder.js';
 import type {IDataset} from '../interfaces/IDataset.js';
@@ -37,8 +37,8 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {NodeReferenceValue} from './QueryFactory.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {FieldSet, type FieldSetFieldJSON, type FieldSetEntry} from './FieldSet.js';
-import {PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {encodeContextRef, resolvedId, targetFromJSON, targetRef, type ContextRefJSON} from './ContextRef.js';
+import {isUnsetContext, PendingQueryContext} from './QueryContext.js';
+import {encodeContextRef, encodeNodeId, resolvedId, targetFromJSON, targetRef, type ContextRefJSON} from './ContextRef.js';
 import {checkDirection, checkPageCount} from './pageCount.js';
 import {createProxiedPathBuilder} from './ProxiedPathBuilder.js';
 import {
@@ -55,7 +55,7 @@ import {
 import {requireLiveQueryStore} from '../live/registry.js';
 import {captureCatalog, getActiveShapeCatalog, withShapeCatalog} from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
-import {brandLinkedClass, isLinkedError, isLinkedInstance} from '../utils/linkedError.js';
+import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {normalizeReadGraphs, parseReadGraphsJSON, type ReadGraphsInput} from './readGraphs.js';
 import type {LiveListener, LiveQuery, LiveQueryOptions} from '../live/LiveQueryStore.js';
 
@@ -79,7 +79,7 @@ export type QueryBuilderJSON = {
   offset?: number;
   /** A node id, or a `{@ctx: name}` context reference resolved at lowering. */
   subject?: string | ContextRefJSON;
-  subjects?: string[];
+  subjects?: (string | ContextRefJSON)[];
   /** `.one()` — unwrap a single result. */
   one?: boolean;
   where?: WherePathJSON;
@@ -361,18 +361,14 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
 
   /** Target a single entity by ID. Implies singleResult; unwraps array Result type. */
   for(id: string | NodeReferenceValue | PendingQueryContext | null | undefined): SelectBuilder<S, R, Result extends (infer E)[] ? E : Result> {
-    if (isLinkedInstance(id, PendingQueryContext)) {
-      // Store the pending context as subject — its .id getter resolves lazily
-      // from the global context map when the query is lowered/serialized.
-      return this.clone({subject: id as any, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: id.contextName}) as any;
-    }
     if (id == null) {
       // Return a builder that resolves to null when executed (no subject = no query).
       // This commonly happens when getQueryContext() returns null before the user is authenticated.
       return this.clone({subject: undefined, subjects: undefined, singleResult: true, _nullSubject: true, _pendingContextName: undefined}) as any;
     }
     const subject: NodeReferenceValue = typeof id === 'string' ? {id: resolveUriOrThrow(id)} : targetRef(id);
-    return this.clone({subject, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: undefined}) as any;
+    const context = isLinkedInstance(subject, PendingQueryContext) ? subject.contextName : undefined;
+    return this.clone({subject, subjects: undefined, singleResult: true, _nullSubject: false, _pendingContextName: context}) as any;
   }
 
   /** Whether the query is `.for(null)`, or `.forAll([])`, which answers a list (`answerForNobody`). */
@@ -382,10 +378,10 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
 
   /**
    * Whether the query has a pending (lazy) context that hasn't resolved yet.
-   * Returns true when .for() received a PendingQueryContext whose value isn't available yet.
+   * Returns true when .for() received a PendingQueryContext whose value isn't available here yet.
    */
   hasPendingContext(): boolean {
-    return !!(this._pendingContextName && !this._subject?.id);
+    return isUnsetContext(this._subject);
   }
 
   /** Target several entities by ID, or all when no list is given. An empty list is nobody: the answer is `[]`. */
@@ -882,7 +878,7 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
     }
     // An empty list goes with `nullSubject`, so that a reader that skips the list reads nobody too.
     if (this._subjects) {
-      json.subjects = this._subjects.map(resolvedId);
+      json.subjects = this._subjects.map(encodeNodeId);
     }
     if (this._singleResult) {
       json.one = true;
@@ -1118,59 +1114,8 @@ export class SelectBuilder<S extends Shape = Shape, R = any, Result = any>
    *   dispatch — only `.exec(target)` overrides.
    */
   async exec(target?: IDataset): Promise<Result> {
-    return this._run(target, true) as Promise<Result>;
+    return runSelect(this, target).catch(notReady) as Promise<Result>;
   }
-
-  /**
-   * Shared execution path for {@link exec} and {@link exists}.
-   *
-   * @param swallowUnresolvedContext When true (the `exec` path), a where-clause
-   *   context reference that has not resolved yet surfaces as `null` — "not ready",
-   *   which a reactive layer re-runs once the context lands. `exists()` passes
-   *   false: it must not turn "could not ask" into a boolean.
-   */
-  private async _run(
-    target: IDataset | undefined,
-    swallowUnresolvedContext: boolean,
-  ): Promise<unknown> {
-    // A context that is not set yet is "nobody" for the app that runs the query only; a store refuses it.
-    const nobody = answerForNobody(this);
-    if (nobody) return nobody.answer;
-    if (this.hasPendingContext()) return null;
-    // Dispatch the live (closed) query; the dataset decides whether to lower it.
-    // `async` ensures a missing global dispatch surfaces as a rejected promise, not a sync throw.
-    const dispatch = target ?? getQueryDispatch();
-    // A select with min/max is refused by a dataset that does not declare them, before it is sent.
-    assertQuerySupported(dispatch, this);
-    try {
-      return await resolveRead(dispatch, this);
-    } catch (err) {
-      // A where-clause context reference that hasn't resolved yet surfaces as
-      // UnresolvedContextError when the dataset lowers the query. For SELECT this
-      // means "not ready" — return null (a reactive layer re-runs once it lands),
-      // mirroring the pending-subject behavior. Mutations still throw.
-      if (swallowUnresolvedContext && isLinkedError(err, UnresolvedContextError)) {
-        return null;
-      }
-      // The message names the query, which is what a human needs. `cause` keeps
-      // the ORIGINAL error reachable as an object, which is what code needs: a
-      // store error's status/endpoint/class is how a caller tells "this dataset
-      // does not exist" from "this query is wrong", and without the chain the
-      // only way left is to pattern-match this string. Written with
-      // defineProperty rather than `new Error(msg, {cause})` because this
-      // package targets es6, where that overload is not typed; the property
-      // shape (own, non-enumerable) is identical.
-      const wrapped = Error(`Error while executing query: ${(err as Error).stack}.\n\nQuery related to this error: ${JSON.stringify(this.toJSON())}`);
-      Object.defineProperty(wrapped, 'cause', {
-        value: err,
-        writable: true,
-        configurable: true,
-        enumerable: false,
-      });
-      throw wrapped;
-    }
-  }
-
 
   /**
    * Go live: subscribe to this query and keep its result current.

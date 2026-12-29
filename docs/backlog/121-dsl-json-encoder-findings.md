@@ -72,7 +72,7 @@ Changing what is written here also needs a new `SHAPE_HASH_VERSION`.
 ## Found by the reviews of the libraries
 
 48. **Long input overflows the stack**: `oneOf` with 200,000 values, a chain of 10,000 `.and()`.
-49. **Contexts are resolved at three moments**: `.for` at the call, `{remove}` when serialized, `.forAll` at the call or, without a value then, when serialized (`context/*-then-*`). A process-wide context store also leaks between requests on a server.
+49. *(Fixed in 1.13: a context is a reference in every place, resolved when the query runs, and a process for several users keeps their values apart.)* **Contexts were resolved at three moments**: `.for` at the call, `{remove}` when serialized, `.forAll` at the call or, without a value then, when serialized.
 50. **A field with an empty name** loses it: `{'': p.name}` writes `"name"`.
 51. **A property that takes nodes and literals** (`nodeKind` IRI and literal) refuses `equals('x')` ("Invalid value for .equals()"), while `oneOf(['x'])` and `having` take it (`where.one-of/nodes-and-literals`, `group-by/having-literal-or-node`). The types refuse a node in `having`, which works.
 52. **The cast of an empty sub-select is lost**: `p.pets.as(Dog).select(() => [])` writes `pets` (`select.cast/subselect-empty`).

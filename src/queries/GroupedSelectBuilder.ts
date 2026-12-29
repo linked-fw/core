@@ -8,7 +8,7 @@ import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {IDataset} from '../interfaces/IDataset.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
 import {getActiveShapeCatalog, withShapeCatalog} from '../utils/ShapeClass.js';
-import {brandLinkedClass, isLinkedError, isLinkedInstance} from '../utils/linkedError.js';
+import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {
   AggregateExpression,
   ExpressionNode,
@@ -31,8 +31,7 @@ import {containsAggregate} from './irExpressions.js';
 import {extensionFeaturesOfRead, featuresOfExpressions, mergeFeatures, type QueryFeature} from './queryFeatures.js';
 import {checkDirection} from './pageCount.js';
 import {answerForNobody} from './readQuery.js';
-import {assertQuerySupported, getQueryDispatch, resolveRead} from './queryDispatch.js';
-import {UnresolvedContextError} from './QueryContext.js';
+import {notReady, runSelect} from './queryDispatch.js';
 import {
   deserializeWherePath,
   serializeWherePath,
@@ -445,19 +444,7 @@ export class GroupedSelectBuilder<S extends Shape = Shape, Row = any>
    * the dataset does not declare the features it needs (`IDataset.supports`).
    */
   async exec(target?: IDataset): Promise<Row[]> {
-    const nobody = answerForNobody(this);
-    if (nobody) return nobody.answer as Row[];
-    const dispatch = target ?? getQueryDispatch();
-    assertQuerySupported(dispatch, this);
-    try {
-      return (await resolveRead(dispatch, this)) as unknown as Row[];
-    } catch (err) {
-      // As a select: a where-clause context that has not resolved yet means "not ready".
-      if (isLinkedError(err, UnresolvedContextError)) return null as unknown as Row[];
-      const wrapped = Error(`Error while executing query: ${(err as Error).stack}.\n\nQuery related to this error: ${JSON.stringify(this.toJSON())}`);
-      Object.defineProperty(wrapped, 'cause', {value: err, writable: true, configurable: true, enumerable: false});
-      throw wrapped;
-    }
+    return runSelect(this, target).catch(notReady) as Promise<Row[]>;
   }
 
   then<TResult1 = Row[], TResult2 = never>(

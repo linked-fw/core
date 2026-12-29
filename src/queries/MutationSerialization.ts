@@ -33,7 +33,7 @@ import {
 import {getPropertyShape} from '../shapes/nodeShapeData.js';
 import {ExpressionNode, isExpressionNode} from '../expressions/ExpressionNode.js';
 import type {WherePathJSON} from './QueryBuilderSerialization.js';
-import {bareNode, resolvedId, type ContextRefJSON} from './ContextRef.js';
+import {bareNode, encodeNodeId, targetRefFromJSON, type ContextRefJSON} from './ContextRef.js';
 import {PendingQueryContext} from './QueryContext.js';
 import {resolveShapeConstructor, getQueryShapeClass} from '../utils/ShapeClass.js';
 import type {ShapeConstructor} from '../shapes/Shape.js';
@@ -67,7 +67,7 @@ export type MutationValueJSON =
   | {'@id': string}
   | {'@ctx': string}
   | {'@list': MutationValueJSON[]}
-  | {'@add'?: MutationValueJSON[]; '@remove'?: string[]}
+  | {'@add'?: MutationValueJSON[]; '@remove'?: (string | ContextRefJSON)[]}
   | {'@unset': true}
   | MutationNodeDataJSON // nested-node create (bare, path-keyed)
   | DslJsonValue; // computed expression (S-expr) / {@path}
@@ -322,9 +322,9 @@ export function encodeValue(
   // A query context without a value has none of these keys.
   if (!isLinkedInstance(value, PendingQueryContext) && isSetModificationValue(value)) {
     const mod = value as SetModificationValue;
-    const json: {'@add'?: MutationValueJSON[]; '@remove'?: string[]} = {};
+    const json: {'@add'?: MutationValueJSON[]; '@remove'?: (string | ContextRefJSON)[]} = {};
     if (mod.$add) json['@add'] = mod.$add.map((v) => encodeValue(v as PropUpdateValue, prop, nodeShape));
-    if (mod.$remove) json['@remove'] = mod.$remove.map(resolvedId);
+    if (mod.$remove) json['@remove'] = mod.$remove.map(encodeNodeId);
     return json;
   }
   return encodeSingleValue(value as SinglePropertyUpdateValue, prop, nodeShape);
@@ -406,9 +406,9 @@ function decodeValueToRawInner(
   }
   if ('@add' in o || '@remove' in o) {
     // Raw DSL set-modifications use `@add`/`@remove` on the wire.
-    const mod: {add?: unknown[]; remove?: {id: string}[]} = {};
+    const mod: {add?: unknown[]; remove?: NodeReferenceValue[]} = {};
     if (o['@add']) mod.add = (o['@add'] as MutationValueJSON[]).map((i) => decodeListedValue(i, '@add', currentShape, prop));
-    if (o['@remove']) mod.remove = (o['@remove'] as string[]).map((id) => ({id: bareNode({'@id': id}, '@id')}));
+    if (o['@remove']) mod.remove = (o['@remove'] as (string | ContextRefJSON)[]).map(targetRefFromJSON);
     return mod;
   }
   // A path used as a value: `{@path}`, or one of a known node (`{@ctx, @path}`, `{@id, @path}`).

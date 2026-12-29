@@ -24,7 +24,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"subject\":\"linked://tmp/entities/p3\",\"one\":true}]}"
               },
               "answer": {
                 "status": 200,
@@ -67,7 +67,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
               },
               "answer": {
                 "status": 200,
@@ -112,7 +112,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"friends.some\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}}]}"
               },
               "answer": {
                 "status": 200,
@@ -157,7 +157,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p3\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"oneOf\":[{\"@id\":\"linked://tmp/entities/p3\"},{\"@id\":\"linked://tmp/entities/p2\"}]}}}]}"
               },
               "answer": {
                 "status": 200,
@@ -202,7 +202,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"minusEntries\":[{\"where\":{\"\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}]}"
               },
               "answer": {
                 "status": 200,
@@ -247,7 +247,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"whereIndex\":0}}]}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"friends.name\":{\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"whereIndex\":0}}]}]}"
               },
               "answer": {
                 "status": 200,
@@ -287,7 +287,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p3\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p3\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -327,7 +327,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p3\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\"},\"targetId\":\"linked://tmp/entities/p3\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -370,7 +370,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -413,7 +413,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p3\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p3\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}]}"
               },
               "answer": {
                 "status": 200,
@@ -456,7 +456,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p3\"]}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p3\"]}]}"
               },
               "answer": {
                 "status": 200,
@@ -503,7 +503,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p3\"}}}]}"
               },
               "answer": {
                 "status": 200,
@@ -539,7 +539,7 @@
                   "content-type": "application/json",
                   "accept": "application/json"
                 },
-                "body": "{\"args\":[{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p4\"}}}]}"
+                "body": "{\"args\":[{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"bestFriend\":{\"@id\":\"linked://tmp/entities/p4\"}}}]}"
               },
               "answer": {
                 "status": 200,
@@ -774,8 +774,83 @@
       ]
     },
     {
+      "id": "store.contexts/nobody",
+      "title": "set to `null`, nobody: it ends in the caller, whatever the store does with a name that is not set",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/subject",
+          "contexts": {
+            "user": null
+          },
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/nobody-count",
+      "title": "a count of nobody: 0",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "count/context",
+          "contexts": {
+            "user": null
+          },
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "store.contexts/nobody-delete",
+      "title": "and a write fails",
+      "config": {
+        "url": "{base}"
+      },
+      "steps": [
+        {
+          "call": "query",
+          "query": "context/delete",
+          "contexts": {
+            "user": null
+          },
+          "exchanges": [],
+          "supports": [
+            "ask",
+            "groupBy",
+            "min",
+            "max"
+          ],
+          "error": {
+            "name": "UnresolvedContextError"
+          },
+          "outcomeUnknown": false
+        }
+      ]
+    },
+    {
       "id": "store.contexts/path",
-      "title": "a property of a context has no form: refused",
+      "title": "a property of a context: a path of the node",
       "config": {
         "url": "{base}"
       },
@@ -786,22 +861,41 @@
           "contexts": {
             "user": "linked://tmp/entities/p3"
           },
-          "exchanges": [],
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/call/@_linked/server/readQuery",
+                "headers": {
+                  "content-type": "application/json",
+                  "accept": "application/json"
+                },
+                "body": "{\"args\":[{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"],\"where\":{\"name\":{\"@id\":\"linked://tmp/entities/p3\",\"@path\":\"name\"}}}]}"
+              },
+              "answer": {
+                "status": 200,
+                "body": "[{\"id\":\"linked://tmp/entities/p1\",\"name\":\"Semmy\"}]"
+              }
+            }
+          ],
           "supports": [
             "ask",
             "groupBy",
             "min",
             "max"
           ],
-          "error": {
-            "name": "Error"
-          }
+          "value": [
+            {
+              "id": "linked://tmp/entities/p1",
+              "name": "Semmy"
+            }
+          ]
         }
       ]
     },
     {
       "id": "store.contexts/path-unset",
-      "title": "with or without a value",
+      "title": "without a value: refused by the recorded build",
       "config": {
         "url": "{base}"
       },

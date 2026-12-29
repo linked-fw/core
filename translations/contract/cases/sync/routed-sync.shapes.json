@@ -45,7 +45,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -60,13 +60,13 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             }
           ],
@@ -146,7 +146,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -170,13 +170,13 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\",\"https://acme.example.org/shape/acme-inventory/Part\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\",\"https://acme.example.org/shape/acme-inventory/Part\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -191,19 +191,19 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             }
           ],
@@ -294,7 +294,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -309,13 +309,13 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -330,19 +330,19 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             }
           ],
@@ -448,7 +448,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/field-notes/graph/shapes",
@@ -460,7 +460,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/field-notes/graph/shapes",
@@ -472,13 +472,13 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/field-notes/graph/shapes",
@@ -499,7 +499,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/field-notes/graph/shapes",
@@ -616,7 +616,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/field-notes/graph/shapes",
@@ -628,13 +628,13 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/field-notes/graph/shapes",
@@ -646,7 +646,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/field-notes/graph/shapes",
@@ -658,7 +658,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": [
                 {
                   "id": "https://linked.cm/pkg/field-notes/graph/shapes",
@@ -762,7 +762,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -786,13 +786,13 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Section\",\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Section\",\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -816,19 +816,19 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Section\",\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Section\",\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             }
           ],
@@ -922,13 +922,13 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -943,13 +943,13 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://acme.example.org/shape/acme-inventory/Part\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://acme.example.org/shape/acme-inventory/Part\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             }
           ],
@@ -1035,7 +1035,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "fails": {
                 "message": "out of order"
               }
@@ -1043,7 +1043,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             },
             {
@@ -1058,13 +1058,13 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/NodeShape\",\"fields\":[\"shapeHash\"],\"subjects\":[\"https://linked.cm/shape/field-notes/Topic\"],\"graphs\":[\"https://linked.cm/pkg/core/graph/default\"]}",
               "answer": []
             },
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/ShapesGraph\",\"fields\":[\"package\",\"contentHash\",\"packageHashes\"]}",
               "answer": []
             }
           ],

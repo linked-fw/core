@@ -44,7 +44,7 @@ import {
 import type {IRCreateQuery} from './CreateQuery.js';
 import type {IRUpdateQuery} from './UpdateQuery.js';
 import type {IRDeleteQuery} from './DeleteQuery.js';
-import {bareNode, resolveContextId, resolvedId, targetRefFromJSON} from './ContextRef.js';
+import {bareNode, type ContextRefJSON, resolveContextId, resolvedId, targetRefFromJSON} from './ContextRef.js';
 import {assertWireVersion} from './wireVersion.js';
 import {isGraphIri} from './graphQuery.js';
 import {
@@ -137,7 +137,7 @@ function decodeValueInner(
         decodeValue(v, currentShape, prop),
       ) as SetModificationValue['$add'];
     }
-    if (o['@remove']) mod.$remove = (o['@remove'] as string[]).map((id) => ({id: bareNode({'@id': id}, '@id')}));
+    if (o['@remove']) mod.$remove = (o['@remove'] as (string | ContextRefJSON)[]).map((id) => ({id: resolvedId(targetRefFromJSON(id))}));
     return mod as PropUpdateValue;
   }
   if ('@path' in o) {

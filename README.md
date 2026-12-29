@@ -1667,8 +1667,69 @@ The path is resolved by the query itself; nothing is loaded up front. The node m
 that shape, as with `.for(id)`: if it is not, its values are missing. Without the second argument
 the shape is the one given to `setQueryContext`, so the context has to be set first.
 
-When a query goes to a data server, the client fills in its contexts first. A store you write that sends
-queries does that with `fillQueryContexts(query.toJSON())`.
+A context is looked up when the query runs, also in `.for(user)` and `.forAll([user])`: a query you keep uses
+the value of that moment. `user.id` is plain text, the id of now: `.for(user.id)` keeps it. `setQueryContext`
+copies the id, so it can take another context.
+
+**A value that can change**, such as who is signed in, is given by a function. It is asked each time a query
+that uses the context runs. It may be async, and answers a node, an absolute IRI, or nothing:
+
+```typescript
+setQueryContext('user', () => session.current?.userIri, Person);
+```
+
+- It has no id to read: `getQueryContext('user').id` throws. Use the context itself in the query.
+- It may run queries, but one that uses the same context waits for itself and never ends.
+- In a transaction it is asked for each query as well. When the login changes half way, the later queries are
+  about the new user. Read the id first and use that, if all have to be about one.
+
+**A name can be three things:**
+
+| | What a query with it does |
+|---|---|
+| a node, or a function that gives one | uses it |
+| `null`, set or answered by the function: nobody | ends here. A select gives `null`, a count of that node `0`, an `exists` on it `false`; everything else is an `UnresolvedContextError` |
+| never set, or set to `undefined`: not known here | is sent on with the name, for whoever receives it to fill in. The store that runs it treats a name that is still open as nobody, before it asks its database anything |
+
+So a frontend can use a name that only its backend knows:
+
+```typescript
+// frontend: sets nothing
+const mine = await Person.select((p) => p.name).where((p) => p.knows.some((k) => k.equals(getQueryContext('user', Person))));
+
+// backend, at boot: how it finds the user of the request that is running
+import {AsyncLocalStorage} from 'node:async_hooks';
+const requests = new AsyncLocalStorage<{session?: {userIri: string}}>(); // your server runs each request in it: requests.run(request, handle)
+setQueryContext('user', () => requests.getStore()?.session?.userIri, Person);
+```
+
+**A backend answers for a name with a function, or with what was set for this request.** A plain node that was
+set at boot is for queries outside any request; in one it counts as nobody. What is set while a request runs holds
+for that request alone, a function too. So call `setQueryContext` for a function at boot, not in a module that a request may load first.
+
+Take care with `undefined`: `setQueryContext('user', session?.user, Person)` says "not known here" when nobody is
+signed in, and the query is sent on. Write `session?.user ?? null` if this process does know.
+
+`setQueryContext` makes live queries that use the name run again, and drops what they show. In the
+frontend above, say `setQueryContext('user', undefined)` after signing in or out. In a process that works for several users
+(`scopeQueryContexts`, below) a live query on a context is an error.
+
+**It is not an access rule.** A client can send any id in place of the name, and can use any name that the
+receiver answers for. What a user may read or write belongs in the access rules of the receiver.
+
+**If you write the host, or a store that sends queries on**, three more calls. An app on existing ones does not need them.
+
+- `scopeQueryContexts(() => requests.getStore())`, once, at boot, for a process that works for several users at the
+  same time. It says which piece of work is running: an object, the same one until that work is done. From then on
+  `setQueryContext` during it holds for it alone. Without this call a value that is set for one user is seen by all.
+- `await fillReceivedQueryContexts(json)`, for a query that somebody else sent, before you check access. A name
+  that has no function, and was not set in the running work, is an `UnresolvedContextError`: answer a select with `null`.
+  `InvalidQueryJSONError` is the sender's fault as well. An error of your own function comes through as it is.
+- `await fillKnownQueryContexts(query.toJSON())`, in the store, for what it sends. `exec()` has done this already, but not when
+  the store is called directly (`store.readQuery(query)`): then a name that is nobody here would be sent, and answered
+  for whoever the receiver knows. It throws `UnresolvedContextError` for such a name.
+
+Every copy of core in such a process must have these functions: an older copy would share the values of one user with all.
 
 #### Preload
 Preloading appends another query to the current query so the combined data is loaded in one round-trip. This is helpful when rendering a nested tree of components and loading all data at once.
@@ -2214,7 +2275,7 @@ Every envelope carries a wire version (`v`) and the target shape. A select:
 
 ```json
 {
-  "v": "1.12",
+  "v": "1.13",
   "shape": "https://schema.org/Person",
   "fields": ["name", "hobby"],
   "limit": 10
@@ -2225,7 +2286,7 @@ A create:
 
 ```json
 {
-  "v": "1.12",
+  "v": "1.13",
   "op": "create",
   "shape": "https://schema.org/Person",
   "data": { "name": "Alice", "hobby": "Chess" }
@@ -2235,11 +2296,11 @@ A create:
 An update targeting one node, and a delete by id:
 
 ```json
-{ "v": "1.12", "op": "update", "shape": "https://schema.org/Person", "mode": "for",
+{ "v": "1.13", "op": "update", "shape": "https://schema.org/Person", "mode": "for",
   "data": { "hobby": "Go" }, "targetId": "https://my.app/alice" }
 ```
 ```json
-{ "v": "1.12", "op": "delete", "shape": "https://schema.org/Person", "mode": "ids",
+{ "v": "1.13", "op": "delete", "shape": "https://schema.org/Person", "mode": "ids",
   "ids": ["https://my.app/alice"] }
 ```
 
@@ -2248,7 +2309,7 @@ yet: it travels as an `{"@ctx"}` marker. The client fills it in before the query
 store that is called directly resolves it itself:
 
 ```json
-{ "v": "1.12", "shape": "https://schema.org/Person",
+{ "v": "1.13", "shape": "https://schema.org/Person",
   "fields": ["name"], "subject": { "@ctx": "user" }, "one": true }
 ```
 

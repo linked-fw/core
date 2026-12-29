@@ -193,7 +193,8 @@ describe('ask envelope — context references and null subjects', () => {
         select: async () => {
           throw new Error('not reached');
         },
-        ask: async () => {
+        ask: async (query: any) => {
+          lower(query);
           throw new Error('the ask must not be sent');
         },
       }),

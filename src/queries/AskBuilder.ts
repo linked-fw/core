@@ -20,12 +20,12 @@ import type {RawMinusEntry} from './IRDesugar.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import type {NodeReferenceValue} from './QueryFactory.js';
 import type {IDataset} from '../interfaces/IDataset.js';
-import {PendingQueryContext} from './QueryContext.js';
-import {encodeContextRef, resolvedId, targetRefFromJSON} from './ContextRef.js';
+import {isUnresolvedNode, PendingQueryContext} from './QueryContext.js';
+import {encodeContextRef, encodeNodeId, targetRef, targetRefFromJSON} from './ContextRef.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
 import {extensionFeaturesOfRead, extensionRequires, featuresOfExpressions, mergeFeatures, parseRequires, type QueryFeature} from './queryFeatures.js';
-import {getQueryDispatch, resolveRead} from './queryDispatch.js';
+import {getReadDispatch, resolveRead} from './queryDispatch.js';
 import {resolveUriOrThrow} from '../utils/NodeReference.js';
 import {
   serializeWherePath,
@@ -87,11 +87,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
     if (id === null || id === undefined) {
       return new AskBuilder({nullSubject: true});
     }
-    if (isLinkedInstance(id, PendingQueryContext)) {
-      return new AskBuilder({subject: id});
-    }
-    const ref =
-      typeof id === 'string' ? {id: resolveUriOrThrow(id)} : id;
+    const ref = typeof id === 'string' ? {id: resolveUriOrThrow(id)} : targetRef(id);
     return new AskBuilder({subject: ref});
   }
 
@@ -165,7 +161,7 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
       json.subject = (subject as NodeReferenceValue).id;
     }
     if (subjects) {
-      json.subjects = subjects.map(resolvedId);
+      json.subjects = subjects.map(encodeNodeId);
     }
     // A shapeless ask carries neither — both name properties, which only a shape
     // can resolve — so `shapeClass` is present whenever these are.
@@ -243,12 +239,14 @@ export class AskBuilder implements PromiseLike<boolean>, Promise<boolean> {
    */
   async exec(target?: IDataset): Promise<boolean> {
     const {subject} = this._spec;
-    // A context that is not set yet is "nobody" for the app that runs the query only; a store refuses it.
-    if (this._readsNobody() || (isLinkedInstance(subject, PendingQueryContext) && !subject.id)) return false;
+    if (this._readsNobody()) return false;
     // `async` ensures a missing global dispatch rejects rather than throwing
     // synchronously past the caller's `.catch()`.
-    const dispatch = target ?? getQueryDispatch();
-    return resolveRead(dispatch, this);
+    const dispatch = target ?? getReadDispatch();
+    return resolveRead(dispatch, this).catch((err) => {
+      if (isUnresolvedNode(err, subject)) return false;
+      throw err;
+    });
   }
 
 

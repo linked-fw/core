@@ -156,7 +156,7 @@ export const routingFeatures: DataFeature<RoutingCaseDefinition>[] = [
       setDefault('a'), {do: 'transaction', tx: 'tx', steps: [sendIn(CREATE), sendIn('validation.patterns/digits')]},
     ], CAUGHT),
     routing('unset-context', 'the exception: a query context without a value; the transaction goes on', one, [
-      setDefault('a'), begin, sendIn(CREATE), sendIn('context/update-value', unset('user')), sendIn('context/where', unset('user')), sendIn('context/remove-unset'), sendIn(CREATE), commit(),
+      setDefault('a'), begin, sendIn(CREATE), sendIn('context/update-value', unset('user')), sendIn('context/where', unset('user')), sendIn('context/remove-unset', unset('user')), sendIn(CREATE), commit(),
     ], '`unset`: the store cannot run the query, since that context has no value. The store of section 28 finds it before it sends.'),
     routing('begin-fails', 'the store cannot begin', one, [setDefault('a'), begin, sendIn(CREATE, fails('out of order')), commit()]),
     routing('begin-without-id', 'nor without an id', one, [setDefault('a'), begin, sendIn(CREATE, value(''))]),

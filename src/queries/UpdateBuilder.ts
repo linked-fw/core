@@ -10,8 +10,8 @@ import {assertQuerySupported, resolveMutationDispatch} from './queryDispatch.js'
 import type {IDataset} from '../interfaces/IDataset.js';
 import {WIRE_VERSION, assertWireVersion} from './wireVersion.js';
 import {refuseTxIdIn} from './transactionQuery.js';
-import {PendingQueryContext, getQueryContext, UnresolvedContextError} from './QueryContext.js';
-import {type ContextRefJSON, encodeContextRef, targetFromJSON, targetRef} from './ContextRef.js';
+import {PendingQueryContext, UnresolvedContextError} from './QueryContext.js';
+import {type ContextRefJSON, encodeContextRef, resolveContextId, targetFromJSON, targetRef} from './ContextRef.js';
 import type {NodeShapeData} from '../shapes/SHACL.js';
 import {type WhereClause, type WherePath, processWhereClauses} from './SelectQuery.js';
 import type {ExpressionUpdateProxy, ExpressionUpdateResult} from '../expressions/ExpressionMethods.js';
@@ -175,11 +175,9 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
    */
   for(id: string | NodeReferenceValue | PendingQueryContext): UpdateBuilder<S, U, AddId<U>> {
     this._refuseLosingFilter('.for(id)');
-    if (isLinkedInstance(id, PendingQueryContext)) {
-      return this.clone({targetContextName: id.contextName, targetId: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
-    }
-    const resolvedId = typeof id === 'string' ? resolveNodeId(id) : targetRef(id).id;
-    return this.clone({targetId: resolvedId, targetContextName: undefined, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
+    const target = typeof id === 'string' ? {id: resolveNodeId(id)} : targetRef(id);
+    const kept = isLinkedInstance(target, PendingQueryContext) ? {targetContextName: target.contextName, targetId: undefined} : {targetId: target.id, targetContextName: undefined};
+    return this.clone({...kept, mode: 'for'}) as unknown as UpdateBuilder<S, U, AddId<U>>;
   }
 
   /**
@@ -358,7 +356,7 @@ export class UpdateBuilder<S extends Shape = Shape, U extends UpdatePartial<S> =
   /** Resolve the target id from an explicit id or a query-context reference. */
   private _resolveTargetId(): string | undefined {
     if (this._targetId) return this._targetId;
-    if (this._targetContextName) return getQueryContext(this._targetContextName)?.id;
+    if (this._targetContextName) return resolveContextId(this._targetContextName, false);
     return undefined;
   }
 

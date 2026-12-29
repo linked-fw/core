@@ -86,7 +86,7 @@ export type CountQueryJSON = {
   shape: string;
   /** A node id, or a `{@ctx: name}` reference resolved at lowering. */
   subject?: string | ContextRefJSON;
-  subjects?: string[];
+  subjects?: (string | ContextRefJSON)[];
   /** The query extensions it calls; absent when it calls none. */
   requires?: QueryFeature[];
   where?: WherePathJSON;

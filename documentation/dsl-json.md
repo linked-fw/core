@@ -14,8 +14,8 @@ or JavaScript to any other language. If you are building an endpoint, a cache, a
 non-JS backend, or anything that needs to send, store, or inspect a Linked query, this is
 the structure you target.
 
-The wire version is **1.12**. An example here with an older `v` shows a form that version already had;
-core writes `"1.12"` in every envelope. Most examples are also run by
+The wire version is **1.13**. An example here with an older `v` shows a form that version already had;
+core writes `"1.13"` in every envelope. Most examples are also run by
 `src/tests/dsl-json-spec.test.ts`; change its fixtures with them.
 
 A Linked query exists in three tiers:
@@ -44,13 +44,13 @@ await rebuilt.exec();                  // run it on whatever dataset is configur
 Every envelope carries a wire-format version under `v`:
 
 ```json
-{ "v": "1.12", ... }
+{ "v": "1.13", ... }
 ```
 
 `fromJSON` checks it with `assertWireVersion`: a mismatched **major** is rejected; a missing
 `v` is tolerated (treated as the current major). Bump the major only for breaking wire changes.
-The current version is 1.12: paths of any length on a query context, quantifiers on one, and `{@id, @path}`
-([Context references](#context-references-ctx)). 1.11 added paths of the scopes around one (`^.name`), the `match(Shape)` segment,
+The current version is 1.13: `{@ctx}` among `subjects` and `@remove`, and the reference for a [context](#context-references-ctx) that has a value.
+1.12 added paths of any length on a query context, quantifiers on one, and `{@id, @path}`. 1.11 added paths of the scopes around one (`^.name`), the `match(Shape)` segment,
 `sharedAs` (feature `sharedNodes`), literals with their datatype (`@value`/`@type`), and the
 functions of query extensions. 1.10 gave the terms read its own kind (a terms read is `kind: "triples_terms"`, and every read goes to
 `readQuery`; see [Triples reads](#triples-reads)); 1.9 let a triples read list `objects` or
@@ -105,7 +105,7 @@ optional.
 
 ```jsonc
 {
-  "v": "1.12",
+  "v": "1.13",
   "shape": "https://linked.cm/shape/core/Person",  // target shape IRI — the routing key
   "fields": [ "name", "hobby" ],                    // projection (see Projection)
   "where":  { "name": "Alice" },                    // filter (see Conditions)
@@ -399,7 +399,7 @@ scalar is always a **literal** (there is no property-vs-literal ambiguity — a 
 | `{ "@date": "<ISO-8601>" }` | a `Date` (marked — an ISO string ≈ a literal string) |
 | `{ "@value": "<lexical form>", "@type": "<datatype iri>" }` | a literal of any other datatype (1.11), such as an extension's |
 | `{ "@list": [ <value>, … ] }` | a list (marked — a bare array ≈ an S-expr) |
-| `{ "@add"?: [<value>], "@remove"?: ["<iri>"] }` | add/remove on a set relation |
+| `{ "@add"?: [<value>], "@remove"?: ["<iri>" \| {"@ctx"}] }` | add/remove on a set relation |
 | `{ "@unset": true }` | clear the property (`undefined`/`null`) |
 | `{ "name": "…", … }` | a nested node description (a create) |
 
@@ -436,9 +436,14 @@ The marker carries no shape, so its path starts at the shape the query (or the q
 property that is not of that shape is written with a cast to its own. The quantifier form
 (`some`, `none`, `every`) is a condition, never a value.
 
-**Who fills it in.** A query that goes to a data server has its contexts filled in by the client,
-before it is sent: the server does not know the client's contexts. Only a store that is called
-directly, in the process that has them, resolves them itself, at lowering time.
+**Who fills it in.** Any process on the way that knows the value, a frontend or a backend: `exec()` fills in
+what `setQueryContext` gave there, a node or the answer of a function. When that is `null`, nobody, the query ends
+there. A name that was never set there is sent on as `{@ctx}`. The store that runs the query refuses a reference
+that is still there, at lowering time.
+
+A process that receives a query calls `await fillReceivedQueryContexts(json)` before it checks access. It uses only
+functions, and what was set for the running piece of work: a plain node set for the process is for its own queries. Any other
+name is an `UnresolvedContextError`, whether it is unset or not for the sender.
 
 A filled in reference is the node by its IRI, with the path as it was:
 
@@ -448,12 +453,12 @@ A filled in reference is the node by its IRI, with the path as it was:
 
 `fillQueryContexts(json)` does that for a whole query, with the values the contexts have now.
 `fillQueryContexts(json, resolve)` asks `resolve(name)` for the id of each; one that returns
-`KEEP_CONTEXT` leaves that reference as it is. A context without a value is an
-`UnresolvedContextError`.
+`KEEP_CONTEXT` leaves that reference as it is. A context without a value is an `UnresolvedContextError`, and
+functions are not asked.
 
 `{@ctx}` and `{@id}`, with or without `@path`, may stand as a condition value, an expression operand and
 a mutation field value. The places that name the nodes of a query take a node only, without `@path`:
-the select `subject`, the update `targetId` and a delete `id`, where a known node is its bare IRI. Any
+the select `subject` and `subjects`, the update `targetId`, a delete's `ids` and `@remove`, where a known node is its bare IRI. Any
 other member beside `@id` or `@ctx` is refused, and so is a path that is empty, starts with `^` or
 ends at a cast.
 
@@ -464,11 +469,11 @@ followed, and the type of the node at its end is not asked for.
 Resolution at lowering:
 
 - **Mutations** must hit a concrete node — an unresolved context throws `UnresolvedContextError`.
-- **Selects** never throw — an unresolved context makes `exec()` resolve to `null` (a reactive
-  layer re-runs once the context lands via `subscribeQueryContext`).
+- **Selects** throw it too, in the store. `exec()` makes `null` of it: not ready (a reactive
+  layer runs again once the context lands via `subscribeQueryContext`).
 
-`subjects` and `@remove` hold plain ids: a context there is written as the id it has, and an unset
-one is an `UnresolvedContextError` when the query is serialized.
+A context is a reference in every place, `subjects` and `@remove` included, whether it has a value or not:
+the value counts that it has when the query runs, not when it was built.
 
 ## Mutations
 
@@ -476,7 +481,7 @@ one is an `UnresolvedContextError` when the query is serialized.
 
 ```json
 {
-  "v": "1.12", "op": "create", "shape": "https://linked.cm/shape/core/Person",
+  "v": "1.13", "op": "create", "shape": "https://linked.cm/shape/core/Person",
   "data": {
     "name": "Alice",
     "hobby": "Chess",
@@ -495,7 +500,7 @@ predefined id (and `__shape` records a concrete subclass — see mutation node d
 
 ```json
 {
-  "v": "1.12", "op": "update", "shape": "…/Person",
+  "v": "1.13", "op": "update", "shape": "…/Person",
   "mode": "for", "targetId": "https://ex.org/p1",
   "data": { "hobby": "Go", "guardDogLevel": ["+", {"@path":"guardDogLevel"}, 1] }
 }
@@ -531,7 +536,7 @@ Create the node if absent, replace the named properties if present — one reque
 
 ```json
 {
-  "v": "1.12", "op": "upsert", "shape": "…/Person",
+  "v": "1.13", "op": "upsert", "shape": "…/Person",
   "mode": "for", "targetId": "https://ex.org/p1",
   "data": { "hobby": "Go" }
 }
@@ -561,10 +566,10 @@ the unknown-op guard instead and throws.
 ### Delete
 
 ```jsonc
-{ "v":"1.12", "op":"delete", "shape":"…", "mode":"ids",
+{ "v":"1.13", "op":"delete", "shape":"…", "mode":"ids",
   "ids": [ "https://ex.org/p1", { "@ctx": "user" } ] }   // ids and/or {@ctx}
-{ "v":"1.12", "op":"delete", "shape":"…", "mode":"all" }
-{ "v":"1.12", "op":"delete", "shape":"…", "mode":"where", "where": { "hobby": "Chess" } }
+{ "v":"1.13", "op":"delete", "shape":"…", "mode":"all" }
+{ "v":"1.13", "op":"delete", "shape":"…", "mode":"where", "where": { "hobby": "Chess" } }
 ```
 
 A delete by ids may carry `"keepIncoming": true`. It deletes only each id's own description (its
@@ -580,7 +585,7 @@ to `fromJSON`, `DeleteBuilder.fromJSON` or `lowerMutationJSON`, and a delete tha
 is then refused; without the option the flag is accepted.
 
 ```jsonc
-{ "v":"1.12", "op":"delete", "shape":"…", "mode":"ids", "ids": [ "https://ex.org/shape" ],
+{ "v":"1.13", "op":"delete", "shape":"…", "mode":"ids", "ids": [ "https://ex.org/shape" ],
   "keepIncoming": true }
 ```
 

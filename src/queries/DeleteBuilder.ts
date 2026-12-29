@@ -17,7 +17,7 @@ import {type WhereClause, type WherePath, processWhereClauses} from './SelectQue
 import {assertMutationOp, assertMutationTarget, type DeleteMutationJSON, type InboundMutationOptions, readKeepIncoming} from './MutationSerialization.js';
 import {serializeWherePath, deserializeWherePath} from './QueryBuilderSerialization.js';
 import type {DeleteLowerSpec} from './mutationLowerSpec.js';
-import {PendingQueryContext, asContextRef} from './QueryContext.js';
+import {PendingQueryContext} from './QueryContext.js';
 import {encodeContextRef, targetRef, targetRefFromJSON} from './ContextRef.js';
 import {brandLinkedClass, isLinkedInstance} from '../utils/linkedError.js';
 import {refuseSerializedInto} from './intoGraph.js';
@@ -114,11 +114,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
   ): DeleteBuilder<S, DeleteResponse> {
     const resolved = resolveShape<S>(shape);
     if (ids !== undefined) {
-      // Normalize any context reference (unset PendingQueryContext or a resolved
-      // context shape) to a {@ctx} marker so set/unset behave identically.
-      const idsArray = (Array.isArray(ids) ? ids : [ids]).map(
-        (id) => asContextRef(id) ?? expandId(id),
-      );
+      const idsArray = (Array.isArray(ids) ? ids : [ids]).map(expandId);
       return new DeleteBuilder<S>({shape: resolved, ids: idsArray, mode: 'ids'});
     }
     return new DeleteBuilder<S>({shape: resolved});
@@ -135,7 +131,7 @@ export class DeleteBuilder<S extends Shape = Shape, R = DeleteResponse>
     if (list.length === 0) {
       throw new Error('Shape.delete(ids) needs at least one id.');
     }
-    const idsArray = list.map((id) => asContextRef(id) ?? expandId(id));
+    const idsArray = list.map(expandId);
     return new DeleteBuilder<Shape>({ids: idsArray, mode: 'shapeless'});
   }
 

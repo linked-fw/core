@@ -50,7 +50,7 @@ import {runTurtleCase} from './turtleReader';
 import {coverageMarkdown, type CoverageRow, coverageOf} from './surface';
 
 /** Raise when a released corpus changes while the wire version stays; back to 0 with a new wire version. */
-export const CONTRACT_REVISION = 1;
+export const CONTRACT_REVISION = 0;
 export const CONTRACT_VERSION = `${WIRE_VERSION}.${CONTRACT_REVISION}`;
 
 /** Every contract that was on `main`, with its digest, and the one this branch brings. Only ever added to. */

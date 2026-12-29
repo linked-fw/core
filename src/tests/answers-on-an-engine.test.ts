@@ -239,7 +239,7 @@ describe('a query context', () => {
 
   test('an unset one among the subjects is refused by a count and an ask, as by a select', () => {
     const query = P.select().forAll([getQueryContext('unset126'), node('ann')]);
-    for (const read of [query, query.toCount(), query._toAsk()]) expect(() => read.toJSON()).toThrow(/"unset126" is not set/);
+    for (const read of [query, query.toCount(), query._toAsk()]) expect(() => lower(read as any)).toThrow(/"unset126" is not set/);
   });
 });
 

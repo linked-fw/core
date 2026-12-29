@@ -13,10 +13,10 @@ the given shapes.
 ## Grammar
 
 ```
-ENVELOPE   select:   { "v":"1.12", "shape":<iri>, "fields":[…], "where":<cond>,
+ENVELOPE   select:   { "v":"1.13", "shape":<iri>, "fields":[…], "where":<cond>,
                        "sortBy":[{path:"ASC"|"DESC"}], "limit":n, "offset":n,
                        "subject":<id|{"@ctx":"user"}>, "one":true }
-           mutate:   { "v":"1.12", "op":"create|update|upsert|delete", "shape":<iri>, … }
+           mutate:   { "v":"1.13", "op":"create|update|upsert|delete", "shape":<iri>, … }
 
 PATH       "a.b.c"                 dotted labels; "x.as(Shape).y" cast; no calls
            "^.a" in a nested where/select: a path of the row around it

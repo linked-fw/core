@@ -1181,6 +1181,8 @@
         "context/quantifier-negated",
         "context/quantifier-inside",
         "context/update-computed-nested",
+        "context/function",
+        "context/function-path",
         "context/subjects-unset",
         "context/remove-unset"
       ]
@@ -2997,6 +2999,9 @@
         "store.contexts/unset-update-target",
         "store.contexts/unset-update-value",
         "store.contexts/unset-delete",
+        "store.contexts/nobody",
+        "store.contexts/nobody-count",
+        "store.contexts/nobody-delete",
         "store.contexts/path",
         "store.contexts/path-unset"
       ]

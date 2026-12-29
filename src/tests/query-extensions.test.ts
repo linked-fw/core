@@ -268,15 +268,13 @@ describe('query extensions: the wire', () => {
       ['a context that is set', () => getQueryContext('ext-room')],
       ['a context that is not set', () => getQueryContext('ext-unset')],
       ['a node', () => other],
-    ])('%s', (value, make) => {
+    ])('%s', (_value, make) => {
       beforeAll(() => setQueryContext('ext-room', other, Room as any));
       afterAll(() => setQueryContext('ext-room', null));
-      test.each(FORMS)('as %s', (form, build) => {
+      test.each(FORMS)('as %s', (_form, build) => {
         const query = build(make()).for(id);
         expect(query.requiredFeatures()).toEqual([]);
-        // A set needs the ids it removes, so without the context it has no wire form.
-        if (form === '{remove}' && value === 'a context that is not set') expect(() => query.toJSON()).toThrow(UnresolvedContextError);
-        else expect(wire(query)).not.toHaveProperty('requires');
+        expect(wire(query)).not.toHaveProperty('requires');
       });
     });
     test('a call beside a context is found, and a path of a context too', () => {

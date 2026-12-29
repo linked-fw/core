@@ -71,6 +71,24 @@ The layer `store` is not made from core but from `RemoteDataset` of `@_linked/se
 
 The first released version is 1.11.1: a contract counts as released once it is on core's `main`. For a library that was written against a draft (1.10.8), [`UPGRADE-1.11.md`](UPGRADE-1.11.md) is the way to that one.
 
+### From 1.12.1 to 1.13.0
+
+One rule for every query context: it is a reference until the query runs, and is filled in where its value is known (SPEC 15).
+
+1. `v` is `"1.13"`.
+2. A context that has a value is written as `{"@ctx"}` in the four places where its id stood: as the subject, as the target of an update or upsert, among `subjects`, and in `@remove` (`context/subject-set`, `/subject-then-changed`, `/update-target-then-changed`, `/upsert-target-then-changed`, `/subjects-then-changed`, `/remove-set`, `/remove-then-*`). Look its value up when the query runs or is sent, also for a query that was made earlier. Without a value the last two are written now as well (`/subjects-unset`, `/remove-unset`). Refuse a context in a read of triples.
+3. A context can be given by a function, asked each time a query runs (`context/function`, `/function-path`). `null` is nobody, and such a query ends where that was said (`store.contexts/nobody*`).
+4. Only if your library reads JSON: take `{"@ctx"}` in those two places.
+5. Only if it sends to a data server: send a query whose context was never set as it is, once the server knows such names (SPEC 28).
+
+### From 1.12.0 to 1.12.1
+
+The JSON of every query is the same. More is refused.
+
+1. A sort direction that is neither `ASC` nor `DESC`, when a query is built and when one is read (SPEC 9; `select.sort/unknown-direction`, `group-by.refusals/order-unknown-direction`).
+2. A list given to `for`, on a select, an update and an upsert (SPEC 7; `select.target/for-list`, `update/for-list`, `upsert/for-list`).
+3. Only if your library reads JSON: a member of a write's envelope that is not in the table of SPEC 13 (`catalogs.decode/unknown-members`).
+
 ### From 1.11.1 to 1.12.0
 
 Paths of a query context (SPEC 15). In the JSON of what could be written before, only `v` differs.
@@ -82,14 +100,6 @@ Paths of a query context (SPEC 15). In the JSON of what could be written before,
 5. Only if your library reads JSON: `{"@id","@path"}`, and the refusals (`catalogs.decode/node-path`, `/node-path-malformed`, `/target-path`, `/empty-id`). An empty id is refused in every place.
 6. Only if it runs queries itself: two contexts with one node are that node (`context/path-same-node`), and a context node that is no instance of the shape its path starts at has no values.
 7. Only if it sends to a data server: SPEC 28 says what a path becomes, and when. The `store` cases still refuse it.
-
-### From 1.12.0 to 1.12.1
-
-The JSON of every query is the same. More is refused.
-
-1. A sort direction that is neither `ASC` nor `DESC`, when a query is built and when one is read (SPEC 9; `select.sort/unknown-direction`, `group-by.refusals/order-unknown-direction`).
-2. A list given to `for`, on a select, an update and an upsert (SPEC 7; `select.target/for-list`, `update/for-list`, `upsert/for-list`).
-3. Only if your library reads JSON: a member of a write's envelope that is not in the table of SPEC 13 (`catalogs.decode/unknown-members`).
 
 ## Using it from a language
 
@@ -160,7 +170,7 @@ Registering for this layer:
 | --- | --- |
 | `ontologies` | `names` with `named`, or `clashes`: the constants, or the names that several terms get. `register`: calls in order, with `registered` and `suggested` after them and `error.call`, the index of the call that is refused. `prefixes`: the map to load (`before`: the one loaded earlier), `loaded` after it, and `calls` with `result` (`null`: none) or `unknownPrefix` |
 | `results` | `query`, `answer` (the text the store sends) and `value` (SPEC section 26). `misfit` instead of `value`: refused, naming that field; empty when the answer as a whole does not fit. `reference`: the server in `server/` gives this answer. `authored`: a rule of the libraries, not of core |
-| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers; `cut`: the connection ends after this much of the body, while the header promises more; `closed`: before any answer; or `closed-in-headers`), then `supports` after it, and `value` or `error` with its kind (`name`), `status`, `code` and `detail` (the server's own words). A date in `value` is `{"@type": "xsd:dateTime", "@value"}`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `reused`: the request comes on the connection of the step before, so keep that open. `outcomeUnknown`, at each write and commit that fails: whether it may have been carried out, so whether the flag of section 28 is set. After such a commit a transaction is `unknown` when it is `true`, `rolledBack` when it is `false`. `contexts`: the query contexts that have a value when this step sends, as name and IRI; the query is made before, and the others have no value. `supports` is a set |
+| `store` | `config` of the store, `userToken` (what the hook answers), and `steps`: a `call` (`init`, `query`, `beginTransaction`, `commit`, `rollback`) with its `exchanges` (the exact `request`, and the `answer`: status, body, headers; `cut`: the connection ends after this much of the body, while the header promises more; `closed`: before any answer; or `closed-in-headers`), then `supports` after it, and `value` or `error` with its kind (`name`), `status`, `code` and `detail` (the server's own words). A date in `value` is `{"@type": "xsd:dateTime", "@value"}`. `nothing`: the call gives no value, not even `null`. `together`: so many of the same call at once. `reused`: the request comes on the connection of the step before, so keep that open. `outcomeUnknown`, at each write and commit that fails: whether it may have been carried out, so whether the flag of section 28 is set. After such a commit a transaction is `unknown` when it is `true`, `rolledBack` when it is `false`. `contexts`: the query contexts that have a value when this step sends, as name and IRI, `null` for nobody; the query is made before, and the others are not set. `supports` is a set |
 | `routing` | `stores` with what each `supports`, and `steps`. `do`: `default`, `pin` and `unpin` set the routing; `send` sends a `query`, `in` a transaction or `to` a store; `begin`, `commit`, `rollback` and `transaction` (a function, with its own `steps`, and `throws` when it fails); `nest` begins a transaction in one; `storeOf` and `stores` ask the registry. `sent`: what the stores receive, in order, with their `answer`, `fails`, or `unset` (the store cannot run it, since that query context has no value). A `query` may be a case of `dsl` that is refused: sending it fails. Then `value` or `error`, `warnings`, and the `state` of the transaction. `outcomeUnknown` beside `fails`: the store gave no clear answer, so its error carries your flag; in `error`: the error the caller gets carries it |
 | `config` | `env` and `file`, with `result` or `error`. For `config.graph-targets` only `env` |
 | `turtle` | `files`, with `nTriples`, `subClassOf` (the pairs for the hierarchy) and `hash`, or `refused` |

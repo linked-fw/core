@@ -7,35 +7,35 @@
       "title": "the same envelope as an update, with `op: \"upsert\"`",
       "kind": "upsert",
       "ts": "Person.upsert({name: 'Moa'}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.12\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.13\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "upsert/nested",
       "title": "with nested nodes",
       "kind": "upsert",
       "ts": "Person.upsert({name: 'Moa', bestFriend: {name: 'Jinx'}}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.12\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"name\":\"Jinx\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.13\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\",\"bestFriend\":{\"name\":\"Jinx\"}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "upsert/set-change",
       "title": "with a set change",
       "kind": "upsert",
       "ts": "Person.upsert({friends: {add: [entity('p2')]}}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.12\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
+      "wire": "{\"v\":\"1.13\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"friends\":{\"@add\":[{\"@id\":\"linked://tmp/entities/p2\"}]}},\"targetId\":\"linked://tmp/entities/p1\"}"
     },
     {
       "id": "upsert/builder",
       "title": "on the builder",
       "kind": "upsert",
       "ts": "UpdateBuilder.upsertFrom(Person).set({name: 'Moa'}).for('ex:p1')",
-      "wire": "{\"v\":\"1.12\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"https://data.example.org/p1\"}"
+      "wire": "{\"v\":\"1.13\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"https://data.example.org/p1\"}"
     },
     {
       "id": "upsert/expression",
       "title": "a computed value is written, though no store runs it",
       "kind": "upsert",
       "ts": "Person.upsert({name: 'Moa', birthDate: Expr.now() as any}).for(entity('p1'))",
-      "wire": "{\"v\":\"1.12\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\",\"birthDate\":[\"NOW\"]},\"targetId\":\"linked://tmp/entities/p1\"}",
+      "wire": "{\"v\":\"1.13\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\",\"birthDate\":[\"NOW\"]},\"targetId\":\"linked://tmp/entities/p1\"}",
       "note": "A store refuses to run it: only an update has a stored value to compute from."
     },
     {

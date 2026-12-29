@@ -6,7 +6,7 @@
 import type {SelectBuilder, QueryBuilderJSON} from '../queries/QueryBuilder.js';
 import type {CountBuilder} from '../queries/CountBuilder.js';
 import type {AskBuilder} from '../queries/AskBuilder.js';
-import {isContextRefJSON, resolveContextId, CONTEXT_REF_KEY} from '../queries/ContextRef.js';
+import {contextNamesIn, type ContextRefJSON, isContextRefJSON, resolveContextId, CONTEXT_REF_KEY} from '../queries/ContextRef.js';
 import {catalogOf, shapeCatalogKey} from '../utils/ShapeClass.js';
 import type {ShapeCatalog} from '../utils/ShapeCatalog.js';
 import {isLiteralObject} from '../extensions/TypedLiteral.js';
@@ -25,10 +25,10 @@ export type LiveQueryKind = 'select' | 'count' | 'ask';
  */
 export type InstanceParams = {
   subject?: string;
-  subjects?: string[];
+  subjects?: (string | ContextRefJSON)[];
   /** The query context the subject comes from (`.for(getQueryContext(name))`). */
   contextName?: string;
-  /** Query contexts the query reads (`p.x.equals(getQueryContext(name))`, `getQueryContext(name).x`): a change refetches, it does not re-key. */
+  /** Query contexts the query reads (`p.x.equals(getQueryContext(name))`, `getQueryContext(name).x`): a change runs it again, it does not re-key. */
   contextNames?: string[];
   one?: boolean;
   limit?: number;
@@ -73,6 +73,12 @@ export function splitQuery(query: LiveBuilder): SplitQuery {
     return typeof subject === 'string' ? subject : undefined;
   };
 
+  // Every query context it reads beside the subject, itself or a path of it, so that a change runs the instance again.
+  const liftContexts = (read: unknown): void => {
+    const names = contextNamesIn(read);
+    if (names.size) params.contextNames = [...names].sort();
+  };
+
   if (kind === 'select') {
     const templateJson: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(json)) {
@@ -86,7 +92,7 @@ export function splitQuery(query: LiveBuilder): SplitQuery {
     if (j.one && !subject && !params.contextName) params.one = true;
     if (j.limit !== undefined) params.limit = j.limit;
     if (j.offset !== undefined) params.offset = j.offset;
-    liftContexts(templateJson, params);
+    liftContexts({...templateJson, subjects: j.subjects});
     return {kind, templateJson, params};
   }
 
@@ -94,23 +100,8 @@ export function splitQuery(query: LiveBuilder): SplitQuery {
   const subject = liftContext(json.subject);
   if (params.contextName && subject) params.subject = subject;
   const {subject: _subject, ...rest} = json;
-  liftContexts(rest, params);
+  liftContexts(rest);
   return {kind, templateJson: json, params};
-}
-
-/** Every query context a template reads, itself or a path of it, so that a change of it refetches the instance. */
-function liftContexts(template: unknown, params: InstanceParams): void {
-  const names = new Set<string>();
-  const walk = (v: unknown): void => {
-    if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === 'object') {
-      const name = (v as Record<string, unknown>)[CONTEXT_REF_KEY];
-      if (typeof name === 'string') names.add(name);
-      else Object.values(v as Record<string, unknown>).forEach(walk);
-    }
-  };
-  walk(template);
-  if (names.size) params.contextNames = [...names].sort();
 }
 
 /**

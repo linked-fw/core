@@ -5,7 +5,7 @@ packages: [core]
 
 # 131 — Paths of a query context
 
-Part 1 of [plan 130](../plans/130-server-query-contexts.md). How to use it: README, "Query context". The JSON: `documentation/dsl-json.md`, "Context references", and the contract's SPEC, section 15.
+Part 1 of [plan 130](../plans/130-query-contexts.md). How to use it: README, "Query context". The JSON: `documentation/dsl-json.md`, "Context references", and the contract's SPEC, section 15.
 
 | Written | JSON |
 | --- | --- |

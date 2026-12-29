@@ -60,11 +60,13 @@ export {
 } from './utils/ShapeCatalog.js';
 export {
   getQueryContext,
+  scopeQueryContexts,
   setQueryContext,
   subscribeQueryContext,
   PendingQueryContext,
   UnresolvedContextError,
 } from './queries/QueryContext.js';
+export type {QueryContextAnswer, QueryContextFunction} from './queries/QueryContext.js';
 export {subscribeQueryDispatch, assertQuerySupported} from './queries/queryDispatch.js';
 export {ALL_QUERY_FEATURES} from './queries/queryFeatures.js';
 export type {QueryFeature} from './queries/queryFeatures.js';
@@ -113,7 +115,10 @@ export type {ShapeGraphRouting} from './utils/graphRouting.js';
 export {
   CONTEXT_REF_KEY,
   encodeContextRef,
+  fillKnownQueryContexts,
   fillQueryContexts,
+  fillReceivedQueryContexts,
+  InvalidQueryJSONError,
   isContextRefJSON,
   KEEP_CONTEXT,
   resolveContextId,

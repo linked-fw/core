@@ -97,20 +97,23 @@ describe('.for(null), then another target', () => {
 describe('a context without a value among ids', () => {
   afterEach(() => setQueryContext('readsBackUser', null as any));
 
-  test('in forAll: the read is not ready, and no null is written', async () => {
+  test('in forAll: the read is not ready, and the JSON has the reference', async () => {
     const q = P.select((p: any) => p.name).forAll([getQueryContext('readsBackUser'), id('p2')]);
-    expect(() => q.toJSON()).toThrow(UnresolvedContextError);
+    const subjects = [{'@ctx': 'readsBackUser'}, id('p2').id];
+    expect(wire(q).subjects).toEqual(subjects);
     expect(() => lower(q)).toThrow(UnresolvedContextError);
-    expect(await q.exec({readQuery: async (query: any) => query.toJSON()})).toBeNull();
+    expect(await q.exec({readQuery: async (query: any) => lower(query)})).toBeNull();
     setQueryContext('readsBackUser', id('u'), Person);
-    expect(wire(q).subjects).toEqual([id('u').id, id('p2').id]);
+    expect(wire(q).subjects).toEqual(subjects);
+    expect((lower(q) as any).subjectIds).toEqual([id('u').id, id('p2').id]);
   });
 
   test('in {remove}: the write fails, instead of removing null', () => {
     const q = P.update({friends: {remove: [getQueryContext('readsBackUser')]}}).for(id('p1'));
-    expect(() => q.toJSON()).toThrow(UnresolvedContextError);
+    expect(() => lower(q)).toThrow(UnresolvedContextError);
     setQueryContext('readsBackUser', id('u'), Person);
-    expect(wire(q).data).toEqual({friends: {'@remove': [id('u').id]}});
+    expect(wire(q).data).toEqual({friends: {'@remove': [{'@ctx': 'readsBackUser'}]}});
+    expect(JSON.stringify(lower(q))).toContain(id('u').id);
   });
 });
 

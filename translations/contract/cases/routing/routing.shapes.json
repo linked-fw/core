@@ -33,7 +33,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
               "answer": []
             }
           ],
@@ -46,7 +46,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": 4
             }
           ],
@@ -59,7 +59,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": true
             }
           ],
@@ -72,7 +72,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -89,7 +89,7 @@
             {
               "store": "a",
               "method": "updateQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
               "answer": {
                 "id": "linked://tmp/entities/p1"
               }
@@ -106,7 +106,7 @@
             {
               "store": "a",
               "method": "updateQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"upsert\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"name\":\"Moa\"},\"targetId\":\"linked://tmp/entities/p1\"}",
               "answer": {
                 "id": "linked://tmp/entities/p1"
               }
@@ -123,7 +123,7 @@
             {
               "store": "a",
               "method": "deleteQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"]}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"ids\",\"ids\":[\"linked://tmp/entities/p1\"]}",
               "answer": {
                 "deleted": [
                   {
@@ -244,7 +244,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
               "answer": []
             }
           ],
@@ -257,7 +257,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
               "answer": []
             }
           ],
@@ -312,7 +312,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
               "answer": []
             }
           ],
@@ -380,7 +380,7 @@
             {
               "store": "b",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -397,7 +397,7 @@
             {
               "store": "b",
               "method": "updateQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"update\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"for\",\"data\":{\"hobby\":\"Chess\",\"name\":\"Moa\",\"isRealPerson\":false},\"targetId\":\"linked://tmp/entities/p1\"}",
               "answer": {
                 "id": "linked://tmp/entities/p1"
               }
@@ -414,7 +414,7 @@
             {
               "store": "b",
               "method": "deleteQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"delete\",\"shape\":\"https://linked.cm/shape/core/Person\",\"mode\":\"all\"}",
               "answer": {
                 "deleted": [],
                 "count": 0
@@ -429,7 +429,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "answer": 1
             }
           ],
@@ -442,7 +442,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
               "answer": true
             }
           ],
@@ -1016,7 +1016,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"shape\":\"https://linked.cm/shape/core/Dog\",\"fields\":[\"guardDogLevel\",\"bestFriend\"]}}]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[{\"pets\":{\"shape\":\"https://linked.cm/shape/core/Dog\",\"fields\":[\"guardDogLevel\",\"bestFriend\"]}}]}",
               "answer": []
             }
           ],
@@ -1077,7 +1077,7 @@
             {
               "store": "b",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
               "answer": []
             }
           ],
@@ -1091,7 +1091,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Metric\",\"fields\":[\"score\",\"rating\",\"views\",\"count\",\"joinedOn\",\"scores\"]}",
               "answer": []
             }
           ],
@@ -1105,7 +1105,7 @@
             {
               "store": "b",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "answer": {
                 "id": "https://data.example.org/moa"
               }
@@ -1148,7 +1148,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
+              "wire": "{\"v\":\"1.13\",\"shape\":\"https://linked.cm/shape/core/Person\",\"fields\":[\"name\"]}",
               "fails": "out of order"
             }
           ],
@@ -1164,7 +1164,7 @@
             {
               "store": "a",
               "method": "createQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"create\",\"shape\":\"https://linked.cm/shape/core/Person\",\"data\":{\"__id\":\"https://data.example.org/moa\",\"name\":\"Moa\"}}",
               "fails": "out of order"
             }
           ],
@@ -1180,7 +1180,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"ask\",\"shape\":\"https://linked.cm/shape/core/Person\",\"subject\":\"linked://tmp/entities/p1\"}",
               "fails": "out of order"
             }
           ],
@@ -1196,7 +1196,7 @@
             {
               "store": "a",
               "method": "readQuery",
-              "wire": "{\"v\":\"1.12\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
+              "wire": "{\"v\":\"1.13\",\"op\":\"count\",\"shape\":\"https://linked.cm/shape/core/Person\"}",
               "fails": "out of order"
             }
           ],
